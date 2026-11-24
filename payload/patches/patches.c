@@ -222,3 +222,10 @@ PATCH_JUMP(OSOS_PLAYER_HANDLE_PREVIOUS, 0xe92d4010, 0xeb022beb, cfw_up_next_prev
 PATCH_JUMP(OSOS_NAVIGATOR_POP_TOP, 0xe92d4070, 0xe1a05000, cfw_up_next_pop_top);
 PATCH_POINTER(OSOS_LIBRARY_READ_SONG_ITEM_SLOT, OSOS_LIBRARY_READ_SONG_ITEM,
               cfw_up_next_song_item);
+
+/* Play tracks whose iTunesDB location lies outside iPod_Control\Music. */
+PATCH_CALL(OSOS_LOCATION_STORE_CALL, OSOS_LOCATION_STORE, cfw_location_store_hook);
+PATCH_JUMP(OSOS_LOCATION_PATH, 0xe92d4038, 0xe1b04001, cfw_location_path);
+/* Apple lowercases only 3 of the 5 tail characters before matching the
+ * extension, so "X.MP3" becomes "X.mP3" and is rejected. Lowercase all 5. */
+PATCH_WORD(OSOS_EXTENSION_LOWERCASE_BOUND, 0xe3510003, 0xe3510005);

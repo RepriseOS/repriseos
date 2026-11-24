@@ -135,3 +135,8 @@
 #define OSOS_VIDEO_PLAYLIST_SECONDARY_ACTION_SLOT 0x089ab444
 
 #define OSOS_LIBRARY_READ_SONG_ITEM_SLOT 0x0898ccb0
+
+/* Location MHOD import: call into the native location store. */
+#define OSOS_LOCATION_STORE_CALL 0x080da144
+/* File-type check by extension: lowercase loop bound (`cmp r1, #3`). */
+#define OSOS_EXTENSION_LOWERCASE_BOUND 0x0808718c
