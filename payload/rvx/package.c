@@ -3,9 +3,11 @@
 #include "runtime.h"
 #include "cfw.h"
 #include "osos.h"
+#include "album_artist.h"
+#include "store.h"
 #include "../../game-sdk/runtime/native_directory.h"
 
-/* RVX format 1 and RVMF version 4, as emitted by Revola SDK 1.81. */
+/* RVX format 1 and RVMF version 4, as emitted by Revola SDK 1.84. */
 struct rvx_header {
     uint32_t magic, format, sdk_api, firmware, manifest_bytes, entries, hash;
 };
@@ -132,7 +134,8 @@ static int inspect(Pkg *p, void *f)
         m->version != 4 || (m->minimum_api >> 16) != RVX_API_MAJOR ||
         m->minimum_api > RVX_API || m->category < 1 || m->category > 5 || !m->modules ||
         m->modules > RVX_MODULES || m->modules > h.entries || m->sites > RVX_RAW_MAX ||
-        m->content_count > 4 || m->requires_count > 4)
+        m->content_count > 4 || m->library_count > 4 ||
+        m->optional_count > m->library_count)
         return 0;
     p->sites = (const void *)(m + 1);
     p->records = (const void *)(p->sites + m->sites);
@@ -141,7 +144,7 @@ static int inspect(Pkg *p, void *f)
     if (table >= h.manifest_bytes || m->strings != h.manifest_bytes - table ||
         p->strings[m->strings - 1] || !strings_valid(p, m->text[0], 1) ||
         !strings_valid(p, m->content, m->content_count) ||
-        !strings_valid(p, m->libraries, m->requires_count))
+        !strings_valid(p, m->libraries, m->library_count))
         return 0;
     const char *id = p->strings + m->text[0];
     if (*id < 'a' || *id > 'z')
@@ -198,21 +201,55 @@ static Pkg *library(u32 hash)
     return NULL;
 }
 
+/* The library `reprise` comes from the core: RepriseOS services outside the
+ * rv_api table. Extensions list it as optional, so they run on other cores. */
+static const struct {
+    const char *name;
+    const void *function;
+} reprise_exports[] = {
+    {"reprise_legacy_preference", cfw_store_get},
+    {"reprise_album_artist_read", cfw_album_artist_read},
+};
+
+static int reprise_export(u32 symbol, u32 *value)
+{
+    for (unsigned i = 0; i < sizeof reprise_exports / sizeof *reprise_exports; i++)
+        if (rvx_hash(reprise_exports[i].name) == symbol) {
+            *value = (u32)reprise_exports[i].function;
+            return 1;
+        }
+    return 0;
+}
+
+/* Whether the manifest's library at `index` is optional: its imports stay 0
+ * when it is missing, not running or lacks the function. */
+static int optional(const Pkg *p, unsigned index)
+{
+    return index >= (unsigned)(p->manifest->library_count - p->manifest->optional_count);
+}
+
 static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
 {
     const char *s = p->strings + p->manifest->libraries;
-    for (unsigned i = 0; i < p->manifest->requires_count; i++) {
+    for (unsigned i = 0; i < p->manifest->library_count; i++) {
         if (rvx_hash(s) == imp->library) {
-            Pkg *lib = library(imp->library);
-            if (!lib || lib->state != 2)
-                return 0;
-            const struct rvx_module *m = lib->modules;
-            for (unsigned j = 0; j < m->export_count; j++)
-                if (m->exports[j].name == imp->symbol) {
-                    *value = (u32)m->image + m->exports[j].offset;
+            if (imp->library == rvx_hash("reprise")) {
+                if (reprise_export(imp->symbol, value))
                     return 1;
-                }
-            return 0;
+                *value = 0;
+                return optional(p, i);
+            }
+            Pkg *lib = library(imp->library);
+            if (lib && lib->state == 2) {
+                const struct rvx_module *m = lib->modules;
+                for (unsigned j = 0; j < m->export_count; j++)
+                    if (m->exports[j].name == imp->symbol) {
+                        *value = (u32)m->image + m->exports[j].offset;
+                        return 1;
+                    }
+            }
+            *value = 0;
+            return optional(p, i);
         }
         while (*s++) {
         }
@@ -393,9 +430,10 @@ static int start(Pkg *p)
         }
     }
     const char *s = p->strings + p->manifest->libraries;
-    for (u32 i = 0; i < p->manifest->requires_count; i++) {
-        Pkg *lib = library(rvx_hash(s));
-        if (!lib || !start(lib))
+    for (u32 i = 0; i < p->manifest->library_count; i++) {
+        u32 hash = rvx_hash(s);
+        Pkg *lib = library(hash);
+        if (hash != rvx_hash("reprise") && (!lib || !start(lib)) && !optional(p, i))
             goto failed;
         while (*s++) {
         }
