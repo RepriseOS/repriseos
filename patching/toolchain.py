@@ -73,8 +73,8 @@ def compile_payload(
             [
                 prefix + "gcc",
                 *FLAGS,
-                *defines,
                 *options,
+                *defines,  # after the defaults so a unit can override them
                 *[flag for path in includes for flag in ("-I", path)],
                 "-I",
                 source,

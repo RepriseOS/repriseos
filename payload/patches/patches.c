@@ -229,3 +229,6 @@ PATCH_JUMP(OSOS_LOCATION_PATH, 0xe92d4038, 0xe1b04001, cfw_location_path);
 /* Apple lowercases only 3 of the 5 tail characters before matching the
  * extension, so "X.MP3" becomes "X.mP3" and is rejected. Lowercase all 5. */
 PATCH_WORD(OSOS_EXTENSION_LOWERCASE_BOUND, 0xe3510003, 0xe3510005);
+
+/* Build virtual-WAV readers for formats the native firmware cannot decode. */
+PATCH_JUMP(OSOS_READER_FACTORY, 0xe92d4038, 0xe1a00001, cfw_reader_factory);

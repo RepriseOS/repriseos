@@ -36,13 +36,42 @@ def arm_call(address, destination):
     return 0xEB000000 | ((delta >> 2) & 0xFFFFFF)
 
 
+def codec_units(source):
+    """Audio decoders: our glue in payload/codecs plus Rockbox's pinned libopus.
+
+    Decoding is hot, so these build as optimised ARM code rather than the
+    payload's compact Thumb; vendored sources are compiled without -Werror.
+    """
+    opus = source.parent / "vendor/rockbox/lib/rbcodec/codecs/libopus"
+    if not (opus / "SOURCES").is_file():
+        raise FileNotFoundError(f"{opus} is missing; run tools/setup.py")
+    include = [
+        "-I", str(source / "codecs/include"),
+        "-I", str(opus), "-I", str(opus / "celt"), "-I", str(opus / "silk"),
+    ]
+    common = ["-marm", "-O2", "-std=gnu99", "-DHAVE_CONFIG_H", *include]
+    units = [
+        (str(opus / line), [*common, "-w"])
+        for line in (opus / "SOURCES").read_text().splitlines()
+        if line.endswith(".c") and not line.startswith("/*")
+    ]
+    glue = sorted((source / "codecs").glob("*.[cS]"))
+    return [*units, *[(str(path), common) for path in glue]]
+
+
 def payload_units(source, generated_ui):
     units = [
         (path.name, [])
         for path in sorted(source.iterdir())
         if path.suffix in (".c", ".S") and not path.name.endswith(".lds.S")
     ]
-    return [*units, ("rvx/arm.S", []), ("rvx/gate.c", []), (str(generated_ui), [])]
+    return [
+        *units,
+        *codec_units(source),
+        ("rvx/arm.S", []),
+        ("rvx/gate.c", []),
+        (str(generated_ui), []),
+    ]
 
 
 def build_recipe(
