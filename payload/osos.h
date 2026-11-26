@@ -59,12 +59,6 @@ static inline const void *osos_resource_next(void *bank, uint32_t *id, uint32_t 
     return ((fn)OSOS_RESOURCE_NEXT)(bank, id, size);
 }
 
-static inline void *osos_resource_bank(void)
-{
-    typedef void *(*fn)(void);
-    return ((fn)OSOS_RESOURCE_BANK)();
-}
-
 static inline void *osos_resource_get(void *bank, uint32_t type, uint32_t id,
                                       uint32_t *size)
 {
@@ -145,24 +139,6 @@ static inline int osos_settings_action(void *controller, const char *action,
 }
 
 #include "native/graphics.h"
-
-static inline void osos_eq_load(void *state)
-{
-    typedef void (*fn)(void *);
-    ((fn)OSOS_EQ_LOAD)(state);
-}
-
-static inline void osos_eq_reset(void *state)
-{
-    typedef void (*fn)(void *);
-    ((fn)OSOS_EQ_RESET)(state);
-}
-
-static inline void osos_eq_reset_stage(void *state, unsigned int stage)
-{
-    typedef void (*fn)(void *, unsigned int);
-    ((fn)OSOS_EQ_RESET_STAGE)(state, stage);
-}
 
 /* Media items are non-owning views of a record. */
 struct osos_media_record;
@@ -435,24 +411,6 @@ static inline uint32_t osos_button_ui_key(void *event)
     return ((fn)OSOS_BUTTON_EVENT_UI_KEY)(event);
 }
 
-static inline int osos_hold_locked(void)
-{
-    typedef int (*fn)(void);
-    return ((fn)OSOS_HOLD_LOGICAL_STATE)();
-}
-
-static inline void osos_system_hold_changed(void *system, int locked)
-{
-    typedef void (*fn)(void *, int);
-    ((fn)OSOS_SYSTEM_HOLD_CHANGED)(system, locked);
-}
-
-static inline uint32_t osos_controller_activate(void *controller, uint32_t entering)
-{
-    typedef uint32_t (*fn)(void *, uint32_t);
-    return ((fn)OSOS_CONTROLLER_ACTIVATE)(controller, entering);
-}
-
 static inline void *osos_wheel_accumulator_init(void *state, int threshold,
                                                 unsigned char accelerate,
                                                 uint32_t interval)
@@ -477,12 +435,6 @@ static inline int osos_controller_handle_event(void *controller, void *event)
 {
     typedef int (*fn)(void *, void *);
     return ((fn)OSOS_CONTROLLER_HANDLE_EVENT)(controller, event);
-}
-
-static inline uint32_t osos_controller_deactivate(void *controller, uint32_t leaving)
-{
-    typedef uint32_t (*fn)(void *, uint32_t);
-    return ((fn)OSOS_CONTROLLER_DEACTIVATE)(controller, leaving);
 }
 
 static inline void *osos_controller_create_screen(const char *name, uint32_t screen,
@@ -518,20 +470,6 @@ static inline uint32_t osos_selection_index(void *selection)
 {
     typedef uint32_t (*fn)(void *);
     return ((fn)osos_method(selection, 0x168))(selection);
-}
-
-static inline uint32_t osos_preferences_get(void *preferences, uint32_t key,
-                                            uint32_t type)
-{
-    typedef uint32_t (*fn)(void *, uint32_t, uint32_t);
-    return ((fn)osos_method(preferences, 0xdc))(preferences, key, type);
-}
-
-static inline void osos_preferences_set(void *preferences, uint32_t key, uint32_t type,
-                                        uint32_t value)
-{
-    typedef void (*fn)(void *, uint32_t, uint32_t, uint32_t);
-    ((fn)osos_method(preferences, 0xd4))(preferences, key, type, value);
 }
 
 static inline void osos_menu_toggle(void *model, unsigned menu, uint32_t index)
