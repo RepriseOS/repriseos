@@ -7,7 +7,7 @@
 #include "store.h"
 #include "../../game-sdk/runtime/native_directory.h"
 
-/* RVX format 1 and RVMF version 4, as emitted by Revola SDK 1.85. */
+/* RVX format 1 and RVMF version 4, as emitted by Revola SDK 1.86. */
 struct rvx_header {
     uint32_t magic, format, sdk_api, firmware, manifest_bytes, entries, hash;
 };
@@ -109,7 +109,7 @@ static int inspect(Pkg *p, void *f)
     u32 bytes;
     if (!read_exact(f, &h, sizeof h) || h.magic != 0x30585652 || h.format != 1 ||
         h.firmware != RVX_FIRMWARE_ID || (h.sdk_api >> 16) != RVX_API_MAJOR ||
-        h.manifest_bytes < sizeof(struct rvx_manifest) ||
+        h.sdk_api < RVX_API_LAYOUT || h.manifest_bytes < sizeof(struct rvx_manifest) ||
         h.manifest_bytes > MAX_MANIFEST || !h.entries || h.entries > 4096 ||
         osos_file_size(f, &bytes))
         return 0;
@@ -329,7 +329,8 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
         !within(m, d->hooks, d->count, sizeof *d->hooks) ||
         !within(m, d->settings, d->setting_count, sizeof *d->settings) ||
         !within(m, d->screens, d->screen_count, sizeof(struct screen)) ||
-        !within(m, d->entries, d->entry_count, sizeof(struct menu_entry)))
+        !within(m, d->entries, d->entry_count, sizeof(struct menu_entry)) ||
+        (index == 0 && !rvx_entries_valid(p, d->entries, d->entry_count)))
         return 0;
     m->desc = d;
     for (u32 i = 0; i < d->count; i++)

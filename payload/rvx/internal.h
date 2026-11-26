@@ -49,7 +49,10 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 1,
-    RVX_API = (RVX_API_MAJOR << 16) | 85
+    RVX_API = (RVX_API_MAJOR << 16) | 86,
+    /* rv_row and rv_menu_entry grew in 1.86: an image an older SDK packed lays
+     * its rows and entries out with the wrong stride. */
+    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 86
 };
 
 enum {
@@ -205,6 +208,11 @@ _Static_assert(sizeof(struct rvx_api) == 49 * 4 &&
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
 void rvx_install_menus(void);
+/* The entries of a main module are valid: a hosted one names another
+ * extension's screen and at most one menu, a stock one at least one menu and
+ * no host. */
+struct menu_entry;
+int rvx_entries_valid(const Pkg *, const struct menu_entry *, u32);
 void rvx_release_screen(Pkg *p, u32 index);
 void *rvx_bitmap_load(Pkg *, const char *, u32 *);
 
