@@ -347,11 +347,6 @@ void cfw_eq_delete_legacy(void)
     eq_legacy_cleanups++;
 }
 
-void cfw_ui_visibility_load_preferences(void)
-{
-    boot_step('V');
-}
-
 void cfw_rvx_reset(void)
 {
 }
@@ -395,11 +390,6 @@ void cfw_preferences_delete(const char *name)
     deleted[delete_count++] = name;
 }
 
-void cfw_ui_visibility_delete_legacy(void)
-{
-    cfw_preferences_delete("menus");
-}
-
 static int reset_model;
 
 static void native_reset(void *value)
@@ -419,31 +409,6 @@ static void native_flush(void *preferences)
     native_flushes++;
 }
 
-int cfw_file_info_action(const char *action, uint32_t argument)
-{
-    (void)action;
-    (void)argument;
-    return 0;
-}
-
-int cfw_file_info_property(uint32_t type, uint32_t property, uintptr_t *out)
-{
-    (void)type;
-    (void)property;
-    (void)out;
-    return 0;
-}
-
-int cfw_file_info_indexed_property(uint32_t type, uint32_t property, uint32_t index,
-                                   uintptr_t *out)
-{
-    (void)type;
-    (void)property;
-    (void)index;
-    (void)out;
-    return 0;
-}
-
 #define osos_settings_action settings_action
 #define osos_settings_property settings_property
 #define osos_preferences_flush native_flush
@@ -455,13 +420,13 @@ static void check_settings_lifecycle(void)
 {
     boot_count = 0;
     cfw_settings_boot(&native_preferences_object);
-    assert(!strcmp(boot_calls, "SEVRF"));
+    assert(!strcmp(boot_calls, "SERF"));
     cfw_settings_sleep();
     assert(native_flushes == 1 && store_flushes == 2);
     unsigned before = delete_count;
     cfw_store_delete_legacy();
     assert(eq_legacy_cleanups == 1);
-    assert(delete_count == before + 1 && !strcmp(deleted[before], "menus"));
+    assert(delete_count == before);
 }
 
 static void check_reset_all_settings(void)
@@ -652,13 +617,4 @@ int main(void)
     check_clicker();
     check_settings_lifecycle();
     check_reset_all_settings();
-}
-
-int cfw_up_next_property(void *model, uint32_t type, uint32_t property, uintptr_t *out)
-{
-    (void)model;
-    (void)type;
-    (void)property;
-    (void)out;
-    return 0;
 }
