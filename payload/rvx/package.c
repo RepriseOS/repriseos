@@ -7,7 +7,7 @@
 #include "store.h"
 #include "../../game-sdk/runtime/native_directory.h"
 
-/* RVX format 1 and RVMF version 4, as emitted by Revola SDK 1.86. */
+/* RVX format 1 and RVMF version 4, as emitted by Revola SDK 1.89. */
 struct rvx_header {
     uint32_t magic, format, sdk_api, firmware, manifest_bytes, entries, hash;
 };
@@ -331,6 +331,13 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
         !within(m, d->screens, d->screen_count, sizeof(struct screen)) ||
         !within(m, d->entries, d->entry_count, sizeof(struct menu_entry)) ||
         (index == 0 && !rvx_entries_valid(p, d->entries, d->entry_count)))
+        return 0;
+    const struct screen *screens = d->screens;
+    for (u32 i = 0; i < d->screen_count; i++) /* kind 0: a list's rows */
+        if (screens[i].kind == 0 &&
+            !within(m, screens[i].list.rows, screens[i].list.count, sizeof(struct row)))
+            return 0;
+    if (!rvx_stock_rows_valid(p, screens, d->screen_count, index == 0))
         return 0;
     m->desc = d;
     for (u32 i = 0; i < d->count; i++)
