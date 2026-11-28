@@ -14,6 +14,7 @@
 #include "osos.h"
 #include "patch.h"
 #include "codecs/pcm.h"
+#include "codecs/trace.h"
 
 typedef void *(*new_fn)(uint32_t);
 typedef void (*delete_fn)(void *);
@@ -40,6 +41,7 @@ struct vfile {
     const void *const *vt;
     char path[260];
     struct pcm_stream *pcm;
+    struct pump *pump;     /* decode-ahead worker, when available */
     struct pcm_info info;
     uint32_t pos;          /* byte position in the virtual WAV file */
     int16_t *buffer;       /* decoded frames [buffer_frame, buffer_frame + buffer_count) */
@@ -61,7 +63,9 @@ static uint32_t data_bytes(const struct vfile *f)
 
 PATCH_ARM static int vfile_close(struct vfile *f)
 {
-    pcm_close(f->pcm);
+    if (pump_detach(f->pump))
+        pcm_close(f->pcm);
+    f->pump = 0;
     f->pcm = 0;
     if (f->buffer)
         ((delete_fn)OSOS_OPERATOR_DELETE)(f->buffer);
@@ -82,6 +86,7 @@ PATCH_ARM static int vfile_open(struct vfile *f)
     }
     f->pos = 0;
     f->buffer_frame = f->buffer_count = f->next_frame = 0;
+    f->pump = pump_attach(f->pcm, f->info.channels, f->info.frames, f->info.rate);
     return 0;
 }
 
@@ -113,11 +118,17 @@ static void header(const struct vfile *f, uint8_t *h)
 /* Make `frame` buffered, decoding (and seeking first if needed). */
 static void fill(struct vfile *f, uint32_t frame)
 {
-    if (frame != f->next_frame) {
-        pcm_seek(f->pcm, frame);
-        f->next_frame = frame;
+    int n;
+    if (f->pump) {
+        n = (int)pump_read(f->pump, frame, f->buffer, BUFFER_FRAMES);
+    } else {
+        if (frame != f->next_frame) {
+            trace("decoder seek %u -> %u", f->next_frame, frame);
+            pcm_seek(f->pcm, frame);
+            f->next_frame = frame;
+        }
+        n = pcm_read(f->pcm, f->buffer, BUFFER_FRAMES);
     }
-    int n = pcm_read(f->pcm, f->buffer, BUFFER_FRAMES);
     uint32_t left = f->info.frames - frame;
     if (n <= 0) {
         /* Damaged or short file: pad with silence up to the declared length. */
@@ -164,6 +175,8 @@ PATCH_ARM static int vfile_seek(struct vfile *f, uint32_t pad, uint64_t off, int
     uint64_t to = base + off;
     if (to > WAV_HEADER_BYTES + data_bytes(f))
         return 3;
+    if ((uint32_t)to != f->pos)
+        trace("file seek %u -> %u", f->pos, (uint32_t)to);
     f->pos = (uint32_t)to;
     return 0;
 }
@@ -214,6 +227,7 @@ static struct vfile *vfile_new(const char *path)
         f->path[i] = path[i];
     f->path[i] = 0;
     f->pcm = 0;
+    f->pump = 0;
     f->buffer = 0;
     f->pos = 0;
     return f;
@@ -230,6 +244,7 @@ static void method(void *object, unsigned slot)
 /* Native WAV reader Open, with our file object instead of a BufferedFile. */
 PATCH_ARM static int vwav_reader_open(uint32_t *reader, const char *path)
 {
+    trace("reader %x open", (uint32_t)reader);
     if (reader[READER_FILE])
         ((method_fn)(*(void *const **)reader[READER_FILE])[1])((void *)reader[READER_FILE]);
     reader[READER_FILE] = 0;

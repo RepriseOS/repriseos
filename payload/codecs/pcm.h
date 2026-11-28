@@ -28,6 +28,16 @@ int pcm_read(struct pcm_stream *stream, int16_t *out, uint32_t frames);
 int pcm_seek(struct pcm_stream *stream, uint32_t frame);
 void pcm_close(struct pcm_stream *stream);
 
+/* Decode ahead on a worker thread (pump.c). pump_attach returns 0 when the
+ * worker is unavailable; callers then decode inline with pcm_read/pcm_seek. */
+struct pump;
+struct pump *pump_attach(struct pcm_stream *stream, uint32_t channels, uint32_t frames,
+                         uint32_t rate);
+uint32_t pump_read(struct pump *pump, uint32_t frame, int16_t *out, uint32_t frames);
+/* Returns 0 if the worker was still inside the stream: it then closes the
+ * pcm stream itself, and the caller must not. */
+int pump_detach(struct pump *pump);
+
 /* ------------------------------------------------ implemented by decoders */
 struct pcm_source;
 

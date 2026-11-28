@@ -1,0 +1,319 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
+/*
+ * Decode ahead on a worker thread.
+ *
+ * Apple's StreamCacheReadTask reads our virtual WAV files in back-to-back
+ * 64 KB requests, and the player waits on each one. Native reads mostly wait
+ * on the disk; ours used to decode inside the call (20-200 ms). Here a single
+ * worker thread keeps a ring of decoded PCM ahead of each open stream, so a
+ * read is a copy whenever the audio is ready, and decoding fills the idle time
+ * between Apple's read bursts.
+ *
+ * One producer (the worker) and one consumer (the stream's reader) per ring,
+ * coordinated through volatile frame counters; this is a single-core CPU.
+ */
+
+#include "codeclib.h"
+#include "pcm.h"
+#include "trace.h"
+
+#define MAX_STREAMS 4
+#define RING_FRAMES 65536      /* ~1.4 s at 48 kHz */
+#define BLOCK_FRAMES 2048      /* decoded per worker step */
+#define WORKER_STACK 0x2000
+#define WORKER_CLASS 32        /* native 49: level with the media player and artwork tasks,
+                                * above window drawing (52), which starved it */
+#define WAIT_LIMIT_MS 4000     /* give up a read after this long without progress */
+#define RELAXED_LEAD_MS 8000   /* Apple's cache this far ahead: leave CPU to the UI */
+#define RELAXED_NAP_MS 4       /* at least this long between blocks when relaxed */
+#define RELAXED_SHARE 3        /* relaxed: decode at most 1/RELAXED_SHARE of the CPU */
+#define REREAD_FRAMES 8192     /* kept intact behind the reader, for Apple's re-reads */
+
+typedef void (*sleep_fn)(uint32_t milliseconds);
+typedef void *(*task_create_fn)(const char *name, void (*entry)(void), const char *args,
+                                uint32_t priority_class, uint32_t stack, int a, int b);
+#define OSOS_GAME_SLEEP 0x082bd9b8   /* GameSystem_Sleep, milliseconds */
+#define OSOS_TASK_CREATE 0x080dee9c  /* name, entry, args, class, stack, 0, 0 */
+
+enum { FREE, ACTIVE, DETACHING };
+
+struct pump {
+    volatile int state;
+    volatile int busy;           /* the worker is inside this stream's decoder */
+    volatile int orphaned;       /* detached while busy: the worker closes it */
+    struct pcm_stream *pcm;
+    uint32_t channels, total;
+    int16_t *ring;
+    volatile uint32_t base;      /* oldest frame still in the ring */
+    volatile uint32_t write;     /* next frame the worker produces */
+    volatile uint32_t read;      /* frames before this may be overwritten */
+    volatile uint32_t seek_req, seek_ack, seek_target;
+    volatile int eof;
+    volatile int waiting;        /* a reader is blocked on this stream */
+    uint32_t rate;
+    volatile uint32_t lead_start_ms, lead_start_frame; /* for Apple's lead estimate */
+    volatile uint32_t delivered;                        /* furthest frame handed out */
+};
+
+static uint32_t now_ms(void)
+{
+    return trace_now() / 1000;
+}
+
+/* How far Apple's cache is ahead of playback, estimated as audio handed out
+ * since the stream (or last seek) started minus the time that has passed. */
+static int32_t lead_ms(const struct pump *p)
+{
+    uint32_t audio = (p->delivered - p->lead_start_frame) / (p->rate / 1000);
+    return (int32_t)audio - (int32_t)(now_ms() - p->lead_start_ms);
+}
+
+static struct pump slots[MAX_STREAMS];
+static volatile int worker_state; /* 0 none, 1 running, -1 failed */
+static int16_t block[BLOCK_FRAMES * 2];
+
+#ifdef CODEC_HOST_TEST /* host harness: threads and sleep from the test program */
+void host_nap(uint32_t ms);
+void *host_task_create(void (*entry)(void));
+#define NAP(ms) host_nap(ms)
+#define TASK_CREATE(entry) host_task_create(entry)
+#else
+#define NAP(ms) ((sleep_fn)OSOS_GAME_SLEEP)(ms)
+#define TASK_CREATE(entry) \
+    ((task_create_fn)OSOS_TASK_CREATE)("CodecDecodeTask", entry, 0, WORKER_CLASS, WORKER_STACK, 0, 0)
+#endif
+
+static void nap(uint32_t ms)
+{
+    NAP(ms);
+}
+
+static void barrier(void)
+{
+    __asm__ volatile("" ::: "memory");
+}
+
+/* One unit of work for a stream; returns 1 if anything was done. */
+static int step(struct pump *p)
+{
+    if (p->seek_req != p->seek_ack) {
+        uint32_t target = p->seek_target, req = p->seek_req;
+        barrier();
+        pcm_seek(p->pcm, target);
+        p->eof = 0;
+        p->base = p->write = p->read = target;
+        barrier();
+        p->seek_ack = req;
+        return 1;
+    }
+    if (p->eof || p->write >= p->total)
+        return 0;
+    /* Leave REREAD_FRAMES behind the reader untouched (see pump_read). */
+    uint32_t used = p->write - p->read;
+    if (used + BLOCK_FRAMES > RING_FRAMES - REREAD_FRAMES)
+        return 0;
+    int n = pcm_read(p->pcm, block, BLOCK_FRAMES);
+    if (n <= 0) {
+        /* damaged or short file: silence up to the declared length */
+        n = (int)(p->total - p->write < BLOCK_FRAMES ? p->total - p->write : BLOCK_FRAMES);
+        memset(block, 0, (size_t)n * p->channels * 2);
+        if (n <= 0) {
+            p->eof = 1;
+            return 1;
+        }
+    }
+    uint32_t at = p->write % RING_FRAMES, first = RING_FRAMES - at;
+    if (first > (uint32_t)n)
+        first = (uint32_t)n;
+    memcpy(p->ring + at * p->channels, block, first * p->channels * 2);
+    memcpy(p->ring, block + first * p->channels, ((uint32_t)n - first) * p->channels * 2);
+    barrier();
+    p->write += (uint32_t)n;
+    if (p->write - p->base > RING_FRAMES)
+        p->base = p->write - RING_FRAMES;
+    return 1;
+}
+
+static void worker(void)
+{
+    worker_state = 1;
+    for (;;) {
+        int worked = 0, urgent = 0;
+        /* Apple's read-ahead blocks on us in long bursts even when its cache
+         * holds many seconds; only a short lead is urgent. A waiting reader
+         * with a long lead is served first, but at a share that leaves the UI
+         * and the artwork loader (same priority as this task) room to run. */
+        /* A reader blocked on us is always urgent, whatever the lead says:
+         * pacing it lets Apple's buffer run dry, and the player then jumps
+         * ahead in the track. */
+        for (int i = 0; i < MAX_STREAMS; i++)
+            if (slots[i].state == ACTIVE &&
+                (slots[i].waiting || lead_ms(&slots[i]) < RELAXED_LEAD_MS))
+                urgent = 1;
+        uint32_t started = trace_now();
+        /* Streams a reader is waiting on come first; decoding ahead for the
+         * others (e.g. a pre-loaded next track) only uses what is left. */
+        for (int pass = 0; pass < 2 && !worked; pass++) {
+            for (int i = 0; i < MAX_STREAMS; i++) {
+                struct pump *p = &slots[i];
+                if (p->state == DETACHING && p->orphaned) {
+                    /* its owner gave up waiting for us: finish the close here */
+                    pcm_close(p->pcm);
+                    p->pcm = 0;
+                    free(p->ring);
+                    p->ring = 0;
+                    p->orphaned = 0;
+                    barrier();
+                    p->state = FREE;
+                    continue;
+                }
+                if (p->state != ACTIVE || (pass == 0 && !p->waiting))
+                    continue;
+                p->busy = 1;
+                barrier();
+                if (p->state == ACTIVE)
+                    worked |= step(p);
+                barrier();
+                p->busy = 0;
+            }
+        }
+        if (!worked) {
+            nap(2);
+        } else if (!urgent) {
+            /* well ahead: rest (RELAXED_SHARE - 1) times as long as the block took */
+            uint32_t ms = (trace_now() - started) / 1000 * (RELAXED_SHARE - 1);
+            nap(ms > RELAXED_NAP_MS ? ms : RELAXED_NAP_MS);
+        }
+    }
+}
+
+static int ensure_worker(void)
+{
+    if (worker_state == 0) {
+        worker_state = -1;
+        void *t = TASK_CREATE(worker);
+        trace("decode worker %s", t ? "created" : "could not be created");
+        if (t) {
+            for (int i = 0; i < 200 && worker_state != 1; i++)
+                nap(5);
+            if (worker_state != 1) {
+                trace("decode worker did not start");
+                worker_state = -1;
+            }
+        }
+    }
+    return worker_state == 1;
+}
+
+struct pump *pump_attach(struct pcm_stream *pcm, uint32_t channels, uint32_t total,
+                         uint32_t rate)
+{
+    if (!ensure_worker())
+        return 0;
+    for (int i = 0; i < MAX_STREAMS; i++) {
+        struct pump *p = &slots[i];
+        if (p->state != FREE)
+            continue;
+        p->ring = malloc((size_t)RING_FRAMES * channels * 2);
+        if (!p->ring)
+            return 0;
+        p->pcm = pcm;
+        p->channels = channels;
+        p->total = total;
+        p->base = p->write = p->read = 0;
+        p->seek_req = p->seek_ack = 0;
+        p->eof = 0;
+        p->busy = 0;
+        p->orphaned = 0;
+        p->waiting = 0;
+        p->rate = rate ? rate : 44100;
+        p->lead_start_ms = now_ms();
+        p->lead_start_frame = p->delivered = 0;
+        barrier();
+        p->state = ACTIVE;
+        return p;
+    }
+    trace("decode worker: all %d stream slots busy", MAX_STREAMS);
+    return 0;
+}
+
+/* Copy up to `frames` frames starting at `frame`. Returns the count, or 0 if
+ * nothing could be produced (end of stream, or the worker stalled). */
+uint32_t pump_read(struct pump *p, uint32_t frame, int16_t *out, uint32_t frames)
+{
+    uint32_t waited = 0;
+    for (;;) {
+        /* Frames more than REREAD_FRAMES behind the reader may be mid-overwrite. */
+        uint32_t oldest = p->read > REREAD_FRAMES ? p->read - REREAD_FRAMES : 0;
+        if (oldest < p->base)
+            oldest = p->base;
+        if (frame < oldest || frame > p->write + RING_FRAMES / 2) {
+            /* not in (or near) the ring: ask the worker to seek */
+            if (p->seek_req == p->seek_ack) {
+                p->seek_target = frame;
+                p->lead_start_ms = now_ms();
+                p->lead_start_frame = p->delivered = frame;
+                barrier();
+                p->seek_req++;
+            }
+        } else {
+            /* Frames before this may be reused; never past what is decoded, or
+             * the worker would see a negative fill level and stall. */
+            uint32_t keep = frame < p->write ? frame : p->write;
+            if (keep > p->read)
+                p->read = keep;
+            barrier();
+            if (frame < p->write) {
+                uint32_t n = p->write - frame;
+                if (n > frames)
+                    n = frames;
+                uint32_t at = frame % RING_FRAMES, first = RING_FRAMES - at;
+                if (first > n)
+                    first = n;
+                memcpy(out, p->ring + at * p->channels, first * p->channels * 2);
+                memcpy(out + first * p->channels, p->ring, (n - first) * p->channels * 2);
+                p->waiting = 0;
+                if (frame + n > p->delivered)
+                    p->delivered = frame + n;
+                return n;
+            }
+            if (p->eof || frame >= p->total) {
+                p->waiting = 0;
+                return 0;
+            }
+        }
+        p->waiting = 1;
+        nap(1);
+        if (++waited > WAIT_LIMIT_MS) {
+            trace("decode worker: read of frame %u timed out", frame);
+            p->waiting = 0;
+            return 0;
+        }
+    }
+}
+
+int pump_detach(struct pump *p)
+{
+    if (!p)
+        return 1;
+    p->state = DETACHING;
+    barrier();
+    /* The worker only enters a stream that is ACTIVE (it sets busy, then
+     * checks), so once busy is clear it will not touch this one again. */
+    for (int i = 0; i < 2000 && p->busy; i++)
+        nap(1);
+    if (p->busy) {
+        /* Still decoding, e.g. a file read held up while the disk switches
+         * to USB mode. Freeing now would pull the decoder out from under it,
+         * so the worker closes the stream once it gets back. The slot stays
+         * DETACHING (not reusable) until then. */
+        p->orphaned = 1;
+        return 0;
+    }
+    free(p->ring);
+    p->ring = 0;
+    barrier();
+    p->state = FREE;
+    return 1;
+}
