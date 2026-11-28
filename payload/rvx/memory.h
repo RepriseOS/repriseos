@@ -11,7 +11,10 @@
 #define RVX_NATIVE_RESERVE (14u * RVX_MIB)
 #define RVX_NATIVE_FLOOR (14u * RVX_MIB)
 #define RVX_FLASH_RESERVE (24u * RVX_MIB)
-#define RVX_FLASH_FLOOR (6u * RVX_MIB)
+/* Upstream uses 6 MiB. 8 leaves the artwork sessions (block-cache clients
+ * that evict everything when the rebalancer gives them no blocks: 0x08210e14)
+ * room beside 2 MiB of read-ahead, for the main-menu Now Playing preview. */
+#define RVX_FLASH_FLOOR (8u * RVX_MIB)
 /* The native media-player read-ahead: max(cache - PLAYER_RESERVE, PLAYER_MIN). */
 #define RVX_PLAYER_RESERVE (10u * RVX_MIB)
 #define RVX_PLAYER_MIN (6u * RVX_MIB)
