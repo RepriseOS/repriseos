@@ -18,9 +18,8 @@
 #define RATE 48000
 #define PREROLL 3840          /* 80 ms: lets the decoder converge after a seek */
 #define MAX_PACKET 5760       /* 120 ms per channel */
-#define CHUNK 4096            /* sequential read size */
+#define CHUNK 16384           /* sequential read size: few, large disk requests */
 #define PAGE_HEADER_MAX (27 + 255)
-#define PAGE_MAX (PAGE_HEADER_MAX + 255 * 255)
 #define TAIL_SCAN 65536       /* the last page is within this many bytes */
 #define LINEAR_SCAN 65536     /* bisection hands over to a forward scan here */
 
@@ -287,17 +286,53 @@ static void opus_close(struct pcm_source *base)
 static const struct pcm_source_ops opus_ops = {opus_read, opus_seek, opus_close};
 
 /* ---------------------------------------------------------------- open */
+/* Granule of the last page of our stream, searching backwards from the end. */
+static int64_t last_granule(struct opus_source *s, uint32_t floor)
+{
+    uint32_t end = s->size;
+    while (end > floor && s->size - end < TAIL_SCAN) {
+        uint32_t from = end > CHUNK + floor ? end - CHUNK : floor;
+        uint32_t want = end - from + PAGE_HEADER_MAX;
+        if (want > sizeof s->scratch)
+            want = sizeof s->scratch;
+        int got = read_at(s, from, s->scratch, want);
+        for (int i = (int)(end - from) - 1; i >= 0; i--) {
+            struct page pg;
+            if (s->scratch[i] == 'O' && i + 27 <= got &&
+                parse_page(s->scratch + i, (uint32_t)(got - i), from + (uint32_t)i, &pg) &&
+                pg.serial == s->serial && pg.granule >= 0)
+                return pg.granule;
+        }
+        end = from;
+    }
+    return -1;
+}
+
+/* Read the whole page at `at` (header and body) into a new allocation. */
+static uint8_t *load_page(struct opus_source *s, uint32_t at, struct page *pg)
+{
+    int got = read_at(s, at, s->scratch, PAGE_HEADER_MAX);
+    if (!parse_page(s->scratch, (uint32_t)got, at, pg))
+        return 0;
+    uint8_t *page = malloc(pg->length);
+    if (page && read_at(s, at, page, pg->length) != (int)pg->length) {
+        free(page);
+        return 0;
+    }
+    if (page)
+        pg->lacing = page + 27;
+    return page;
+}
+
 /* Read the identification header and find the first audio page. */
 static int parse_headers(struct opus_source *s)
 {
-    uint8_t *page = malloc(PAGE_MAX);
+    struct page pg;
+    uint8_t *page = load_page(s, 0, &pg);
     if (!page)
         return 0;
     int ok = 0;
-    struct page pg;
-    int got = read_at(s, 0, page, PAGE_MAX);
-    if (!parse_page(page, (uint32_t)got, 0, &pg) || !(page[5] & 2) || pg.segments < 1 ||
-        (uint32_t)got < pg.length)
+    if (!(page[5] & 2) || pg.segments < 1)
         goto out;
     s->serial = pg.serial;
     uint32_t first = 0;
@@ -309,6 +344,8 @@ static int parse_headers(struct opus_source *s)
     if (!opus_header_parse(page + 27 + pg.segments, (int)first, &s->head) ||
         s->head.channels < 1 || s->head.channels > 2 || s->head.channel_mapping != 0)
         goto out;
+    free(page);
+    page = 0;
 
     /* The comment header follows; audio starts on the page after it ends. */
     uint32_t at = pg.length;
@@ -322,19 +359,14 @@ static int parse_headers(struct opus_source *s)
     s->data_start = at;
 
     /* The first audio page fixes the start of the timeline. */
-    got = read_at(s, at, page, PAGE_MAX);
-    if (!parse_page(page, (uint32_t)got, at, &pg) || (uint32_t)got < pg.length)
+    page = load_page(s, at, &pg);
+    if (!page)
         goto out;
     int64_t start = page_start_granule(page, page + 27 + pg.segments);
     s->first_granule = start > 0 ? start : 0;
 
     /* The last page ends it. */
-    uint32_t tail = s->size > TAIL_SCAN ? s->size - TAIL_SCAN : at;
-    if (tail < at)
-        tail = at;
-    s->end_granule = -1;
-    for (uint32_t from = tail; page_after(s, from, s->size, &pg); from = pg.offset + 1)
-        s->end_granule = pg.granule;
+    s->end_granule = last_granule(s, at);
     ok = s->end_granule > s->first_granule + s->head.preskip;
 out:
     free(page);
