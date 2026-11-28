@@ -203,9 +203,11 @@ static void worker(void)
         for (int i = 0; i < MAX_STREAMS; i++) {
             if (slots[i].state == ACTIVE) {
                 open = 1;
-                /* A reader blocked on us is urgent too: measured, paced reads
-                 * kept Apple waiting up to 1.6 s and the player jumped ahead. */
-                if (slots[i].waiting || lead_ms(&slots[i]) < RELAXED_LEAD_MS)
+                /* Only a short lead is urgent. A waiting reader with a long
+                 * lead is served first but paced: the jumps blamed on pacing
+                 * were Ogg pages lost to bad reads (fixed in pcm.c), and the
+                 * log shows Apple still holding 8-20 s when it waits. */
+                if (lead_ms(&slots[i]) < RELAXED_LEAD_MS)
                     urgent = 1;
             }
         }
