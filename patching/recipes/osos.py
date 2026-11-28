@@ -126,6 +126,7 @@ def build_recipe(
                 "custom_eq.ui",
                 "play_next.ui",
                 "file_info.ui",
+                "now_playing_preview.ui",
                 "album_artists.ui",
                 # Both anchor after Brightness; the later document lands first.
                 "dark_mode.ui",

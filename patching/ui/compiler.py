@@ -413,6 +413,8 @@ def compile_document(resources, document, text=""):
         compile_main_entry(resources, document.main_entry, compiled)
     for binding in document.events:
         resources.bind_screen_event(binding)
+    if document.now_playing_preview:
+        compile_now_playing_preview(resources)
     builder = None
     if document.root:
         builder = DocumentCompiler(resources, document)
@@ -617,3 +619,39 @@ def compile_main_entry(resources, entry, compiled):
             ),
         ],
     )
+
+
+# Main menu, "Now Playing" highlighted: Apple 2.0.5 always uses the no-artwork
+# layout (MainMenus_Main_Screen_NoNowPlayingArt), whose image child shows a
+# static note. Bind that child to the current-track artwork instead and give it
+# a 128x128 rectangle. Same recipe as iOpenPod's Now Playing Preview Artwork
+# (docs/research/classic-now-playing-preview-artwork-2026-11-18.md there).
+PREVIEW_VIEW = 0x162            # VCvs of the no-art preview
+PREVIEW_IMAGE = 0x0DAD01BA      # its image child
+PREVIEW_STATIC = 0x3B1          # SORC: static BMap 0x0dad0136 (the note)
+PREVIEW_ARTWORK = 0x4A9         # SORC: service 0x7f00, property 0x7f05 (Draw)
+PREVIEW_LAYOUT = 0x0DAD01C0     # VLyt of that view
+VISIBLE, TOP, LEFT, BOTTOM, RIGHT = 1005, 1000, 1001, 1002, 1003
+
+
+def compile_now_playing_preview(resources):
+    view = Resource(resources.stock("VCvs", PREVIEW_VIEW))
+    children = blocks(view)
+    kind, binding = children[0]
+    if kind != PREVIEW_IMAGE or word(binding, 0x0C) != PREVIEW_STATIC:
+        raise ValueError("Unexpected Now Playing preview binding")
+    put(binding, 0x0C, PREVIEW_ARTWORK)
+    resources.replace("VCvs", PREVIEW_VIEW, pack_blocks(children))
+
+    layout = blocks(resources.stock("VLyt", PREVIEW_LAYOUT))
+    kind, properties = layout[0]
+    if kind != PREVIEW_IMAGE:
+        raise ValueError("Unexpected Now Playing preview layout")
+    visible = [item for item in blocks(properties) if item[0] == VISIBLE]
+    # (offset, reference, type 0 = from the parent's edge): (35, 176, 163, 304)
+    edges = [
+        (edge, struct.pack("<3i", offset, 0, 0))
+        for edge, offset in ((TOP, 35), (LEFT, 176), (BOTTOM, -77), (RIGHT, -16))
+    ]
+    layout[0] = (kind, pack_blocks([*visible, *edges]))
+    resources.replace("VLyt", PREVIEW_LAYOUT, pack_blocks(layout))

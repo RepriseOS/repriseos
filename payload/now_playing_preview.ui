@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<ui>
+  <!-- Main menu: show the current track's cover when "Now Playing" is highlighted. -->
+  <now-playing-preview/>
+</ui>

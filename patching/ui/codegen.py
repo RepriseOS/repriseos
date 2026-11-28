@@ -14,8 +14,10 @@ def emit_header(document, string_ids=None):
         name = document.music_entry["id"]
     elif document.main_entry:
         name = document.main_entry["id"]
-    else:
+    elif document.strings or document.events:
         name = next(iter(document.strings), None) or document.events[0].handler
+    else:
+        name = "CFW_NowPlayingPreview"
     prefix = name.lower()
     guard = name.upper() + "_UI_GENERATED_H"
     lines = [f"#ifndef {guard}", f"#define {guard}", '#include "ui.h"', "", "enum {"]
