@@ -235,3 +235,9 @@ PATCH_JUMP(OSOS_READER_FACTORY, 0xe92d4038, 0xe1a00001, cfw_reader_factory);
 
 /* Fail a player open whose reader is missing instead of dereferencing null. */
 PATCH_JUMP(OSOS_PLAYER_OPEN_READER, 0xe594007c, 0xe5901000, cfw_player_open_guard);
+
+/* Menu list property query (0x08194ecc): a visibility ('VVis') query for a row
+ * whose block is not dynamic calls Runtime_Abort, which crashed the iPod on USB
+ * connect while music played (the main menu's rows change then). Answer "not
+ * handled" (return 0) instead: b 0x08194f28 in place of bl Runtime_Abort. */
+PATCH_WORD(0x08194fbc, 0xebfa442a, 0xeaffffd9);
