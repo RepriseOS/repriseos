@@ -14,6 +14,7 @@
 #include "opus.h"
 #include "opus_header.h"
 #include "pcm.h"
+#include "trace.h"
 
 #define RATE 48000
 #define PREROLL 3840          /* 80 ms: lets the decoder converge after a seek */
@@ -39,6 +40,8 @@ struct opus_source {
     int64_t wanted;           /* discard decoded samples before this granule */
     int16_t *pcm;             /* one decoded packet */
     uint32_t pcm_at, pcm_end; /* unread part of it, in frames */
+    uint32_t read_pos;        /* file offset of the next sequential read (diagnostics) */
+    long last_pageno;
     uint8_t scratch[PAGE_HEADER_MAX + CHUNK];
 };
 
@@ -155,6 +158,8 @@ static int64_t page_start_granule(const uint8_t *header, const uint8_t *body)
 static void restart(struct opus_source *s, uint32_t offset, int64_t granule)
 {
     codec_file_seek(s->file, offset);
+    s->read_pos = offset;
+    s->last_pageno = -1;
     ogg_sync_reset(&s->sync);
     ogg_stream_reset(&s->stream);
     opus_decoder_ctl(s->decoder, OPUS_RESET_STATE);
@@ -168,23 +173,35 @@ static int next_packet(struct opus_source *s, ogg_packet *op)
         int r = ogg_stream_packetout(&s->stream, op);
         if (r == 1)
             return 1;
-        if (r < 0)
-            continue; /* a gap; the next call returns the packet after it */
+        if (r < 0) {
+            /* a gap; the next call returns the packet after it */
+            opus_gaps++;
+            trace("opus: gap in the stream at granule %u", (uint32_t)s->granule);
+            continue;
+        }
         ogg_page og;
         for (;;) {
             r = ogg_sync_pageout(&s->sync, &og);
             if (r == 1)
                 break;
+            if (r < 0)
+                trace("opus: sync skipped %d bytes (read up to %u)", -r, s->read_pos);
             if (r == 0) {
                 char *buf = ogg_sync_buffer(&s->sync, CHUNK);
                 int got = buf ? codec_file_read(s->file, buf, CHUNK) : -1;
                 if (got <= 0)
                     return 0;
+                s->read_pos += (uint32_t)got;
                 ogg_sync_wrote(&s->sync, got);
             }
         }
         if ((uint32_t)ogg_page_serialno(&og) != s->serial)
             continue;
+        long pageno = ogg_page_pageno(&og);
+        if (s->last_pageno >= 0 && pageno != s->last_pageno + 1)
+            trace("opus: page %d follows page %d (read up to %u)", (int)pageno,
+                  (int)s->last_pageno, s->read_pos);
+        s->last_pageno = pageno;
         if (s->granule < 0) {
             /* After a seek, start on a page that pins down the timeline. */
             int64_t start = page_start_granule(og.header, og.body);
@@ -195,6 +212,8 @@ static int next_packet(struct opus_source *s, ogg_packet *op)
         ogg_stream_pagein(&s->stream, &og);
     }
 }
+
+uint32_t opus_gaps, opus_decode_errors, opus_read_mismatches; /* since boot, for File Info */
 
 static int opus_read(struct pcm_source *base, int16_t *out, uint32_t frames)
 {
@@ -217,8 +236,13 @@ static int opus_read(struct pcm_source *base, int16_t *out, uint32_t frames)
         if (!next_packet(s, &op))
             break;
         int n = opus_decode(s->decoder, op.packet, op.bytes, s->pcm, MAX_PACKET, 0);
-        if (n <= 0)
-            continue; /* damaged packet: skip it */
+        if (n <= 0) {
+            /* damaged packet: skip it */
+            opus_decode_errors++;
+            trace("opus: packet of %d bytes at granule %u failed (%d)", (int)op.bytes,
+                  (uint32_t)s->granule, n);
+            continue;
+        }
         int64_t at = s->granule, from = 0, to = n;
         s->granule += n;
         if (at < s->wanted)

@@ -54,6 +54,7 @@ struct pump {
     uint32_t rate;
     volatile uint32_t lead_start_ms, lead_start_frame; /* for Apple's lead estimate */
     volatile uint32_t delivered;                        /* furthest frame handed out */
+    uint32_t traced_ms;
 };
 
 static uint32_t now_ms(void)
@@ -163,7 +164,11 @@ static int step(struct pump *p)
     uint32_t used = p->write - p->read;
     if (used + BLOCK_FRAMES > RING_FRAMES - REREAD_FRAMES)
         return 0;
+    uint32_t t0 = trace_now();
     int n = pcm_read(p->pcm, block, BLOCK_FRAMES);
+    pump_stats.decode_us += trace_now() - t0;
+    if (n > 0)
+        pump_stats.decoded_ms += (uint32_t)n * 1000u / p->rate;
     if (n <= 0) {
         /* damaged or short file: silence up to the declared length */
         n = (int)(p->total - p->write < BLOCK_FRAMES ? p->total - p->write : BLOCK_FRAMES);
@@ -296,7 +301,7 @@ struct pump *pump_attach(struct pcm_stream *pcm, uint32_t channels, uint32_t tot
  * nothing could be produced (end of stream, or the worker stalled). */
 uint32_t pump_read(struct pump *p, uint32_t frame, int16_t *out, uint32_t frames)
 {
-    uint32_t waited = 0;
+    uint32_t waited = 0, entered = now_ms();
     for (;;) {
         /* Frames more than REREAD_FRAMES behind the reader may be mid-overwrite. */
         uint32_t oldest = p->read > REREAD_FRAMES ? p->read - REREAD_FRAMES : 0;
@@ -305,6 +310,12 @@ uint32_t pump_read(struct pump *p, uint32_t frame, int16_t *out, uint32_t frames
         if (frame < oldest || frame > p->write + RING_FRAMES / 2) {
             /* not in (or near) the ring: ask the worker to seek */
             if (p->seek_req == p->seek_ack) {
+                if (frame > p->write)
+                    pump_stats.seeks_forward++;
+                else
+                    pump_stats.seeks_back++;
+                trace("pump %x: seek to %u (ring %u..%u, read %u)", (uint32_t)p, frame, p->base,
+                      p->write, p->read);
                 p->seek_target = frame;
                 p->lead_start_ms = now_ms();
                 p->lead_start_frame = p->delivered = frame;
@@ -328,6 +339,21 @@ uint32_t pump_read(struct pump *p, uint32_t frame, int16_t *out, uint32_t frames
                 memcpy(out, p->ring + at * p->channels, first * p->channels * 2);
                 memcpy(out + first * p->channels, p->ring, (n - first) * p->channels * 2);
                 p->waiting = 0;
+                uint32_t ms = now_ms() - entered;
+                if (ms > pump_stats.max_wait_ms)
+                    pump_stats.max_wait_ms = ms;
+                if (ms >= 100)
+                    pump_stats.long_waits++;
+                int32_t lead = lead_ms(p);
+                /* Apple's estimated buffer, once the stream has settled */
+                if (now_ms() - p->lead_start_ms > 5000 && lead < pump_stats.min_lead_ms)
+                    pump_stats.min_lead_ms = lead;
+                if (ms >= 50)
+                    trace("pump %x: waited %u ms for %u, lead %d ms", (uint32_t)p, ms, frame, lead);
+                if (now_ms() - p->traced_ms >= 5000) {
+                    p->traced_ms = now_ms();
+                    trace("pump %x: frame %u, lead %d ms", (uint32_t)p, frame, lead);
+                }
                 if (frame + n > p->delivered)
                     p->delivered = frame + n;
                 return n;
@@ -341,6 +367,7 @@ uint32_t pump_read(struct pump *p, uint32_t frame, int16_t *out, uint32_t frames
         nap(1);
         if (++waited > WAIT_LIMIT_MS) {
             trace("decode worker: read of frame %u timed out", frame);
+            pump_stats.timeouts++;
             p->waiting = 0;
             return 0;
         }

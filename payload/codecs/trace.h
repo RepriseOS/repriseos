@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /*
- * Decoder diagnostics: timestamped lines kept in RAM and appended to
- * /RepriseCodec.log when a stream closes (or right away on a failure).
+ * Decoder diagnostics: timestamped lines kept in a RAM ring and appended to
+ * /RepriseCodec.log only when File Info opens (trace_dump).
  * Compiled in only with CODEC_TRACE.
  */
 
@@ -11,7 +11,7 @@
 
 #include <stdint.h>
 
-#define CODEC_TRACE 0
+#define CODEC_TRACE 1
 
 #if defined(CODEC_HOST_TEST)
 uint32_t trace_now(void); /* supplied by the host test harness */
@@ -27,13 +27,17 @@ static inline uint32_t trace_now(void)
 #if defined(CODEC_HOST_TEST) || CODEC_TRACE
 /* printf subset: %s %u %d %x, with an optional width before u/d/x. */
 void trace(const char *format, ...);
-void trace_flush(void);
+void trace_flush(void); /* no-op: see trace_dump */
+void trace_dump(void);
 #else
 static inline void trace(const char *format, ...)
 {
     (void)format;
 }
 static inline void trace_flush(void)
+{
+}
+static inline void trace_dump(void)
 {
 }
 #endif

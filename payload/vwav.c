@@ -151,6 +151,7 @@ PATCH_ARM static int vfile_read(struct vfile *f, uint8_t *buf, int len, int mode
     (void)mode; /* the WAV reader always reads raw bytes */
     uint32_t total = WAV_HEADER_BYTES + data_bytes(f), fb = frame_bytes(f);
     int done = 0;
+    uint32_t started = trace_now();
     while (done < len && f->pos < total) {
         if (f->pos < WAV_HEADER_BYTES) {
             uint8_t h[WAV_HEADER_BYTES];
@@ -169,6 +170,9 @@ PATCH_ARM static int vfile_read(struct vfile *f, uint8_t *buf, int len, int mode
         done += (int)n;
         f->pos += n;
     }
+    uint32_t ms = (trace_now() - started) / 1000;
+    if (ms >= 50)
+        trace("read @%u len %d: %u ms", f->pos - (uint32_t)done, len, ms);
     return done;
 }
 

@@ -7,18 +7,18 @@
 
 #include "osos.h"
 
-#define TRACE_BYTES 0x8000
+#define TRACE_BYTES 0x6000
 #define TRACE_FILE "/RepriseCodec.log"
 
+/* A ring: the newest TRACE_BYTES of text. Written to the file only on
+ * request (trace_dump), never during playback, since a file write while the
+ * disk switches to USB mode can crash. */
 static char text[TRACE_BYTES];
-static uint32_t used, lost;
+static uint32_t head; /* total bytes ever written */
 
 static void put(char c)
 {
-    if (used < TRACE_BYTES)
-        text[used++] = c;
-    else
-        lost++;
+    text[head++ % TRACE_BYTES] = c;
 }
 
 static void number(uint32_t value, unsigned base, int negative, unsigned width)
@@ -83,23 +83,28 @@ void trace(const char *format, ...)
 
 void trace_flush(void)
 {
-    if (!used)
+}
+
+void trace_dump(void)
+{
+    if (!head)
         return;
     struct osos_path path;
     void *handle;
     osos_path_init(&path, TRACE_FILE);
     if (osos_file_open(&path, 2, &handle))
         return;
-    uint32_t size = 0, written = 0;
+    uint32_t size = 0, written = 0, end = head;
     osos_file_size(handle, &size);
     osos_file_seek(handle, size, 0);
-    osos_file_write(handle, text, used, &written);
-    used = 0;
-    if (lost) {
-        trace("(%u bytes of trace lost)", lost);
-        lost = 0;
-        osos_file_write(handle, text, used, &written);
-        used = 0;
+    static const char mark[] = "---- dump\n";
+    osos_file_write(handle, mark, sizeof mark - 1, &written);
+    if (end > TRACE_BYTES) { /* oldest part first */
+        uint32_t at = end % TRACE_BYTES;
+        osos_file_write(handle, text + at, TRACE_BYTES - at, &written);
+        osos_file_write(handle, text, at, &written);
+    } else {
+        osos_file_write(handle, text, end, &written);
     }
     osos_file_close(handle);
 }
