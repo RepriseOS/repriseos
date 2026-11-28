@@ -38,6 +38,20 @@ uint32_t pump_read(struct pump *pump, uint32_t frame, int16_t *out, uint32_t fra
  * pcm stream itself, and the caller must not. */
 int pump_detach(struct pump *pump);
 
+/* Decoder counters since boot (pump.c), for File Info. */
+struct pump_stats {
+    uint32_t decode_us, decoded_ms;      /* time spent decoding, audio produced */
+    uint32_t long_waits, max_wait_ms;    /* reader waits of 100 ms or more; longest */
+    uint32_t timeouts;                   /* reads that gave up */
+    uint32_t seeks_forward, seeks_back;  /* reads outside the ring */
+    uint32_t level_samples[4];           /* CPU level seen while a stream is open */
+    int32_t min_lead_ms;                 /* lowest estimated Apple buffer (5 s in) */
+};
+extern struct pump_stats pump_stats;
+extern uint32_t opus_gaps, opus_decode_errors, opus_read_mismatches;
+uint32_t pump_cpu_level(void);
+uint32_t pump_cpu_requests(void);
+
 /* ------------------------------------------------ implemented by decoders */
 struct pcm_source;
 

@@ -70,6 +70,9 @@ static int32_t lead_ms(const struct pump *p)
 }
 
 static struct pump slots[MAX_STREAMS];
+
+/* Counters since boot, shown in File Info (RAM only: no file writes). */
+struct pump_stats pump_stats = {.min_lead_ms = 0x7fffffff};
 static volatile int worker_state; /* 0 none, 1 running, -1 failed */
 static int16_t block[BLOCK_FRAMES * 2];
 
@@ -93,6 +96,53 @@ static void barrier(void)
 {
     __asm__ volatile("" ::: "memory");
 }
+
+/* Apple's CPU governor picks one of four levels: 108, 54, 18 or 9 MHz
+ * (cdiv 2/4/12/24 of 216 MHz; table at 0x2200add8). Any of request bits
+ * 0x02, 0x04, 0x40 forces 108 MHz; while only audio plays it settles lower,
+ * and our decoders then fall behind. Hold bit 0x02 (also the "game running"
+ * request) while a stream is open, re-asserting it if someone clears it, and
+ * release it only if we were the one that set it. */
+#ifndef CODEC_HOST_TEST
+#define CPU_LEVEL (*(volatile uint32_t *)0x2200add4)
+#define CPU_REQUESTS (*(volatile uint32_t *)0x2200af7c)
+#define CPU_FULL_SPEED 0x02u
+typedef void (*cpu_request_fn)(int set, uint32_t bits);
+typedef void (*cpu_apply_fn)(void);
+#define OSOS_CPU_REQUEST 0x0802d110  /* thunk to 0x22004470 */
+#define OSOS_CPU_APPLY 0x0802d218    /* thunk to the governor, 0x220029ac */
+static int cpu_held;
+
+static void cpu_hold(int want)
+{
+    if (want && !(CPU_REQUESTS & CPU_FULL_SPEED)) {
+        ((cpu_request_fn)OSOS_CPU_REQUEST)(1, CPU_FULL_SPEED);
+        ((cpu_apply_fn)OSOS_CPU_APPLY)();
+        cpu_held = 1;
+    } else if (!want && cpu_held) {
+        cpu_held = 0;
+        ((cpu_request_fn)OSOS_CPU_REQUEST)(0, CPU_FULL_SPEED);
+        ((cpu_apply_fn)OSOS_CPU_APPLY)();
+    }
+    if (want && CPU_LEVEL < 4)
+        pump_stats.level_samples[CPU_LEVEL]++;
+}
+
+uint32_t pump_cpu_level(void)
+{
+    return CPU_LEVEL;
+}
+
+uint32_t pump_cpu_requests(void)
+{
+    return CPU_REQUESTS;
+}
+#else
+static void cpu_hold(int want)
+{
+    (void)want;
+}
+#endif
 
 /* One unit of work for a stream; returns 1 if anything was done. */
 static int step(struct pump *p)
@@ -144,13 +194,17 @@ static void worker(void)
          * holds many seconds; only a short lead is urgent. A waiting reader
          * with a long lead is served first, but at a share that leaves the UI
          * and the artwork loader (same priority as this task) room to run. */
-        /* A reader blocked on us is always urgent, whatever the lead says:
-         * pacing it lets Apple's buffer run dry, and the player then jumps
-         * ahead in the track. */
-        for (int i = 0; i < MAX_STREAMS; i++)
-            if (slots[i].state == ACTIVE &&
-                (slots[i].waiting || lead_ms(&slots[i]) < RELAXED_LEAD_MS))
-                urgent = 1;
+        int open = 0;
+        for (int i = 0; i < MAX_STREAMS; i++) {
+            if (slots[i].state == ACTIVE) {
+                open = 1;
+                /* A reader blocked on us is urgent too: measured, paced reads
+                 * kept Apple waiting up to 1.6 s and the player jumped ahead. */
+                if (slots[i].waiting || lead_ms(&slots[i]) < RELAXED_LEAD_MS)
+                    urgent = 1;
+            }
+        }
+        cpu_hold(open);
         uint32_t started = trace_now();
         /* Streams a reader is waiting on come first; decoding ahead for the
          * others (e.g. a pre-loaded next track) only uses what is left. */
@@ -179,7 +233,7 @@ static void worker(void)
             }
         }
         if (!worked) {
-            nap(2);
+            nap(open ? 2 : 20); /* idle: no stream to serve */
         } else if (!urgent) {
             /* well ahead: rest (RELAXED_SHARE - 1) times as long as the block took */
             uint32_t ms = (trace_now() - started) / 1000 * (RELAXED_SHARE - 1);
