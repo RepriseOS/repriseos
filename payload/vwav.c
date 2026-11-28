@@ -33,9 +33,14 @@ int cfw_reader_factory_original(void *a0, const char *path, void **out, uint32_t
 #define READER_PATH 5     /* reader words holding a 0x400-byte path copy */
 
 /* ---------------------------------------------------------------- file object */
-#define BUFFER_FRAMES PCM_MIN_READ
+#define BUFFER_FRAMES 2048
 
 void *memcpy(void *dst, const void *src, size_t n);
+/* Apple's player dereferences the reader the factory returns without checking,
+ * so the factory must not fail. Keep a block in reserve to release when the
+ * heap is momentarily exhausted (seen when skipping tracks rapidly). */
+#define RESERVE_BYTES 0x10000
+static void *reserve;
 
 struct vfile {
     const void *const *vt;
@@ -262,11 +267,38 @@ PATCH_ARM static int vwav_reader_open(uint32_t *reader, const char *path)
 /* Replaces the native reader factory (r0 unused here, r1 path, r2 out). */
 PATCH_ARM int cfw_reader_factory(void *a0, const char *path, void **out, uint32_t a3)
 {
-    if (!path || !out || !pcm_handles(path))
-        return cfw_reader_factory_original(a0, path, out, a3);
+    int ours = path && out && pcm_handles(path);
+    if (path) {
+        unsigned n = 0;
+        while (path[n])
+            n++;
+        trace("factory %s (%u bytes): %s", path + (n > 60 ? n - 60 : 0), n,
+              ours ? "decoder" : "native");
+        trace_flush();
+    }
+    if (!ours) {
+        int r = cfw_reader_factory_original(a0, path, out, a3);
+        if (r) {
+            trace("factory: native reader refused (%d)", r);
+            trace_flush();
+        }
+        return r;
+    }
+    if (!reserve)
+        reserve = ((new_fn)OSOS_OPERATOR_NEW)(RESERVE_BYTES);
     uint32_t *reader = ((new_fn)OSOS_OPERATOR_NEW)(OSOS_WAV_READER_BYTES);
-    if (!reader)
+    if (!reader && reserve) {
+        ((delete_fn)OSOS_OPERATOR_DELETE)(reserve);
+        reserve = 0;
+        reader = ((new_fn)OSOS_OPERATOR_NEW)(OSOS_WAV_READER_BYTES);
+        trace("factory: heap exhausted, released the reserve");
+        trace_flush();
+    }
+    if (!reader) {
+        trace("factory: no memory for a reader");
+        trace_flush();
         return 1;
+    }
     ((ctor_fn)OSOS_WAV_READER_CTOR)(reader);
     if (!reader_vtable[0]) {
         const uint32_t *native = (const uint32_t *)OSOS_WAV_READER_VTABLE;
@@ -276,5 +308,28 @@ PATCH_ARM int cfw_reader_factory(void *a0, const char *path, void **out, uint32_
     }
     reader[0] = (uint32_t)reader_vtable;
     *out = reader;
+    return 0;
+}
+
+/* Called by cfw_player_open_guard when Apple's player has no reader yet.
+ * The factory runs on another thread and can still be finishing (ours takes
+ * longer than Apple's, more so while the disk spins up or is busy); wait for
+ * it, and fail the open (the player then skips the track) only if it never
+ * comes. Returns the reader, or 0. */
+#define PLAYER_READER_OFFSET 0x107c
+#define PLAYER_READER_WAIT_MS 5000
+typedef void (*sleep_fn)(uint32_t milliseconds);
+PATCH_ARM uint32_t cfw_player_wait_reader(uint32_t player)
+{
+    volatile uint32_t *slot = (volatile uint32_t *)(player + PLAYER_READER_OFFSET);
+    for (int ms = 0; ms < PLAYER_READER_WAIT_MS; ms++) {
+        if (*slot) {
+            trace("player %x: reader arrived after %d ms", player, ms);
+            return *slot;
+        }
+        ((sleep_fn)0x082bd9b8)(1); /* GameSystem_Sleep */
+    }
+    trace("player %x: open with no reader (guarded)", player);
+    trace_flush();
     return 0;
 }

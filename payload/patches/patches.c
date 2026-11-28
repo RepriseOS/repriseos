@@ -232,3 +232,6 @@ PATCH_WORD(OSOS_EXTENSION_LOWERCASE_BOUND, 0xe3510003, 0xe3510005);
 
 /* Build virtual-WAV readers for formats the native firmware cannot decode. */
 PATCH_JUMP(OSOS_READER_FACTORY, 0xe92d4038, 0xe1a00001, cfw_reader_factory);
+
+/* Fail a player open whose reader is missing instead of dereferencing null. */
+PATCH_JUMP(OSOS_PLAYER_OPEN_READER, 0xe594007c, 0xe5901000, cfw_player_open_guard);

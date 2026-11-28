@@ -160,6 +160,12 @@
 #define OSOS_WAV_READER_VTABLE 0x089af230
 #define OSOS_WAV_PARSE_HEADER 0x0828be90
 
+/* Player open (FUN_081db758): reader load, the instruction after it, and the
+ * shared failure exit that returns r6. */
+#define OSOS_PLAYER_OPEN_READER 0x081db824
+#define OSOS_PLAYER_OPEN_RESUME 0x081db82c
+#define OSOS_PLAYER_OPEN_FAILED 0x081dbb30
+
 #define OSOS_TRACKDATA_ARTIST_CACHE_OFFSET 0x00000118
 #define OSOS_TRACKDATA_DESTROY_STORAGE 0x080cfaf4
 
