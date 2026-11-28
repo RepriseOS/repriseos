@@ -132,6 +132,16 @@ static void decimal(uint32_t value)
     append(digits + start);
 }
 
+#ifndef CFW_FILE_INFO_NO_DIAGNOSTICS
+static void tenths_mib(uint32_t bytes)
+{
+    uint32_t tenths = (uint32_t)(((uint64_t)bytes * 10 + 524288) >> 20);
+    decimal(tenths / 10);
+    append(".");
+    decimal(tenths % 10);
+}
+#endif
+
 static void two_digits(uint32_t number)
 {
     if (number < 10)
@@ -317,6 +327,20 @@ static const char *value(enum field field)
         }
         append(" r");
         decimal(pump_cpu_requests());
+        /* free heap and the block cache (total, free), in tenths of a MiB */
+        {
+            const uint32_t *heap = *(uint32_t *const *)0x089d2c78; /* MainHeap */
+            const uint8_t *cache = ((const uint8_t *(*)(void))0x08180830)(); /* BlockCache_Get */
+            append(" h");
+            tenths_mib(heap ? heap[0] : 0);
+            if (cache) {
+                uint32_t bytes = *(const uint32_t *)(cache + 0x30);
+                append(" c");
+                tenths_mib(bytes * *(const uint32_t *)(cache + 0x34));
+                append("/");
+                tenths_mib(bytes * *(const uint32_t *)(cache + 0x14));
+            }
+        }
         break;
     }
     case DEBUG_DECODER:
@@ -330,8 +354,8 @@ static const char *value(enum field field)
         decimal(opus_decode_errors);
         append(" gap ");
         decimal(opus_gaps);
-        append(" rd ");
-        decimal(opus_read_mismatches);
+        append(" boost ");
+        decimal(pump_stats.boosts);
         break;
     case DEBUG_READS:
         decimal(pump_stats.long_waits);
