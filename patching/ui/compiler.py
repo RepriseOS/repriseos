@@ -624,8 +624,13 @@ def compile_main_entry(resources, entry, compiled):
 # Main menu, "Now Playing" highlighted: Apple 2.0.5 always uses the no-artwork
 # layout (MainMenus_Main_Screen_NoNowPlayingArt), whose image child shows a
 # static note. Bind that child to the current-track artwork instead and give it
-# a 128x128 rectangle. Same recipe as iOpenPod's Now Playing Preview Artwork
+# a 128x128 rectangle above the layout's own title, artist and album lines. Same
+# recipe as iOpenPod's Now Playing Preview Artwork
 # (docs/research/classic-now-playing-preview-artwork-2026-11-18.md there).
+# BitmapView draws the 128x128 cover unscaled (0x08100364 only centres it), so
+# the rectangle stays that size. Apple's art-present layout
+# (MainMenus_Main_Screen_NowPlaying) fills the pane, but its caption box has no
+# layout in 2.0.5 and stays empty.
 PREVIEW_VIEW = 0x162            # VCvs of the no-art preview
 PREVIEW_IMAGE = 0x0DAD01BA      # its image child
 PREVIEW_STATIC = 0x3B1          # SORC: static BMap 0x0dad0136 (the note)
