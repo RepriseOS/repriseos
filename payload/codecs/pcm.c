@@ -6,6 +6,8 @@
  * audio threads were sized for its own decoders.
  */
 
+#include <string.h>
+
 #include "osos.h"
 #include "pcm.h"
 #include "trace.h"
@@ -54,15 +56,94 @@ static enum format format_of(const char *path)
                                            : NONE;
 }
 
+/* ---------------------------------------------------------------- file access
+ * Decoders read through a block cache that only ever asks the filesystem for
+ * whole, 4 KB-aligned blocks at 4 KB-aligned offsets. Unaligned reads were
+ * measured coming back with the wrong last ~240 bytes now and then (the part
+ * past a 4 KB boundary, while Apple's player read another file at the same
+ * time), which cost Opus a whole Ogg page, i.e. a jump of about a second. */
+#define FILE_BLOCK 4096u
+#define FILE_CACHE (8 * FILE_BLOCK)
+
+struct codec_file {
+    void *handle;
+    uint32_t size, pos;
+    uint32_t start, len;   /* cached bytes [start, start + len) */
+    uint8_t *raw, *cache;  /* allocation; cache = raw aligned to 32 bytes */
+};
+
+static void close_file(struct codec_file *f)
+{
+    if (!f)
+        return;
+    if (f->handle)
+        osos_file_close(f->handle);
+    if (f->raw)
+        ((delete_fn)OSOS_OPERATOR_DELETE)(f->raw);
+    ((delete_fn)OSOS_OPERATOR_DELETE)(f);
+}
+
 static int open_file(const char *path, void **file)
 {
     struct osos_path p;
+    struct codec_file *f = ((new_fn)OSOS_OPERATOR_NEW)(sizeof *f);
+    *file = 0;
+    if (!f)
+        return -1;
+    f->handle = 0;
+    f->raw = ((new_fn)OSOS_OPERATOR_NEW)(FILE_CACHE + 32);
+    f->cache = f->raw ? (uint8_t *)(((uintptr_t)f->raw + 31) & ~(uintptr_t)31) : 0;
+    f->size = f->pos = f->start = f->len = 0;
     osos_path_init(&p, path);
-    if (osos_file_open(&p, 1, file)) {
-        *file = 0;
+    if (!f->raw || osos_file_open(&p, 1, &f->handle)) {
+        f->handle = 0;
+        close_file(f);
         return -1;
     }
+    osos_file_size(f->handle, &f->size);
+    *file = f;
     return 0;
+}
+
+int codec_file_read(void *file, void *data, uint32_t bytes)
+{
+    struct codec_file *f = file;
+    uint8_t *out = data;
+    uint32_t done = 0;
+    while (done < bytes && f->pos < f->size) {
+        if (f->pos < f->start || f->pos >= f->start + f->len) {
+            uint32_t start = f->pos & ~(FILE_BLOCK - 1), got = 0;
+            f->len = 0;
+            if (osos_file_seek(f->handle, start, 0))
+                break;
+            osos_file_read(f->handle, f->cache, FILE_CACHE, &got);
+            if (got <= f->pos - start)
+                break;
+            f->start = start;
+            f->len = got;
+        }
+        uint32_t at = f->pos - f->start, n = f->len - at;
+        if (n > bytes - done)
+            n = bytes - done;
+        memcpy(out + done, f->cache + at, n);
+        done += n;
+        f->pos += n;
+    }
+    return done ? (int)done : (f->pos >= f->size ? 0 : -1);
+}
+
+int codec_file_seek(void *file, uint32_t offset)
+{
+    struct codec_file *f = file;
+    if (offset > f->size)
+        return -1;
+    f->pos = offset;
+    return 0;
+}
+
+uint32_t codec_file_size(void *file)
+{
+    return ((struct codec_file *)file)->size;
 }
 
 /* WAVs go to the native reader unless their header says it would refuse them. */
@@ -72,7 +153,7 @@ static int wav_wants_decoder(const char *path)
     if (open_file(path, &file))
         return 0;
     int wants = wav_needs_decoder(file);
-    osos_file_close(file);
+    close_file(file);
     return wants;
 }
 
@@ -82,27 +163,6 @@ int pcm_handles(const char *path)
         return 0;
     enum format format = format_of(path);
     return format == WAV ? wav_wants_decoder(path) : format != NONE;
-}
-
-/* ---------------------------------------------------------------- file access */
-int codec_file_read(void *file, void *data, uint32_t bytes)
-{
-    uint32_t got = 0;
-    int r = osos_file_read(file, data, bytes, &got);
-    if (r)
-        return got ? (int)got : -1;
-    return (int)got;
-}
-
-int codec_file_seek(void *file, uint32_t offset)
-{
-    return osos_file_seek(file, offset, 0) ? -1 : 0;
-}
-
-uint32_t codec_file_size(void *file)
-{
-    uint32_t size = 0;
-    return osos_file_size(file, &size) ? 0 : size;
 }
 
 /* ---------------------------------------------------------------- calls */
@@ -215,7 +275,7 @@ void pcm_close(struct pcm_stream *stream)
         on_stack(stream, close_call, &call);
     }
     if (stream->file)
-        osos_file_close(stream->file);
+        close_file(stream->file);
     if (stream->stack) {
         uint32_t untouched = 0;
         while (untouched < STACK_BYTES / 4 && ((uint32_t *)stream->stack)[untouched] == STACK_FILL)
