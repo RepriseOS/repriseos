@@ -214,7 +214,14 @@ void rvx_memory_bind(void)
 {
     bind_all(cache_budget_hooks, 4);
     bind_all(read_ahead_hooks, 2);
-    bind_all(pool_hooks, 2);
     bind_all(game_hooks, 2);
-    rvx_bind_core(&position_hook);
+    /* Not bound: the main-menu Now Playing preview lost its cover from the
+     * build that added these rules, with the preview's resources unchanged.
+     * Of the rules, these two change Apple's own structures rather than
+     * sizes: 8-byte pool slots put ArtworkDB thumbnail records in 40-byte
+     * slots, and the position scan replaces a lookup the playback code
+     * (0x0816eb0c..0x08172f98) calls for the current track. Both save little
+     * next to the cache budget. */
+    (void)pool_hooks;
+    (void)position_hook;
 }
