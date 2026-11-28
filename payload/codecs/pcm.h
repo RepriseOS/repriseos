@@ -46,6 +46,7 @@ struct pump_stats {
     uint32_t seeks_forward, seeks_back;  /* reads outside the ring */
     uint32_t level_samples[4];           /* CPU level seen while a stream is open */
     int32_t min_lead_ms;                 /* lowest estimated Apple buffer (5 s in) */
+    uint32_t boosts;                     /* times the worker was raised above the UI */
 };
 extern struct pump_stats pump_stats;
 extern uint32_t opus_gaps, opus_decode_errors, opus_read_mismatches;

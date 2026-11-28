@@ -25,9 +25,13 @@
 #define WORKER_CLASS 32        /* native 49: level with the media player and artwork tasks,
                                 * above window drawing (52), which starved it */
 #define WAIT_LIMIT_MS 4000     /* give up a read after this long without progress */
-#define RELAXED_LEAD_MS 8000   /* Apple's cache this far ahead: leave CPU to the UI */
-#define RELAXED_NAP_MS 4       /* at least this long between blocks when relaxed */
-#define RELAXED_SHARE 3        /* relaxed: decode at most 1/RELAXED_SHARE of the CPU */
+#define URGENT_LEAD_MS 4000    /* Apple's cache less than this far ahead: decode at full priority */
+#define RELAXED_LEAD_MS 6000   /* every stream this far ahead: only use idle CPU */
+#define BOOST_WAIT_MS 500      /* a read waiting this long boosts the worker regardless */
+#define RELAXED_PRIORITY 100   /* RTXC, lower is more urgent: below window drawing (52)
+                                * and the UI, above idle (126) */
+#define RELAXED_NAP_MS 4       /* without priority control: at least this long between blocks */
+#define RELAXED_SHARE 3        /* ... and at most 1/RELAXED_SHARE of the CPU */
 #define REREAD_FRAMES 8192     /* kept intact behind the reader, for Apple's re-reads */
 
 typedef void (*sleep_fn)(uint32_t milliseconds);
@@ -92,6 +96,61 @@ static void nap(uint32_t ms)
 {
     NAP(ms);
 }
+
+/* The worker's RTXC priority. Relaxed, it sits below the UI and only gets
+ * the CPU nobody else wants, so scrolling stays as smooth as with MP3. It
+ * cannot notice from down there that Apple's cache is running low while the
+ * UI keeps the CPU busy, so the reader boosts it back (pump_read). Task
+ * control blocks are 52 bytes from 0x08a2cbc8, indexed by task number, with
+ * the priority at +0x24; the current one is at 0x2200adb4. */
+static uint32_t worker_task, worker_priority;
+static volatile uint32_t *worker_level; /* its live priority, in the TCB */
+static volatile int worker_urgent = 1;
+
+#ifndef CODEC_HOST_TEST
+#define RTXC_CURRENT (*(volatile uint32_t *)0x2200adb4)
+#define RTXC_TCBS 0x08a2cbc8u
+#define RTXC_TCB_BYTES 52u
+#define RTXC_TASKS 64u
+typedef void (*defpriority_fn)(uint32_t task, uint32_t priority);
+#define OSOS_DEFPRIORITY 0x0802cff8  /* KS_defpriority: thunk to 0x22003bec (service 27) */
+
+static void priority_init(void)
+{
+    uint32_t tcb = RTXC_CURRENT, offset = tcb - RTXC_TCBS;
+    if (offset && offset % RTXC_TCB_BYTES == 0 && offset / RTXC_TCB_BYTES < RTXC_TASKS) {
+        uint32_t priority = *(volatile uint32_t *)(tcb + 0x24);
+        if (priority >= 1 && priority < RELAXED_PRIORITY) {
+            worker_priority = priority;
+            worker_level = (volatile uint32_t *)(tcb + 0x24);
+            worker_task = offset / RTXC_TCB_BYTES;
+        }
+    }
+    trace("decode worker: task %u, priority %u", worker_task, worker_priority);
+}
+
+/* Compares against the live priority rather than a flag, so a boost from the
+ * reader racing a relax from the worker cannot leave the two out of step. */
+static void set_urgent(int urgent)
+{
+    worker_urgent = urgent;
+    uint32_t want = urgent ? worker_priority : RELAXED_PRIORITY;
+    if (!worker_task || *worker_level == want)
+        return;
+    ((defpriority_fn)OSOS_DEFPRIORITY)(worker_task, want);
+    if (urgent)
+        pump_stats.boosts++;
+}
+#else
+static void priority_init(void)
+{
+}
+
+static void set_urgent(int urgent)
+{
+    worker_urgent = urgent;
+}
+#endif
 
 static void barrier(void)
 {
@@ -192,25 +251,28 @@ static int step(struct pump *p)
 
 static void worker(void)
 {
+    priority_init();
     worker_state = 1;
     for (;;) {
-        int worked = 0, urgent = 0;
+        int worked = 0;
         /* Apple's read-ahead blocks on us in long bursts even when its cache
-         * holds many seconds; only a short lead is urgent. A waiting reader
-         * with a long lead is served first, but at a share that leaves the UI
-         * and the artwork loader (same priority as this task) room to run. */
-        int open = 0;
+         * holds many seconds; only a short lead is urgent. With some lead in
+         * hand the worker drops below the UI, with hysteresis so it does not
+         * flip on every block. */
+        int open = 0, short_lead = 0, long_lead = 1;
         for (int i = 0; i < MAX_STREAMS; i++) {
             if (slots[i].state == ACTIVE) {
                 open = 1;
-                /* Only a short lead is urgent. A waiting reader with a long
-                 * lead is served first but paced: the jumps blamed on pacing
-                 * were Ogg pages lost to bad reads (fixed in pcm.c), and the
-                 * log shows Apple still holding 8-20 s when it waits. */
-                if (lead_ms(&slots[i]) < RELAXED_LEAD_MS)
-                    urgent = 1;
+                int32_t lead = lead_ms(&slots[i]);
+                short_lead |= lead < URGENT_LEAD_MS;
+                long_lead &= lead >= RELAXED_LEAD_MS;
             }
         }
+        if (short_lead || !open)
+            set_urgent(1);
+        else if (long_lead)
+            set_urgent(0);
+        int urgent = worker_urgent;
         cpu_hold(open);
         uint32_t started = trace_now();
         /* Streams a reader is waiting on come first; decoding ahead for the
@@ -241,8 +303,8 @@ static void worker(void)
         }
         if (!worked) {
             nap(open ? 2 : 20); /* idle: no stream to serve */
-        } else if (!urgent) {
-            /* well ahead: rest (RELAXED_SHARE - 1) times as long as the block took */
+        } else if (!urgent && !worker_task) {
+            /* no priority control: rest (RELAXED_SHARE - 1) times as long as the block took */
             uint32_t ms = (trace_now() - started) / 1000 * (RELAXED_SHARE - 1);
             nap(ms > RELAXED_NAP_MS ? ms : RELAXED_NAP_MS);
         }
@@ -366,6 +428,10 @@ uint32_t pump_read(struct pump *p, uint32_t frame, int16_t *out, uint32_t frames
             }
         }
         p->waiting = 1;
+        /* The worker may be relaxed below a busy UI: bring it back up if
+         * Apple's cache is getting short or this read has waited too long. */
+        if (lead_ms(p) < URGENT_LEAD_MS || now_ms() - entered >= BOOST_WAIT_MS)
+            set_urgent(1);
         nap(1);
         if (++waited > WAIT_LIMIT_MS) {
             trace("decode worker: read of frame %u timed out", frame);
