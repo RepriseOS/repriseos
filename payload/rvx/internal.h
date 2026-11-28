@@ -7,6 +7,8 @@ typedef uint32_t u32;
 typedef struct rvx_package Pkg;
 typedef struct rvx_file File;
 typedef void (*ListFn)(const char *, int, void *);
+/* A firmware function by its ADDR_ constant, with the prototype's type. */
+#define NATIVE_CALL(name) ((__typeof__(&name))ADDR_##name)
 
 struct rvx_hook {
     u32 site, value;
@@ -115,6 +117,7 @@ struct rvx_package {
 extern Pkg *rvx_packages;
 
 int rvx_bind(Pkg *, const struct rvx_hook *);
+void rvx_bind_core(const struct rvx_hook *);
 int rvx_unbind(Pkg *, const struct rvx_hook *);
 void rvx_remove_hooks(Pkg *, const struct rvx_module *);
 u32 rvx_next(const void *, u32, u32, u32, u32, u32, u32);
@@ -123,6 +126,12 @@ u32 cfw_rvx_lock(void);
 void cfw_rvx_unlock(u32);
 void cfw_rvx_sync(const void *, const void *);
 void cfw_rvx_write(uintptr_t, u32);
+
+/* 1 for a flash adapter, 0 for a hard disk or when `identify` (the 256 words of
+ * ATA IDENTIFY) is empty. */
+int rvx_storage_is_flash(const uint16_t *identify);
+/* Apple's memory policy, adjusted at boot (memory.c). */
+void rvx_memory_bind(void);
 
 u32 rvx_hash(const char *);
 int rvx_load(Pkg *, u32);
