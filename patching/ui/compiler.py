@@ -632,6 +632,13 @@ PREVIEW_STATIC = 0x3B1          # SORC: static BMap 0x0dad0136 (the note)
 PREVIEW_ARTWORK = 0x4A9         # SORC: service 0x7f00, property 0x7f05 (Draw)
 PREVIEW_LAYOUT = 0x0DAD01C0     # VLyt of that view
 VISIBLE, TOP, LEFT, BOTTOM, RIGHT = 1005, 1000, 1001, 1002, 1003
+# The art-present layout (MainMenus_Main_Screen_NowPlaying), which the payload
+# switches the menu to: full-pane artwork plus a caption box 2.0.5 leaves empty.
+ART_INSTANCES = 0xA4            # its SSin
+CAPTION_INSTANCE = 0x1C3        # the caption view's instance
+CAPTION_TEXT = 0x0DAD0677       # its text child
+TITLE_SOURCE = 0x3B2            # SORC: service 0x7f00, property 0x7f01 (title)
+SOURCE = 0x534F5243             # "SORC"
 
 
 def compile_now_playing_preview(resources):
@@ -655,3 +662,16 @@ def compile_now_playing_preview(resources):
     ]
     layout[0] = (kind, pack_blocks([*visible, *edges]))
     resources.replace("VLyt", PREVIEW_LAYOUT, pack_blocks(layout))
+
+    # Caption the art-present layout with the song title. Its instance has no
+    # binding of its own, so give it a new id with one (as clone_instance does).
+    instances = blocks(resources.stock("SSin", ART_INSTANCES))
+    caption = [inst for _, inst in instances if word(inst, 0) == CAPTION_INSTANCE]
+    if len(caption) != 1:
+        raise ValueError("Unexpected Now Playing art layout")
+    new_id = resources.allocate()
+    put(caption[0], 0, new_id)
+    resources.add("VCrv", new_id, resources.stock("VCrv", CAPTION_INSTANCE))
+    title = pack_blocks([(SOURCE, struct.pack("<I", TITLE_SOURCE))])
+    resources.add("VCvs", new_id, pack_blocks([(CAPTION_TEXT, title)]))
+    resources.replace("SSin", ART_INSTANCES, pack_blocks(instances))

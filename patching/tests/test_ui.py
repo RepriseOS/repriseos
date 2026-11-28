@@ -118,6 +118,15 @@ class UiTests(unittest.TestCase):
         self.assertEqual(sorted(properties), [1000, 1001, 1002, 1003, 1005])
         edges = [struct.unpack("<3i", bytes(properties[k].data))[0] for k in range(1000, 1004)]
         self.assertEqual(edges, [35, 176, -77, -16])
+        # The art-present layout's caption shows the title.
+        instances = [inst for _, inst in blocks(resources.added["SSin", 0xA4])]
+        self.assertEqual(len(instances), 5)
+        caption = word(instances[4], 0)
+        self.assertGreaterEqual(caption, 0x0CF00000)
+        self.assertIn(("VCrv", caption), resources.added)
+        (child, binding), = blocks(resources.added["VCvs", caption])
+        self.assertEqual(child, 0x0DAD0677)
+        self.assertEqual(word(binding, 0x0C), 0x3B2)
 
     def test_runtime_list_uses_native_rows_and_returns_to_parent(self):
         root = Path(__file__).resolve().parents[2]
