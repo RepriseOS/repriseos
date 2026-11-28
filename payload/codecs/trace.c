@@ -85,6 +85,35 @@ void trace_flush(void)
 {
 }
 
+/* IRAM use map for finding room for decoder code: one character per KiB of
+ * the 256 KiB at 0x22000000, '.' all zero, 'x' not, upper case if the block
+ * changed since the previous dump (a 16-bit sum per block). */
+#define IRAM_BASE 0x22000000u
+#define IRAM_BLOCKS 256u
+static uint16_t iram_sums[IRAM_BLOCKS];
+
+static void iram_map(void *handle)
+{
+    uint32_t written;
+    char line[66];
+    for (uint32_t row = 0; row < IRAM_BLOCKS / 64; row++) {
+        for (uint32_t i = 0; i < 64; i++) {
+            uint32_t block = row * 64 + i, any = 0, sum = 0;
+            const volatile uint32_t *w = (const volatile uint32_t *)(IRAM_BASE + block * 1024);
+            for (uint32_t k = 0; k < 256; k++) {
+                any |= w[k];
+                sum = sum * 31 + w[k];
+            }
+            uint16_t folded = (uint16_t)(sum ^ (sum >> 16));
+            int changed = folded != iram_sums[block];
+            iram_sums[block] = folded;
+            line[i] = any ? (changed ? 'X' : 'x') : (changed ? 'O' : '.');
+        }
+        line[64] = '\n';
+        osos_file_write(handle, line, 65, &written);
+    }
+}
+
 void trace_dump(void)
 {
     if (!head)
@@ -106,6 +135,9 @@ void trace_dump(void)
     } else {
         osos_file_write(handle, text, end, &written);
     }
+    static const char iram[] = "---- iram\n";
+    osos_file_write(handle, iram, sizeof iram - 1, &written);
+    iram_map(handle);
     osos_file_close(handle);
 }
 #endif
