@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
+#include "trace.h"
+
+#if CODEC_TRACE
+#include <stdarg.h>
+
+#include "osos.h"
+
+#define TRACE_BYTES 0x8000
+#define TRACE_FILE "/RepriseCodec.log"
+
+static char text[TRACE_BYTES];
+static uint32_t used, lost;
+
+static void put(char c)
+{
+    if (used < TRACE_BYTES)
+        text[used++] = c;
+    else
+        lost++;
+}
+
+static void number(uint32_t value, unsigned base, int negative, unsigned width)
+{
+    char digits[12];
+    unsigned n = 0;
+    do {
+        unsigned d = value % base;
+        digits[n++] = (char)(d < 10 ? '0' + d : 'a' + d - 10);
+        value /= base;
+    } while (value);
+    if (negative)
+        digits[n++] = '-';
+    while (width > n) {
+        put(' ');
+        width--;
+    }
+    while (n)
+        put(digits[--n]);
+}
+
+void trace(const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    number(trace_now() / 1000, 10, 0, 8); /* milliseconds */
+    put(' ');
+    for (const char *f = format; *f; f++) {
+        if (*f != '%') {
+            put(*f);
+            continue;
+        }
+        unsigned width = 0;
+        while (f[1] >= '0' && f[1] <= '9')
+            width = width * 10 + (unsigned)(*++f - '0');
+        switch (*++f) {
+        case 's': {
+            const char *s = va_arg(args, const char *);
+            for (; s && *s; s++)
+                put(*s);
+            break;
+        }
+        case 'u':
+            number(va_arg(args, uint32_t), 10, 0, width);
+            break;
+        case 'd': {
+            int32_t v = va_arg(args, int32_t);
+            number(v < 0 ? (uint32_t)-v : (uint32_t)v, 10, v < 0, width);
+            break;
+        }
+        case 'x':
+            number(va_arg(args, uint32_t), 16, 0, width);
+            break;
+        default:
+            put(*f);
+            break;
+        }
+    }
+    put('\n');
+    va_end(args);
+}
+
+void trace_flush(void)
+{
+    if (!used)
+        return;
+    struct osos_path path;
+    void *handle;
+    osos_path_init(&path, TRACE_FILE);
+    if (osos_file_open(&path, 2, &handle))
+        return;
+    uint32_t size = 0, written = 0;
+    osos_file_size(handle, &size);
+    osos_file_seek(handle, size, 0);
+    osos_file_write(handle, text, used, &written);
+    used = 0;
+    if (lost) {
+        trace("(%u bytes of trace lost)", lost);
+        lost = 0;
+        osos_file_write(handle, text, used, &written);
+        used = 0;
+    }
+    osos_file_close(handle);
+}
+#endif

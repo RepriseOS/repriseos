@@ -16,6 +16,7 @@
 
 #include "osos.h"
 #include "patch.h"
+#include "codecs/trace.h"
 
 #define LOCATION_FIELD 0xc0
 #define LOCATION_FIELD_BYTES 0x24
@@ -163,8 +164,16 @@ static int load_location(uint32_t body, struct osos_path *out)
 PATCH_ARM int cfw_location_path(const char *field, struct osos_path *out)
 {
     uint32_t body;
-    if (field && out && field[0] == MARKER && get_hex(field + 1, &body) &&
-        !load_location(body, out))
-        return 0;
+    if (field && out && field[0] == MARKER && get_hex(field + 1, &body)) {
+        if (!load_location(body, out)) {
+            unsigned n = 0;
+            while (out->text[n])
+                n++;
+            trace("path %s (%u bytes)", out->text + (n > 60 ? n - 60 : 0), n);
+            return 0;
+        }
+        trace("path: location at %x could not be read", body);
+        trace_flush();
+    }
     return cfw_location_path_original(field, out);
 }

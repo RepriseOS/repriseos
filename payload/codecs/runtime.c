@@ -11,6 +11,11 @@
 #include <string.h>
 
 #include "native/bindings.h"
+#include "trace.h"
+
+/* Rockbox codec glue references this; nothing here calls through it. */
+struct codec_api;
+struct codec_api *ci;
 
 /* Keep GCC from turning these loops back into calls to themselves. */
 #define PRIMITIVE __attribute__((optimize("no-tree-loop-distribute-patterns")))
@@ -95,8 +100,10 @@ size_t strlen(const char *s)
 void *codec_malloc(size_t size)
 {
     uint8_t *block = ((new_fn)OSOS_OPERATOR_NEW)((uint32_t)size + BLOCK_HEADER);
-    if (!block)
+    if (!block) {
+        trace("malloc %u failed", (uint32_t)size);
         return NULL;
+    }
     *(size_t *)block = size;
     return block + BLOCK_HEADER;
 }
@@ -131,4 +138,41 @@ void *codec_realloc(void *ptr, size_t size)
         codec_free(ptr);
     }
     return grown;
+}
+
+/* Heapsort: Tremor sorts small tables while setting up a stream. */
+static void swap_bytes(uint8_t *a, uint8_t *b, size_t n)
+{
+    while (n--) {
+        uint8_t t = *a;
+        *a++ = *b;
+        *b++ = t;
+    }
+}
+
+static void sift(uint8_t *base, size_t root, size_t count, size_t size,
+                 int (*compare)(const void *, const void *))
+{
+    for (;;) {
+        size_t child = 2 * root + 1;
+        if (child >= count)
+            return;
+        if (child + 1 < count && compare(base + child * size, base + (child + 1) * size) < 0)
+            child++;
+        if (compare(base + root * size, base + child * size) >= 0)
+            return;
+        swap_bytes(base + root * size, base + child * size, size);
+        root = child;
+    }
+}
+
+void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *))
+{
+    uint8_t *b = base;
+    for (size_t i = count / 2; i-- > 0;)
+        sift(b, i, count, size, compare);
+    for (size_t end = count; end-- > 1;) {
+        swap_bytes(b, b + end * size, size);
+        sift(b, 0, end, size, compare);
+    }
 }

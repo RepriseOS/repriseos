@@ -11,10 +11,6 @@
 #define ICONST_ATTR
 #define IDATA_ATTR
 #define IBSS_ATTR
-#define ICODE_ATTR_FLAC
-#define IBSS_ATTR_FLAC_LARGE_IRAM
-#define IBSS_ATTR_FLAC_HUGE_IRAM
-#define IBSS_ATTR_FLAC_XLARGE_IRAM
 #define MEM_ALIGN_ATTR __attribute__((aligned(32)))
 #define CACHEALIGN_ATTR __attribute__((aligned(32)))
 #define likely(x) __builtin_expect(!!(x), 1)

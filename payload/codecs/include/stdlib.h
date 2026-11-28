@@ -10,6 +10,8 @@ void codec_free(void *ptr);
 #define calloc codec_calloc
 #define realloc codec_realloc
 #define free codec_free
+void qsort(void *base, size_t count, size_t size, int (*compare)(const void *, const void *));
+#define alloca __builtin_alloca
 static inline int abs(int x) { return x < 0 ? -x : x; }
 static inline long labs(long x) { return x < 0 ? -x : x; }
 #endif

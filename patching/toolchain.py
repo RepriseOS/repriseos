@@ -65,6 +65,8 @@ def compile_payload(
     commands, objects = [], []
     for name, defines in units:
         obj = Path(name).name + ".o"
+        if obj in objects:  # e.g. vendored arm.S next to rvx/arm.S
+            obj = f"{Path(name).parent.name}-{Path(name).name}.o"
         if obj in objects:
             raise ValueError(f"Duplicate compilation unit basename: {obj}")
         objects.append(obj)

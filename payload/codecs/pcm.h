@@ -47,6 +47,39 @@ struct pcm_source {
 
 struct pcm_source *opus_source_open(void *file);
 
+/* ------------------------------------------------ lossless sources
+ * Decoders that produce planar 32-bit samples scaled to 29 bits (28 + sign),
+ * as Rockbox's FLAC decoder does, at their native rate. pcm_from_blocks wraps
+ * one as a pcm_source: it halves the rate until it is at most 48 kHz and
+ * rounds to 16 bits. */
+#define BLOCK_DEPTH 29
+
+struct block_source;
+
+struct block_source_ops {
+    /* The next run of frames: planes[0] and planes[1] (the same for mono) stay
+     * valid until the next call. Returns the count, 0 at the end, <0 on error. */
+    int (*next)(struct block_source *source, const int32_t *planes[2]);
+    /* The next call to `next` starts exactly at `frame`. */
+    int (*seek)(struct block_source *source, uint64_t frame);
+    void (*close)(struct block_source *source);
+};
+
+struct block_source {
+    const struct block_source_ops *ops;
+    uint32_t rate, channels; /* channels is 1 or 2 */
+    uint64_t frames;
+};
+
+struct pcm_source *pcm_from_blocks(struct block_source *source);
+struct block_source *flac_source_open(void *file);
+struct block_source *wav_source_open(void *file);
+struct block_source *vorbis_source_open(void *file);
+/* Nonzero when an open WAV file holds audio the native WAV reader cannot
+ * play: more than 16 bits, above 48 kHz, more than two channels, or
+ * WAVE_FORMAT_EXTENSIBLE. */
+int wav_needs_decoder(void *file);
+
 /* Native file access for decoders (offsets from the start of the file). */
 int codec_file_read(void *file, void *data, uint32_t bytes);
 int codec_file_seek(void *file, uint32_t offset);
