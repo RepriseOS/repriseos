@@ -97,6 +97,28 @@ class UiTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unknown runtime resource"):
             resources.runtime_name("missing")
 
+    def test_now_playing_preview_binds_current_artwork(self):
+        root = Path(__file__).resolve().parents[2]
+        metadata = json.loads((root / "firmware/ui.json").read_text())
+        bindings = json.loads((root / "payload/native/ui.json").read_text())["bindings"]
+        resources = Resources(metadata["resources"], bindings)
+        compile_document(resources, parser.parse("<ui><now-playing-preview/></ui>"))
+        view = resources.added["VCvs", 0x162]
+        children = blocks(view)
+        self.assertEqual(len(children), 4)
+        image, binding = children[0]
+        self.assertEqual(image, 0x0DAD01BA)
+        self.assertEqual(word(binding, 0x0C), 0x4A9)  # Draw/0x7f05
+        # The title, artist and album bindings still come from the firmware.
+        for _, other in children[1:]:
+            self.assertTrue(all(origin is not None for origin in other.origins))
+        layout = blocks(resources.added["VLyt", 0x0DAD01C0])
+        self.assertEqual(len(layout), 4)
+        properties = {kind: data for kind, data in blocks(layout[0][1])}
+        self.assertEqual(sorted(properties), [1000, 1001, 1002, 1003, 1005])
+        edges = [struct.unpack("<3i", bytes(properties[k].data))[0] for k in range(1000, 1004)]
+        self.assertEqual(edges, [35, 176, -77, -16])
+
     def test_runtime_list_uses_native_rows_and_returns_to_parent(self):
         root = Path(__file__).resolve().parents[2]
         metadata = json.loads((root / "firmware/ui.json").read_text())

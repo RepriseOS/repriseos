@@ -151,6 +151,28 @@
 #define OSOS_ITUNES_READER_FILE_OFFSET 0x00040000
 #define OSOS_ITUNES_READER_OWNER_OFFSET 0x00040004
 
+/* Track locations: importer store and field-to-path builder. */
+#define OSOS_LOCATION_STORE 0x080dc4c8
+#define OSOS_LOCATION_PATH 0x0806066c
+#define OSOS_LOCATION_PATH_RESUME 0x08060674
+
+/* Track readers: factory, C++ allocation, and the native WAV reader. */
+#define OSOS_READER_FACTORY 0x08200064
+#define OSOS_READER_FACTORY_RESUME 0x0820006c
+#define OSOS_OPERATOR_NEW 0x082a17e0
+#define OSOS_OPERATOR_DELETE 0x082a1730
+#define OSOS_STRNCPY 0x080261fc
+#define OSOS_WAV_READER_CTOR 0x0828c33c
+#define OSOS_WAV_READER_BYTES 0x440
+#define OSOS_WAV_READER_VTABLE 0x089af230
+#define OSOS_WAV_PARSE_HEADER 0x0828be90
+
+/* Player open (FUN_081db758): reader load, the instruction after it, and the
+ * shared failure exit that returns r6. */
+#define OSOS_PLAYER_OPEN_READER 0x081db824
+#define OSOS_PLAYER_OPEN_RESUME 0x081db82c
+#define OSOS_PLAYER_OPEN_FAILED 0x081dbb30
+
 #define OSOS_TRACKDATA_ARTIST_CACHE_OFFSET 0x00000118
 #define OSOS_TRACKDATA_DESTROY_STORAGE 0x080cfaf4
 

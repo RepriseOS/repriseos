@@ -82,6 +82,7 @@ class Parser:
                 "music-entry",
                 "bitmap",
                 "main-entry",
+                "now-playing-preview",
             ),
         )
         for node in tree:
@@ -94,6 +95,7 @@ class Parser:
             and not document.events
             and document.music_entry is None
             and document.main_entry is None
+            and not document.now_playing_preview
         ):
             raise ValueError("Incomplete UI declaration")
         # Only canvas pages read settings; nothing else would emit their storage.
@@ -219,6 +221,9 @@ class Parser:
                 if value not in ("true", "false"):
                     raise ValueError(f"Invalid {attribute} on <music-entry>")
                 document.music_entry[attribute] = value
+        elif node.tag == "now-playing-preview":
+            attributes(node)
+            document.now_playing_preview = True
         elif node.tag == "main-entry":
             attributes(node, "id title after open hilite preview", "message")
             if document.main_entry is not None:

@@ -166,6 +166,7 @@ static void osos_ui_list_select(uint32_t index)
     selects++;
 }
 
+#define CFW_FILE_INFO_NO_DIAGNOSTICS
 #include "../../../payload/file_info.c"
 
 static void set_kind(uint32_t kind)

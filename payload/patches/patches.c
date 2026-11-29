@@ -225,3 +225,22 @@ PATCH_JUMP(OSOS_PLAYER_HANDLE_PREVIOUS, 0xe92d4010, 0xeb022beb, cfw_up_next_prev
 PATCH_JUMP(OSOS_NAVIGATOR_POP_TOP, 0xe92d4070, 0xe1a05000, cfw_up_next_pop_top);
 PATCH_POINTER(OSOS_LIBRARY_READ_SONG_ITEM_SLOT, OSOS_LIBRARY_READ_SONG_ITEM,
               cfw_up_next_song_item);
+
+/* Play tracks whose iTunesDB location lies outside iPod_Control\Music. */
+PATCH_CALL(OSOS_LOCATION_STORE_CALL, OSOS_LOCATION_STORE, cfw_location_store_hook);
+PATCH_JUMP(OSOS_LOCATION_PATH, 0xe92d4038, 0xe1b04001, cfw_location_path);
+/* Apple lowercases only 3 of the 5 tail characters before matching the
+ * extension, so "X.MP3" becomes "X.mP3" and is rejected. Lowercase all 5. */
+PATCH_WORD(OSOS_EXTENSION_LOWERCASE_BOUND, 0xe3510003, 0xe3510005);
+
+/* Build virtual-WAV readers for formats the native firmware cannot decode. */
+PATCH_JUMP(OSOS_READER_FACTORY, 0xe92d4038, 0xe1a00001, cfw_reader_factory);
+
+/* Fail a player open whose reader is missing instead of dereferencing null. */
+PATCH_JUMP(OSOS_PLAYER_OPEN_READER, 0xe594007c, 0xe5901000, cfw_player_open_guard);
+
+/* Menu list property query (0x08194ecc): a visibility ('VVis') query for a row
+ * whose block is not dynamic calls Runtime_Abort, which crashed the iPod on USB
+ * connect while music played (the main menu's rows change then). Answer "not
+ * handled" (return 0) instead: b 0x08194f28 in place of bl Runtime_Abort. */
+PATCH_WORD(0x08194fbc, 0xebfa442a, 0xeaffffd9);

@@ -50,6 +50,7 @@ class Document:
     preview_image: str = ""
     preview_caption: str = ""
     bitmaps: dict[str, tuple[str, str]] = field(default_factory=dict)
+    now_playing_preview: bool = False
 
 
 @dataclass

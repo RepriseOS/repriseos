@@ -7,6 +7,22 @@ reverse engineering, and tools used to build and package it.
 Builds use Apple **2.0.5** for all supported Classic hardware, with each device's
 own identity in its companion.
 
+## This fork
+
+[repriseos-with-more-codecs](https://github.com/morgenman/repriseos-with-more-codecs)
+adds, on top of RepriseOS:
+
+- Native Ogg Opus, FLAC, Ogg Vorbis and high-resolution WAV playback, decoded
+  ahead on a worker thread with Rockbox's fixed-point decoders. Apple's player
+  receives PCM.
+- Tracks stored anywhere on the disk, not only in `iPod_Control/Music`.
+- The current track's cover in the main-menu Now Playing preview.
+- Block-cache and read-ahead sizing for large libraries on flash storage.
+- Same-named albums kept apart in the album list (sorted by album artist).
+
+A library on the iPod needs an iTunesDB that points at these files and
+describes them as the PCM the firmware plays; the companion sync tool writes it.
+
 ## Compatibility
 
 - iPod Classic 6G, 6.5G and 7G.
@@ -159,6 +175,14 @@ annotation directory. Logs are in `.build/ghidra-*.log`; all tools expose `--hel
 - [wInd3x](https://github.com/freemyipod/wInd3x) by Serge “q3k” Bazanski:
   the BootROM exploit, DFU protocol, and payload assembler code ported from Go
   to Rust in `reprise-device`, including `payload.rs` and `dfu.rs`.
+- [Paul-Vincent Roll](https://github.com/paviro): the memory rules (block cache
+  and read-ahead sizing, flash detection) in `payload/rvx/memory.c` and
+  `storage.c`, ported from RepriseOS PR #101 and adapted from RevolaOS.
+- [iOpenPod](https://github.com/TheRealSavi/iOpenPod) by John Gibbons
+  (TheRealSavi): the research behind the main-menu Now Playing preview artwork
+  and its BitmapView render-mode fix (`payload/now_playing_art.S`).
+- Rockbox's libopus, libffmpegFLAC and Tremor decoders, used for the added
+  codecs.
 
 ## Support
 

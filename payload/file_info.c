@@ -5,6 +5,18 @@
 #include "album_artist.h"
 #include "cfw.h"
 #include "file_info_ui.h"
+/* The CPU, Decoder and Reads rows (and the log written when File Info opens)
+ * are for decoder work: build with CFW_FILE_INFO_DIAGNOSTICS to show them. */
+#if !defined(CFW_FILE_INFO_DIAGNOSTICS) && !defined(CFW_FILE_INFO_NO_DIAGNOSTICS)
+#define CFW_FILE_INFO_NO_DIAGNOSTICS
+#endif
+#ifndef CFW_FILE_INFO_NO_DIAGNOSTICS
+#include "codecs/pcm.h"
+#include "codecs/trace.h"
+#define DIAGNOSTICS DEBUG_CPU, DEBUG_DECODER, DEBUG_READS,
+#else
+#define DIAGNOSTICS
+#endif
 
 enum field {
     TITLE,
@@ -29,6 +41,9 @@ enum field {
     RATING,
     PLAY_COUNT,
     SKIP_COUNT,
+    DEBUG_CPU,     /* decoder/CPU diagnostics (temporary) */
+    DEBUG_DECODER,
+    DEBUG_READS,
     FIELDS
 };
 
@@ -37,17 +52,18 @@ static const char labels[] =
     "Title\0Artist\0Author\0Album\0Podcast\0Book\0Album Artist\0"
     "Year\0Genre\0Composer\0Grouping\0Duration\0Chapters\0Track\0"
     "Disc\0File Type\0Sample Rate\0Bitrate\0File Size\0Rating\0"
-    "Play Count\0Skip Count";
+    "Play Count\0Skip Count\0CPU\0Decoder\0Reads";
 static const uint8_t label_offsets[FIELDS] = {
     0,  6,  13, 20,  26,  34,  39,  52,  57,  63,  72,
-    81, 90, 99, 105, 110, 120, 132, 140, 150, 157, 168,
+    81, 90, 99, 105, 110, 120, 132, 140, 150, 157, 168, 179, 183, 191,
 };
 
 /* Rows per media kind, in display order. Fields without a value are left out. */
 static const uint8_t song_rows[] = {
     TITLE,     ARTIST,   ALBUM,      ALBUM_ARTIST, YEAR,      GENRE,       COMPOSER,
     GROUPING,  DURATION, TRACK,      DISC,         FILE_TYPE, SAMPLE_RATE, BITRATE,
-    FILE_SIZE, RATING,   PLAY_COUNT, SKIP_COUNT,   FIELDS,
+    FILE_SIZE, RATING,   PLAY_COUNT, SKIP_COUNT,   DIAGNOSTICS
+    FIELDS,
 };
 static const uint8_t podcast_rows[] = {
     TITLE,     PODCAST,     ARTIST,  GENRE,     DURATION,   CHAPTERS,
@@ -91,7 +107,7 @@ static struct {
     uint8_t rows[FIELDS];
     uint8_t count;
     uint8_t size;
-    char value[24]; /* The longest is "4294967295 kbps". */
+    char value[48]; /* The longest are the diagnostic rows. */
 } info;
 
 static void release_text(void)
@@ -120,6 +136,16 @@ static void decimal(uint32_t value)
     } while (value);
     append(digits + start);
 }
+
+#ifndef CFW_FILE_INFO_NO_DIAGNOSTICS
+static void tenths_mib(uint32_t bytes)
+{
+    uint32_t tenths = (uint32_t)(((uint64_t)bytes * 10 + 524288) >> 20);
+    decimal(tenths / 10);
+    append(".");
+    decimal(tenths % 10);
+}
+#endif
 
 static void two_digits(uint32_t number)
 {
@@ -291,6 +317,70 @@ static const char *value(enum field field)
     case SKIP_COUNT:
         decimal(osos_media_item_skip_count(item));
         break;
+#ifndef CFW_FILE_INFO_NO_DIAGNOSTICS
+    case DEBUG_CPU: {
+        /* level now, then share of samples at 108/54/18 MHz while decoding */
+        static const char *const mhz[] = {"108", "54", "18", "9"};
+        uint32_t level = pump_cpu_level(), total = 0;
+        for (int i = 0; i < 4; i++)
+            total += pump_stats.level_samples[i];
+        append(level < 4 ? mhz[level] : "?");
+        append(" MHz");
+        for (int i = 0; i < 3 && total; i++) {
+            append(i ? "/" : " ");
+            decimal(pump_stats.level_samples[i] * 100 / total);
+        }
+        append(" r");
+        decimal(pump_cpu_requests());
+        /* free heap and the block cache (total, free), in tenths of a MiB */
+        {
+            const uint32_t *heap = *(uint32_t *const *)0x089d2c78; /* MainHeap */
+            const uint8_t *cache = ((const uint8_t *(*)(void))0x08180830)(); /* BlockCache_Get */
+            append(" h");
+            tenths_mib(heap ? heap[0] : 0);
+            if (cache) {
+                uint32_t bytes = *(const uint32_t *)(cache + 0x30);
+                append(" c");
+                tenths_mib(bytes * *(const uint32_t *)(cache + 0x34));
+                append("/");
+                tenths_mib(bytes * *(const uint32_t *)(cache + 0x14));
+            }
+        }
+        break;
+    }
+    case DEBUG_DECODER:
+        /* decode time as a share of the audio it produced */
+        if (pump_stats.decoded_ms) {
+            decimal(pump_stats.decode_us / 10 / pump_stats.decoded_ms);
+            append("% of real time, ");
+        }
+        decimal(pump_stats.decoded_ms / 1000);
+        append(" s, opus err ");
+        decimal(opus_decode_errors);
+        append(" gap ");
+        decimal(opus_gaps);
+        append(" boost ");
+        decimal(pump_stats.boosts);
+        break;
+    case DEBUG_READS:
+        decimal(pump_stats.long_waits);
+        append(" waits, max ");
+        decimal(pump_stats.max_wait_ms);
+        append(" ms, ");
+        decimal(pump_stats.timeouts);
+        append(" t/o, seek +");
+        decimal(pump_stats.seeks_forward);
+        append(" -");
+        decimal(pump_stats.seeks_back);
+        append(", lead ");
+        if (pump_stats.min_lead_ms < 0) {
+            append("-");
+            decimal((uint32_t)-pump_stats.min_lead_ms);
+        } else {
+            decimal((uint32_t)pump_stats.min_lead_ms);
+        }
+        break;
+#endif
     default:
         return text(field);
     }
@@ -316,6 +406,9 @@ int cfw_file_info_show(void *controller, struct osos_media_item *item)
 {
     if (!item || !item->record || !osos_media_item_valid(item))
         return 0;
+#ifndef CFW_FILE_INFO_NO_DIAGNOSTICS
+    trace_dump(); /* opening File Info is a safe moment to write the log */
+#endif
     release_text();
     info.item = *item;
     info.count = 0;

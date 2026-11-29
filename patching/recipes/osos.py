@@ -36,13 +36,72 @@ def arm_call(address, destination):
     return 0xEB000000 | ((delta >> 2) & 0xFFFFFF)
 
 
+def codec_units(source):
+    """Audio decoders: our glue in payload/codecs plus Rockbox's pinned libopus.
+
+    Decoding is hot, so these build as optimised ARM code rather than the
+    payload's compact Thumb; vendored sources are compiled without -Werror.
+    """
+    opus = source.parent / "vendor/rockbox/lib/rbcodec/codecs/libopus"
+    if not (opus / "SOURCES").is_file():
+        raise FileNotFoundError(f"{opus} is missing; run tools/setup.py")
+    include = [
+        "-I", str(source / "codecs/include"),
+        "-I", str(opus), "-I", str(opus / "celt"), "-I", str(opus / "silk"),
+    ]
+    common = ["-marm", "-O2", "-std=gnu99", "-DHAVE_CONFIG_H", *include]
+    units = [
+        (str(opus / line), [*common, "-w"])
+        for line in (opus / "SOURCES").read_text().splitlines()
+        if line.endswith(".c") and not line.startswith("/*")
+    ]
+    # libffmpegFLAC gets its own stand-in headers (including a config.h, which
+    # must not shadow libopus's), and its ARMv5 LPC routine.
+    flac = opus.parent / "libffmpegFLAC"
+    flac_flags = [
+        "-marm", "-O2", "-std=gnu99", "-DCPU_ARM_CLASSIC",
+        "-I", str(source / "codecs/include-flac"), "-I", str(source / "codecs/include"),
+        "-I", str(flac), "-I", str(opus.parent / "lib"),
+    ]
+    units += [(str(flac / name), [*flac_flags, "-w"]) for name in ("decoder.c", "arm.S")]
+    # Tremor (Ogg Vorbis) brings its own Ogg framing with libopus's function
+    # names; tremor_rename.h is forced into its units to keep them apart. It
+    # uses Rockbox's shared MDCT from codecs/lib.
+    tremor = opus.parent / "libtremor"
+    tremor_flags = [
+        "-marm", "-O2", "-std=gnu99",
+        "-include", str(source / "codecs/include/rbcodecconfig.h"),
+        "-include", str(source / "codecs/include-tremor/tremor_rename.h"),
+        "-I", str(source / "codecs/include-tremor"), "-I", str(source / "codecs/include"),
+        "-I", str(tremor), "-I", str(opus.parent / "lib"),
+    ]
+    units += [
+        (str(tremor / line), [*tremor_flags, "-w"])
+        for line in (tremor / "SOURCES").read_text().splitlines()
+        if line.endswith(".c")
+    ]
+    units += [
+        (str(opus.parent / "lib" / name), [*tremor_flags, "-w"])
+        for name in ("mdct.c", "fft-ffmpeg.c", "mdct_lookup.c")
+    ]
+    special = {"flac_source.c": flac_flags, "vorbis_source.c": tremor_flags}
+    glue = sorted((source / "codecs").glob("*.[cS]"))
+    return [*units, *[(str(p), special.get(p.name, common)) for p in glue]]
+
+
 def payload_units(source, generated_ui):
     units = [
         (path.name, [])
         for path in sorted(source.iterdir())
         if path.suffix in (".c", ".S") and not path.name.endswith(".lds.S")
     ]
-    return [*units, ("rvx/arm.S", []), ("rvx/gate.c", []), (str(generated_ui), [])]
+    return [
+        *units,
+        *codec_units(source),
+        ("rvx/arm.S", []),
+        ("rvx/gate.c", []),
+        (str(generated_ui), []),
+    ]
 
 
 def build_recipe(
@@ -67,6 +126,7 @@ def build_recipe(
                 "custom_eq.ui",
                 "play_next.ui",
                 "file_info.ui",
+                "now_playing_preview.ui",
                 "album_artists.ui",
                 # Both anchor after Brightness; the later document lands first.
                 "dark_mode.ui",
