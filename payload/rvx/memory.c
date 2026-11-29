@@ -8,8 +8,8 @@
  * 14 MiB floor takes the heap the reserve was meant to keep free and the UI fails
  * its allocations. Hard disks keep the native sizes, since a smaller read-ahead
  * means more spin-ups. Flash refills at no spin-up cost, so it keeps a larger
- * reserve of free heap and a 6 MiB floor: 2 MiB of read-ahead, the UI's two
- * blocks, Now Playing art and four blocks for Cover Flow. */
+ * reserve of free heap and a 10 MiB floor: 2 MiB of read-ahead and the 8 MiB
+ * Apple's other clients (UI, artwork sessions, Cover Flow) get natively. */
 
 #include "internal.h"
 #include "memory.h"
@@ -210,11 +210,9 @@ static void bind_all(const struct rvx_hook *hooks, u32 count)
         rvx_bind_core(&hooks[i]);
 }
 
-/* Off while finding what took the main-menu Now Playing preview's cover:
- * it went missing in the build that added these rules and stayed missing with
- * only the cache and read-ahead sizes bound. Set to 1 to bind them again. */
+/* Set to 0 to leave Apple's own sizes (for comparing against stock). */
 #ifndef RVX_MEMORY_RULES
-#define RVX_MEMORY_RULES 0
+#define RVX_MEMORY_RULES 1
 #endif
 
 void rvx_memory_bind(void)
