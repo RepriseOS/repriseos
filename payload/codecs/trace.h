@@ -11,7 +11,9 @@
 
 #include <stdint.h>
 
-#define CODEC_TRACE 1
+/* Decoder trace ring, /RepriseCodec.log and the Hold-triggered freeze dump:
+ * set to 1 for decoder work (and build File Info with CFW_FILE_INFO_DIAGNOSTICS). */
+#define CODEC_TRACE 0
 
 #if defined(CODEC_HOST_TEST)
 uint32_t trace_now(void); /* supplied by the host test harness */

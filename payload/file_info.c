@@ -5,6 +5,11 @@
 #include "album_artist.h"
 #include "cfw.h"
 #include "file_info_ui.h"
+/* The CPU, Decoder and Reads rows (and the log written when File Info opens)
+ * are for decoder work: build with CFW_FILE_INFO_DIAGNOSTICS to show them. */
+#if !defined(CFW_FILE_INFO_DIAGNOSTICS) && !defined(CFW_FILE_INFO_NO_DIAGNOSTICS)
+#define CFW_FILE_INFO_NO_DIAGNOSTICS
+#endif
 #ifndef CFW_FILE_INFO_NO_DIAGNOSTICS
 #include "codecs/pcm.h"
 #include "codecs/trace.h"
