@@ -29,6 +29,9 @@ static inline uint32_t trace_now(void)
 void trace(const char *format, ...);
 void trace_flush(void); /* no-op: see trace_dump */
 void trace_dump(void);
+/* Freeze diagnostics: Hold flipped three times in four seconds appends task
+ * state to /RepriseFreeze.log (trace.c). Started once at boot. */
+void trace_watch_start(void);
 #else
 static inline void trace(const char *format, ...)
 {
@@ -38,6 +41,9 @@ static inline void trace_flush(void)
 {
 }
 static inline void trace_dump(void)
+{
+}
+static inline void trace_watch_start(void)
 {
 }
 #endif

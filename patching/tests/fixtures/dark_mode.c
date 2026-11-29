@@ -368,6 +368,10 @@ void cfw_rvx_boot(void)
     boot_step('R');
 }
 
+void trace_watch_start(void)
+{
+}
+
 void cfw_store_flush(void)
 {
     boot_step('F');

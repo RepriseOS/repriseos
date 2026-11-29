@@ -148,6 +148,143 @@ static void cache_map(void)
 }
 #endif
 
+#if !defined(CODEC_HOST_TEST)
+/* Freeze dump: flip Hold three times within four seconds and a watch task
+ * appends the trace ring, every RTXC task control block (52 bytes from
+ * 0x08a2cbc8) with the memory each RAM pointer in it leads to (the saved
+ * context frame among them: SPSR, r0-r12, lr, pc), and the kernel's IRAM
+ * data to /RepriseFreeze.log. The watch task runs at priority 20, above the
+ * UI and the players, so it still gets the CPU when they hang. Reads only;
+ * nothing is locked except the file system for the write. */
+#define FREEZE_FILE "/RepriseFreeze.log"
+#define RTXC_TCBS 0x08a2cbc8u
+#define RTXC_TCB_WORDS 13u
+#define RTXC_TASKS 64u
+
+static void *freeze_handle;
+
+static void out(const char *text, uint32_t bytes)
+{
+    uint32_t written;
+    osos_file_write(freeze_handle, text, bytes, &written);
+}
+
+static char *hex(char *at, uint32_t value)
+{
+    for (int shift = 28; shift >= 0; shift -= 4) {
+        unsigned d = (value >> shift) & 15;
+        *at++ = (char)(d < 10 ? '0' + d : 'a' + d - 10);
+    }
+    return at;
+}
+
+/* "addr: w w w w w w w w" lines */
+static void words_out(uint32_t address, uint32_t count)
+{
+    char line[8 + 2 + 8 * 9 + 1];
+    for (uint32_t i = 0; i < count; i += 8) {
+        char *at = hex(line, address + i * 4);
+        *at++ = ':';
+        for (uint32_t k = i; k < i + 8 && k < count; k++) {
+            *at++ = ' ';
+            at = hex(at, ((const volatile uint32_t *)address)[k]);
+        }
+        *at++ = '\n';
+        out(line, (uint32_t)(at - line));
+    }
+}
+
+static int in_ram(uint32_t a)
+{
+    return !(a & 3) && ((a >= 0x08000000u && a < 0x0bfffc00u) ||
+                        (a >= 0x22000000u && a < 0x2203fc00u));
+}
+
+static void freeze_dump(void)
+{
+    struct osos_path path;
+    osos_path_init(&path, FREEZE_FILE);
+    if (osos_file_open(&path, 2, &freeze_handle))
+        return;
+    uint32_t size = 0, written = 0, end = head;
+    osos_file_size(freeze_handle, &size);
+    osos_file_seek(freeze_handle, size, 0);
+    static const char mark[] = "---- freeze\n";
+    out(mark, sizeof mark - 1);
+    if (end > TRACE_BYTES) {
+        uint32_t at = end % TRACE_BYTES;
+        osos_file_write(freeze_handle, text + at, TRACE_BYTES - at, &written);
+        osos_file_write(freeze_handle, text, at, &written);
+    } else {
+        osos_file_write(freeze_handle, text, end, &written);
+    }
+    static const char tasks[] = "---- tasks (current tcb, then tcb words and where they point)\n";
+    out(tasks, sizeof tasks - 1);
+    words_out(0x2200adb4u, 1);
+    for (uint32_t t = 0; t < RTXC_TASKS; t++) {
+        uint32_t tcb = RTXC_TCBS + t * RTXC_TCB_WORDS * 4, any = 0;
+        for (uint32_t k = 0; k < RTXC_TCB_WORDS; k++)
+            any |= ((const uint32_t *)tcb)[k];
+        if (!any)
+            continue;
+        static const char task[] = "-- task\n";
+        out(task, sizeof task - 1);
+        words_out(tcb, RTXC_TCB_WORDS);
+        for (uint32_t k = 0; k < RTXC_TCB_WORDS; k++) {
+            uint32_t w = ((const uint32_t *)tcb)[k];
+            if (in_ram(w) && (w < RTXC_TCBS || w >= RTXC_TCBS + RTXC_TASKS * 52))
+                words_out(w, 64);
+        }
+    }
+    static const char kernel[] = "---- kernel data\n";
+    out(kernel, sizeof kernel - 1);
+    words_out(0x2200ad00u, 192);
+    osos_file_close(freeze_handle);
+}
+
+typedef void *(*watch_create_fn)(const char *name, void (*entry)(void), const char *args,
+                                 uint32_t priority_class, uint32_t stack, int a, int b);
+#define WATCH_SLEEP(ms) ((void (*)(uint32_t))0x082bd9b8)(ms) /* GameSystem_Sleep */
+#define WATCH_PRIORITY(p) ((void (*)(uint32_t, uint32_t))0x0802cff8)(0, p) /* KS_defpriority, self */
+#define HOLD_LOCKED() ((int (*)(void))0x0807c010)() /* HoldSwitch_GetLogicalState */
+
+static void watch(void)
+{
+    WATCH_PRIORITY(20);
+    int last = HOLD_LOCKED();
+    uint32_t flips[3] = {0, 0, 0}, count = 0;
+    for (;;) {
+        WATCH_SLEEP(100);
+        int now = HOLD_LOCKED();
+        if (now == last)
+            continue;
+        last = now;
+        uint32_t ms = trace_now() / 1000;
+        flips[0] = flips[1];
+        flips[1] = flips[2];
+        flips[2] = ms;
+        if (++count >= 3 && flips[2] - flips[0] <= 4000) {
+            trace("freeze dump");
+            freeze_dump();
+            count = 0;
+        }
+    }
+}
+
+void trace_watch_start(void)
+{
+    static int started;
+    if (started)
+        return;
+    started = 1;
+    ((watch_create_fn)0x080dee9c)("CodecWatchTask", watch, 0, 32, 0x1000, 0, 0);
+}
+#else
+void trace_watch_start(void)
+{
+}
+#endif
+
 void trace_dump(void)
 {
     cache_map();

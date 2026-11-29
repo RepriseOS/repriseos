@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "ui_visibility.h"
 #include "clicker.h"
+#include "codecs/trace.h"
 #include "custom_eq.h"
 #include "dark_mode.h"
 #include "file_info.h"
@@ -24,6 +25,7 @@ void cfw_settings_boot(void *preferences)
     cfw_ui_visibility_load_preferences();
     cfw_rvx_boot();
     cfw_store_flush();
+    trace_watch_start();
 }
 
 /* Apple writes its settings only around USB disk mode; both stores are also
