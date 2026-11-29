@@ -63,6 +63,7 @@ with tempfile.TemporaryDirectory(prefix="eapp-tests-") as name:
                 *(str(root / "runtime" / source) for source in sources),
                 "-o",
                 str(executable),
+                "-lm",
             ],
             check=True,
         )
