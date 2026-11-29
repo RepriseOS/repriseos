@@ -15,10 +15,10 @@ int main(void)
     assert(rvx_block_cache_size(heap, heap, 0) == 14 * MIB);
     assert(rvx_block_cache_size(heap, heap + MIB, 0) == 14 * MIB);
 
-    /* Flash: a 24 MiB reserve and a 10 MiB floor. */
+    /* Flash: a 24 MiB reserve and an 8 MiB floor. */
     assert(rvx_block_cache_size(heap, 10 * MIB, 1) == heap - 34 * MIB);
-    assert(rvx_block_cache_size(heap, 30 * MIB, 1) == 10 * MIB);
-    assert(rvx_block_cache_size(heap, heap, 1) == 10 * MIB);
+    assert(rvx_block_cache_size(heap, 30 * MIB, 1) == 8 * MIB);
+    assert(rvx_block_cache_size(heap, heap, 1) == 8 * MIB);
 
     /* Read-ahead: Apple's max(cache - 10 MiB, 6 MiB) while a game's 8 MiB still
      * fits beside the minimum, else the minimum shrinks down to 2 MiB. */

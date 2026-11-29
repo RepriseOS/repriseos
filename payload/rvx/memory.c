@@ -8,8 +8,8 @@
  * 14 MiB floor takes the heap the reserve was meant to keep free and the UI fails
  * its allocations. Hard disks keep the native sizes, since a smaller read-ahead
  * means more spin-ups. Flash refills at no spin-up cost, so it keeps a larger
- * reserve of free heap and a 10 MiB floor: 2 MiB of read-ahead and the 8 MiB
- * Apple's other clients (UI, artwork sessions, Cover Flow) get natively. */
+ * reserve of free heap and an 8 MiB floor: 2 MiB of read-ahead, the UI's
+ * blocks, the menu's artwork and Cover Flow. */
 
 #include "internal.h"
 #include "memory.h"
