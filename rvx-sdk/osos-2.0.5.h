@@ -780,6 +780,7 @@ void GraphicsContext_SetOrigin(void *context, int x, int y);
 void *Bitmap_Construct(void *bitmap);
 void *Bitmap_Destroy(void *bitmap);
 void GraphicsContext_Destroy(void *context);
+int BitSet_Contains(const void *set, uint32_t word, uint32_t bit);
 void Font_Construct(uint32_t *font, const char *family, uint32_t size, uint8_t style);
 int GraphicsContext_GetFontAscent(void *context);
 int GraphicsContext_GetFontDescent(void *context);
@@ -822,6 +823,7 @@ void MediaPlayer_InitializePlaybackList(void *player, uint32_t shuffle,
                                         uint32_t repeat);
 int MediaPlayer_IsStopped(void *player);
 void MediaPlayer_TogglePlayback(void *player);
+void *MediaPlayer_GetItemInterface(void);
 void *MediaPlayer_GetInstance(void);
 int MediaPlayer_ClearPreparedTrack(void *player);
 int MediaPlayer_RebuildArtwork(void *player);
@@ -865,6 +867,8 @@ uint16_t MediaItem_GetTrackNumber(struct MediaItem *item);
 uint16_t MediaItem_GetDiscNumber(struct MediaItem *item);
 uint32_t MediaItem_GetPlayCount(struct MediaItem *item);
 uint32_t MediaItem_GetSkipCount(struct MediaItem *item);
+void MediaItem_RecordPlay(struct MediaItem *item);
+void MediaItem_RecordSkip(struct MediaItem *item);
 uint32_t MediaItem_GetChapterCount(struct MediaItem *item);
 uint32_t MediaItem_GetChapterStartMs(struct MediaItem *item, uint32_t index);
 int MediaItem_GetChapterTitleAt(struct MediaItem *item, int position_ms,
@@ -892,6 +896,11 @@ int MediaEntry_Remove(struct MediaEntry *entry);
 void MediaList_NotifyChanged(struct MediaList *list);
 struct MediaEntry *PlaybackList_GetEntryByIndex(void *list, uint32_t index);
 void MediaList_InvalidateOrderCache(struct MediaList *list, uint32_t order_mode);
+void MediaList_InvalidateAllOrderCaches(struct MediaList *list);
+void MediaList_SortOrderIndex(struct MediaList *list, void *index, uint32_t order_mode);
+uint32_t ITunesDB_MapSortType(uint32_t sort_type);
+int ITunesDB_ImportPlaylistOrderIndex(void *reader, struct MediaList *list,
+                                      uint32_t *buffer, uint32_t byte_count);
 void *MediaList_CopyEntryAtPosition(void *source, void *destination, void *cursor,
                                     uint32_t flags);
 const uint64_t *MediaList_GetOrderSortFields(struct MediaList *list,
@@ -934,11 +943,28 @@ void *AlbumArtworkProvider_Create(uint32_t source_kind, uint32_t selector);
 void *Genius_GetInstance(void);
 int Genius_MapVisibleRow(void *genius, int row);
 void Genius_GetItem(void *genius, uint32_t row, void *item);
+int Genius_StartForItem(void *genius, struct MediaItem *item);
+void Genius_Load(void *genius);
+void Genius_GetVersionLimits(void *genius, uint32_t *out);
+uint64_t MediaItem_GetGeniusId(struct MediaItem *item);
+void *TrackData_FindRecordByGeniusId(void *track_data, uint32_t unused,
+                                     uint64_t genius_id);
+void *GeniusDatabase_Get(void);
+const char *ExtrasDatabase_GetPath(void *database);
+void *GeniusQueries_Create(void *queries);
+void *GeniusQueries_ReadConfig(void *statement, uint32_t *out_bytes,
+                               uint32_t *out_version);
+void *GeniusHost_Create(void);
+uint64_t GeniusLib_NextTrack(void *generator);
+int GeniusLib_GetVersionLimits(uint32_t *limits);
+void *GeniusLib_Inflate(const void *data, uint32_t bytes, uint32_t growth);
 int ITunesDB_ImportTrackDataset(void *reader);
 int ITunesDB_ImportCachedString(void *reader, uint32_t encoding, uint32_t mhod_type,
                                 void *cache, uint32_t *token, uint32_t glyph_field,
                                 int collect);
 int ITunesDB_SkipImportBytes(void *reader, int bytes);
+int ITunesDB_ReadImportBytes(void *reader, void *destination, uint32_t bytes);
+int File_DiscardBytes(void *file, int bytes);
 void TrackData_AcquireStringCaches(void *track_data);
 void TrackData_ReleaseStringCaches(void *track_data);
 void TrackData_DestroyStorage(void *track_data);
@@ -953,6 +979,10 @@ void MediaBrowser_CopyMatchingEntries(void *browser, struct MediaList *source,
                                       struct MediaList *destination,
                                       int apply_skip_flags, uint32_t selected_index,
                                       struct MediaEntry **selected_out);
+void MediaBrowser_CopyMatchingEntry(void *browser, struct MediaList *source,
+                                    uint32_t order_mode, uint32_t reverse,
+                                    uint32_t filtered_index,
+                                    struct MediaList *destination);
 int MediaBrowser_InvalidateEntryMatches(void *browser);
 void MediaBrowser_ClearArtists(void *browser);
 void MediaBrowser_ClearAlbums(void *browser);
@@ -967,16 +997,66 @@ int MediaBrowser_AccumulateAlbumGroup(void *browser, void *callback, uint32_t fi
                                       struct MediaEntry *entry, void *record,
                                       int first);
 uint32_t MediaBrowser_BuildArtists(void *browser);
+uint32_t MediaBrowser_BuildAlbums(void *browser);
+uint32_t MediaBrowser_BuildCompilationAlbums(void *browser);
+uint32_t MediaBrowser_BuildMergedAlbums(void *browser);
+int MediaBrowser_ReadAlbumJumpLabel(void *browser, int index, uint16_t *counted_out);
+void *MediaJumpIndex_Allocate(uint32_t capacity);
+int MediaBrowser_BuildGroupedValues(void *browser, uint32_t unused, uint32_t field_low,
+                                    uint32_t field_high, void *callback);
+int MediaBrowser_SelectArtistIndex(void *browser, int index);
+int MediaBrowser_Initialize(void *browser, uint8_t kind);
 int MediaBrowser_BuildSongs(void *browser);
+uint32_t MediaBrowser_CountSongs(void *browser);
+int MediaBrowser_FindSongRowByDbid(void *browser, uint32_t unused, uint64_t dbid);
+int OnTheGo_AddSelection(void *browser, int row, void *source_list);
+int MediaBrowser_AddToOnTheGo(void *browser, int row);
+int Genius_AddRowToOnTheGo(void *controller, int row);
+void MediaListController_AddBrowserToOnTheGo(void *controller, int row, int save);
+int MediaList_AppendSelection(void *destination_view, void *browser, int row,
+                              void *source_list, uint32_t order_mode, uint32_t reverse);
 int MediaBrowser_ReadArtistName(void *browser, int index, uint16_t *counted_out);
 int MediaBrowser_ReadArtistJumpLabel(void *browser, int index, uint16_t *counted_out);
 int MediaBrowser_ReadAlbumName(void *browser, int index, uint16_t *counted_out);
 int MediaBrowser_SelectAlbumIndex(void *browser, int index);
 uint32_t MediaBrowser_GetOrderMode(void *browser);
+void MediaBrowser_SetOrderSelector(void *browser, uint32_t selector);
+void MediaBrowser_SetOrderFlag(void *browser, uint8_t flag);
+uint8_t MediaBrowser_GetOrderFlag(void *browser);
+int MediaBrowser_SetKindMasks(void *browser, uint32_t include_kinds,
+                              uint32_t exclude_kinds);
+uint32_t MediaKind_FromGameMediaKind(uint32_t game_kinds);
+uint32_t MediaBrowser_BuildGenres(void *browser);
+uint32_t MediaBrowser_BuildComposers(void *browser);
+int MediaBrowser_SelectGenreIndex(void *browser, int index);
+int MediaBrowser_SelectComposerIndex(void *browser, int index);
+int MediaBrowser_SelectCompilations(void *browser);
+int MediaBrowser_ReadGenreName(void *browser, int index, uint16_t *counted_out);
+int MediaBrowser_ReadComposerName(void *browser, int index, uint16_t *counted_out);
+int MediaBrowser_ReadSongJumpLabel(void *browser, int index, uint16_t *counted_out);
+void LibraryBrowser_CopySongJumpLabel(void *model, int index, struct NativeString *out);
+int SongRecord_GetTitleView(void *record, void **data, uint32_t *units);
+int SongRecord_GetAlbumView(void *record, void **data, uint32_t *units);
+int SongRecord_GetArtistView(void *record, void **data, uint32_t *units);
+int SongRecord_GetDisplayArtistView(void *record, void **data, uint32_t *units);
+int SongRecord_GetGenreView(void *record, void **data, uint32_t *units);
+void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin,
+                                  const void *end);
 void AlbumGroupVector_Append(void *vector, const void *row);
 void *LibraryBrowser_Create(uint32_t ownership);
+void *LibraryBrowser_Init(void *model, uint8_t item_flags, uint32_t ownership);
 void *LibraryBrowser_InitBorrowed(void *model, uint8_t item_flags, void *browser);
+uint32_t LibraryBrowser_BuildAlbums(void *model);
+uint32_t LibraryBrowser_BuildSongs(void *model);
+uint32_t LibraryBrowser_BuildArtists(void *model);
 void *LibraryBrowser_Destroy(void *model);
+void LibraryBrowser_GetAlbumValue(void *value, void *model, int index);
+void LibraryBrowser_SelectAlbumValue(void *model, const void *value);
+void LibraryBrowser_CopyAlbumName(void *model, int index, struct NativeString *out);
+void LibraryBrowser_GetOwnerAlbumArtwork(void *artwork_out, void *model,
+                                         uint32_t index);
+void LibraryBrowser_CopyAlbumJumpLabel(void *model, int index,
+                                       struct NativeString *out);
 void LibraryBrowser_CopyAlbumArtistSubtitle(void *model, int index,
                                             struct NativeString *out);
 void *LibraryModelRef_Init(void *reference, void *model, int synchronized);
@@ -984,6 +1064,7 @@ void *LibraryModelRef_InitCopy(void *reference, const void *source);
 void *LibraryModelRef_Assign(void *destination, void *source);
 void LibraryModelRef_Release(void *reference);
 void *LibraryModelRef_Get(void *reference);
+void App_RefreshLibraryCounts(void *app);
 uint32_t MediaPlayer_GetReadAheadBytes(void *player);
 int FixedPool_Create(uint32_t slot_bytes, uint32_t argument, void **out_pool);
 uint32_t Heap_GetTotalBytes(void);
@@ -1055,6 +1136,8 @@ void App_HandleDiskGranted(void *app);
 void App_HandleReloadTimer(void *app);
 void App_StartMusicLoading(void *app);
 void App_PollMusicLoading(void *app);
+void App_PrepareDiskMode(void *app);
+uint32_t App_SetDiskModeState(void *app, uint32_t state);
 void *MusicLoadingTask_Create(void *memory);
 int MusicLoadingTask_Run(void *task);
 void ResourceBank_InitOverrides(void *bank);
@@ -1072,6 +1155,7 @@ int ResourceOverrides_EraseEntry(void *map, uint32_t type, const uint32_t *entry
 uint32_t *ResourceNames_FindOrInsertSlot(void *map, const void *name);
 void ResourceBlockList_AppendBorrowedBlock(void *list, const void *data, uint32_t bytes,
                                            uint32_t metadata);
+void *Source_LoadDescriptors(uint32_t resource_id);
 void ResourceDtTm_CopyDefault(void *out_date);
 char *ResourceService_GetString(void *service, uint32_t id);
 void *ResourceService_GetBitmap(void *service, uint32_t id);
@@ -1090,6 +1174,11 @@ int HoldSwitch_ReadHardwareBit(uint32_t *out_raw_bit);
 int Platform_InitMicrosecondCounter(void);
 void SystemUI_HandleHoldChange(void *system, int locked);
 int File_OpenLegacyPath(void *path, uint32_t fork, int mode, void **out_handle);
+int File_GetStat(void *path, void *stat, uint16_t *out);
+void DateTime_FromFat(uint32_t fat_date, uint32_t fat_time, void *out);
+void DateTime_FromHfs(uint32_t hfs_seconds, void *out, int local);
+int DateTime_ToUnixSeconds(const void *date, int unused);
+uint32_t ITunesDB_GetFileTime(void);
 int File_ReadLegacyHandle(void *handle, void *buffer, uint32_t bytes, uint32_t flags,
                           uint32_t *out_read);
 int File_WriteLegacyHandle(void *handle, const void *buffer, uint32_t bytes,
@@ -1164,6 +1253,12 @@ void *SettingsModel_GetEQPresetPreview(void *model, uint32_t menu_index);
 void *SettingsModel_GetEQPresetName(void *model, uint32_t menu_index);
 void SettingsModel_ResetAllSettings(void *model);
 int Settings_SetEQPreset(void *browser, uint32_t menu_index);
+uint8_t Settings_GetEUVolumeLimit(void *browser);
+void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
+int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
+int EULimitConfirmation_Activate(void *controller);
+int EULimitConfirmation_HandleEvent(void *controller, void *event);
+int EULimitConfirmation_ApplyChoice(void *controller, void *event);
 void SettingsModel_SelectEQMenuIndex(void *model, uint32_t menu_index);
 void SettingsModel_SetPreviewIndex(void *model, uint32_t index);
 int SettingsEQ_HandleAction(void *controller, const char *action, uint32_t argument);
@@ -1200,6 +1295,8 @@ int StringCache_ReadToken(void *cache, uint32_t token, void *destination,
                           uint32_t *bytes, uint32_t maximum_bytes);
 int StringCache_ReleaseToken(void *cache, uint32_t token);
 int StringCache_GetTokenView(void *cache, uint32_t token, void **data, uint32_t *bytes);
+int StringCache_CopyCountedUtf16(void *cache, uint32_t token, uint16_t *counted_out);
+int StringCache_FinalizeAll(void);
 int PodcastEpisodes_DispatchAction(void *controller, const char *action,
                                    uint32_t argument);
 int PodcastEpisodes_BuildAndShowContextualMenu(void *controller);
@@ -1215,6 +1312,7 @@ int MediaListController_ShowContextMenuDefault(void *controller, int row);
 void MenuList_RebuildVisibleItems(void *menu_list, void *view,
                                   int refresh_subscriptions);
 int MenuList_SetItemTable(void *menu_list, uint32_t table_id, void *view);
+void *TextMenuRow_Initialize(void *row, int submenu);
 void MenuItems_RegisterResourceType(uint32_t type);
 void UI_ShowContextMenuItems(void *controller, void *items);
 void *ContextMenuModel_Get(void);
@@ -1256,9 +1354,6 @@ int ScreenController_HandleEvent(void *controller, void *event);
 uint32_t ResourceScreen_Activate(void *controller, uint32_t entering);
 uint32_t ResourceScreen_Deactivate(void *controller, uint32_t leaving);
 int MenuItem_SetVisible(uint32_t item_id, uint32_t visible);
-void Navigator_PopToScreen(uint32_t screen_id, uint32_t push_history, uint32_t skip_history);
-void *Source_LoadDescriptors(uint32_t resource_id);
-void *TextMenuRow_Initialize(void *row, int submenu);
 void ContextMenuItems_Append(void *items, uint32_t item_id, const char *action,
                              uint32_t flags);
 void *ContextMenuItems_Init(void *items, uint8_t flag);
@@ -1276,6 +1371,16 @@ int WheelAccumulator_IsSlowTurn(void *state, uint32_t speed);
 int WheelAccumulator_IsFastTurn(void *state, uint32_t speed);
 void View_InitOptionsFromDescriptor(const void *descriptor, void *options);
 void View_ResolveBounds(void *view, int32_t *bounds);
+void View_DecodeEdgeConstraint(const int32_t *descriptor_edge, int32_t *constraint);
+void View_SetEdgeConstraints(void *view, const int32_t *constraints, int relayout);
+void View_UpdatePendingBounds(void *view);
+void View_SetBounds(void *view, const int32_t *rect, int invalidate);
+void View_CenterInParent(void *view);
+void View_RequestLayout(void *view);
+void View_SetWidth(void *view, int width);
+void View_SetHeight(void *view, int height);
+int View_WidthFollowsContent(void *view);
+int View_HeightFollowsContent(void *view);
 void *View_Construct(void *view, void *unused, void *parent, void *event_target,
                      const void *options);
 void View_BindGraphicsContext(void *view, void *context);
@@ -1301,15 +1406,33 @@ void ProgressBar_Draw(void *view, void *draw_argument, const int32_t *clip);
 void ProgressBarStyle8_Draw(void *view, void *draw_argument, const int32_t *clip);
 void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target,
                                     const void *descriptor);
+int QuickScrollModel_AddGlyphs(void *model, uint32_t property, void *glyph_set);
+void QuickScrollModel_SetText(void *model, int visible,
+                              const struct NativeString *text);
+void QuickScrollModel_ShowDigitsImage(void *model, int visible, int suppress);
+uint32_t QuickScroll_ClassifyLabel(const struct NativeString *label);
+int QuickScrollList_StepGroup(void *list, int direction);
+void CoverFlowModel_SelectAlbum(void *model, int row);
+int CoverFlowModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property,
+                                      uint32_t index, uintptr_t *out);
 int MainMediaMenu_DispatchAction(void *controller, const char *action,
                                  uint32_t argument);
 int MainMediaMenu_DispatchCommonAction(void *controller, const char *action,
                                        uint32_t argument);
+void MusicMenu_InvalidateLibraryBrowserCache(void *controller);
 uint32_t MusicMenu_ConfigureLibraryBrowser(void *controller, uint32_t include_kinds,
                                            uint32_t exclude_kinds, int reset,
                                            uint32_t grouping, uint32_t sort,
                                            uint32_t option);
+int ArtistsController_SelectRow(void *controller, int index, int reset_selection);
+int ComposersController_SelectRow(void *controller, int index, int reset_selection);
 int NowPlaying_DispatchAction(void *controller, const char *action, uint32_t argument);
+int SongList_ViewAlbum(void *controller);
+int SongList_ViewArtist(void *controller);
+int MainMediaMenu_Activate(void *controller, int entering);
+int MusicMenu_Activate(void *controller, int entering);
+int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
+int ArtistsController_ApplyRequestedArtist(void *controller, int entering);
 int SongList_DispatchAction(void *controller, const char *action, uint32_t argument);
 int NestedPlaylists_DispatchAction(void *controller, const char *action,
                                    uint32_t argument);
@@ -1322,6 +1445,8 @@ void Timer_SetPeriod(void *timer, uint32_t milliseconds);
 int Controller_ExecuteNavigatorAction(void *controller, void *action,
                                       int action_context, uint8_t *stop_dispatch);
 void Navigator_PopTop(uint32_t flags);
+void Navigator_PopToScreen(uint32_t screen_id, uint32_t push_history,
+                           uint32_t skip_history);
 void Navigator_PopToMainScreen(void);
 void Navigator_PopToMainScreenOnly(void);
 void Navigator_PopToPixoMainScreen(void);
@@ -1346,6 +1471,8 @@ int MenuList_GetRowProperty(void *list_model, uint32_t type, uint32_t property,
                             int index, void *out);
 void MenuItems_RegisterAll(void);
 void BitmapView_LoadBitmap(void *view);
+void BitmapView_SizeToBitmap(void *view);
+void BitmapView_InvalidateBitmap(void *view);
 void *Object_GetInterface(void *object, uint32_t interface);
 uint8_t Layout_GetKind(void *layout);
 int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5,
@@ -1370,6 +1497,7 @@ int NavigatorProperties_GetInteger(void *properties, void *key);
 void NavigatorProperties_SetInteger(void *properties, void *key, const uint32_t *value);
 void *NavigatorProperties_SetString(void *properties, void *key, void *value);
 void NavigatorProperties_SetPointer(void *properties, void *key, void *value);
+void *NavigatorProperties_GetPointer(void *properties, void *key);
 int NavigatorProperties_Remove(void *properties, void *key);
 void Navigator_Push(void *navigator, void *controller, uint32_t flags);
 void *UI_GetRootOwner(void);
@@ -1454,6 +1582,8 @@ extern const char *const InputEventNameWords[14];
 extern void *NowPlayingModel_Instance;
 extern void *const MediaPlayer_vtable[];
 extern uint8_t BrowserRegistry[];
+extern uint8_t MediaGroupAccumulator[];
+extern void *const LibraryBrowser_vtable[];
 extern void *BlockCache;
 extern void *MainHeap;
 extern uint16_t ATA_Identify[256];
@@ -1476,10 +1606,13 @@ extern uint32_t ClickerRoute;
 extern const uint8_t TimeZones[];
 extern const uint8_t TimeZoneOffsets[];
 extern uint8_t IRQ_Nesting;
+extern void *const EULimitConfirmation_vtable[];
+extern void *const EULimitConfirmationScreen_vtable[];
 extern uint32_t MainMenuSettingsRows[];
 extern uint32_t MusicMenuSettingsRows[];
 extern void *const ScreenController_vtable[];
 extern void *const View_vtable[];
+extern void *const BitmapView_vtable[];
 extern uint32_t SleepTimerChoices[];
 extern void *const TemplateView_vtable[];
 extern void *const ProgressBar_vtable[];
@@ -2172,6 +2305,10 @@ extern void *MediaArtworkProvider;
 #define ADDR_Bitmap_Construct 0x08103e8c
 #define ADDR_Bitmap_Destroy 0x08103ee0
 #define ADDR_GraphicsContext_Destroy 0x0825b038
+#define ADDR_UI_PreloadScreenGlyphs 0x081af324
+#define ADDR_Layout_PreloadGlyphs 0x081d6624
+#define ADDR_TextView_PreloadGlyphs 0x0817b3c0
+#define ADDR_BitSet_Contains 0x0829b908
 #define ADDR_Font_Construct 0x0826c0f4
 #define ADDR_GraphicsContext_GetFontAscent 0x08298784
 #define ADDR_GraphicsContext_GetFontDescent 0x082987b8
@@ -2218,6 +2355,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_MediaPlayer_InitializePlaybackList 0x08170b6c
 #define ADDR_MediaPlayer_IsStopped 0x08172568
 #define ADDR_MediaPlayer_TogglePlayback 0x08170304
+#define ADDR_MediaPlayer_GetItemInterface 0x0824ff20
 #define ADDR_MediaPlayer_GetInstance 0x08172824
 #define ADDR_MediaPlayer_ClearPreparedTrack 0x0817190c
 #define ADDR_MediaPlayer_RebuildArtwork 0x08170238
@@ -2259,6 +2397,8 @@ extern void *MediaArtworkProvider;
 #define ADDR_MediaItem_GetDiscNumber 0x082990f0
 #define ADDR_MediaItem_GetPlayCount 0x0829afe8
 #define ADDR_MediaItem_GetSkipCount 0x0829b014
+#define ADDR_MediaItem_RecordPlay 0x08266880
+#define ADDR_MediaItem_RecordSkip 0x082668fc
 #define ADDR_MediaItem_GetChapterCount 0x08299644
 #define ADDR_MediaItem_GetChapterStartMs 0x08299b50
 #define ADDR_MediaItem_GetChapterTitleAt 0x08299820
@@ -2284,7 +2424,12 @@ extern void *MediaArtworkProvider;
 #define ADDR_MediaList_NotifyChanged 0x080564b8
 #define ADDR_PlaybackList_GetEntryByIndex 0x0829cab8
 #define ADDR_MediaList_InvalidateOrderCache 0x080d1928
+#define ADDR_MediaList_InvalidateAllOrderCaches 0x080d7160
+#define ADDR_MediaList_SortOrderIndex 0x08094148
+#define ADDR_ITunesDB_MapSortType 0x080cbb14
+#define ADDR_ITunesDB_ImportPlaylistOrderIndex 0x080b3428
 #define ADDR_MediaList_CopyEntryAtPosition 0x0803bbf0
+#define ADDR_MediaList_CompareEntryField 0x080d1760
 #define ADDR_MediaList_GetOrderSortFields 0x080da038
 #define ADDR_SongRecord_CompareField 0x0803a63c
 #define ADDR_MediaList_GetEntryByOrderIndex 0x08047870
@@ -2318,10 +2463,37 @@ extern void *MediaArtworkProvider;
 #define ADDR_Genius_GetInstance 0x08121a4c
 #define ADDR_Genius_MapVisibleRow 0x08122180
 #define ADDR_Genius_GetItem 0x08121a7c
+#define ADDR_Genius_StartForItem 0x08122088
+#define ADDR_Genius_Load 0x08191d9c
+#define ADDR_Genius_GetVersionLimits 0x08191d48
+#define ADDR_MediaItem_GetGeniusId 0x0829acd8
+#define ADDR_TrackData_FindRecordByGeniusId 0x08045db8
+#define ADDR_GeniusDatabase_Get 0x081eaf84
+#define ADDR_ExtrasDatabase_GetPath 0x08295764
+#define ADDR_GeniusQueries_Create 0x0814f254
+#define ADDR_GeniusQueries_ReadConfig 0x0814eff8
+#define ADDR_GeniusQueries_ReadMetadata 0x0814f0fc
+#define ADDR_GeniusQueries_ReadSimilarities 0x0814f1a4
+#define ADDR_GeniusHost_Create 0x0814f32c
+#define ADDR_GeniusPlaylistBuilder_Start 0x0816435c
+#define ADDR_GeniusPlaylistBuilder_Fill 0x08164574
+#define ADDR_GeniusPlaylistBuilder_AddNext 0x08164760
+#define ADDR_GeniusMix_Start 0x081abc00
+#define ADDR_GeniusLib_CreateSession 0x082c16d4
+#define ADDR_GeniusLib_CreatePlaylist 0x082c1720
+#define ADDR_GeniusLib_CreateMixPlaylist 0x082c13c0
+#define ADDR_GeniusLib_NextTrack 0x082c1730
+#define ADDR_GeniusLib_GetVersionLimits 0x082c1744
+#define ADDR_GeniusLib_Inflate 0x082c1548
+#define ADDR_GeniusSession_ParseConfig 0x0825f3d0
+#define ADDR_GeniusSession_FetchMetadata 0x0825ee10
+#define ADDR_GeniusSession_FetchSimilarities 0x0825f608
 #define ADDR_ITunesDB_ImportLibrary 0x08058afc
 #define ADDR_ITunesDB_ImportTrackDataset 0x0808a488
 #define ADDR_ITunesDB_ImportCachedString 0x080cdee0
 #define ADDR_ITunesDB_SkipImportBytes 0x08069000
+#define ADDR_ITunesDB_ReadImportBytes 0x08068fd4
+#define ADDR_File_DiscardBytes 0x080929e4
 #define ADDR_TrackData_AcquireStringCaches 0x08051370
 #define ADDR_TrackData_ReleaseStringCaches 0x08061284
 #define ADDR_TrackData_DestroyStorage 0x080cfaf4
@@ -2332,6 +2504,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_MediaBrowser_CreateChild 0x0804d80c
 #define ADDR_MediaBrowser_EvaluateEntryFilters 0x080d7a98
 #define ADDR_MediaBrowser_CopyMatchingEntries 0x0803bf78
+#define ADDR_MediaBrowser_CopyMatchingEntry 0x0803b2a8
 #define ADDR_MediaBrowser_InvalidateEntryMatches 0x0804ec24
 #define ADDR_MediaBrowser_ClearArtists 0x0804e850
 #define ADDR_MediaBrowser_ClearAlbums 0x0804e794
@@ -2340,16 +2513,62 @@ extern void *MediaArtworkProvider;
 #define ADDR_MediaBrowser_AccumulateArtistGroup 0x080c6bf0
 #define ADDR_MediaBrowser_AccumulateAlbumGroup 0x080bf518
 #define ADDR_MediaBrowser_BuildArtists 0x08048fe8
+#define ADDR_MediaBrowser_BuildAlbums 0x08048f98
+#define ADDR_MediaBrowser_BuildCompilationAlbums 0x08049080
+#define ADDR_MediaBrowser_BuildMergedAlbums 0x080490e0
+#define ADDR_MediaBrowser_ReadAlbumJumpLabel 0x08047aa0
+#define ADDR_MediaJumpIndex_Allocate 0x0805366c
+#define ADDR_MediaBrowser_BuildGroupedValues 0x08082088
+#define ADDR_MediaBrowser_SelectArtistIndex 0x0805b5ac
+#define ADDR_MediaBrowser_Initialize 0x080d0050
 #define ADDR_MediaBrowser_BuildSongs 0x0807b858
+#define ADDR_MediaBrowser_CountSongs 0x080493e8
+#define ADDR_MediaBrowser_FindSongRowByDbid 0x0804a050
+#define ADDR_OnTheGo_AddSelection 0x0807c758
+#define ADDR_MediaBrowser_AddToOnTheGo 0x08056e3c
+#define ADDR_Genius_AddRowToOnTheGo 0x0821cdd0
+#define ADDR_MediaListController_AddBrowserToOnTheGo 0x0820f924
+#define ADDR_MediaList_AppendSelection 0x0827a96c
 #define ADDR_MediaBrowser_ReadArtistName 0x08047b54
 #define ADDR_MediaBrowser_ReadArtistJumpLabel 0x08047bc8
 #define ADDR_MediaBrowser_ReadAlbumName 0x08047a34
 #define ADDR_MediaBrowser_SelectAlbumIndex 0x0805b528
 #define ADDR_MediaBrowser_GetOrderMode 0x0804af48
+#define ADDR_MediaBrowser_SetOrderSelector 0x0805ce08
+#define ADDR_MediaBrowser_SetOrderFlag 0x0805ce00
+#define ADDR_MediaBrowser_GetOrderFlag 0x0804edb0
+#define ADDR_MediaBrowser_SetKindMasks 0x080c10a0
+#define ADDR_MediaKind_FromGameMediaKind 0x080b57d4
+#define ADDR_MediaBrowser_BuildGenres 0x08049288
+#define ADDR_MediaBrowser_BuildComposers 0x080490b8
+#define ADDR_MediaBrowser_SelectGenreIndex 0x0805b6e8
+#define ADDR_MediaBrowser_SelectComposerIndex 0x0805b668
+#define ADDR_MediaBrowser_SelectCompilations 0x0805b634
+#define ADDR_MediaBrowser_ReadGenreName 0x08047f64
+#define ADDR_MediaBrowser_ReadComposerName 0x08047dac
+#define ADDR_MediaBrowser_ReadSongJumpLabel 0x0804860c
+#define ADDR_LibraryBrowser_CopySongJumpLabel 0x08132d84
+#define ADDR_SongRecord_GetTitleView 0x0804abec
+#define ADDR_SongRecord_GetAlbumView 0x0804a828
+#define ADDR_SongRecord_GetArtistView 0x0804a874
+#define ADDR_SongRecord_GetDisplayArtistView 0x0804aa10
+#define ADDR_SongRecord_GetGenreView 0x0804ab08
+#define ADDR_MediaPlayer_PlayBrowserSelection 0x08170c1c
+#define ADDR_MediaPlayer_RebuildPlaybackListFromBrowser 0x0816f2b4
+#define ADDR_AlbumGroupVector_InsertRange 0x083d8954
 #define ADDR_AlbumGroupVector_Append 0x083d8b74
 #define ADDR_LibraryBrowser_Create 0x0825012c
+#define ADDR_LibraryBrowser_Init 0x08133ae0
 #define ADDR_LibraryBrowser_InitBorrowed 0x08133be8
+#define ADDR_LibraryBrowser_BuildAlbums 0x08130e20
+#define ADDR_LibraryBrowser_BuildSongs 0x08130e3c
+#define ADDR_LibraryBrowser_BuildArtists 0x08130e44
 #define ADDR_LibraryBrowser_Destroy 0x08133c30
+#define ADDR_LibraryBrowser_GetAlbumValue 0x08130e4c
+#define ADDR_LibraryBrowser_SelectAlbumValue 0x08130fec
+#define ADDR_LibraryBrowser_CopyAlbumName 0x08132508
+#define ADDR_LibraryBrowser_GetOwnerAlbumArtwork 0x08132c28
+#define ADDR_LibraryBrowser_CopyAlbumJumpLabel 0x08132d1c
 #define ADDR_LibraryBrowser_CopyAlbumArtistSubtitle 0x08133168
 #define ADDR_LibraryModelRef_Init 0x0839576c
 #define ADDR_LibraryModelRef_InitCopy 0x083957d4
@@ -2357,6 +2576,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_LibraryModelRef_Release 0x083937cc
 #define ADDR_LibraryModelRef_Get 0x083ccd1c
 #define ADDR_Library_LoadDatabases 0x0805d6c8
+#define ADDR_App_RefreshLibraryCounts 0x081067cc
 #define ADDR_MediaPlayer_GetReadAheadBytes 0x0822c92c
 #define ADDR_FixedPool_Create 0x08053074
 #define ADDR_Heap_GetTotalBytes 0x0809cc58
@@ -2438,6 +2658,8 @@ extern void *MediaArtworkProvider;
 #define ADDR_App_HandleReloadTimer 0x081084d0
 #define ADDR_App_StartMusicLoading 0x0810b974
 #define ADDR_App_PollMusicLoading 0x0810a514
+#define ADDR_App_PrepareDiskMode 0x0810a3c0
+#define ADDR_App_SetDiskModeState 0x08109cc8
 #define ADDR_MusicLoadingTask_Create 0x081aec48
 #define ADDR_MusicLoadingTask_Run 0x081aec04
 #define ADDR_System_CheckVolumeOrRestart 0x081dc1d0
@@ -2453,6 +2675,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_ResourceNames_FindOrInsertSlot 0x083d242c
 #define ADDR_ResourceBlockList_AppendBorrowedBlock 0x0817a7ec
 #define ADDR_ResourceBlockList_Load 0x0817a82c
+#define ADDR_Source_LoadDescriptors 0x0817a50c
 #define ADDR_ResourceDtTm_CopyDefault 0x0827b844
 #define ADDR_ResourceService_GetString 0x08268d94
 #define ADDR_ResourceService_GetBitmap 0x08268d84
@@ -2474,6 +2697,13 @@ extern void *MediaArtworkProvider;
 #define ADDR_SystemUI_HandleHoldChange 0x08108c14
 #define ADDR_Platform_HasRegionalVolumeLimit 0x0804b17c
 #define ADDR_File_OpenLegacyPath 0x0804f784
+#define ADDR_File_GetStat 0x0804fa34
+#define ADDR_FatVolume_GetTimes 0x081b2668
+#define ADDR_HfsVolume_GetTimes 0x081b4070
+#define ADDR_DateTime_FromFat 0x0809f90c
+#define ADDR_DateTime_FromHfs 0x0809fb30
+#define ADDR_DateTime_ToUnixSeconds 0x08088dfc
+#define ADDR_ITunesDB_GetFileTime 0x080471ac
 #define ADDR_File_ReadLegacyHandle 0x0804f838
 #define ADDR_File_WriteLegacyHandle 0x0804ff68
 #define ADDR_File_CloseLegacyHandle 0x0804f6e4
@@ -2528,6 +2758,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_File_StoreLegacyHandleSize 0x0806d198
 #define ADDR_Preferences_GetLanguage 0x0816748c
 #define ADDR_App_StoreBrightness 0x081069b0
+#define ADDR_Settings_RegisterControllerFactories 0x08167508
 #define ADDR_Settings_HandleAction 0x0821daf4
 #define ADDR_Settings_CollectPropertyResources 0x08295174
 #define ADDR_SettingsModel_GetInstance 0x081e0ff4
@@ -2550,6 +2781,14 @@ extern void *MediaArtworkProvider;
 #define ADDR_SettingsModel_ResetAllSettings 0x081e1e6c
 #define ADDR_SettingsController_ConfirmResetAll 0x08212820
 #define ADDR_Settings_SetEQPreset 0x0805c0b8
+#define ADDR_Settings_GetEUVolumeLimit 0x0804b06c
+#define ADDR_Settings_SetEUVolumeLimit 0x0805ce10
+#define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
+#define ADDR_EULimitConfirmation_Create 0x08223210
+#define ADDR_EULimitConfirmation_CreateForScreen 0x082232f8
+#define ADDR_EULimitConfirmation_Activate 0x0822322c
+#define ADDR_EULimitConfirmation_HandleEvent 0x08223350
+#define ADDR_EULimitConfirmation_ApplyChoice 0x08223264
 #define ADDR_SettingsModel_SelectEQMenuIndex 0x081e4008
 #define ADDR_SettingsModel_SetPreviewIndex 0x081e11d4
 #define ADDR_SettingsEQ_HandleAction 0x081345e4
@@ -2578,6 +2817,8 @@ extern void *MediaArtworkProvider;
 #define ADDR_StringCache_ReadToken 0x080a94ec
 #define ADDR_StringCache_ReleaseToken 0x080bb0c8
 #define ADDR_StringCache_GetTokenView 0x08093598
+#define ADDR_StringCache_CopyCountedUtf16 0x080b2a90
+#define ADDR_StringCache_FinalizeAll 0x080d799c
 #define ADDR_PodcastEpisodes_DispatchAction 0x0823077c
 #define ADDR_PodcastEpisodes_BuildAndShowContextualMenu 0x082309d0
 #define ADDR_ITunesUEpisodes_DispatchAction 0x08230ad8
@@ -2589,6 +2830,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_MediaListController_ShowContextMenuDefault 0x08210674
 #define ADDR_MenuList_RebuildVisibleItems 0x081946fc
 #define ADDR_MenuList_SetItemTable 0x08194d1c
+#define ADDR_TextMenuRow_Initialize 0x0820f2c4
 #define ADDR_MenuItems_RegisterResourceType 0x08194df0
 #define ADDR_UI_ShowContextMenuItems 0x08129d78
 #define ADDR_ContextMenuModel_Get 0x081debd0
@@ -2620,8 +2862,6 @@ extern void *MediaArtworkProvider;
 #define ADDR_ResourceScreen_Activate 0x08398954
 #define ADDR_ResourceScreen_Deactivate 0x08398b6c
 #define ADDR_MenuItem_SetVisible 0x08194ff0
-#define ADDR_Source_LoadDescriptors 0x0817a50c
-#define ADDR_TextMenuRow_Initialize 0x0820f2c4
 #define ADDR_ContextMenuItems_Append 0x08162390
 #define ADDR_ContextMenuItems_Init 0x081624e8
 #define ADDR_ContextMenuItems_Destroy 0x0816250c
@@ -2637,6 +2877,16 @@ extern void *MediaArtworkProvider;
 #define ADDR_WheelAccumulator_IsFastTurn 0x081b0e9c
 #define ADDR_View_InitOptionsFromDescriptor 0x0829b090
 #define ADDR_View_ResolveBounds 0x08264f9c
+#define ADDR_View_DecodeEdgeConstraint 0x0826797c
+#define ADDR_View_SetEdgeConstraints 0x082641dc
+#define ADDR_View_UpdatePendingBounds 0x08263f98
+#define ADDR_View_SetBounds 0x08265b30
+#define ADDR_View_CenterInParent 0x08263334
+#define ADDR_View_RequestLayout 0x082644c4
+#define ADDR_View_SetWidth 0x08264074
+#define ADDR_View_SetHeight 0x08264208
+#define ADDR_View_WidthFollowsContent 0x08298f2c
+#define ADDR_View_HeightFollowsContent 0x08298f6c
 #define ADDR_View_Construct 0x08265bf8
 #define ADDR_View_BindGraphicsContext 0x08264bdc
 #define ADDR_View_GetLocalContentRect 0x08299014
@@ -2666,13 +2916,40 @@ extern void *MediaArtworkProvider;
 #define ADDR_TextView_DrawTextWithColor 0x08287218
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
 #define ADDR_CoverFlowView_UpdateActiveState 0x0813818c
+#define ADDR_QuickScrollModel_Construct 0x0814fb04
+#define ADDR_QuickScrollModel_AddGlyphs 0x08292910
+#define ADDR_QuickScrollModel_GetProperty 0x0814f7e0
+#define ADDR_QuickScrollModel_SetText 0x0814f94c
+#define ADDR_QuickScrollModel_ShowDigitsImage 0x0814f9d0
+#define ADDR_QuickScroll_ClassifyLabel 0x080cffd0
+#define ADDR_QuickScrollList_Update 0x0827e428
+#define ADDR_QuickScrollList_StepGroup 0x0827cc00
+#define ADDR_CoverFlowModel_Construct 0x082751f4
+#define ADDR_CoverFlowModel_SelectAlbum 0x08274e94
+#define ADDR_CoverFlowModel_GetIndexedProperty 0x08274fd8
 #define ADDR_GLAlbumArtView_UpdateActiveState 0x081641b8
 #define ADDR_VideosMenu_InitController 0x0822a8ec
 #define ADDR_MainMediaMenu_DispatchAction 0x0822a780
 #define ADDR_MainMediaMenu_DispatchCommonAction 0x08223d20
+#define ADDR_MusicMenu_InvalidateLibraryBrowserCache 0x08224a9c
 #define ADDR_MusicMenu_ConfigureLibraryBrowser 0x08223ab8
+#define ADDR_MusicMenu_HandleSongsSelected 0x08225134
+#define ADDR_MusicMenu_HandleArtistsSelected 0x082258f4
+#define ADDR_MusicMenu_HandleAlbumsSelected 0x08225298
+#define ADDR_MusicMenu_HandleGenresSelected 0x08225400
+#define ADDR_MusicMenu_HandleComposersSelected 0x082261d8
+#define ADDR_ArtistsController_SelectRow 0x0821faf8
+#define ADDR_ComposersController_SelectRow 0x082288a4
 #define ADDR_NowPlaying_DispatchAction 0x08212dbc
 #define ADDR_NowPlaying_BuildAndShowContextualMenu 0x0821505c
+#define ADDR_SongList_ViewAlbum 0x08218e00
+#define ADDR_SongList_ViewArtist 0x08218f74
+#define ADDR_NowPlaying_ViewAlbum 0x082138d8
+#define ADDR_NowPlaying_ViewArtist 0x08213af0
+#define ADDR_MainMediaMenu_Activate 0x08226fb0
+#define ADDR_MusicMenu_Activate 0x08228290
+#define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
+#define ADDR_ArtistsController_ApplyRequestedArtist 0x0821f66c
 #define ADDR_SongList_DispatchAction 0x08218b24
 #define ADDR_SongList_BuildAndShowContextualMenu 0x08219478
 #define ADDR_NestedPlaylists_DispatchAction 0x0822ea1c
@@ -2710,6 +2987,8 @@ extern void *MediaArtworkProvider;
 #define ADDR_MenuList_HandleNotification 0x08195120
 #define ADDR_MenuItems_RegisterAll 0x081951cc
 #define ADDR_BitmapView_LoadBitmap 0x08100020
+#define ADDR_BitmapView_SizeToBitmap 0x080fff4c
+#define ADDR_BitmapView_InvalidateBitmap 0x081000bc
 #define ADDR_Object_GetInterface 0x0826c594
 #define ADDR_UI_TransitionToLayout 0x0817518c
 #define ADDR_Layout_GetKind 0x081d6ad4
@@ -2743,6 +3022,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_NavigatorProperties_SetInteger 0x080f6f2c
 #define ADDR_NavigatorProperties_SetString 0x080f6f80
 #define ADDR_NavigatorProperties_SetPointer 0x080f7174
+#define ADDR_NavigatorProperties_GetPointer 0x080f7374
 #define ADDR_NavigatorProperties_Remove 0x080f7310
 #define ADDR_Navigator_Push 0x0810514c
 #define ADDR_UI_GetRootOwner 0x0813e204
@@ -2760,6 +3040,7 @@ extern void *MediaArtworkProvider;
 #define ADDR_KeyboardView_DrawKeyRow 0x08203f6c
 #define ADDR_KeyboardView_DrawKey 0x08203e8c
 #define ADDR_OptionBarView_Draw 0x081e06d0
+#define ADDR_OptionBarView_Construct 0x081e0d1c
 #define ADDR_OptionBarView_SetSelected 0x081e0688
 #define ADDR_CalendarView_DrawClipped 0x081363fc
 #define ADDR_CalendarDayCell_Draw 0x081bff58
@@ -2833,6 +3114,8 @@ extern void *MediaArtworkProvider;
 #define ADDR_NowPlayingModel_Instance 0x089d48e0
 #define ADDR_MediaPlayer_vtable 0x08990da4
 #define ADDR_BrowserRegistry 0x08a1a6dc
+#define ADDR_MediaGroupAccumulator 0x089d2bcc
+#define ADDR_LibraryBrowser_vtable 0x0898ca84
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_MainHeap 0x089d2c78
 #define ADDR_ATA_Identify 0x08ae087c
@@ -2855,10 +3138,13 @@ extern void *MediaArtworkProvider;
 #define ADDR_TimeZones 0x083eb96c
 #define ADDR_TimeZoneOffsets 0x083eb8ec
 #define ADDR_IRQ_Nesting 0x22008af4
+#define ADDR_EULimitConfirmation_vtable 0x089a89c0
+#define ADDR_EULimitConfirmationScreen_vtable 0x089a47dc
 #define ADDR_MainMenuSettingsRows 0x08a815f0
 #define ADDR_MusicMenuSettingsRows 0x08a81898
 #define ADDR_ScreenController_vtable 0x0899d3fc
 #define ADDR_View_vtable 0x089ad8ec
+#define ADDR_BitmapView_vtable 0x08988900
 #define ADDR_SleepTimerChoices 0x089d3980
 #define ADDR_TemplateView_vtable 0x08997824
 #define ADDR_ProgressBar_vtable 0x0899a3dc
@@ -2958,13 +3244,47 @@ extern void *MediaArtworkProvider;
 #define SITE_TrackData_DestroyStorage_call 0x0803e650
 #define SITE_MediaBrowser_BuildArtists_entry 0x08048fe8
 #define SITE_MediaBrowser_ClearArtists_entry 0x0804e850
+#define SITE_MediaBrowser_BuildAlbums_RefreshCounts_call 0x08106814
+#define SITE_MediaBrowser_BuildAlbums_SecondaryInit_call 0x08133bb4
+#define SITE_LibraryBrowser_BuildAlbums_slot 0x0898cb94
+#define SITE_LibraryBrowser_BuildSongs_slot 0x0898cb8c
+#define SITE_LibraryBrowser_BuildSongs_CountSongs_branch 0x08130e40
+#define SITE_MediaBrowser_BuildGroupedValues_Albums_call 0x08048fc8
+#define SITE_MediaBrowser_BuildGroupedValues_Compilations_call 0x08049098
+#define SITE_MediaBrowser_BuildGroupedValues_MergedAlbums_call 0x08049138
+#define SITE_MediaBrowser_BuildGroupedValues_Genres_call 0x080492a0
+#define SITE_MediaBrowser_BuildGroupedValues_Composers_call 0x080490cc
+#define SITE_MediaBrowser_BuildSongs_GetOrderMode_call 0x0807b8d4
+#define SITE_MediaPlayer_PlayBrowserSelection_GetOrderMode_call 0x08170d0c
+#define SITE_MediaPlayer_PlayBrowserSelection_GetOrderModeSingle_call 0x08170d48
+#define SITE_MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderMode_call 0x0816f3d4
+#define SITE_MediaBrowser_BuildSongs_OrderFlag_word 0x0807b8e0
+#define SITE_MediaBrowser_CountSongs_BuildSongs_call 0x080493f0
+#define SITE_MediaBrowser_FindSongRowByDbid_BuildSongs_call 0x0804a060
+#define SITE_OnTheGo_AddSelection_BuildSongs_call 0x0807c868
+#define SITE_OnTheGo_AddSelection_GetOrderMode_call 0x0807c7dc
+#define SITE_OnTheGo_AddSelection_GetOrderModeAll_call 0x0807c89c
+#define SITE_OnTheGo_AddSelection_GetOrderModeAllPlayer_call 0x0807c8e0
+#define SITE_OnTheGo_AddBrowserSelection_AddToOnTheGo_call 0x0810960c
+#define SITE_MediaPlayer_PlayBrowserSelection_GetOrderFlag_call 0x08170d00
+#define SITE_MediaPlayer_PlayBrowserSelection_GetOrderFlagSingle_call 0x08170d3c
+#define SITE_MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderFlag_call 0x0816f3c8
+#define SITE_MediaBrowser_ReadSongJumpLabel_entry 0x0804860c
+#define SITE_LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call 0x08132dc0
+#define SITE_MediaBrowser_BuildCompilationAlbums_RefreshCounts_call 0x08106840
+#define SITE_MediaBrowser_BuildCompilationAlbums_Merged_call 0x08049188
+#define SITE_MediaBrowser_ReadAlbumJumpLabel_entry 0x08047aa0
 #define SITE_MediaBrowser_BuildArtists_RefreshCounts_call 0x08106808
 #define SITE_MediaBrowser_BuildArtists_SecondaryInit_call 0x08133bac
 #define SITE_LibraryBrowser_BuildArtists_slot 0x0898cb90
 #define SITE_MediaBrowser_ReadArtistName_entry 0x08047b54
 #define SITE_MediaBrowser_ReadArtistJumpLabel_entry 0x08047bc8
+#define SITE_MediaBrowser_AlbumFilterCompare_call 0x080d7c90
 #define SITE_MediaBrowser_ArtistFilterCompare_call 0x080d7bd8
 #define SITE_AlbumGroup_literal 0x08048fe4
+#define SITE_AlbumGroup_Compilations_literal 0x080490b4
+#define SITE_AlbumGroup_MergedAlbums_literal 0x0804927c
+#define SITE_ArtistGroup_literal 0x08049020
 #define SITE_LibraryBrowser_Destroy_entry 0x08133c30
 #define SITE_MediaListSelection_SelectArtworkSource_call 0x08169e30
 #define SITE_AlbumArtworkProvider_Create_call 0x08138c34
@@ -3006,6 +3326,7 @@ extern void *MediaArtworkProvider;
 #define SITE_Runtime_ReportUncaughtException_entry 0x0825de34
 #define SITE_IRQ_Dispatch_entry 0x22008150
 #define SITE_HoldSwitch_GetLogicalState_entry 0x0807c010
+#define SITE_EULimitConfirmation_ApplyChoice_call 0x08223380
 #define SITE_Settings_Action_slot 0x089a3bf4
 #define SITE_Settings_SecondaryAction_slot 0x089a7c3c
 #define SITE_SettingsMainMenu_Action_slot 0x089a00f4
@@ -3125,6 +3446,17 @@ extern void *MediaArtworkProvider;
 #define SITE_ContextMenuModel_IndexedProperty_slot 0x08997664
 #define SITE_ContextMenu_ScreenActionCompare_call 0x081de7b0
 #define SITE_NavigatorAction_PopToScreen_call 0x08129bc4
+#define SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call 0x08274edc
+#define SITE_QuickScrollModel_AddGlyphs_slot 0x0898f210
+#define SITE_QuickScrollModel_AddGlyphs_Derived_slot 0x0898f2bc
+#define SITE_QuickScrollList_StepGroup_ClassifyStart_call 0x0827cc38
+#define SITE_QuickScrollList_StepGroup_ClassifyBack_call 0x0827cca0
+#define SITE_QuickScrollList_StepGroup_ClassifyBackKey_call 0x0827ccb8
+#define SITE_QuickScrollList_StepGroup_ClassifyProbe_call 0x0827ccfc
+#define SITE_QuickScrollList_StepGroup_ClassifyWalk_call 0x0827cd68
+#define SITE_QuickScrollList_Update_ClassifyLabel_call 0x0827e474
+#define SITE_QuickScrollList_Update_ShowDigitsImage_call 0x0827e4a0
+#define SITE_QuickScrollList_Update_SetText_call 0x0827e4f0
 #define SITE_CoverFlow_ClearColor_call 0x08138304
 #define SITE_AlbumArt_ClearColor_call 0x08164230
 #define SITE_SongList_CancelAppend_call 0x082195ec
@@ -3453,6 +3785,10 @@ extern void *MediaArtworkProvider;
 #define BMap_bounds 0x8
 #define BMap_payload_bytes 0x18
 #define BMap_payload 0x1c
+#define Font_glyph_set_method 0x28
+#define BitSet_capacity 0x0
+#define BitSet_count 0x4
+#define BitSet_bits 0x8
 #define FontResource_family 0x0
 #define FontResource_size 0x4
 #define FontResource_style 0x8
@@ -3511,6 +3847,8 @@ extern void *MediaArtworkProvider;
 #define ITunesReader_owner 0x40004
 #define MediaBrowser_preferences 0xf00
 #define MediaBrowser_library 0xf64
+#define MediaBrowser_genius_mixes 0xf74
+#define MediaBrowser_genius_mix_count 0xf78
 #define MediaBrowser_track_data 0xf60
 #define MediaBrowser_artists 0xe64
 #define MediaBrowser_albums 0xeb0
@@ -3518,21 +3856,76 @@ extern void *MediaArtworkProvider;
 #define MediaBrowser_artist_tokens 0xe4c
 #define MediaBrowser_artist_jump 0xe50
 #define MediaBrowser_artist_count 0xe54
+#define MediaBrowser_album_tokens 0xe7c
+#define MediaBrowser_album_jump 0xe80
+#define MediaBrowser_album_count 0xe88
+#define MediaBrowser_compilation_albums 0xef9
+#define MediaBrowser_exclude_compilations 0xefa
 #define MediaBrowser_registry_slot 0x1
 #define MediaBrowser_list 0x4
+#define MediaBrowser_list_index 0x8
+#define MediaBrowser_selected_album 0x18
 #define MediaBrowser_selected_artist 0x10
+#define MediaBrowser_selected_genre 0xc
+#define MediaBrowser_selected_composer 0x14
+#define MediaBrowser_genre_filter 0x2c
+#define MediaBrowser_artist_filter 0x22c
+#define MediaBrowser_composer_filter 0x42c
+#define MediaBrowser_album_filter 0x62c
 #define MediaBrowser_order_flag 0xe3c
 #define MediaBrowser_order_selector 0xe38
+#define MediaBrowser_include_kinds 0xe30
+#define MediaBrowser_exclude_kinds 0xe34
+#define MediaBrowser_songs 0xeec
+#define MediaBrowser_song_jump 0xef0
+#define MediaBrowser_song_count 0xef4
 #define LibraryBrowser_delete_method 0x1c
 #define LibraryBrowser_reset_method 0x38
+#define LibraryBrowser_select_value_method 0x44
 #define LibraryBrowser_kind_masks_method 0x5c
 #define LibraryBrowser_artist_sort_method 0xd8
+#define LibraryBrowser_order_selector_3_method 0xdc
+#define LibraryBrowser_order_selector_0_method 0xe0
+#define LibraryBrowser_order_selector_2_method 0xe4
+#define LibraryBrowser_order_selector_9_method 0xe8
+#define LibraryBrowser_order_selector_4_method 0xec
+#define LibraryBrowser_order_selector_5_method 0xf0
+#define LibraryBrowser_order_selector_8_method 0xf4
+#define LibraryBrowser_order_selector_7_method 0xf8
+#define LibraryBrowser_order_selector_6_method 0xfc
+#define LibraryBrowser_select_artist_method 0x40
+#define LibraryBrowser_select_genre_method 0x48
+#define LibraryBrowser_select_composer_method 0x4c
+#define LibraryBrowser_build_songs_method 0x108
+#define LibraryBrowser_build_genres_method 0x114
+#define LibraryBrowser_build_composers_method 0x118
+#define LibraryBrowser_order_flag_method 0x100
+#define LibraryBrowser_build_artists_method 0x10c
+#define LibraryBrowser_build_albums_method 0x110
+#define LibraryBrowser_album_value_method 0x13c
+#define LibraryBrowser_album_name_method 0x16c
+#define LibraryBrowser_album_subtitle_method 0x170
+#define LibraryBrowser_album_artwork_method 0x234
+#define LibraryBrowser_jump_label_method 0x24c
+#define LibraryBrowser_song_jump_label_method 0x240
 #define LibraryBrowser_browser 0x40
+#define LibraryBrowser_item_flags 0x44
 #define LibraryBrowser_ownership 0x45
 #define LibraryBrowser_bytes 0x48
+#define AlbumArtworkProvider_selector 0x4
+#define AlbumArtworkProvider_source_kind 0x8
 #define AlbumArtworkProvider_model 0xc
+#define AlbumArtworkProvider_artwork_model 0x10
+#define AlbumArtworkProvider_bytes 0x1c
+#define LibraryModelRefBlock_model 0x0
 #define LibraryModelRefBlock_count 0x4
+#define LibraryModelRefBlock_lock 0x8
+#define LibraryModelRefBlock_bytes 0xc
+#define ArtistGroup_token 0x0
+#define ArtistGroup_display_token 0x4
 #define ArtistGroup_artwork 0x8
+#define ArtistGroup_artwork_count 0xc
+#define ArtistGroup_albums 0x10
 #define ArtistGroup_bytes 0x14
 #define AlbumGroup_token 0x0
 #define AlbumGroup_artist 0x4
@@ -3541,6 +3934,16 @@ extern void *MediaArtworkProvider;
 #define AlbumGroup_tracks 0x10
 #define AlbumGroup_flags 0x14
 #define AlbumGroup_bytes 0x18
+#define MediaGroupAccumulator_compilation 0x0
+#define MediaGroupAccumulator_various_artists 0xc
+#define MediaGroupAccumulator_row 0x14
+#define MediaGroupAccumulator_album 0x18
+#define MediaGroupAccumulator_artist 0x1c
+#define MediaJumpIndex_count 0x0
+#define MediaJumpIndex_entries 0x4
+#define MediaJumpEntry_label 0x0
+#define MediaJumpEntry_first_index 0x4
+#define MediaJumpEntry_bytes 0x8
 #define MediaEntry_list 0x0
 #define MediaEntry_parent 0x4
 #define MediaEntry_next 0x8
@@ -3564,6 +3967,7 @@ extern void *MediaArtworkProvider;
 #define MediaList_shuffle_index 0x3b4
 #define MediaList_order_index 0x3ac
 #define MediaList_jump_index 0x544
+#define MediaList_kind_flags 0x1ac
 #define MediaListSelection_model 0x18
 #define MediaListSelection_artwork_category 0x83f
 #define ArtworkSession_window 0x38
@@ -3628,13 +4032,21 @@ extern void *MediaArtworkProvider;
 #define MediaListView_browser 0x8
 #define MediaListView_generation 0xc
 #define MediaRecord_flags_15 0x15
+#define MediaRecord_id 0x18
 #define MediaRecord_entries 0x24
+#define MediaRecord_track_data 0x0
+#define MediaRecord_title 0x28
 #define MediaRecord_artist 0x2c
+#define MediaRecord_display_artist 0x30
 #define MediaRecord_album 0x34
+#define MediaRecord_grouping 0x38
+#define MediaRecord_composer 0x3c
+#define MediaRecord_genre 0x40
 #define MediaRecord_eq_settings_id 0x54
 #define MediaRecord_date_added 0x58
 #define MediaRecord_date_modified 0x6c
 #define MediaRecord_sample_rate 0x74
+#define MediaRecord_year 0x7a
 #define MediaRecord_volume 0x7c
 #define MediaRecord_sound_check 0x82
 #define MediaRecord_track_number 0x84
@@ -3644,7 +4056,14 @@ extern void *MediaArtworkProvider;
 #define MediaRecord_flags_8f 0x8f
 #define MediaRecord_last_played 0x98
 #define MediaRecord_last_skipped 0xa8
+#define MediaRecord_play_count 0x90
+#define MediaRecord_play_count_2 0x94
+#define MediaRecord_skip_count 0xa0
+#define MediaRecord_skip_count_2 0xa4
 #define MediaRecord_media_kind 0xbc
+#define MediaRecord_artwork_id 0xf0
+#define MediaRecord_dbid 0x110
+#define MediaRecord_genius_id 0x118
 #define MediaPlayer_current_track 0x54
 #define MediaPlayer_prepared_track 0x58
 #define MediaPlayer_playback_view 0x60
@@ -3653,6 +4072,7 @@ extern void *MediaArtworkProvider;
 #define MediaPlayer_playback_source 0x948
 #define MediaPlayer_play_index_method 0xe0
 #define MediaPlayer_remove_entry_method 0x130
+#define MediaPlayer_rebuild_from_browser_method 0x134
 #define MediaPlayer_current_index_method 0x158
 #define MediaPlayer_current_item_method 0x15c
 #define MediaPlayer_item_at_index_method 0x170
@@ -3666,13 +4086,22 @@ extern void *MediaArtworkProvider;
 #define MediaPlayer_mutex 0xa4c
 #define NowPlayingModel_current_item 0x1c
 #define SongModel_get_item_method 0x22c
+#define TrackData_title_cache 0xc0
 #define TrackData_artist_cache 0x118
-#define TrackData_artwork_id 0xf0
-#define TrackData_dbid 0x110
+#define TrackData_display_artist_cache 0x170
+#define TrackData_album_cache 0x1c8
+#define TrackData_grouping_cache 0x220
+#define TrackData_genre_cache 0x278
+#define TrackData_genius_playlist_size 0x90c
+#define TrackData_genius_playlist_min 0x90e
 #define MediaListModel_source 0x18
 #define MediaListModel_all_row 0x25
 #define MediaListModel_status_icon 0x258
 #define MediaListModel_selected_status_icon 0x310
+#define Genius_builder 0x2c
+#define Genius_enabled 0x34
+#define Genius_playlist_size 0x36
+#define Genius_playlist_min 0x38
 #define BlockCache_free_blocks 0x4
 #define BlockCache_free_count 0x14
 #define BlockCache_clients 0x28
@@ -3770,6 +4199,8 @@ extern void *MediaArtworkProvider;
 #define App_disk_mode_requested 0x4cc
 #define App_library_load_started 0x4d2
 #define App_in_disk_mode 0x4d3
+#define App_disk_mode_flag 0x8c8
+#define App_disk_mode_state 0x8c9
 #define PowerController_backlight_timer 0x6c
 #define PowerController_idle_timer 0x98
 #define PowerController_game_running 0xd7
@@ -3822,8 +4253,10 @@ extern void *MediaArtworkProvider;
 #define Preferences_get_typed_method 0xe0
 #define Preferences_set_typed_method 0xd8
 #define PreferencesFile_clicker_route 0xb00
+#define PreferencesFile_preference_60bc 0xb4c
 #define PreferencesFile_eq_settings_id 0xb64
 #define PreferencesFile_time_zone_id 0xb74
+#define PreferencesFile_eu_volume_limit 0xb90
 #define PreferencesFile_dirty 0xb94
 #define TimeZone_city_name 0x4
 #define TimeZone_region 0x8
@@ -3864,6 +4297,7 @@ extern void *MediaArtworkProvider;
 #define MenuSettingsRow_preference 0xc
 #define MenuSettingsRow_visible 0x10
 #define MenuSettingsRow_bytes 0x14
+#define StringCache_flags 0x4
 #define CppString_bytes 0x4
 #define NativeString_data 0x4
 #define NativeString_bytes 0x8
@@ -3955,20 +4389,26 @@ extern void *MediaArtworkProvider;
 #define View_children 0xa8
 #define View_child_count 0xac
 #define View_child_items 0xb0
+#define View_constraints 0x50
+#define View_set_bounds_method 0x68
 #define Window_bounds 0x20
 #define Window_bitmap 0x54
 #define Window_parent 0x78
 #define Window_dirty_rect 0xdc
+#define BitmapView_size_to_bitmap_method 0x118
+#define BitmapView_load_bitmap_method 0x120
 #define BitmapView_context 0x15c
 #define BitmapView_color 0x160
 #define KeyboardView_letter_color 0x1cd
 #define KeyboardView_selected_letter_color 0x1d1
 #define OptionBarView_segment_count 0xa8
+#define OptionBarView_segments 0xac
+#define OptionBarView_selection_dirty 0x120
+#define OptionBarView_width_total 0xd0
 #define OptionBarView_style 0x121
 #define OptionBarView_selected 0x124
 #define OptionBarView_label_color 0x1cc
 #define OptionBarView_selected_label_color 0x1d0
-#define OptionBarView_MaxSegments 0x3
 #define CalendarView_header_color 0x104
 #define CalendarDayCell_day_color 0xf4
 #define CalendarDayCell_art 0x1b4
@@ -4110,6 +4550,19 @@ extern void *MediaArtworkProvider;
 #define ContextMenuItem_action 0x4
 #define ContextMenuItem_flags 0x8
 #define ContextMenuItem_bytes 0xc
+#define OptionBarSegment_model 0x0
+#define OptionBarSegment_string 0x4
+#define OptionBarSegment_width 0x8
+#define OptionBarSegment_bytes 0xc
+#define MusicMenu_library_cache_valid 0xb1
+#define MusicMenu_library_cache_result 0xc0
+#define QuickScrollModel_row 0x18
+#define QuickScrollModel_source 0x1c
+#define QuickScrollModel_visible 0x24
+#define QuickScrollModel_text 0x28
+#define QuickScrollModel_digits_image 0x30
+#define QuickScrollList_model 0xe8
+#define QuickScrollList_label_id 0x1a0
 #define MediaListController_created_model 0xb2
 #define MediaListController_show_context_menu_method 0x148
 #define MediaListController_map_visible_row_method 0x130
@@ -4488,9 +4941,23 @@ extern void *MediaArtworkProvider;
 #define EventMessage_Wheel 0x5765656c
 #define EventManager_EventCount 0x64
 #define AlbumArtist_order_mode 0x2d
+#define MediaOrderSelector_Artist 0x1
+#define MediaOrderSelector_Album 0x3
+#define MediaOrderSelector_Genre 0x0
+#define MediaOrderSelector_Composer 0x2
+#define MediaOrderSelector_Title 0x4
+#define MediaOrderSelector_Database 0x5
 #define MediaOrderMode_Database 0x1
 #define MediaOrderMode_Shuffle 0x2
+#define MediaOrderMode_RecordId 0x3
+#define MediaOrderMode_Title 0x5
 #define MediaOrderMode_Album 0x6
+#define MediaOrderMode_Artist 0x7
+#define MediaOrderMode_Genre 0x9
+#define MediaOrderMode_Year 0xf
+#define MediaOrderMode_DateAdded 0x16
+#define MediaOrderMode_Composer 0x18
+#define MediaOrderMode_LastCached 0x30
 #define MediaOrderMode_Playback 0x33
 #define MediaListFlags_Shuffled 0x1
 #define MediaListFlags_ShuffleAlbums 0x2
@@ -4500,7 +4967,20 @@ extern void *MediaArtworkProvider;
 #define MediaListOrderFlags_Restricted 0x40
 #define MediaEntryFlags_Group 0x100
 #define MediaRecordFlags15_Compilation 0x2
+#define MediaField_Title 0x1
+#define MediaField_Album 0x2
+#define MediaField_Artist 0x4
+#define MediaField_Year 0x20
+#define MediaField_Genre 0x40
+#define MediaField_DateAdded 0x2000000
+#define MediaField_Composer 0x4000000
+#define MediaField_DisplayArtist 0x8000000
+#define MediaField_Compilation 0x80000000
 #define MediaRecordFlags8F_PlaceholderAlbum 0x80
+#define AlbumGroupFlags_Compilation 0x1
+#define AlbumGroupFlags_PlaceholderAlbum 0x2
+#define LibraryBrowserOwnership_Main 0x0
+#define LibraryBrowserOwnership_Secondary 0x1
 #define LibraryBrowserOwnership_Child 0x2
 #define LibraryBrowserOwnership_Borrowed 0x3
 #define ArtworkSource_SelectorKind 0x2
@@ -4516,12 +4996,21 @@ extern void *MediaArtworkProvider;
 #define MediaKind_TVShow 0x40
 #define MediaKind_Rental 0x8000
 #define MediaKind_ITunesU 0x200000
+#define MediaListKindFlags_Podcasts 0x10
+#define MediaListKindFlags_Kind22 0x20
+#define MediaListKindFlags_GeniusMix 0x40
 #define ArtworkFormat_Cover128 0xf
 #define MediaStream_SeekEndMarginMs 0x1388
 #define MP4_SampleSizeWindow 0x8000
 #define MP4_SampleToChunkWindow 0x8000
 #define MP4_ChunkOffsetWindow 0x4000
 #define MP4_TimeToSampleWindow 0x8000
+#define DiskModeState_Idle 0x2a
+#define DiskModeState_Requested 0x2b
+#define DiskModeState_Waiting 0x2c
+#define DiskModeState_Entering 0x2d
+#define DiskModeState_Active 0x2e
+#define DiskModeState_Reloading 0x2f
 #define PowerEvent_GameStarted 0x6
 #define PowerEvent_Sleep 0xf
 #define PowerEvent_SleepAgain 0x12
@@ -4568,6 +5057,7 @@ extern void *MediaArtworkProvider;
 #define Resource_View 0x56696577
 #define Resource_TMLT 0x544d4c54
 #define Resource_String 0x53747220
+#define Resource_StQN 0x5374514e
 #define Resource_VSlt 0x56536c74
 #define ResourceBankKind_Heap 0x1
 #define ResourceBankKind_Rom 0x2
@@ -4594,6 +5084,7 @@ extern void *MediaArtworkProvider;
 #define ClockRegister_Microseconds 0x3c7000b4
 #define Service_Preferences 0x6000
 #define Preference_Toggle 0x60bf
+#define Preference_60BC 0x60bc
 #define Preference_Clicker 0x608c
 #define Preference_EQMenuIndex 0x6063
 #define Preference_Language 0x6066
@@ -4631,16 +5122,25 @@ extern void *MediaArtworkProvider;
 #define SettingsProperty_ClickerValue 0x8912
 #define SettingsProperty_ClickerDescription 0x8914
 #define SettingsProperty_ClickerImage 0x8925
+#define StringCacheFlags_Counted 0x1
+#define StringCacheFlags_ReadOnly 0x40
 #define StringInputStream_ResourceMode 0xc
 #define StringInputStream_DestroyComplete 0x2
 #define Property_PodcastStatus 0x7835
 #define Property_PodcastStatusSelected 0x7836
 #define Property_ITunesUStatus 0x783c
 #define Property_ITunesUStatusSelected 0x783d
+#define AnchorMode_Parent 0x0
 #define AnchorMode_Top 0x1
 #define AnchorMode_Left 0x2
 #define AnchorMode_Bottom 0x3
 #define AnchorMode_Right 0x4
+#define AnchorMode_Width 0x5
+#define AnchorMode_Height 0x6
+#define AnchorMode_ContentWidth 0x7
+#define AnchorMode_ContentHeight 0x8
+#define AnchorMode_CenterX 0x9
+#define AnchorMode_CenterY 0xa
 #define Property_String 0x53747220
 #define Property_Count 0x564d6178
 #define Notify_None 0x4e6f6e65
@@ -4660,6 +5160,10 @@ extern void *MediaArtworkProvider;
 #define GamesProperty_PlayedText 0x6614
 #define Service_NowPlaying 0x7f00
 #define Service_MediaArtwork 0x7f80
+#define Service_CoverFlow 0x7a00
+#define QuickScrollProperty_Visible 0x284
+#define QuickScrollProperty_Text 0x285
+#define QuickScrollProperty_DigitsImage 0x286
 #define Service_ContextMenu 0x8180
 #define ActionSupportQuery 0xdeadbeef
 #define Event_Timer 0xf
@@ -4677,6 +5181,7 @@ extern void *MediaArtworkProvider;
 #define Interface_List 0x1700
 #define Interface_Template 0x3b80
 #define Interface_OptionBar 0x9080
+#define OptionBarView_MaxSegments 0x3
 #define Event_Notification 0x16
 #define Notification_LayoutShown 0x2502
 #define Notification_LayoutChanged 0x2503
@@ -4722,14 +5227,24 @@ extern void *MediaArtworkProvider;
 #define LayoutKind_List 0x5
 #define LayoutKind_MenuPane 0x6
 #define LayoutKind_Clock 0x7
+#define LibraryGrouping_Songs 0x1
 #define LibraryGrouping_Artists 0x4
 #define LibraryGrouping_Albums 0x5
+#define LibraryGrouping_Genres 0x6
+#define LibraryGrouping_Composers 0x7
+#define LibrarySort_Title 0x1
 #define LibrarySort_Artist 0x2
+#define LibrarySort_Album 0x3
+#define LibrarySort_Genre 0x4
+#define LibrarySort_Composer 0x5
 #define LayoutKind_FullScreen 0x8
 #define LayoutKind_Page 0x9
 #define LayoutKind_System 0xa
 #define Interface_Model 0x5
 #define ViewFlags_Highlighted 0x8
+#define ViewFlags_SizeToContent 0x10
+#define ViewFlags_LayoutPending 0x20
+#define ViewFlags_CenterInParent 0x100
 #define ViewFlags_BackgroundStyle 0x38000
 #define ViewType_Image 0x696d6167
 #define ViewType_AnalogClock 0x61636c6b
@@ -4747,6 +5262,23 @@ extern void *MediaArtworkProvider;
 #define SelectionBarColor_GradientEnd 0x63d3
 #define SelectionBarColor_BottomLine 0x4386
 
+#define RES_SettingsMenus_EUVolume_Confirmation_Screen 0x0dad0cac
+#define RES_SettingsMenus_EUVolume_Confirmation_Screen_Default 0x0dad0cad
+#define RES_SettingsMenus_DialogNotice_EULimitConfirmation_Layout 0x0dad0c46
+#define RES_SettingsMenus_VolumeLimitEU_Screen_Default 0x0dad0cab
+#define RES_DialogNotice_View 0x0dad0c43
+#define RES_DialogNotice_DetailView 0x0dad0c44
+#define RES_DialogNotice_SettingsOptions 0x0dad0c45
+#define RES_SettingsMenus_DialogNotice_Template 0x0dad02a3
+#define RES_EUVolumeDialog_Main_Source 0x0000072c
+#define RES_EUVolumeDialog_Caption_Source 0x0000072d
+#define RES_EUVolumeDialog_Choices_Source 0x0000072e
+#define RES_EUVolumeDialog_Title_Source 0x000007bb
+#define RES_VolumeLimit_EU_Dialog_Main_String 0x0dad0ba6
+#define RES_VolumeLimit_EU_Dialog_Caption_String 0x0dad0ba7
+#define RES_Dialog_On_String 0x0dad0234
+#define RES_Dialog_Off_String 0x0dad0235
+#define RES_SettingsMenu_EUVolumeLimit_String 0x0dad0b80
 #define RES_Settings_Off_String 0x0dad0bda
 #define RES_Settings_On_String 0x0dad0bdb
 #define RES_Settings_Speaker_String 0x0dad0bd3
@@ -4789,12 +5321,6 @@ extern void *MediaArtworkProvider;
 #define RES_Settings_MusicMenu_Items 0x00000043
 #define RES_Settings_Legal_Screen 0x0dad0cb3
 #define RES_Settings_Legal_Layout 0x0dad0cb4
-#define RES_SettingsMenus_EUVolume_Confirmation_Screen 0x0dad0cac
-#define RES_SettingsMenus_EUVolume_Confirmation_Screen_Default 0x0dad0cad
-#define RES_SettingsMenus_DialogNotice_EULimitConfirmation_Layout 0x0dad0c46
-#define RES_SettingsMenus_DialogNotice_Template 0x0dad02a3
-#define RES_DialogNotice_View 0x0dad0c43
-#define RES_DialogNotice_SettingsOptions 0x0dad0c45
 #define RES_Settings_EQ_Items 0x00000047
 #define RES_Settings_EQ_Screen 0x0dad0cae
 #define RES_Settings_EQ_Layout 0x0dad0cb0
@@ -4815,6 +5341,14 @@ extern void *MediaArtworkProvider;
 #define RES_SettingsInfo_Template_Legal_Layout 0x0dad0c40
 #define RES_Settings_Icon_View 0x0dad0c30
 #define RES_Settings_InfoDetail_View 0x0dad0c31
+#define RES_QuickScroll_Template 0x0dad01aa
+#define RES_QuickScroll_Background 0x0dad01ab
+#define RES_QuickScroll_123 0x0dad01ac
+#define RES_QuickScroll_Text 0x0dad01ad
+#define RES_QuickScroll_Font 0x0dad0007
+#define RES_QuickScroll_Text_Color 0x0dad00d0
+#define RES_System_QuickScroll_Image 0x0dad0126
+#define RES_System_QuickScroll_123_Image 0x0dad0127
 #define RES_MediaStatus_VideoSelected_Bitmap 0x0dad0714
 #define RES_MediaStatus_Video_Bitmap 0x0dad0715
 #define RES_MediaStatus_AudioSelected_Bitmap 0x0dad0716
@@ -5061,6 +5595,7 @@ extern void *MediaArtworkProvider;
 #define RES_MediaLists_Genius_Screen 0x0dad0844
 #define RES_MediaLists_GeniusPlaylist_Screen 0x0dad0848
 #define RES_MediaLists_Artists_Screen 0x0dad07f0
+#define RES_MediaLists_VariousArtists_String 0x0dad06f4
 #define RES_MediaLists_Artists_Screen_Default 0x0dad07f1
 #define RES_MediaLists_Albums_Screen 0x0dad07ed
 #define RES_NowPlaying_Screen 0x0dad096c

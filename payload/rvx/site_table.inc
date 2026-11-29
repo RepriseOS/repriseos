@@ -86,6 +86,35 @@
     {0x4747c776, 0x08133c30, 0xe92d4010, ENTRY, 1, 1, 0x0}, /* LibraryBrowser_Destroy_entry */
     {0x5007cdba, 0x08169e30, 0xebffff98, CALL, 1, 2, 0x0}, /* MediaListSelection_SelectArtworkSource_call */
     {0x88b4c62b, 0x08138c34, 0xeb001cfd, CALL, 1, 2, 0x0}, /* AlbumArtworkProvider_Create_call */
+    {0x6def370c, 0x080490b4, 0x080bf518, WORD, 0, 0, 0x0}, /* AlbumGroup_Compilations_literal */
+    {0x6ab131c0, 0x0804927c, 0x080bf518, WORD, 0, 0, 0x0}, /* AlbumGroup_MergedAlbums_literal */
+    {0xbff16cb7, 0x080d7c90, 0xebfd8a37, CALL, 1, 20, 0x50004}, /* MediaBrowser_AlbumFilterCompare_call */
+    {0x1ad9a74a, 0x08047aa0, 0xe92d4010, ENTRY, 1, 3, 0x0}, /* MediaBrowser_ReadAlbumJumpLabel_entry */
+    {0xd1880350, 0x08048fc8, 0xeb00e42e, CALL, 1, 20, 0x0}, /* MediaBrowser_BuildGroupedValues_Albums_call */
+    {0x4004b374, 0x08049098, 0xeb00e3fa, CALL, 1, 20, 0x0}, /* MediaBrowser_BuildGroupedValues_Compilations_call */
+    {0x89803edc, 0x08049138, 0xeb00e3d2, CALL, 1, 20, 0x0}, /* MediaBrowser_BuildGroupedValues_MergedAlbums_call */
+    {0x3cf998b7, 0x08274edc, 0xebf7507f, CALL, 1, 1, 0x0}, /* CoverFlowModel_SelectAlbum_BuildMergedAlbums_call */
+    {0x25631a5d, 0x0827e474, 0xebf946d5, CALL, 0, 1, 0x0}, /* QuickScrollList_Update_ClassifyLabel_call */
+    {0xa6145dbd, 0x0827e4a0, 0xe12fff33, CALL, 0, 4, 0x0}, /* QuickScrollList_Update_ShowDigitsImage_call */
+    {0x435352c3, 0x0827cc38, 0xebf94ce4, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyStart_call */
+    {0x4d32777a, 0x0827cca0, 0xebf94cca, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyBack_call */
+    {0x39f83645, 0x0827ccb8, 0xebf94cc4, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyBackKey_call */
+    {0xc03d11e1, 0x0827ccfc, 0xebf94cb3, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyProbe_call */
+    {0x7dc64458, 0x0827cd68, 0xebf94c98, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyWalk_call */
+    {0xe0517c06, 0x0898f210, 0x08292910, VTABLE, 1, 3, 0x0}, /* QuickScrollModel_AddGlyphs_slot */
+    {0x63a05b84, 0x0898f2bc, 0x08292910, VTABLE, 1, 3, 0x0}, /* QuickScrollModel_AddGlyphs_Derived_slot */
+    {0xa04fefc3, 0x0807b8d4, 0xebff3d9b, CALL, 1, 1, 0x0}, /* MediaBrowser_BuildSongs_GetOrderMode_call */
+    {0xd950da14, 0x08170d0c, 0xebfb688d, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderMode_call */
+    {0x627cfe8c, 0x08170d48, 0xebfb687e, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderModeSingle_call */
+    {0xc7ab1ede, 0x0816f3d4, 0xebfb6edb, CALL, 1, 1, 0x0}, /* MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderMode_call */
+    {0xb1c8ecf7, 0x08170d00, 0xebfb782a, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderFlag_call */
+    {0x825f91cf, 0x08170d3c, 0xebfb781b, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderFlagSingle_call */
+    {0x0c6e6d65, 0x0816f3c8, 0xebfb7e78, CALL, 1, 1, 0x0}, /* MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderFlag_call */
+    {0xd877e731, 0x080493f0, 0xeb00c918, CALL, 1, 1, 0x0}, /* MediaBrowser_CountSongs_BuildSongs_call */
+    {0x150c05ae, 0x0804a060, 0xeb00c5fc, CALL, 1, 1, 0x0}, /* MediaBrowser_FindSongRowByDbid_BuildSongs_call */
+    {0x7c680c41, 0x0810960c, 0xebfd360a, CALL, 1, 2, 0x0}, /* OnTheGo_AddBrowserSelection_AddToOnTheGo_call */
+    {0x0e5fc0ba, 0x0807c7dc, 0xebff39d9, CALL, 1, 1, 0x0}, /* OnTheGo_AddSelection_GetOrderMode_call */
+    {0x8c5a2e2c, 0x08132dc0, 0xebfc5611, CALL, 1, 3, 0x0}, /* LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call */
     {0x18ea1c99, 0x0828a820, 0xebfffe95, CALL, 1, 2, 0x0}, /* USB_HandleVendorDeviceRead_call */
     {0xe33b3715, 0x0828a458, 0xeb0000c8, CALL, 1, 1, 0x0}, /* USB_DispatchNoDataRequest_call */
     {0x0321740a, 0x08996ba0, 0x081d8258, VTABLE, 0, 1, 0x0}, /* DiskClient_Yield_slot */
