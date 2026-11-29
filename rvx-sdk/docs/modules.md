@@ -115,6 +115,6 @@ Mark single functions `RV_ARM`, or list whole files in `<module>_ARM_SOURCES`.
 
 `api->hook_bind(self, &hook)` and `api->hook_unbind(self, &hook)` bind and unbind a hook beyond the descriptor's at run time, for a group of sites an extension switches on and off. A handler the extension already has at the site, from a descriptor or bound before, returns `RV_ALREADY_BOUND`. When a module unloads, the core unbinds the bound hooks whose handler or pointer lies in its image; a word patch stays until the main module unloads. `api->hook_next7` continues a site with seven values, four in registers, two Apple passes on the stack and one the site adds, such as the view a blit handler needs.
 
-`site` is an `RV_SITE_*` id from `rv_sites.h`. A handler receives the Apple arguments followed by `next`, which it passes to `api->hook_next` with the arguments for the rest of the chain. See [Hook sites](https://github.com/paviro/revola/blob/main/docs/core/hook-sites.md) for the calling convention.
+`site` is an `RV_SITE_*` id from `rv_sites.h`. A handler receives the Apple arguments followed by `next`, which it passes to `api->hook_next` with the arguments for the rest of the chain. See [Hook sites](hook-sites.md) for the calling convention.
 
 `api->string_resource(self, text)` returns a string resource id for `text`, for tables Apple reads by resource id, such as a row added with `RV_HOOK_POINTER`.

@@ -71,7 +71,7 @@ RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_EQ, RV_ROW_SETTING("Crossfeed", KEY_
 | `.host_after` is NULL | after the host list's last row, so a host that gives no row an id still takes guests at the end |
 | `menus` is 0 (`RV_MENUS_ENTRY(0, 0, row, .host = ..., ...)`) | nowhere without the host |
 
-The screen must be one of the host's main module. In both places the row behaves as a menu row: `.caption_setting` and `.shown_by` apply, and `RV_ROW_SETTING` shows its value inline. A host list declared with `RV_SCREEN_LIST_PANES` shows the guest's `.pane` caption and icon beside it like its own rows' (without the box for a guest with `.plain_icon` or no bitmap); a list with one pane of its own keeps that. On a list with guests `ctx->row` is the highlighted position, which counts the guests before it, in the host's context menu rows and in `api->ui_select`'s row.
+The screen must be one of the host's main module. An extension that names itself as host fails to load; its own rows go into its own screen. In both places the row behaves as a menu row: `.caption_setting` and `.shown_by` apply, and `RV_ROW_SETTING` shows its value inline. A host list declared with `RV_SCREEN_LIST_PANES` shows the guest's `.pane` caption and icon beside it like its own rows' (without the box for a guest with `.plain_icon` or no bitmap); a list with one pane of its own keeps that. On a list with guests `ctx->row` is the highlighted position, which counts the guests before it, in the host's context menu rows and in `api->ui_select`'s row.
 
 The place is decided when the extensions start at boot: installing or removing the host takes effect after a restart. A guest with `.shown_by` appears and disappears in an open host list as the setting changes.
 
