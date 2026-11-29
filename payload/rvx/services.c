@@ -285,21 +285,33 @@ static void invalidate(Pkg *p)
         osos_ui_invalidate_rect(view);
 }
 
+/* How many times ui_redraw has run this boot. */
+static u32 redraw_count;
+
 static void redraw(Pkg *p)
 {
     (void)p;
+    redraw_count++;
     osos_ui_invalidate();
     uint8_t *root = NATIVE_CALL(UI_GetRootView)();
     if (root)
         invalidate_tree(root, 0);
 }
 
+static u32 redraws(void)
+{
+    return redraw_count;
+}
+
 static void refresh(Pkg *p, const char *s)
 {
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p &&
-            (!s || (f->screen->id && cfw_string_equal(f->screen->id, s))))
+            (!s || (f->screen->id && cfw_string_equal(f->screen->id, s)))) {
+            if (f->native)
+                core_lists_ask_available(f->native, f->screen, &f->ctx);
             rvx_native_refresh(f);
+        }
     invalidate(p);
 }
 
@@ -316,24 +328,87 @@ static void invalidate_rect(Pkg *p, const void *rect)
     osos_ui_invalidate_rect(part);
 }
 
+/* One of the package's 4,096 resource ids, which its strings and bitmaps
+ * share; 0 when they run out. */
+static u32 take_id(Pkg *p)
+{
+    static u32 next = 0x72580000;
+    if (!rvx_bank || p->resource_count == 4096)
+        return 0;
+    if (!p->resource_base) {
+        p->resource_base = next;
+        next += 4096;
+    }
+    return p->resource_base + p->resource_count++;
+}
+
+/* The bank's override of `type` under `id`: its length and data words, NULL
+ * for none. */
+static u32 *override_of(u32 type, u32 id)
+{
+    u32 *entry;
+    void *map = RV_FIELD(rvx_bank, ResourceBank_overrides, void *);
+    return map && NATIVE_CALL(ResourceOverrides_Find)(map, type, id, &entry) ? entry
+                                                                             : NULL;
+}
+
+/* Stores a copy of `data` under `id`; 0 when the heap has no room for it. */
+static int store(u32 type, u32 id, const void *data, u32 bytes)
+{
+    osos_resource_set(rvx_bank, type, id, data, bytes);
+    return override_of(type, id) != NULL;
+}
+
+/* Stores `id` the package took last, or gives the id back. */
+static u32 store_taken(Pkg *p, u32 type, u32 id, const void *data, u32 bytes)
+{
+    if (store(type, id, data, bytes))
+        return id;
+    p->resource_count--;
+    return 0;
+}
+
 static u32 string_id(Pkg *p, const char *s)
 {
-    static u32 id = 0x72580000;
     u32 bytes = 0;
     while (s && s[bytes])
         bytes++;
     if (!s || bytes > 65534)
         return 0;
-    if (!rvx_bank || p->string_count == 4096)
-        return 0;
-    if (!p->string_base) {
-        p->string_base = id;
-        id += 4096;
-    }
-    u32 assigned = p->string_base + p->string_count++;
-    osos_resource_set(rvx_bank, 0x53747220, assigned, s, bytes + 1);
-    return assigned;
+    u32 id = take_id(p);
+    return id ? store_taken(p, Resource_String, id, s, bytes + 1) : 0;
 }
+
+static u32 bmap_bytes(const void *bmap)
+{
+    return BMap_payload + RV_FIELD(bmap, BMap_payload_bytes, u32);
+}
+
+static u32 bmap_resource(Pkg *p, const void *bmap)
+{
+    if (!bmap || !rvx_bmap_whole(bmap))
+        return 0;
+    u32 id = take_id(p);
+    return id ? store_taken(p, Resource_BMap, id, bmap, bmap_bytes(bmap)) : 0;
+}
+
+/* A BMap of the same size goes over the stored copy in place, so the views
+ * that borrowed it draw the new pixels; another size replaces the copy. */
+static int bmap_resource_update(Pkg *p, u32 id, const void *bmap)
+{
+    if (!bmap || !rvx_bmap_whole(bmap) || !p->resource_base ||
+        id - p->resource_base >= p->resource_count)
+        return 0;
+    u32 bytes = bmap_bytes(bmap), *entry = override_of(Resource_BMap, id);
+    if (!entry || entry[ResourceOverride_length / 4] != bytes)
+        return store(Resource_BMap, id, bmap, bytes);
+    uint8_t *to = (uint8_t *)entry[ResourceOverride_data / 4];
+    for (u32 i = 0; i < bytes; i++)
+        to[i] = ((const uint8_t *)bmap)[i];
+    return 1;
+}
+
+_Static_assert(sizeof(struct rvx_api) == sizeof(struct rv_api), "RVX API table");
 
 const struct rvx_api cfw_rvx_api = {
     .size = sizeof(struct rvx_api),
@@ -386,4 +461,7 @@ const struct rvx_api cfw_rvx_api = {
     .firmware = rvx_firmware_open,
     .extension_service = rvx_extension_service,
     .stock_view = rvx_stock_view,
+    .bmap = bmap_resource,
+    .bmap_update = bmap_resource_update,
+    .redraw_count = redraws,
 };

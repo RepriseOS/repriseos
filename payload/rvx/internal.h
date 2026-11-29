@@ -49,7 +49,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 1,
-    RVX_API = (RVX_API_MAJOR << 16) | 93,
+    RVX_API = (RVX_API_MAJOR << 16) | 94,
     /* rv_row and rv_menu_entry grew in 1.86, rv_pane in 1.89, rv_pane_extra
      * changed in 1.92 and rv_menu_entry's caption_setting moved to rv_pane in
      * 1.93: an image an older SDK packed lays its rows, entries and panes out
@@ -114,7 +114,7 @@ struct rvx_package {
     struct rvx_timer *timers;
     struct rvx_value *settings;
     void **preloaded;
-    u32 string_base, string_count;
+    u32 resource_base, resource_count;
     char id[33], path[];
 };
 
@@ -203,9 +203,12 @@ extern const struct rvx_api {
     int (*provider)(Pkg *, const void *), (*firmware)(Pkg *, File **);
     const void *(*extension_service)(const char *);
     u32 (*stock_view)(u32);
+    u32 (*bmap)(Pkg *, const void *);
+    int (*bmap_update)(Pkg *, u32, const void *);
+    u32 (*redraw_count)(void);
 } cfw_rvx_api;
 
-_Static_assert(sizeof(struct rvx_api) == 50 * 4 &&
+_Static_assert(sizeof(struct rvx_api) == 53 * 4 &&
                    sizeof(struct rvx_descriptor) == 48 &&
                    sizeof(struct rvx_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
@@ -223,6 +226,8 @@ struct screen;
 int rvx_stock_rows_valid(const Pkg *, const struct screen *, u32, int main_module);
 void rvx_release_screen(Pkg *p, u32 index);
 void *rvx_bitmap_load(Pkg *, const char *, u32 *);
+/* 1 for a BMap whose bounds, rows and palette fit its payload. */
+int rvx_bmap_whole(const void *);
 uint32_t rvx_stock_view(uint32_t view);
 
 void rvx_preload_assets(Pkg *);

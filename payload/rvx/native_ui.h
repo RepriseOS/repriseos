@@ -25,6 +25,9 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                        offsetof(struct rv_menu_entry, host) &&
                    sizeof(struct screen) == sizeof(struct rv_screen),
                "RVX UI ABI");
+_Static_assert(offsetof(struct screen, list.available) ==
+                   offsetof(struct rv_screen, list.available),
+               "RVX list screen ABI");
 
 extern const u32 rvx_clear_bitmap[];
 
@@ -240,8 +243,20 @@ struct core_event {
 };
 
 int core_clone_find_event(const void *stream, const char *name, struct core_event *out);
-/* The layout a list screen declared by `d` opens on: its own, or the first
- * row's stock layout clone when a split list starts on a stock row. */
+/* 1 when declared row `i` of the list screen `s` declared by `d` shows: its
+ * table row's visibility, or before the list is built Apple's for a stock
+ * row. */
+int core_lists_row_shown(const struct core_screen *s, const struct screen *d,
+                         uint32_t i);
+/* How many declared rows of the list screen `s` declared by `d` are hidden. */
+uint32_t core_lists_hidden(const struct core_screen *s, const struct screen *d);
+/* Asks a list's `available` with `ctx` for each declared row that is not a
+ * stock row and shows or hides the row in the table; for a list with none,
+ * nothing. */
+void core_lists_ask_available(const struct core_screen *s, const struct screen *d,
+                              const struct context *ctx);
+/* The layout a list screen declared by `d` opens on: its own, the first shown
+ * row's stock layout clone, or the split layout of the first shown row's box. */
 uint32_t core_lists_initial_layout(const struct core_screen *s, const struct screen *d,
                                    int split);
 /* The split layout a hosted row whose pane is `plain` (no box) switches to:
@@ -275,10 +290,14 @@ uint32_t rvx_guest_count(const struct core_screen *s);
  * hides the box when the list's first shows it (`main_plain` 0), or shows it
  * when the first hides it. */
 int rvx_guest_other_needed(const struct core_screen *s, int main_plain);
+/* Whether the pane of guest `i` leaves out the box. */
+int rvx_guest_plain(const struct installed *i);
 /* Stock Settings rows moved into list screens (menus.c): whether Apple shows
- * row `item`, and how many of the stock rows of `d` it hides. */
+ * row `item`. */
 int rvx_stock_shown(uint32_t item);
-uint32_t rvx_stock_hidden(const struct screen *d);
+/* Sets the visibility byte of `row`, a row of an ITEM table whose id is
+ * `item`; with `notify`, the lists that show it rebuild. */
+void rvx_set_row(uint8_t *row, uint32_t item, uint8_t visible, int notify);
 /* A guest's pane fields as its host's split layout asks them: 0 the caption,
  * 1 the icon, 2 the box behind it, 3 the label. */
 int rvx_guest_pane_property(const struct installed *i, void *controller, uint32_t field,

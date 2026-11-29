@@ -85,6 +85,11 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
         s->built |= variant;
     }
     f->native = s;
+    /* The rows the list shows decide where its highlight starts. */
+    struct context ctx = f->ctx;
+    ctx.controller = ctx.list = NULL;
+    ctx.row = -1;
+    core_lists_ask_available(s, d, &ctx);
     *screen_id = split ? core_lists_screen_id(s, 1) : s->id;
     *layout_id = list ? core_lists_initial_layout(s, d, split) : *screen_id + 1;
     return 1;
@@ -127,7 +132,7 @@ u32 rvx_row_count(struct frame *f)
     const struct screen *d = f->screen;
     switch (d->kind) {
     case RV_SCREEN_KIND_LIST:
-        return d->list.count - rvx_stock_hidden(d);
+        return d->list.count - core_lists_hidden(f->native, d);
     case RV_SCREEN_KIND_DYNAMIC_LIST:
         return d->dynamic.count ? d->dynamic.count(&f->ctx) : 0;
     case RV_SCREEN_KIND_MULTI_CHOICE:
@@ -339,12 +344,26 @@ static u32 menu_base(const struct frame *f)
            core_lists_context_ids(f->screen);
 }
 
+/* What a context menu row gets in ctx->row: on a list the highlighted row's
+ * index in `rows`, -1 on a hosted row; on a dynamic list its index. */
+static int32_t context_row(const struct frame *f)
+{
+    u32 index;
+    if (f->screen->kind != RV_SCREEN_KIND_LIST)
+        return (int32_t)f->selected;
+    return rvx_guest_at(f->native, f->screen, f->selected, &index) ||
+                   index >= f->screen->list.count
+               ? -1
+               : (int32_t)index;
+}
+
 static void open_context(struct frame *f)
 {
     const struct screen *d = f->screen;
     u32 count = menu_count(d), base = menu_base(f);
     struct context ctx = f->ctx;
-    ctx.row = f->selected = osos_selection_index(osos_ui_selection());
+    f->selected = osos_selection_index(osos_ui_selection());
+    ctx.row = context_row(f);
     /* A list's rows are its declared rows and the guests among them. */
     u32 guests = d->kind == RV_SCREEN_KIND_LIST ? rvx_guest_count(f->native) : 0;
     if (f->selected >= rvx_row_count(f) + guests)
@@ -418,7 +437,7 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
         open_context(f);
     else if (d->context_count && id - base - 1 < menu_count(d)) {
         struct context ctx = f->ctx;
-        ctx.row = f->selected;
+        ctx.row = context_row(f);
         ctx.list = controller;
         const struct context *prior = rvx_origin;
         rvx_origin = &ctx;

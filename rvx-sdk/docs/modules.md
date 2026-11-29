@@ -119,4 +119,6 @@ Mark single functions `RV_ARM`, or list whole files in `<module>_ARM_SOURCES`.
 
 `api->string_resource(self, text)` returns a string resource id for `text`, for tables Apple reads by resource id, such as a row added with `RV_HOOK_POINTER`.
 
+`api->bmap_resource(self, bmap)` (API 1.94) returns a bitmap resource id for a copy of a BMap the extension built, for an Apple view that names its bitmap by resource id. `api->bmap_resource_update(self, id, bmap)` copies a BMap of the same size over it in place, and the views on it draw the new pixels when they next redraw. A BMap of another size replaces the copy under the same id, so first point every view that shows the id elsewhere. On RepriseOS the copy stays until the iPod restarts, as a string resource does, and takes one of the extension's 4,096 resource ids, which its strings share. A copy made from stock artwork is made again when `api->ui_redraw_count()` changes: a theme redraws after it changes colours or artwork.
+
 A handler that receives a view and picks it by id (`RV_FIELD(view, View_id, uint32_t)`) passes the id through `api->ui_stock_view` (API 1.91) first: the views of a picture pane copied from an Apple template have new ids, and the call returns the stock view each was copied from, any other id unchanged. Check for it with `RV_HAS(api, ui_stock_view)` when the manifest's `api` is older than 1.91.

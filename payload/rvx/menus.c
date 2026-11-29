@@ -234,18 +234,11 @@ int rvx_entries_valid(const Pkg *p, const struct menu_entry *e, u32 count)
     return 1;
 }
 
-/* 1 for a declared row Apple shows: every row but a stock row it hides. */
-static int row_shown(const struct screen *d, u32 index)
-{
-    const struct row *row = d->list.rows + index;
-    return row->kind != RV_ROW_KIND_STOCK || rvx_stock_shown(row->stock);
-}
-
 const struct installed *rvx_guest_at(const struct core_screen *s,
                                      const struct screen *d, u32 position, u32 *index)
 {
     for (*index = 0; *index < d->list.count; (*index)++) {
-        if (row_shown(d, *index) && position-- == 0)
+        if (core_lists_row_shown(s, d, *index) && position-- == 0)
             return NULL;
         /* The guests appended after this row, in load order; one without a
          * row is not in the table yet. */
@@ -263,6 +256,11 @@ u32 rvx_guest_count(const struct core_screen *s)
     for (const struct installed *i = installed; i; i = i->next)
         n += guest_of(i, s) && i->host_row && setting_on(i);
     return n;
+}
+
+int rvx_guest_plain(const struct installed *i)
+{
+    return core_lists_plain_pane(i->entry->pane);
 }
 
 int rvx_guest_other_needed(const struct core_screen *s, int main_plain)
@@ -588,7 +586,7 @@ static void notify_item(u32 item)
     osos_model_notify(service, OSOS_NOTIFY_NONE, item);
 }
 
-static void set_row(uint8_t *row, u32 item, uint8_t visible, int notify)
+void rvx_set_row(uint8_t *row, u32 item, uint8_t visible, int notify)
 {
     if (!row || row[MenuRow_visible] == visible)
         return;
@@ -621,23 +619,15 @@ static void follow(const struct claim *c, u32 item)
     u32 bytes;
     const void *items =
         s ? osos_resource_get(rvx_bank, Resource_ITEM, s->id + 3, &bytes) : NULL;
-    set_row(items ? (uint8_t *)core_block_with_word(items, MenuRow_id, item, &bytes)
-                  : NULL,
-            item, c->wanted, 1);
+    rvx_set_row(items ? (uint8_t *)core_block_with_word(items, MenuRow_id, item, &bytes)
+                      : NULL,
+                item, c->wanted, 1);
 }
 
 int rvx_stock_shown(u32 item)
 {
     const struct claim *c = claim_of(item);
     return !c || c->wanted;
-}
-
-u32 rvx_stock_hidden(const struct screen *d)
-{
-    u32 n = 0;
-    for (u32 i = 0; d->kind == RV_SCREEN_KIND_LIST && i < d->list.count; i++)
-        n += !row_shown(d, i);
-    return n;
 }
 
 /* Hides Apple's row `item` in place for the list `d` of `p`. Apple's lists
@@ -651,7 +641,7 @@ static int claim(const Pkg *p, const struct screen *d, u32 item)
     claims[i].owner = p;
     claims[i].list = d;
     claims[i].wanted = row[MenuRow_visible];
-    set_row(row, item, 0, 0);
+    rvx_set_row(row, item, 0, 0);
     return 1;
 }
 

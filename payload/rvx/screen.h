@@ -101,6 +101,7 @@ struct screen {
             const struct row *rows;
             u32 count;
             const struct pane *panes;
+            int (*available)(const struct context *, u32);
         } list;
 
         struct {

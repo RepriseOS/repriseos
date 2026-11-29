@@ -35,6 +35,7 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 | Screen field | |
 |---|---|
 | `.layout` | `RV_LAYOUT_FULL` or `RV_LAYOUT_SPLIT` for a list kind; `RV_LAYOUT_AUTO` follows the screen it opens from |
+| `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `api->ui_refresh` (API 1.94); a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
 | `.transition` | for a slider or canvas, `RV_TRANSITION_FROM_PANE`: opened from a split list it starts where the preview pane is and slides into place, as Extras > Stopwatch does |
 | `.caption`, `.bitmap` | the line of text and the icon beside a list in the split layout |
 | `.opened`, `.closed` | after the screen was pushed, and after it closed for good; a canvas's `.closed` runs after the last draw of its slide-out. Not called when the extension unloads under an open screen; `unload` covers that |
@@ -79,13 +80,13 @@ Every UI callback receives a `struct rv_context`.
 | `api->ui_refresh(self, id)` | re-reads the rows and the empty message |
 | `api->ui_select(self, id, row)` | highlights a row, clamped to the count, now or when a covered screen becomes active again |
 
-`api->ui_redraw(self)` redraws everything on screen, after a colour or artwork change. `api->ui_pane_refresh(self)` recomputes panes that last showed one of the extension's rows, and its list screen's per-row pane (see [Menu placement](menus.md)).
+`api->ui_redraw(self)` redraws everything on screen, after a colour or artwork change. `api->ui_redraw_count()` (API 1.94) counts those redraws, so an extension that keeps something made from the colours or the stock artwork makes it again when the count changes. `api->ui_pane_refresh(self)` recomputes panes that last showed one of the extension's rows, and its list screen's per-row pane (see [Menu placement](menus.md)).
 
 An empty list has no selection.
 
 ## Context menus
 
-`RV_SCREEN_CONTEXT(rows)` of `RV_CONTEXT_ROW(row, .available = predicate)` attaches to a list or dynamic list. Action and push rows get the highlighted index in `ctx->row`. Unavailable rows are hidden.
+`RV_SCREEN_CONTEXT(rows)` of `RV_CONTEXT_ROW(row, .available = predicate)` attaches to a list or dynamic list. Action and push rows get the highlighted row in `ctx->row`: on a dynamic list its index, on a list its index in `rows` (the one `.list.available` gets), -1 on a hosted row. Unavailable rows are hidden.
 
 ## Dialogs
 

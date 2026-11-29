@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 93
+#define RV_API_MINOR 94
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -183,7 +183,8 @@ struct rv_row {
 
 /* A row of a screen's long-press menu. `available` is asked each time the menu
  * opens; 0 leaves the row out, NULL always shows it. Its callbacks and the
- * row's get ctx->row, the row highlighted when the menu opened. */
+ * row's get ctx->row, the row highlighted when the menu opened: on a list its
+ * index in `rows`, -1 on a hosted row. */
 struct rv_context_row {
     struct rv_row row;
     int (*available)(const struct rv_context *ctx);
@@ -399,6 +400,11 @@ struct rv_screen {
             const struct rv_row *rows;
             uint32_t count;
             const struct rv_pane *panes; /* one per row for the split layout, or NULL */
+            /* Whether row `row` (its index in `rows`) shows, asked each time
+             * the screen opens and on ui_refresh; NULL shows every row. A
+             * hidden row keeps its index, its pane and its id: rows hosted
+             * after it take its place. */
+            int (*available)(const struct rv_context *ctx, uint32_t row);
         } list;
         struct {
             uint16_t key;
@@ -619,8 +625,9 @@ struct rv_api {
      * ui_push opens one above the top screen, loading the screen's module
      * first; `arg` reaches the screen's callbacks as ctx->arg. RV_NOT_FOUND
      * for an unknown id. ui_pop closes the top screen when it is the
-     * extension's; refresh redraws rows whose text changed; invalidate redraws
-     * the canvas on top when it is the extension's. */
+     * extension's; refresh redraws rows whose text changed and asks a list's
+     * `available` again; invalidate redraws the canvas on top when it is the
+     * extension's. */
     int (*ui_push)(rv_extension_handle self, const char *screen, void *arg);
     void (*ui_pop)(rv_extension_handle self);
     void (*ui_refresh)(rv_extension_handle self, const char *screen);
@@ -774,6 +781,25 @@ struct rv_api {
      * 130 x 128, 146 x 110 and 132 x 145 panes are copies of Apple templates
      * whose views take new ids. `view` itself for every other view. UI task. */
     uint32_t (*ui_stock_view)(uint32_t view);
+
+    /* A bitmap resource id that resolves to a copy of the BMap `bmap`, for a
+     * place in Apple's UI that names its bitmap by resource id, such as a
+     * bitmap view's property. One of the extension's 4,096 ids; the copy is
+     * freed with the extension. 0 for a partial BMap or when the ids or the
+     * heap run out. UI task. */
+    uint32_t (*bmap_resource)(rv_extension_handle self, const void *bmap);
+    /* Stores the BMap `bmap` behind `id`, an id bmap_resource returned to this
+     * extension. One of the same size is copied over the old copy in place,
+     * and the views on it draw the new pixels when they next redraw; one of
+     * another size replaces the copy, so no view may show `id` until the call
+     * returns. 1 when stored; 0 for a partial BMap, another extension's id or
+     * when the heap runs out. UI task. */
+    int (*bmap_resource_update)(rv_extension_handle self, uint32_t id, const void *bmap);
+
+    /* How many times ui_redraw has run this boot: it changes whenever the
+     * colours or the stock artwork may have changed, for an extension that
+     * keeps something made from them. Any task. */
+    uint32_t (*ui_redraw_count)(void);
 };
 
 /* Stops `*timer` when it runs and clears it; for a timer the extension keeps. */

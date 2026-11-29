@@ -215,8 +215,9 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
 }
 
 /* A BMap whose bounds, rows and palette fit its payload. */
-static int whole(const uint8_t *b)
+int rvx_bmap_whole(const void *bmap)
 {
+    const uint8_t *b = bmap;
     const int32_t *bounds = (const int32_t *)(b + BMap_bounds);
     u32 stride = *(const uint16_t *)(b + BMap_stride);
     u32 depth = *(const uint16_t *)(b + BMap_depth);
@@ -274,7 +275,7 @@ static int width_of(const uint8_t *b)
 
 static void bmap(int x, int y, const void *b)
 {
-    if (b && whole(b)) {
+    if (b && rvx_bmap_whole(b)) {
         copy(x, y, b, 0, width_of(b), 255);
     }
 }
@@ -283,7 +284,7 @@ static void bmap(int x, int y, const void *b)
  * view draws it in its tint. */
 static void rows(int x, int y, const void *b, int n, u32 tint)
 {
-    if (!b || !whole(b) || n <= 0)
+    if (!b || !rvx_bmap_whole(b) || n <= 0)
         return;
     if (is_mask(b)) {
         uint8_t bytes[4];
@@ -298,14 +299,14 @@ static void rows(int x, int y, const void *b, int n, u32 tint)
  * opacity. */
 static void blend(int x, int y, const void *b, int n, uint8_t a)
 {
-    if (!b || !whole(b) || n <= 0 || is_mask(b))
+    if (!b || !rvx_bmap_whole(b) || n <= 0 || is_mask(b))
         return;
     copy(x, y, b, n, width_of(b), a);
 }
 
 static void tile(int x, int y, int w, const void *b)
 {
-    if (!b || !whole(b) || width_of(b) <= 0)
+    if (!b || !rvx_bmap_whole(b) || width_of(b) <= 0)
         return;
     copy(x, y, b, 0, w, 255);
 }
@@ -343,7 +344,7 @@ const void *rvx_frame_bitmap(struct frame *f, const struct bitmap *bitmap, u32 *
     if (!data)
         return NULL;
     /* A BMap whose rows fit the block it was loaded into. */
-    int fits = bytes >= BMap_payload && whole(data) &&
+    int fits = bytes >= BMap_payload && rvx_bmap_whole(data) &&
                *(const u32 *)((const uint8_t *)data + BMap_payload_bytes) <=
                    bytes - BMap_payload;
     struct cached_bitmap *b = fits ? osos_import_alloc(sizeof *b) : NULL;
