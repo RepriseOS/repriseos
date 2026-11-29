@@ -9,6 +9,16 @@ void cfw_np_art_format(void);
 
 PATCH_CALL_WORD(0x081001f0, 0xe1d40bb8u, cfw_np_art_format); /* ldrh r0, [r4, #0xb8] */
 
+/* Apple's art-present preview. The main-menu handler for "Now Playing"
+ * (0x08226474) always emits NoArtNowPlayingHilited; the main menu's events
+ * also map NowPlayingContentHilited to MainMenus_Main_Screen_NowPlaying
+ * (full-pane artwork, no title: its caption box has no layout in 2.0.5),
+ * which 2.0.5 never uses. Emit that instead. Its art comes from the menu's
+ * own artwork code rather than the player's, which loses its cover when the
+ * block cache is small. */
+__attribute__((aligned(4))) const char cfw_np_content_event[] = "NowPlayingContentHilited";
+PATCH_POINTER(0x082264b0, 0x08907918, cfw_np_content_event);
+
 /* A BitmapView keeps its drawing context (view+0x15c, ready flag at +0xa1)
  * across hide and show, and the visibility callback (0x08100318) does not
  * refresh it. For a dynamic 'Draw' source such as the Now Playing artwork,
