@@ -210,18 +210,29 @@ static void bind_all(const struct rvx_hook *hooks, u32 count)
         rvx_bind_core(&hooks[i]);
 }
 
+/* Off while finding what took the main-menu Now Playing preview's cover:
+ * it went missing in the build that added these rules and stayed missing with
+ * only the cache and read-ahead sizes bound. Set to 1 to bind them again. */
+#ifndef RVX_MEMORY_RULES
+#define RVX_MEMORY_RULES 0
+#endif
+
 void rvx_memory_bind(void)
 {
+#if RVX_MEMORY_RULES
     bind_all(cache_budget_hooks, 4);
     bind_all(read_ahead_hooks, 2);
     bind_all(game_hooks, 2);
-    /* Not bound: the main-menu Now Playing preview lost its cover from the
-     * build that added these rules, with the preview's resources unchanged.
-     * Of the rules, these two change Apple's own structures rather than
-     * sizes: 8-byte pool slots put ArtworkDB thumbnail records in 40-byte
+#else
+    (void)cache_budget_hooks;
+    (void)read_ahead_hooks;
+    (void)game_hooks;
+    (void)bind_all;
+#endif
+    /* Not bound: 8-byte pool slots put ArtworkDB thumbnail records in 40-byte
      * slots, and the position scan replaces a lookup the playback code
-     * (0x0816eb0c..0x08172f98) calls for the current track. Both save little
-     * next to the cache budget. */
+     * (0x0816eb0c..0x08172f98) calls for the current track. Both change
+     * Apple's own structures and save little next to the cache budget. */
     (void)pool_hooks;
     (void)position_hook;
 }
