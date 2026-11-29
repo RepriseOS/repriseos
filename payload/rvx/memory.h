@@ -15,7 +15,7 @@
  * cover at 6 and 8 (artwork sessions are block-cache clients and evict their
  * images when the rebalancer gives them no blocks: 0x08210e14) and kept it at
  * 10, which leaves the other clients the 8 MiB they get natively beside 2 MiB
- * of read-ahead. The full-pane preview uses the menu's own artwork. */
+ * of read-ahead. The full-pane preview (property 0x7f18) keeps it at 8. */
 #define RVX_FLASH_FLOOR (8u * RVX_MIB)
 /* The native media-player read-ahead: max(cache - PLAYER_RESERVE, PLAYER_MIN). */
 #define RVX_PLAYER_RESERVE (10u * RVX_MIB)
