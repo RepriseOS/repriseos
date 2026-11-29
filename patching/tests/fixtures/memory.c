@@ -36,5 +36,29 @@ int main(void)
     assert(rvx_block_cache_shortfall(12, 10, 16, 4 * MIB, block) == 6);
     assert(rvx_block_cache_shortfall(12, 10, 16, MIB, block) == 0);
     assert(rvx_block_cache_shortfall(12, 10, 16, 40 * MIB, 0) == 0);
+
+    /* Showcases: Apple's 12 blocks from a 10 MiB cache up, what the read-ahead and the
+     * 2 MiB spare leave below. */
+    assert(rvx_showcase_blocks(32 * MIB, block, 12) == 12);
+    assert(rvx_showcase_blocks(14 * MIB, block, 12) == 12);
+    assert(rvx_showcase_blocks(10 * MIB, block, 12) == 12);
+    assert(rvx_showcase_blocks(8 * MIB, block, 12) == 8);
+    assert(rvx_showcase_blocks(6 * MIB, block, 12) == 4);
+    assert(rvx_showcase_blocks(3 * MIB, block, 12) == 0);
+    assert(rvx_showcase_blocks(6 * MIB, 0, 12) == 12);
+
+    /* Clamping Apple's split: from the largest, at least one block each. */
+    uint32_t music[4] = {12, 0, 0, 0};
+    rvx_showcase_clamp(music, 4);
+    assert(music[0] == 4 && music[1] == 0 && music[2] == 0 && music[3] == 0);
+    uint32_t small[4] = {4, 4, 0, 4};
+    rvx_showcase_clamp(small, 4);
+    assert(small[0] + small[1] + small[3] == 4 && small[0] && small[1] && small[3]);
+    uint32_t all[4] = {3, 3, 3, 3};
+    rvx_showcase_clamp(all, 2);
+    assert(all[0] == 1 && all[1] == 1 && all[2] == 1 && all[3] == 1);
+    uint32_t fits[4] = {2, 1, 0, 1};
+    rvx_showcase_clamp(fits, 12);
+    assert(fits[0] == 2 && fits[1] == 1 && fits[2] == 0 && fits[3] == 1);
     return 0;
 }

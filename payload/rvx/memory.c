@@ -9,7 +9,8 @@
  * its allocations. Hard disks keep the native sizes, since a smaller read-ahead
  * means more spin-ups. Flash refills at no spin-up cost, so it keeps a larger
  * reserve of free heap and a 6 MiB floor: 2 MiB of read-ahead, the UI's two
- * blocks, Now Playing art and four blocks for Cover Flow. */
+ * blocks, the main-menu showcases, and artwork clients that share their blocks,
+ * such as Cover Flow's. */
 
 #include "internal.h"
 #include "memory.h"
@@ -172,6 +173,54 @@ static const struct rvx_hook game_hooks[] = {
      0},
 };
 
+/* The showcases (the pane covers of Music, Videos, Podcasts and Photos) share a fixed
+ * MediaArtworkProvider_showcase_blocks, 12 with Apple's tables, that their sessions
+ * hold without giving any back. Showcases with few albums take all the blocks they
+ * need first, and the others share the rest. At the flash floor that is the whole
+ * cache, and a screen with its own artwork client waits for a block forever (Genius
+ * Mixes hangs the UI). After Apple's split the budgets shrink to what the cache can
+ * spare, and each shrunk window to what its budget holds; a showcase pages through
+ * all its albums, a smaller window at a time. */
+static u32 load_showcases(u32 provider, const void *next)
+{
+    u32 result = rvx_next(next, provider, 0, 0, 0, 0, 0);
+    uint8_t *cache = NATIVE_CALL(BlockCache_Get)();
+    u32 block_bytes = cache ? RV_FIELD(cache, BlockCache_block_bytes, u32) : 0;
+    if (!block_bytes)
+        return result;
+    u32 cap = rvx_showcase_blocks(
+        RV_FIELD(cache, BlockCache_total_blocks, u32) * block_bytes, block_bytes,
+        RV_FIELD(provider, MediaArtworkProvider_showcase_blocks, u32));
+    uint8_t *showcases = (uint8_t *)provider + MediaArtworkProvider_showcases;
+    uint8_t *windows = (uint8_t *)provider + MediaArtworkProvider_windows;
+    u32 budgets[RVX_SHOWCASES];
+    for (u32 i = 0; i < RVX_SHOWCASES; i++)
+        budgets[i] = RV_FIELD(showcases + i * MediaArtworkShowcase_bytes,
+                              MediaArtworkShowcase_block_budget, u32);
+    rvx_showcase_clamp(budgets, cap);
+    for (u32 i = 0; i < RVX_SHOWCASES; i++) {
+        uint8_t *showcase = showcases + i * MediaArtworkShowcase_bytes;
+        uint8_t *window = windows + i * MediaArtworkShowcase_bytes;
+        if (RV_FIELD(showcase, MediaArtworkShowcase_block_budget, u32) == budgets[i])
+            continue;
+        RV_FIELD(showcase, MediaArtworkShowcase_block_budget, u32) = budgets[i];
+        int32_t size = (int32_t)budgets[i] *
+                       ((const int32_t *)ADDR_MediaArtworkShowcaseAlbumsPerBlock)[i];
+        int32_t count = RV_FIELD(window, MediaArtworkShowcaseWindow_count, int32_t);
+        if (size > count)
+            size = count;
+        int32_t start = RV_FIELD(window, MediaArtworkShowcaseWindow_start, int32_t);
+        RV_FIELD(window, MediaArtworkShowcaseWindow_size, int32_t) = size;
+        RV_FIELD(window, MediaArtworkShowcaseWindow_end, int32_t) = start + size - 1;
+        RV_FIELD(window, MediaArtworkShowcaseWindow_current, int32_t) = start;
+    }
+    return result;
+}
+
+static const struct rvx_hook showcase_hook = {
+    RV_SITE_MediaArtworkProvider_LoadShowcases_entry, (u32)load_showcases, 0,
+    RV_HOOK_MODE_FILTER, 0};
+
 #define ORDER_LIMIT 0x30 /* order slots in a MediaList */
 
 /* Replaces Apple's position lookup, which keeps an index of (entry, position)
@@ -217,4 +266,5 @@ void rvx_memory_bind(void)
     bind_all(pool_hooks, 2);
     bind_all(game_hooks, 2);
     rvx_bind_core(&position_hook);
+    rvx_bind_core(&showcase_hook);
 }

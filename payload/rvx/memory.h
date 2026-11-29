@@ -21,6 +21,10 @@
 #define RVX_PLAYER_FLOOR (2u * RVX_MIB)
 /* Heap that growing the cache for a game leaves free for the game and the UI. */
 #define RVX_GROW_HEAP_MARGIN (1u * RVX_MIB)
+/* Cache the main-menu showcases leave for the UI's two blocks and for a screen that
+ * opens its own artwork client, such as Genius Mixes. */
+#define RVX_SHOWCASE_SPARE (2u * RVX_MIB)
+#define RVX_SHOWCASES 4 /* music, video, podcast and photo */
 
 /* The block cache after the import: max(heap - import - reserve, floor). */
 static inline uint32_t rvx_block_cache_size(uint32_t heap_total, uint32_t import_cost,
@@ -62,4 +66,34 @@ static inline uint32_t rvx_block_cache_shortfall(uint32_t total, uint32_t kept,
                          ? (heap_free - RVX_GROW_HEAP_MARGIN) / block_bytes
                          : 0;
     return wanted < spare ? wanted : spare;
+}
+
+/* Blocks the main-menu showcases may hold in a cache of cache_bytes: Apple's native
+ * total where it fits beside the read-ahead and RVX_SHOWCASE_SPARE (from a 10 MiB
+ * cache up), else the blocks left beside them. */
+static inline uint32_t rvx_showcase_blocks(uint32_t cache_bytes, uint32_t block_bytes,
+                                           uint32_t native)
+{
+    if (!block_bytes)
+        return native;
+    uint32_t used = rvx_media_read_ahead(cache_bytes) + RVX_SHOWCASE_SPARE;
+    uint32_t left = cache_bytes > used ? (cache_bytes - used) / block_bytes : 0;
+    return left < native ? left : native;
+}
+
+/* Lowers the showcase budgets until they add up to at most cap, one block at a time
+ * from the largest, leaving each showcase that has a budget at least one block. */
+static inline void rvx_showcase_clamp(uint32_t budgets[RVX_SHOWCASES], uint32_t cap)
+{
+    for (;;) {
+        uint32_t sum = 0, largest = 0;
+        for (uint32_t i = 0; i < RVX_SHOWCASES; i++) {
+            sum += budgets[i];
+            if (budgets[i] > budgets[largest])
+                largest = i;
+        }
+        if (sum <= cap || budgets[largest] <= 1)
+            return;
+        budgets[largest]--;
+    }
 }
