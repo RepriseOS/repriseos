@@ -21,7 +21,9 @@ adds, on top of RepriseOS:
 - Same-named albums kept apart in the album list (sorted by album artist).
 
 A library on the iPod needs an iTunesDB that points at these files and
-describes them as the PCM the firmware plays; the companion sync tool writes it.
+describes them as the PCM the firmware plays. iTunes can't write that;
+[ipodsync](https://github.com/morgenman/RepriseOS-Sync-Tool) does: copy music onto the
+iPod in any layout and run `python -m ipodsync /path/to/ipod`.
 
 ## Compatibility
 
