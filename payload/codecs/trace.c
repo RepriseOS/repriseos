@@ -129,9 +129,11 @@ static void cache_map(void)
           *(uint32_t *)(cache + 0x30), *(uint32_t *)(cache + 0x34),
           *(uint32_t *)(cache + 0x14), *(uint32_t *)(cache + 0x1c0),
           heap ? heap[0] : 0);
-    void **ring = (void **)(cache + 0x28);
+    /* +0x28 points at the ring's sentinel node (memory.c, 0x081808a8) */
+    void **ring = *(void ***)(cache + 0x28);
     unsigned n = 0;
-    for (void **node = ring[0]; node && node != ring && n < 40; node = node[0], n++) {
+    for (void **node = ring ? ring[0] : 0; node && node != ring && n < 40;
+         node = node[0], n++) {
         uint8_t *client = node[2] ? *(uint8_t **)node[2] : 0;
         if (!client)
             continue;
