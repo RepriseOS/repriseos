@@ -76,14 +76,26 @@ static void close_file(struct codec_file *f)
 {
     if (!f)
         return;
+    pump_io_enter();
     if (f->handle)
         osos_file_close(f->handle);
     if (f->raw)
         ((delete_fn)OSOS_OPERATOR_DELETE)(f->raw);
     ((delete_fn)OSOS_OPERATOR_DELETE)(f);
+    pump_io_leave();
 }
 
+static int open_file_raised(const char *path, void **file);
+
 static int open_file(const char *path, void **file)
+{
+    pump_io_enter();
+    int result = open_file_raised(path, file);
+    pump_io_leave();
+    return result;
+}
+
+static int open_file_raised(const char *path, void **file)
 {
     struct osos_path p;
     struct codec_file *f = ((new_fn)OSOS_OPERATOR_NEW)(sizeof *f);
@@ -114,9 +126,13 @@ int codec_file_read(void *file, void *data, uint32_t bytes)
         if (f->pos < f->start || f->pos >= f->start + f->len) {
             uint32_t start = f->pos & ~(FILE_BLOCK - 1), got = 0;
             f->len = 0;
-            if (osos_file_seek(f->handle, start, 0))
+            pump_io_enter();
+            int failed = osos_file_seek(f->handle, start, 0);
+            if (!failed)
+                osos_file_read(f->handle, f->cache, FILE_CACHE, &got);
+            pump_io_leave();
+            if (failed)
                 break;
-            osos_file_read(f->handle, f->cache, FILE_CACHE, &got);
             if (got <= f->pos - start)
                 break;
             f->start = start;

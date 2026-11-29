@@ -103,8 +103,9 @@ static void nap(uint32_t ms)
  * UI keeps the CPU busy, so the reader boosts it back (pump_read). Task
  * control blocks are 52 bytes from 0x08a2cbc8, indexed by task number, with
  * the priority at +0x24; the current one is at 0x2200adb4. */
-static uint32_t worker_task, worker_priority;
+static uint32_t worker_task, worker_priority, worker_tcb;
 static volatile uint32_t *worker_level; /* its live priority, in the TCB */
+static int io_depth, io_raised; /* pump_io_enter nesting; it raised the worker */
 static volatile int worker_urgent = 1;
 
 #ifndef CODEC_HOST_TEST
@@ -124,6 +125,7 @@ static void priority_init(void)
             worker_priority = priority;
             worker_level = (volatile uint32_t *)(tcb + 0x24);
             worker_task = offset / RTXC_TCB_BYTES;
+            worker_tcb = tcb;
         }
     }
     trace("decode worker: task %u, priority %u", worker_task, worker_priority);
@@ -141,7 +143,38 @@ static void set_urgent(int urgent)
     if (urgent)
         pump_stats.boosts++;
 }
+/* The relaxed worker must not hold anything Apple's tasks share: from below
+ * the UI it may not run again while the UI keeps the CPU busy, and whoever
+ * waits on what it holds (filesystem, heap) then waits with it. Opening the
+ * Genius Mixes while an Opus track played froze the UI that way. So file
+ * access and allocation run at the worker's own priority; only decoding,
+ * which touches nothing shared, runs relaxed. Other tasks: no effect. */
+void pump_io_enter(void)
+{
+    if (!worker_task || RTXC_CURRENT != worker_tcb || io_depth++)
+        return;
+    io_raised = *worker_level != worker_priority;
+    if (io_raised)
+        ((defpriority_fn)OSOS_DEFPRIORITY)(worker_task, worker_priority);
+}
+
+void pump_io_leave(void)
+{
+    if (!worker_task || RTXC_CURRENT != worker_tcb || !io_depth || --io_depth)
+        return;
+    if (io_raised && !worker_urgent)
+        ((defpriority_fn)OSOS_DEFPRIORITY)(worker_task, RELAXED_PRIORITY);
+    io_raised = 0;
+}
 #else
+void pump_io_enter(void)
+{
+}
+
+void pump_io_leave(void)
+{
+}
+
 static void priority_init(void)
 {
 }

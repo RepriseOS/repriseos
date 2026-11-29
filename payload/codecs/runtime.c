@@ -11,6 +11,7 @@
 #include <string.h>
 
 #include "native/bindings.h"
+#include "pcm.h"
 #include "trace.h"
 
 /* Rockbox codec glue references this; nothing here calls through it. */
@@ -99,7 +100,9 @@ size_t strlen(const char *s)
 
 void *codec_malloc(size_t size)
 {
+    pump_io_enter(); /* the heap lock: not held from below the UI */
     uint8_t *block = ((new_fn)OSOS_OPERATOR_NEW)((uint32_t)size + BLOCK_HEADER);
+    pump_io_leave();
     if (!block) {
         trace("malloc %u failed", (uint32_t)size);
         return NULL;
@@ -110,8 +113,11 @@ void *codec_malloc(size_t size)
 
 void codec_free(void *ptr)
 {
-    if (ptr)
-        ((delete_fn)OSOS_OPERATOR_DELETE)((uint8_t *)ptr - BLOCK_HEADER);
+    if (!ptr)
+        return;
+    pump_io_enter();
+    ((delete_fn)OSOS_OPERATOR_DELETE)((uint8_t *)ptr - BLOCK_HEADER);
+    pump_io_leave();
 }
 
 void *codec_calloc(size_t count, size_t size)

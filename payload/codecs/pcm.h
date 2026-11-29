@@ -34,6 +34,10 @@ struct pump;
 struct pump *pump_attach(struct pcm_stream *stream, uint32_t channels, uint32_t frames,
                          uint32_t rate);
 uint32_t pump_read(struct pump *pump, uint32_t frame, int16_t *out, uint32_t frames);
+/* Around file access and allocation: run the decode worker at its own
+ * priority instead of below the UI (no effect on other tasks). */
+void pump_io_enter(void);
+void pump_io_leave(void);
 /* Returns 0 if the worker was still inside the stream: it then closes the
  * pcm stream itself, and the caller must not. */
 int pump_detach(struct pump *pump);
