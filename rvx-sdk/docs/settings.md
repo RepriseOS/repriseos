@@ -11,7 +11,7 @@ Settings are declared in the descriptor. The core stores them under the extensio
 
 ## Labels
 
-`RV_SETTING_LABELLED(key, label, fallback, labels)` names an int setting's values without a screen of its own: an `RV_ROW_SETTING` row shows the chosen label and steps to the next one when chosen, after the last back to the first, as Settings > Shuffle does. A menu entry with `.caption_setting = key` shows the label as its caption (On or Off for a bool or an unlabelled int). `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` and `RV_SETTING_MULTI` add the screen of that kind, which the row opens; `RV_SETTING_LABELLED_SCREEN` takes the screen kind and the maximum itself.
+`RV_SETTING_LABELLED(key, label, fallback, labels)` names an int setting's values without a screen of its own: an `RV_ROW_SETTING` row shows the chosen label and steps to the next one when chosen, after the last back to the first, as Settings > Shuffle does. A pane with `.caption_setting = key`, a menu entry's or a list row's, shows the label as its caption (On or Off for a bool or an unlabelled int). `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` and `RV_SETTING_MULTI` add the screen of that kind, which the row opens; `RV_SETTING_LABELLED_SCREEN` takes the screen kind and the maximum itself.
 
 ## `setting_changed`
 

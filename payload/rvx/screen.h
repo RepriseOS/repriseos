@@ -37,6 +37,7 @@ struct pane {
     const char *(*text)(const struct context *);
     const struct bitmap *(*image)(const struct context *);
     uint8_t plain;
+    uint16_t caption;
 };
 
 struct pane_extra {
@@ -55,8 +56,7 @@ struct menu_entry {
     const struct pane *pane;
     const struct pane_extra *extra;
     int (*available)(const struct context *);
-    uint16_t caption;
-    uint8_t preview, plain;
+    uint8_t preview;
     const char *host, *host_screen, *host_after;
 };
 
@@ -188,6 +188,7 @@ int rvx_native_action(void *, const char *, u32);
 void rvx_native_refresh(struct frame *);
 u32 rvx_row_count(struct frame *);
 const char *rvx_setting_label(Pkg *, uint16_t);
+const char *rvx_pane_caption(const struct pane *, Pkg *, const struct context *);
 const char *rvx_entry_label(const struct menu_entry *, Pkg *);
 const void *rvx_frame_bitmap(struct frame *, const struct bitmap *, u32 *size);
 int rvx_is_pane_icon(const u32 *image, u32 bytes);

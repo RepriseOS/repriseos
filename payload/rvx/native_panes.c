@@ -485,12 +485,8 @@ static const char *line_of(const struct shown *s, uint32_t role)
     const struct pane *pane = e->pane;
     const struct pane_extra *extra = e->extra;
     const char *text = NULL;
-    if ((role == CAPTION || role == CAPTION_ONLY) && pane && pane->text)
-        text = pane->text(&ctx);
-    else if ((role == CAPTION || role == CAPTION_ONLY) && pane && pane->label)
-        text = pane->label;
-    else if ((role == CAPTION || role == CAPTION_ONLY) && e->caption)
-        text = rvx_setting_label(s->pkg, e->caption);
+    if ((role == CAPTION || role == CAPTION_ONLY) && pane)
+        text = rvx_pane_caption(pane, s->pkg, &ctx);
     else if (role == LINE && extra)
         text = extra->line_text ? extra->line_text(&ctx) : extra->line;
     else if (role == NUMBER && extra)
@@ -582,7 +578,7 @@ void core_panes_show(uint32_t item, void *controller)
     if (kind == PANE_ICON && slot != SETTINGS_SLOT)
         kind = -1;
     if ((kind == PANE_ICON || (kind < 0 && m->kind == PANE_ICON)) &&
-        (kind < 0 || e->plain))
+        (kind < 0 || e->pane->plain))
         kind = PANE_ICON_PLAIN;
     struct pane_layout *p = kind >= 0 ? pane_for(m, (uint32_t)kind, controller) : NULL;
     if (!p)
@@ -634,8 +630,8 @@ int core_panes_refresh(Pkg *p, int caption_change)
 int core_panes_setting_changed(Pkg *p, uint16_t key)
 {
     for (unsigned slot = 0; slot < MENUS; slot++)
-        if (shown[slot].entry && shown[slot].pkg == p &&
-            shown[slot].entry->caption == key)
+        if (shown[slot].entry && shown[slot].pkg == p && shown[slot].entry->pane &&
+            shown[slot].entry->pane->caption == key)
             return core_panes_refresh(p, 1);
     return 0;
 }

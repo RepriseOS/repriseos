@@ -619,7 +619,7 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
             f"{api >> 16}.{api & 0xFFFF}"
         )
     if api >= manifest.LAYOUT_API and wanted < manifest.LAYOUT_API:
-        raise ValueError('pane extras changed layout in API 1.92; set api = "1.92"')
+        raise ValueError('menu entries changed layout in API 1.93; set api = "1.93"')
     for warning in warnings(toml, document):
         print(f"warning: {warning}", file=sys.stderr)
     names = [module["name"] for module in document["module"]]

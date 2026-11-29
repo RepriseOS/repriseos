@@ -15,8 +15,12 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                    sizeof(struct pane) == sizeof(struct rv_pane) &&
                    offsetof(struct pane, plain) ==
                        offsetof(struct rv_pane, plain_icon) &&
+                   offsetof(struct pane, caption) ==
+                       offsetof(struct rv_pane, caption_setting) &&
                    sizeof(struct context_row) == sizeof(struct rv_context_row) &&
                    sizeof(struct menu_entry) == sizeof(struct rv_menu_entry) &&
+                   offsetof(struct menu_entry, preview) ==
+                       offsetof(struct rv_menu_entry, preview) &&
                    offsetof(struct menu_entry, host) ==
                        offsetof(struct rv_menu_entry, host) &&
                    sizeof(struct screen) == sizeof(struct rv_screen),
@@ -125,17 +129,11 @@ static inline int core_lists_per_row_pane(const struct screen *d)
 #define CORE_LIST_PANE_TITLE(screen) ((screen) + 10)
 #define CORE_LIST_PANE_OTHER(screen) ((screen) + 11)
 
-/* 1 for a row pane shown without the box: a plain icon or no bitmap. */
+/* 1 for a pane shown without the box, a list row's or a hosted entry's: a
+ * plain icon or no bitmap. */
 static inline int core_lists_plain_pane(const struct pane *p)
 {
     return !p || p->plain || (!p->bitmap && !p->image);
-}
-
-/* 1 for a hosted entry shown without the box: the entry's plain icon or no
- * bitmap; its pane's plain flag is for a list's own rows. */
-static inline int core_lists_plain_entry(const struct menu_entry *e)
-{
-    return e->plain || !e->pane || (!e->pane->bitmap && !e->pane->image);
 }
 
 /* The stock Settings rows a list screen may take (RV_ROW_STOCK): one slot per

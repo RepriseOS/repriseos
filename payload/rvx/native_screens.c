@@ -247,7 +247,7 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         if (field == 3)
             text = p ? row_label(d->list.rows + selected, f) : d->title;
         else if (field == 0 && p)
-            text = p->text ? p->text(&f->ctx) : p->label;
+            text = rvx_pane_caption(p, f->ctx.self, &f->ctx);
         else if (field == 0 && d->kind == RV_SCREEN_KIND_CHOICE &&
                  f->selected < d->choice.count)
             text = d->choice.labels[f->selected];

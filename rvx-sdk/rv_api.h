@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 92
+#define RV_API_MINOR 93
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -363,7 +363,11 @@ struct rv_pane {
     const struct rv_bitmap *bitmap;
     const char *(*caption_text)(const struct rv_context *ctx);
     const struct rv_bitmap *(*bitmap_for)(const struct rv_context *ctx);
-    uint8_t plain_icon; /* list screens: 1 shows the bitmap without the system's box */
+    uint8_t plain_icon; /* 1 shows the bitmap without the system's box */
+    /* With neither caption_text nor caption, the key of a declared setting
+     * whose value the caption shows: its label, or On or Off for a bool or an
+     * unlabelled int, following the setting when it changes. */
+    uint16_t caption_setting;
 };
 
 /* The parts of a menu pane only some shapes have, each static or computed:
@@ -504,16 +508,15 @@ enum rv_preview {
  * (RV_SETTINGS_LEGAL), 0 for the end and the only value for several menus.
  * While the row is highlighted the menu's pane shows `pane`: under Settings
  * the label, the caption as the line below and the bitmap, an icon, on the box
- * the system draws behind stock Settings icons unless `plain_icon` is set;
- * under Main, Music, Videos and Extras the picture with the caption, or
- * without one the label, in the pane shape the picture's size picks
+ * the system draws behind stock Settings icons unless the pane's `plain_icon`
+ * is set; under Main, Music, Videos and Extras the picture with the caption,
+ * or without one the label, in the pane shape the picture's size picks
  * (docs/sdk/menus.md), with `extra` where the shape has room for it. A music
- * or video item (a Music or Videos row, a Main row with `preview`) with none
- * of `pane`, `extra` and `caption_setting` shows the stock pane of its kind
- * instead (rv_preview). With `shown_by`, the key of a declared bool setting,
- * the row shows while that setting is on; under Main and Music, Settings >
- * Main Menu and Music Menu list the row and flip it. Without, the row always
- * shows. */
+ * or video item (a Music or Videos row, a Main row with `preview`) with
+ * neither `pane` nor `extra` shows the stock pane of its kind instead
+ * (rv_preview). With `shown_by`, the key of a declared bool setting, the row
+ * shows while that setting is on; under Main and Music, Settings > Main Menu
+ * and Music Menu list the row and flip it. Without, the row always shows. */
 struct rv_menu_entry {
     uint16_t menus;    /* RV_MENU_BIT of each rv_menu */
     uint16_t shown_by; /* a bool setting key, 0 for always shown */
@@ -524,19 +527,14 @@ struct rv_menu_entry {
     /* Context menus: asked each time the menu opens, with the item and row it
      * opened on; 0 leaves the row out. NULL always shows it. */
     int (*available)(const struct rv_context *ctx);
-    /* With no caption in `pane`, the key of a declared setting whose value
-     * the caption shows: its label, or On or Off for a bool or an unlabelled
-     * int, following the setting when it changes. */
-    uint16_t caption_setting;
     /* Main rows only: the stock pane the row shows without a pane of its own.
      * A Music or Videos row has its menu's. */
-    uint8_t preview;    /* rv_preview */
-    uint8_t plain_icon; /* 1: the pane shows its bitmap without the system's box behind it */
+    uint8_t preview; /* rv_preview */
     /* A hosted row: while the extension with manifest id `host` runs, the row
      * is in its main module's list screen `host_screen`, after the row whose
      * id is `host_after` (NULL: after the last row); otherwise in the menus
      * after `after`. `menus` may then be 0 (no row while the host is off) or
-     * one menu. The pane, caption_setting and shown_by apply in both places.
+     * one menu. The pane and shown_by apply in both places.
      * NULL `host` for a row of the menus alone. */
     const char *host;
     const char *host_screen;

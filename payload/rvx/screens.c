@@ -414,6 +414,17 @@ const char *rvx_setting_label(Pkg *p, uint16_t key)
     return (u32)n < s->label_count ? s->labels[n] : NULL;
 }
 
+/* A pane's caption: computed, static or the label of its setting; NULL for
+ * none. */
+const char *rvx_pane_caption(const struct pane *pane, Pkg *p, const struct context *ctx)
+{
+    if (pane->text)
+        return pane->text(ctx);
+    if (pane->label)
+        return pane->label;
+    return pane->caption ? rvx_setting_label(p, pane->caption) : NULL;
+}
+
 static void slide(struct frame *f, int steps)
 {
     const struct screen *s = f->screen;

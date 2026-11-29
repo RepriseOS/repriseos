@@ -23,7 +23,7 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 | Screen | What the user sees |
 |---|---|
 | `RV_SCREEN_LIST(id, title, rows)` | a menu, full width or beside the Settings preview pane as the screen it opens from decides; `.layout` overrides |
-| `RV_SCREEN_LIST_PANES(id, title, rows, panes)` | the same with an `rv_pane` per row: the caption and icon shown while the row is highlighted, static or from `.caption_text` and `.bitmap_for`; the icon stands on the system's box, which a row without a bitmap, or with `.plain_icon`, leaves out |
+| `RV_SCREEN_LIST_PANES(id, title, rows, panes)` | the same with an `rv_pane` per row: the caption and icon shown while the row is highlighted, static or from `.caption_text` and `.bitmap_for`, or with `.caption_setting = key` the setting's label as on a menu pane; the icon stands on the system's box, which a row without a bitmap, or with `.plain_icon`, leaves out |
 | `RV_SCREEN_CHOICE`, `RV_SCREEN_MULTI_CHOICE`, `RV_SCREEN_SLIDER` | a screen over a setting, with its own title; beside Settings a choice screen's pane names the highlighted choice under its `.bitmap`, like Settings > EQ |
 | `RV_SCREEN_TEXT(id, title, paragraphs)` | a text page of up to 12 paragraphs |
 | `RV_SCREEN_DYNAMIC_LIST(id, title, count, row)` | rows from callbacks, with an inline or stacked detail; `.dynamic.select` when choosing a row does something |
@@ -52,7 +52,7 @@ The menus are `RV_MENU_MAIN`, `RV_MENU_MUSIC`, `RV_MENU_EXTRAS`, `RV_MENU_SETTIN
 
 | Entry field | |
 |---|---|
-| `.pane`, `.extra` | the menu pane's content, an `RV_PANE(...)` and an `RV_PANE_EXTRA(...)`, see [Menu placement](menus.md); `.caption_setting` shows a setting's label as the caption |
+| `.pane`, `.extra` | the menu pane's content, an `RV_PANE(...)` and an `RV_PANE_EXTRA(...)`, see [Menu placement](menus.md) |
 | `.preview` | on a Main row, `RV_PREVIEW_MUSIC` or `RV_PREVIEW_VIDEOS`: without a pane, the row shows the stock Music or Videos pane |
 | `.shown_by` | a bool setting that shows the row; Settings > Main Menu and Music Menu flip it |
 | `.available` | decides whether a context menu offers the row, each time it opens |

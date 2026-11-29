@@ -11,7 +11,7 @@ manifest.toml:
     version = "0.1.0"
     author = "Who"
     license = "GPL-3.0-only"     # GPL-3.0 compatible
-    api = "1.80"                 # the oldest core API major.minor the extension runs on
+    api = "1.93"                 # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
                                  # system, other, or library: one module, no sites or
@@ -129,8 +129,9 @@ MAX_LIBRARIES = 4
 LIBRARIES_KEYS = {"required", "optional"}
 # The first API minor whose core leaves an optional library's imports NULL.
 OPTIONAL_API = 1 << 16 | 84
-# rv_pane_extra changed layout: images built below it do not load
-LAYOUT_API = 1 << 16 | 92
+# The last layout change (rv_menu_entry's caption_setting moved to rv_pane):
+# images built below it do not load
+LAYOUT_API = 1 << 16 | 93
 EXPORT_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LICENSES = {
     "GPL-3.0-only",

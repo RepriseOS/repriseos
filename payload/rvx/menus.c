@@ -133,7 +133,7 @@ static unsigned menu_events(const struct installed *i, unsigned slot, uint8_t *b
     core_write_event(&w, name, i->action, NULL, NULL, 0);
     core_row_event_name(name, sizeof name, i->item, ".delayedselected");
     const struct menu_entry *entry = i->entry;
-    if (!entry->pane && !entry->extra && !entry->caption &&
+    if (!entry->pane && !entry->extra &&
         (slot == 1 || slot == 4 || (slot == 0 && entry->preview))) {
         const char *handler = slot == 4 || (slot == 0 && entry->preview == 2)
                                   ? "HandleVideosHilited"
@@ -179,7 +179,7 @@ static unsigned host_events(const struct installed *i, const struct core_screen 
         core_screens_handler_name(handler, CORE_LIST_PANE_CAPTION(screen));
         core_screens_handler_name(
             layout, core_lists_pane_layout(host, i->host_screen,
-                                           core_lists_plain_entry(i->entry)));
+                                           core_lists_plain_pane(i->entry->pane)));
         core_write_event(&w, name, handler, "navigator.SwitchLayout", arguments, 1);
     }
     return w.at;
@@ -268,7 +268,7 @@ u32 rvx_guest_count(const struct core_screen *s)
 int rvx_guest_other_needed(const struct core_screen *s, int main_plain)
 {
     for (const struct installed *i = installed; i; i = i->next)
-        if (guest_of(i, s) && core_lists_plain_entry(i->entry) != main_plain)
+        if (guest_of(i, s) && core_lists_plain_pane(i->entry->pane) != main_plain)
             return 1;
     return 0;
 }
@@ -300,9 +300,7 @@ int rvx_guest_pane_property(const struct installed *i, void *controller, u32 fie
         return 0;
     const char *text = NULL;
     if (field == 0) {
-        text = pane ? (pane->text ? pane->text(&ctx) : pane->label) : NULL;
-        if (!text && e->caption)
-            text = rvx_setting_label(i->pkg, e->caption);
+        text = pane ? rvx_pane_caption(pane, i->pkg, &ctx) : NULL;
     }
     *out = (uintptr_t)(text ? text : rvx_entry_label(e, i->pkg));
     return 1;
