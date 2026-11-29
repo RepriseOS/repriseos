@@ -68,6 +68,7 @@
 #define RV_SITE_GamesService_GetArtworkPath_entry 0xf9f71d70
 #define RV_SITE_GamesService_GetArtworkStorage_entry 0xf5ac72d6
 #define RV_SITE_MediaList_GetEntryOrderIndex_entry 0xf15cf4eb
+#define RV_SITE_MediaArtworkProvider_LoadShowcases_entry 0xaf7807ca
 #define RV_SITE_ArtworkDatabase_Import_call 0x53d60fd3
 #define RV_SITE_ArtworkDatabase_ReadImageThumbs_call 0x805da94e
 #define RV_SITE_ArtworkDatabase_FindById_PhotoAlbum_call 0x0e5ade2b

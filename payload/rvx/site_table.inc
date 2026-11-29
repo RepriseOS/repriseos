@@ -65,6 +65,7 @@
     {0xf9f71d70, 0x080f6264, 0xe92d4010, ENTRY, 1, 3, 0x0}, /* GamesService_GetArtworkPath_entry */
     {0xf5ac72d6, 0x080f55cc, 0xe92d4010, ENTRY, 1, 2, 0x0}, /* GamesService_GetArtworkStorage_entry */
     {0xf15cf4eb, 0x080497ac, 0xe92d40f7, ENTRY, 0, 3, 0x0}, /* MediaList_GetEntryOrderIndex_entry */
+    {0xaf7807ca, 0x081ad33c, 0xe92d4ff0, ENTRY, 0, 1, 0x0}, /* MediaArtworkProvider_LoadShowcases_entry */
     {0x53d60fd3, 0x0804d458, 0xeb002ee8, CALL, 1, 36, 0x0}, /* ArtworkDatabase_Import_call */
     {0x805da94e, 0x08074f34, 0xeb00598f, CALL, 1, 4, 0x0}, /* ArtworkDatabase_ReadImageThumbs_call */
     {0x0e5ade2b, 0x08074d44, 0xebff41fa, CALL, 1, 2, 0x0}, /* ArtworkDatabase_FindById_PhotoAlbum_call */

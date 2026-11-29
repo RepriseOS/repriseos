@@ -1523,6 +1523,11 @@ void Model_Notify(void *model, uint32_t type, uint32_t property);
 void *SelectionGradient_GetBitmap(void);
 void *MediaArtworkProvider_Get(void);
 void *MediaArtworkProvider_GetSlotArtwork(void *provider, uint32_t slot);
+void *MediaArtworkProvider_Construct(void *provider);
+void MediaArtworkProvider_LoadShowcases(void *provider);
+void MediaArtworkProvider_ApplyShowcaseBudgets(void *provider, uint32_t slot);
+void MediaArtworkProvider_ShrinkShowcases(void *provider);
+void MediaArtworkShowcaseWindow_Next(void *window);
 void *AlarmsService_Get(void);
 void AlarmsService_SelectSleepTimer(void *service, uint32_t choice);
 void USB_HandleSetupPacket(void *usb);
@@ -1641,6 +1646,8 @@ extern uint8_t SelectionBar_RamGradient[2][4];
 extern uint8_t SelectionBar_RamHighlight[4];
 extern uint8_t SelectionGradient_Bitmap[];
 extern void *MediaArtworkProvider;
+extern const int32_t MediaArtworkShowcaseAlbumsPerBlock[4];
+extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #endif
 
 #define ADDR_ArtworkDatabase_Import 0x08059000
@@ -3053,6 +3060,11 @@ extern void *MediaArtworkProvider;
 #define ADDR_SelectionGradient_GetBitmap 0x0809353c
 #define ADDR_MediaArtworkProvider_Get 0x081adae8
 #define ADDR_MediaArtworkProvider_GetSlotArtwork 0x081ac834
+#define ADDR_MediaArtworkProvider_Construct 0x081adb60
+#define ADDR_MediaArtworkProvider_LoadShowcases 0x081ad33c
+#define ADDR_MediaArtworkProvider_ApplyShowcaseBudgets 0x081ad9c4
+#define ADDR_MediaArtworkProvider_ShrinkShowcases 0x081ad2d0
+#define ADDR_MediaArtworkShowcaseWindow_Next 0x081ac45c
 #define ADDR_AlarmsService_Get 0x080ff998
 #define ADDR_AlarmsService_SelectSleepTimer 0x080fdf5c
 #define ADDR_USB_HandleSetupPacket 0x0828a404
@@ -3173,6 +3185,8 @@ extern void *MediaArtworkProvider;
 #define ADDR_SelectionBar_RamHighlight 0x089d4eec
 #define ADDR_SelectionGradient_Bitmap 0x08a82324
 #define ADDR_MediaArtworkProvider 0x089d4c74
+#define ADDR_MediaArtworkShowcaseAlbumsPerBlock 0x083ecfb0
+#define ADDR_MediaArtworkShowcaseAlbumLimit 0x083ecfc0
 
 #define SITE_ArtworkDatabase_Import_call 0x0804d458
 #define SITE_ArtworkDatabase_ReadImageThumbs_call 0x08074f34
@@ -3492,6 +3506,8 @@ extern void *MediaArtworkProvider;
 #define SITE_SelectionBar_Highlight_literal 0x08263e10
 #define SITE_SelectionBar_Gradient_literal 0x08263e14
 #define SITE_MediaArtworkProvider_GetSlotArtwork_entry 0x081ac834
+#define SITE_MediaArtworkProvider_LoadShowcases_entry 0x081ad33c
+#define SITE_MediaArtworkProvider_LoadShowcases_ExitDiskMode_call 0x0810b5ec
 #define SITE_UI_ProcessMessage_call 0x08288b98
 #define SITE_USB_ContinueControlWrite_call 0x0828b1e0
 #define SITE_USB_HandleVendorDeviceRead_call 0x0828a820
@@ -4603,6 +4619,19 @@ extern void *MediaArtworkProvider;
 #define NestedVideoPlaylistsController_context_row 0xe8
 #define NestedVideoPlaylistsController_layout_cache 0xf4
 #define NestedVideoPlaylistsController_layout 0x124
+#define MediaArtworkProvider_windows 0x24
+#define MediaArtworkProvider_showcase_blocks 0x84
+#define MediaArtworkProvider_showcases 0x88
+#define MediaArtworkShowcaseWindow_size 0x0
+#define MediaArtworkShowcaseWindow_count 0x4
+#define MediaArtworkShowcaseWindow_start 0x8
+#define MediaArtworkShowcaseWindow_end 0xc
+#define MediaArtworkShowcaseWindow_current 0x10
+#define MediaArtworkShowcase_session 0x0
+#define MediaArtworkShowcase_albums 0x4
+#define MediaArtworkShowcase_block_budget 0x10
+#define MediaArtworkShowcase_name 0x14
+#define MediaArtworkShowcase_bytes 0x18
 #define USBDevice_controller 0x34
 #define USBDevice_interfaces 0x38
 #define USBDevice_configuration_set 0x5c
