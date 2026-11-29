@@ -114,8 +114,43 @@ static void iram_map(void *handle)
     }
 }
 
+#if !defined(CODEC_HOST_TEST)
+/* Apple's shared block cache and its clients, for sizing it on flash: each
+ * client's vtable (to tell who it is), weight (0: keeps its blocks), desired
+ * bytes and blocks held. Client ring nodes are {next, previous, client **}. */
+static void cache_map(void)
+{
+    uint8_t *cache = *(uint8_t **)0x089d380c;
+    if (!cache)
+        return;
+    ((int (*)(void *))0x08258b34)(cache + 0x148);
+    const uint32_t *heap = *(uint32_t *const *)0x089d2c78; /* MainHeap */
+    trace("cache block %u total %u free %u pending %u heap %u",
+          *(uint32_t *)(cache + 0x30), *(uint32_t *)(cache + 0x34),
+          *(uint32_t *)(cache + 0x14), *(uint32_t *)(cache + 0x1c0),
+          heap ? heap[0] : 0);
+    void **ring = (void **)(cache + 0x28);
+    unsigned n = 0;
+    for (void **node = ring[0]; node && node != ring && n < 40; node = node[0], n++) {
+        uint8_t *client = node[2] ? *(uint8_t **)node[2] : 0;
+        if (!client)
+            continue;
+        trace("client %x vt %x weight %u flags %x desired %u held %u assigned %u",
+              (uint32_t)client, *(uint32_t *)client, *(uint32_t *)(client + 0x40),
+              *(uint32_t *)(client + 0x44), *(uint32_t *)(client + 0x48),
+              *(uint32_t *)(client + 0x18), *(uint32_t *)(client + 0x1c));
+    }
+    ((int (*)(void *))0x08258b38)(cache + 0x148);
+}
+#else
+static void cache_map(void)
+{
+}
+#endif
+
 void trace_dump(void)
 {
+    cache_map();
     if (!head)
         return;
     struct osos_path path;
