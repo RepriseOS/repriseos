@@ -23,8 +23,8 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 | Screen | What the user sees |
 |---|---|
 | `RV_SCREEN_LIST(id, title, rows)` | a menu, full width or beside the Settings preview pane as the screen it opens from decides; `.layout` overrides |
-| `RV_SCREEN_LIST_PANES(id, title, rows, panes)` | the same with an `rv_pane` per row: the caption and icon shown while the row is highlighted, static or from `.caption_text` and `.bitmap_for`, or with `.caption_setting = key` the setting's label as on a menu pane; the icon stands on the system's box, which a row without a bitmap, or with `.plain_icon`, leaves out |
-| `RV_SCREEN_CHOICE`, `RV_SCREEN_MULTI_CHOICE`, `RV_SCREEN_SLIDER` | a screen over a setting, with its own title; beside Settings a choice screen's pane names the highlighted choice under its `.bitmap`, like Settings > EQ |
+| `RV_SCREEN_LIST_PANES(id, title, rows, panes)` | the same with an `rv_pane` per row: the caption and icon shown while the row is highlighted, static or from `.caption_text` and `.bitmap_for`, or with `.caption_setting = key` the setting's caption or label as on a menu pane; the icon stands on the system's box, which a row without a bitmap, or with `.plain_icon`, leaves out |
+| `RV_SCREEN_CHOICE`, `RV_SCREEN_MULTI_CHOICE`, `RV_SCREEN_SLIDER` | a screen over a setting, with its own title; beside Settings a choice screen's pane names the highlighted choice under its `.bitmap`, like Settings > EQ, or shows its caption when the setting has [captions or `.caption_text`](settings.md#labels); a choice the setting's [`.available`](settings.md#labels) hides has no row |
 | `RV_SCREEN_TEXT(id, title, paragraphs)` | a text page of up to 12 paragraphs |
 | `RV_SCREEN_DYNAMIC_LIST(id, title, count, row)` | rows from callbacks, with an inline or stacked detail; `.dynamic.select` when choosing a row does something |
 | `RV_SCREEN_CANVAS(id, title, draw, input)` | the extension draws and reads wheel and key input |

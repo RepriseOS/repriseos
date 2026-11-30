@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 94
+#define RV_API_MINOR 97
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -53,6 +53,7 @@ typedef struct rv_extension_record *rv_extension_handle;
 
 struct rv_timer;
 struct rv_file;
+struct rv_context;
 struct rv_debug_info;     /* rv_debug.h */
 struct rv_asset_provider; /* rv_theme.h */
 
@@ -116,7 +117,11 @@ enum rv_setting_type {
  * the next one, or with `screen` opens a screen of that kind titled `label`:
  * RV_SCREEN_KIND_CHOICE (the value is the chosen index), RV_SCREEN_KIND_SLIDER
  * (a bar over the labels) or RV_SCREEN_KIND_MULTI_CHOICE (bit n of the value
- * is label n). */
+ * is label n). `captions`, one per label, describe the values: a pane with
+ * `caption_setting` shows the caption of the value in place of its label,
+ * and a choice screen's pane the caption of the highlighted choice.
+ * `label_text` and `caption_text` replace a value's label or caption at run
+ * time. */
 struct rv_setting {
     uint16_t key;
     uint8_t type;
@@ -127,6 +132,20 @@ struct rv_setting {
     const char *label;
     const char *const *labels; /* one per value; at most 32 for a multi-choice */
     uint32_t label_count;
+    const char *const *captions; /* one per label, or NULL; a NULL entry shows the label */
+    /* Whether value `value` of a labelled setting shows, asked with only
+     * ctx->self set; NULL shows every value. A hidden value has no row on the
+     * choice or multi-choice screen and a stepping row skips it. Outside a
+     * multi-choice, a stored value that is hidden reads as the fallback, or
+     * as the first shown value when that is hidden too, on rows, panes and in
+     * setting_get_int. A slider shows every value. */
+    int (*available)(const struct rv_context *ctx, uint32_t value);
+    /* The label or caption of value `value` as it is now; NULL keeps the
+     * declared one. Asked with only ctx->self set whenever a row, pane or
+     * screen shows the value: rows and a slider for the label, a pane with
+     * caption_setting and a choice screen's pane for the caption. */
+    const char *(*label_text)(const struct rv_context *ctx, uint32_t value);
+    const char *(*caption_text)(const struct rv_context *ctx, uint32_t value);
 };
 
 enum rv_row_kind {

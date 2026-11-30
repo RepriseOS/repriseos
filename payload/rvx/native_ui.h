@@ -28,6 +28,16 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
 _Static_assert(offsetof(struct screen, list.available) ==
                    offsetof(struct rv_screen, list.available),
                "RVX list screen ABI");
+_Static_assert(sizeof(struct rvx_setting) == sizeof(struct rv_setting) &&
+                   offsetof(struct rvx_setting, captions) ==
+                       offsetof(struct rv_setting, captions) &&
+                   offsetof(struct rvx_setting, available) ==
+                       offsetof(struct rv_setting, available) &&
+                   offsetof(struct rvx_setting, label_text) ==
+                       offsetof(struct rv_setting, label_text) &&
+                   offsetof(struct rvx_setting, caption_text) ==
+                       offsetof(struct rv_setting, caption_text),
+               "RVX setting ABI");
 
 extern const u32 rvx_clear_bitmap[];
 

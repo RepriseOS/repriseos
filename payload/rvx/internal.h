@@ -14,6 +14,8 @@ struct rvx_hook {
     uint8_t mode, reserved;
 };
 
+struct context;
+
 struct rvx_setting {
     uint16_t key;
     uint8_t type, screen;
@@ -21,6 +23,10 @@ struct rvx_setting {
     const char *label;
     const char *const *labels;
     u32 label_count;
+    const char *const *captions;
+    int (*available)(const struct context *, u32);
+    const char *(*label_text)(const struct context *, u32);
+    const char *(*caption_text)(const struct context *, u32);
 };
 
 struct rvx_descriptor {
@@ -49,12 +55,12 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 1,
-    RVX_API = (RVX_API_MAJOR << 16) | 94,
+    RVX_API = (RVX_API_MAJOR << 16) | 97,
     /* rv_row and rv_menu_entry grew in 1.86, rv_pane in 1.89, rv_pane_extra
-     * changed in 1.92 and rv_menu_entry's caption_setting moved to rv_pane in
-     * 1.93: an image an older SDK packed lays its rows, entries and panes out
-     * differently. */
-    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 93
+     * changed in 1.92, rv_menu_entry's caption_setting moved to rv_pane in
+     * 1.93 and rv_setting grew in 1.95, 1.96 and 1.97: an image an older SDK
+     * packed lays its rows, entries, panes and settings out differently. */
+    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 97
 };
 
 enum {

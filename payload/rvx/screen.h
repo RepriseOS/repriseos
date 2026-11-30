@@ -189,6 +189,27 @@ int rvx_native_action(void *, const char *, u32);
 void rvx_native_refresh(struct frame *);
 u32 rvx_row_count(struct frame *);
 const char *rvx_setting_label(Pkg *, uint16_t);
+/* What a pane with caption_setting shows: rvx_setting_label, or the value's
+ * caption when the setting has captions. */
+const char *rvx_setting_caption(Pkg *, uint16_t);
+/* The text of value `value` of setting `s` of the package: its label_text or,
+ * with `caption`, caption_text answer, else with `caption` its caption when it
+ * has one, else its label. `value` is below label_count. */
+const char *rvx_value_text(Pkg *, const struct rvx_setting *s, u32 value, int caption);
+/* Whether setting `s` of the package shows value `value`: its `available`,
+ * 1 without one or for a NULL setting. */
+int rvx_value_shown(Pkg *, const struct rvx_setting *s, u32 value);
+/* The value a labelled setting's rows show: the fallback for a value without
+ * a label or one `available` hides (a slider hides none), the first shown
+ * value when the fallback is hidden too. A multi-choice or unlabelled
+ * setting's value as stored. */
+int32_t rvx_shown_value(Pkg *, uint16_t);
+/* The choice of row `row` of a choice or multi-choice screen, which is the
+ * row's index unless its setting's `available` hides choices before it; the
+ * choice count past the last shown one. */
+u32 rvx_choice_of_row(const struct frame *, u32 row);
+/* The row of choice `value` on a choice screen, -1 when hidden. */
+int32_t rvx_row_of_choice(const struct frame *, int32_t value);
 const char *rvx_pane_caption(const struct pane *, Pkg *, const struct context *);
 const char *rvx_entry_label(const struct menu_entry *, Pkg *);
 const void *rvx_frame_bitmap(struct frame *, const struct bitmap *, u32 *size);

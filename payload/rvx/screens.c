@@ -123,9 +123,12 @@ static int present(struct frame *f, void *parent)
         osos_import_free(f);
         return BAD_ARGUMENT;
     }
-    if (f->screen->kind == RV_SCREEN_KIND_CHOICE ||
-        f->screen->kind == RV_SCREEN_KIND_SLIDER) {
-        u32 value = rvx_get_int(f->ctx.self, f->screen->choice.key);
+    if (f->screen->kind == RV_SCREEN_KIND_CHOICE) {
+        int32_t row =
+            rvx_row_of_choice(f, rvx_shown_value(f->ctx.self, f->screen->choice.key));
+        f->selected = row >= 0 && (u32)row < rvx_row_count(f) ? (u32)row : 0;
+    } else if (f->screen->kind == RV_SCREEN_KIND_SLIDER) {
+        u32 value = rvx_shown_value(f->ctx.self, f->screen->choice.key);
         f->selected = value < f->screen->choice.count ? value : 0;
     }
     osos_wheel_accumulator_init(wheel, WHEEL_THRESHOLD, 1, WHEEL_INTERVAL);
@@ -358,19 +361,22 @@ int rvx_act(const struct context *ctx, const struct row *r)
     case 2: {
         /* A choice, multi-choice or slider screen of the setting opens: a
          * declared one, else the one a labelled int with a screen kind makes.
-         * Otherwise Select steps a labelled int to its next label, as stock
-         * Shuffle and Repeat do, and flips anything else. */
+         * Otherwise Select steps a labelled int from the label the row shows
+         * to the next shown one, as stock Shuffle and Repeat do, and flips
+         * anything else. */
         const struct rvx_setting *s = rvx_declaration(p, r->key);
         unsigned module = 0;
         const struct screen *declared = declared_setting_screen(p, r->key, &module);
         int generated = s && s->type == RV_SETTING_TYPE_INT && s->labels &&
                         s->label_count && s->screen;
         if (!declared && !generated) {
-            int32_t v = rvx_get_int(p, r->key);
+            int32_t v = rvx_shown_value(p, r->key);
             if (s && s->labels && s->label_count) {
-                if ((u32)v >= s->label_count)
-                    v = s->fallback; /* the label the row shows */
-                v = (u32)v + 1 >= s->label_count ? 0 : v + 1;
+                for (u32 n = 0; n < s->label_count; n++) {
+                    v = (u32)v + 1 >= s->label_count ? 0 : v + 1;
+                    if (rvx_value_shown(p, s, (u32)v))
+                        break;
+                }
             } else {
                 v = !v;
             }
@@ -399,36 +405,88 @@ int rvx_act(const struct context *ctx, const struct row *r)
     return OK;
 }
 
-/* A setting's value as text: its label, the fallback's label for a value past
- * the labels, On or Off without labels, NULL for a multi-choice. */
-const char *rvx_setting_label(Pkg *p, uint16_t key)
+int rvx_value_shown(Pkg *p, const struct rvx_setting *s, u32 value)
 {
-    int32_t n = rvx_get_int(p, key);
-    const struct rvx_setting *s = rvx_declaration(p, key);
-    if (!s || !s->labels)
-        return n ? "On" : "Off";
-    if (s->screen == RV_SCREEN_KIND_MULTI_CHOICE)
-        return NULL;
-    if ((u32)n >= s->label_count)
-        n = s->fallback;
-    return (u32)n < s->label_count ? s->labels[n] : NULL;
+    if (!s || !s->available)
+        return 1;
+    struct context ctx = {p, NULL, NULL, NULL, -1, NULL};
+    return s->available(&ctx, value) != 0;
 }
 
-/* A pane's caption: computed, static or the label of its setting; NULL for
- * none. */
+int32_t rvx_shown_value(Pkg *p, uint16_t key)
+{
+    const struct rvx_setting *s = rvx_declaration(p, key);
+    int32_t v = rvx_get_int(p, key);
+    if (!s || !s->labels || !s->label_count || s->screen == RV_SCREEN_KIND_MULTI_CHOICE)
+        return v;
+    if ((u32)v >= s->label_count)
+        v = s->fallback;
+    if (s->screen == RV_SCREEN_KIND_SLIDER || rvx_value_shown(p, s, (u32)v))
+        return v;
+    if (rvx_value_shown(p, s, (u32)s->fallback))
+        return s->fallback;
+    for (u32 i = 0; i < s->label_count; i++)
+        if (rvx_value_shown(p, s, i))
+            return (int32_t)i;
+    return v;
+}
+
+/* A setting's value as text: the label of the value its rows show, with
+ * `caption` its caption when the setting has one, On or Off without labels,
+ * NULL for a multi-choice. */
+static const char *value_text(Pkg *p, uint16_t key, int caption)
+{
+    const struct rvx_setting *s = rvx_declaration(p, key);
+    if (!s || !s->labels)
+        return rvx_get_int(p, key) ? "On" : "Off";
+    if (s->screen == RV_SCREEN_KIND_MULTI_CHOICE)
+        return NULL;
+    int32_t n = rvx_shown_value(p, key);
+    if ((u32)n >= s->label_count)
+        return NULL;
+    return rvx_value_text(p, s, (u32)n, caption);
+}
+
+const char *rvx_value_text(Pkg *p, const struct rvx_setting *s, u32 value, int caption)
+{
+    const char *(*now)(const struct context *, u32) =
+        caption ? s->caption_text : s->label_text;
+    if (now) {
+        struct context ctx = {p, NULL, NULL, NULL, -1, NULL};
+        const char *text = now(&ctx, value);
+        if (text)
+            return text;
+    }
+    if (caption && s->captions && s->captions[value])
+        return s->captions[value];
+    return s->labels[value];
+}
+
+const char *rvx_setting_label(Pkg *p, uint16_t key)
+{
+    return value_text(p, key, 0);
+}
+
+const char *rvx_setting_caption(Pkg *p, uint16_t key)
+{
+    return value_text(p, key, 1);
+}
+
+/* A pane's caption: computed, static or the caption or label of its setting;
+ * NULL for none. */
 const char *rvx_pane_caption(const struct pane *pane, Pkg *p, const struct context *ctx)
 {
     if (pane->text)
         return pane->text(ctx);
     if (pane->label)
         return pane->label;
-    return pane->caption ? rvx_setting_label(p, pane->caption) : NULL;
+    return pane->caption ? rvx_setting_caption(p, pane->caption) : NULL;
 }
 
 static void slide(struct frame *f, int steps)
 {
     const struct screen *s = f->screen;
-    int value = rvx_get_int(f->ctx.self, s->choice.key);
+    int value = rvx_shown_value(f->ctx.self, s->choice.key);
     int last = (int)s->choice.count - 1;
     if (last < 0)
         return;

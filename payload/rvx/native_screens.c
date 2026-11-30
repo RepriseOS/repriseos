@@ -127,6 +127,68 @@ static struct frame *owner_of(u32 id)
     return NULL;
 }
 
+static u32 choice_count(const struct screen *d)
+{
+    return d->kind == RV_SCREEN_KIND_MULTI_CHOICE && d->choice.count > 32
+               ? 32
+               : d->choice.count;
+}
+
+/* The setting of a choice or multi-choice screen when its `available` may
+ * hide choices, else NULL. */
+static const struct rvx_setting *hiding(const struct frame *f)
+{
+    const struct rvx_setting *s =
+        f->ctx.self ? rvx_declaration(f->ctx.self, f->screen->choice.key) : NULL;
+    return s && s->available ? s : NULL;
+}
+
+/* Walks the choices the setting shows: returns the choice of row `row`, the
+ * choice count for none, and puts the row of choice `index` in *index_row,
+ * -1 when hidden, the number of rows for an index past the choices. */
+static u32 walk(const struct frame *f, u32 row, u32 index, int32_t *index_row)
+{
+    const struct rvx_setting *s = hiding(f);
+    u32 count = choice_count(f->screen), choice = count, rows = 0;
+    *index_row = -1;
+    for (u32 i = 0; i < count; i++)
+        if (rvx_value_shown(f->ctx.self, s, i)) {
+            if (i == index)
+                *index_row = (int32_t)rows;
+            if (rows++ == row)
+                choice = i;
+        }
+    if (index >= count)
+        *index_row = (int32_t)rows;
+    return choice;
+}
+
+u32 rvx_choice_of_row(const struct frame *f, u32 row)
+{
+    int32_t unused;
+    return hiding(f) ? walk(f, row, UINT32_MAX, &unused) : row;
+}
+
+int32_t rvx_row_of_choice(const struct frame *f, int32_t value)
+{
+    int32_t row = value;
+    if (value >= 0 && (u32)value < choice_count(f->screen) && hiding(f))
+        walk(f, UINT32_MAX, (u32)value, &row);
+    return row;
+}
+
+/* A choice or slider screen's text for choice `index`: the setting's label,
+ * or with `caption` its caption, as it is now. */
+static const char *choice_text(const struct frame *f, u32 index, int caption)
+{
+    const struct screen *d = f->screen;
+    const struct rvx_setting *s =
+        f->ctx.self ? rvx_declaration(f->ctx.self, d->choice.key) : NULL;
+    if (s && index < s->label_count)
+        return rvx_value_text(f->ctx.self, s, index, caption);
+    return d->choice.labels[index];
+}
+
 u32 rvx_row_count(struct frame *f)
 {
     const struct screen *d = f->screen;
@@ -136,9 +198,13 @@ u32 rvx_row_count(struct frame *f)
     case RV_SCREEN_KIND_DYNAMIC_LIST:
         return d->dynamic.count ? d->dynamic.count(&f->ctx) : 0;
     case RV_SCREEN_KIND_MULTI_CHOICE:
-        return d->choice.count > 32 ? 32 : d->choice.count;
-    case RV_SCREEN_KIND_CHOICE:
-        return d->choice.count;
+    case RV_SCREEN_KIND_CHOICE: {
+        /* A choice the setting's `available` hides has no row. */
+        int32_t rows = (int32_t)choice_count(d);
+        if (hiding(f))
+            walk(f, UINT32_MAX, UINT32_MAX, &rows);
+        return (u32)rows;
+    }
     default:
         return 0;
     }
@@ -180,7 +246,7 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         text = dialog_text(d, id - rows);
     else if (d->kind == RV_SCREEN_KIND_SLIDER && id - rows < 2) {
         u32 count = d->choice.count;
-        u32 value = (u32)rvx_get_int(f->ctx.self, d->choice.key);
+        u32 value = (u32)rvx_shown_value(f->ctx.self, d->choice.key);
         if (value >= count)
             value = 0;
         if (id == rows && type == Property_Control) {
@@ -192,7 +258,7 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         }
         if (id != rows + 1 || type != Property_String)
             return 0;
-        text = count ? d->choice.labels[value] : "";
+        text = count ? choice_text(f, value, 0) : "";
     } else if (d->kind == RV_SCREEN_KIND_LIST && index < d->list.count) {
         const struct row *row = d->list.rows + index;
         if (type == Property_Count) {
@@ -217,7 +283,7 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         return 1;
     } else if (core_lists_kind(d->kind) && f->split &&
                id - CORE_LIST_PANE_CAPTION(core_lists_screen_id(s, 1)) < 4) {
-        u32 field = id - CORE_LIST_PANE_CAPTION(core_lists_screen_id(s, 1));
+        u32 field = id - CORE_LIST_PANE_CAPTION(core_lists_screen_id(s, 1)), choice;
         /* A list's highlight is a position: a declared row's or a guest's. */
         u32 selected = f->selected;
         const struct installed *guest = d->kind == RV_SCREEN_KIND_LIST
@@ -254,8 +320,8 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         else if (field == 0 && p)
             text = rvx_pane_caption(p, f->ctx.self, &f->ctx);
         else if (field == 0 && d->kind == RV_SCREEN_KIND_CHOICE &&
-                 f->selected < d->choice.count)
-            text = d->choice.labels[f->selected];
+                 (choice = rvx_choice_of_row(f, f->selected)) < d->choice.count)
+            text = choice_text(f, choice, 1);
         else if (field == 0)
             text = d->caption;
         else
@@ -277,11 +343,13 @@ int cfw_rvx_indexed_property(u32 type, u32 id, u32 index, uintptr_t *out)
         return 0;
     const struct screen *d = f->screen;
     int title = id == CORE_SCREEN_ROWS(f->native);
+    u32 choice =
+        d->kind == RV_SCREEN_KIND_DYNAMIC_LIST ? index : rvx_choice_of_row(f, index);
     if (type == Property_String) {
         const char *detail = NULL;
         const char *label = d->kind == RV_SCREEN_KIND_DYNAMIC_LIST
                                 ? d->dynamic.row(&f->ctx, index, &detail)
-                                : d->choice.labels[index];
+                                : choice_text(f, choice, 0);
         const char *value = title ? label : detail;
         *out = (uintptr_t)(value ? value : "");
     } else if (title && type == Property_Layout &&
@@ -295,7 +363,7 @@ int cfw_rvx_indexed_property(u32 type, u32 id, u32 index, uintptr_t *out)
                 d->dynamic.status(&f->ctx, index) == RV_ROW_STATUS_PLAYING)
                 bitmap = OSOS_MENU_PLAYING_BITMAP;
         } else if (d->kind == RV_SCREEN_KIND_MULTI_CHOICE &&
-                   (rvx_get_int(f->ctx.self, d->choice.key) >> index & 1u)) {
+                   (rvx_get_int(f->ctx.self, d->choice.key) >> choice & 1u)) {
             bitmap = OSOS_MENU_CHECKED_BITMAP;
         }
         *out = bitmap
@@ -462,12 +530,13 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
             rvx_act(&f->ctx, d->list.rows + i);
             break;
         case RV_SCREEN_KIND_CHOICE:
-            rvx_set_int(f->ctx.self, d->choice.key, i);
+            rvx_set_int(f->ctx.self, d->choice.key, rvx_choice_of_row(f, i));
             rvx_pop(f->ctx.self);
             break;
         case RV_SCREEN_KIND_MULTI_CHOICE:
             rvx_set_int(f->ctx.self, d->choice.key,
-                        rvx_get_int(f->ctx.self, d->choice.key) ^ (1u << i));
+                        rvx_get_int(f->ctx.self, d->choice.key) ^
+                            (1u << rvx_choice_of_row(f, i)));
             notify(rows);
             break;
         case RV_SCREEN_KIND_DYNAMIC_LIST:
