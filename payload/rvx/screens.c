@@ -34,6 +34,7 @@ static void refresh_title(void)
 }
 
 static PATCH_ARM u32 destroy(void *controller, u32 mode);
+static PATCH_ARM u32 deactivate(void *controller, u32 leaving);
 static struct frame *lookup(void *controller);
 static PATCH_ARM int event(void *controller, void *e);
 
@@ -163,6 +164,8 @@ static int present(struct frame *f, void *parent)
                 for (unsigned i = 0; i < (12 + 0x200) / 4; i++)
                     f->stock_methods[i] = (f->native_methods - 3)[i];
                 f->stock_methods[4] = (uintptr_t)destroy;
+                f->stock_methods[3 + ScreenController_deactivate_method / 4] =
+                    (uintptr_t)deactivate;
                 if (native && f->screen->kind != RV_SCREEN_KIND_TEXT &&
                     f->screen->kind != RV_SCREEN_KIND_SLIDER && !dialog)
                     f->stock_methods[3 + ScreenController_action_method / 4] =
@@ -699,15 +702,21 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
 }
 
 /* A pop deactivates the controller before the transition draws the screens
- * once more; the controller is destroyed after it. */
+ * once more; the controller is destroyed after it. Canvases and the frames'
+ * copies of a stock class both pass here. */
 static PATCH_ARM u32 deactivate(void *controller, u32 leaving)
 {
     typedef u32 (*Deactivate)(void *, u32);
-    const Deactivate *stock = (const Deactivate *)OSOS_CONTROLLER_SCREEN_VTABLE;
-    u32 result = stock[ScreenController_deactivate_method / 4](controller, leaving);
-    struct frame *f = leaving ? lookup(controller) : NULL;
-    if (f) {
+    const Deactivate *canvas = (const Deactivate *)OSOS_CONTROLLER_SCREEN_VTABLE;
+    struct frame *f = lookup(controller);
+    Deactivate stock =
+        f && f->native_methods
+            ? (Deactivate)f->native_methods[ScreenController_deactivate_method / 4]
+            : canvas[ScreenController_deactivate_method / 4];
+    u32 result = stock(controller, leaving);
+    if (f && leaving)
         f->leaving = 1;
+    if (f && leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS) {
         /* Every canvas screen is the same layout, so a pop back to one
          * switches no layout: it takes that screen's style again and its view
          * is redrawn here. */
