@@ -45,6 +45,8 @@
 #define RV_SITE_Sleep_Idle_call 0xf2e66b34
 #define RV_SITE_Sleep_Request_call 0x0a9cd117
 #define RV_SITE_Preferences_FlushIfDirty_call 0x1d979c42
+#define RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call 0x77e6e334
+#define RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call 0x6dd16ff8
 #define RV_SITE_SettingsModel_ResetAllSettings_call 0x7185f122
 #define RV_SITE_BlockCache_ImportCost_word 0x7322d7ce
 #define RV_SITE_BlockCache_ReserveNative_word 0x0839a075

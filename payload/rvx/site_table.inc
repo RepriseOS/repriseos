@@ -42,6 +42,8 @@
     {0xf2e66b34, 0x0819b32c, 0xebfb0763, CALL, 1, 1, 0x0}, /* Sleep_Idle_call */
     {0x0a9cd117, 0x0819bba8, 0xebfb0544, CALL, 1, 1, 0x0}, /* Sleep_Request_call */
     {0x1d979c42, 0x0806392c, 0xebffff8b, CALL, 1, 1, 0x0}, /* Preferences_FlushIfDirty_call */
+    {0x77e6e334, 0x0805e180, 0xeb0837e6, CALL, 0, 0, 0x0}, /* System_PrepareDiskMode_FontCacheCloseAll_call */
+    {0x6dd16ff8, 0x0805e188, 0xebffed32, CALL, 0, 0, 0x0}, /* System_PrepareDiskMode_ReleaseVolumes_call */
     {0x7185f122, 0x08212844, 0xebff3d88, CALL, 1, 1, 0x0}, /* SettingsModel_ResetAllSettings_call */
     {0x7322d7ce, 0x0805ddd4, 0xe0400001, CALL, 0, 3, 0x400}, /* BlockCache_ImportCost_word */
     {0x0839a075, 0x0805ddd8, 0xe240060e, WORD, 0, 0, 0x0}, /* BlockCache_ReserveNative_word */
