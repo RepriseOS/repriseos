@@ -173,6 +173,33 @@ static const struct rvx_hook game_hooks[] = {
      0},
 };
 
+/* A game that built its own playback list leaves the App's and the Now Playing
+ * model's current items on a record of that list. The game's teardown frees the
+ * list and tells neither, so both point into freed memory until the next
+ * current-item event. Play in that window reads freed memory. After every game
+ * end the UI task runs both refreshes. Each copies the player's current item, or
+ * drops its own when the player has none. The reset may run twice for one game
+ * end. */
+static u32 reset_after_game(u32 service, const void *next)
+{
+    u32 result = rvx_next(next, service, 0, 0, 0, 0, 0);
+    /* Replacing the list leaves the player's index at -1, so App_SyncCurrentItem
+     * sees a changed index whenever the App's item came from the old list. */
+    void *app = *(void **)ADDR_App;
+    if (app)
+        NATIVE_CALL(App_SyncCurrentItem)(app);
+    /* NowPlayingModel_Get would create the model; one that does not exist yet
+     * holds no item. */
+    void *model = *(void **)ADDR_NowPlayingModel_Instance;
+    if (model)
+        NATIVE_CALL(NowPlayingModel_RefreshCurrentItem)(model);
+    return result;
+}
+
+static const struct rvx_hook game_end_hook = {
+    RV_SITE_GamesService_ResetAfterGame_entry, (u32)reset_after_game, 0,
+    RV_HOOK_MODE_FILTER, 0};
+
 /* The showcases (the pane covers of Music, Videos, Podcasts and Photos) share a fixed
  * MediaArtworkProvider_showcase_blocks, 12 with Apple's tables, that their sessions
  * hold without giving any back. Showcases with few albums take all the blocks they
@@ -265,6 +292,7 @@ void rvx_memory_bind(void)
     bind_all(read_ahead_hooks, 2);
     bind_all(pool_hooks, 2);
     bind_all(game_hooks, 2);
+    rvx_bind_core(&game_end_hook);
     rvx_bind_core(&position_hook);
     rvx_bind_core(&showcase_hook);
 }
