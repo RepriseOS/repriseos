@@ -120,7 +120,9 @@ static int present(struct frame *f, void *parent)
     int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
                  f->screen->kind != RV_SCREEN_KIND_STOCK;
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
-    if (dialog && !rvx_dialog_valid(f->screen)) {
+    int progress = f->screen->kind == RV_SCREEN_KIND_PROGRESS;
+    if ((dialog && !rvx_dialog_valid(f->screen)) ||
+        (progress && !f->screen->progress.message)) {
         osos_import_free(f);
         return BAD_ARGUMENT;
     }
@@ -167,7 +169,7 @@ static int present(struct frame *f, void *parent)
                 f->stock_methods[3 + ScreenController_deactivate_method / 4] =
                     (uintptr_t)deactivate;
                 if (native && f->screen->kind != RV_SCREEN_KIND_TEXT &&
-                    f->screen->kind != RV_SCREEN_KIND_SLIDER && !dialog)
+                    f->screen->kind != RV_SCREEN_KIND_SLIDER && !dialog && !progress)
                     f->stock_methods[3 + ScreenController_action_method / 4] =
                         (uintptr_t)rvx_native_action;
                 if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
@@ -178,6 +180,8 @@ static int present(struct frame *f, void *parent)
                         (uintptr_t)activate;
                 if (dialog)
                     rvx_dialog_attach(f);
+                if (progress)
+                    rvx_progress_attach(f);
                 *(uintptr_t **)c = f->stock_methods + 3;
             } else {
                 rvx_top = f->parent;
@@ -236,21 +240,24 @@ static struct frame *frame(Pkg *p, void *arg)
     return f;
 }
 
+int rvx_open_core(const struct screen *s, void *arg, void *controller)
+{
+    struct frame *f = frame(NULL, arg);
+    if (!f)
+        return NO_MEMORY;
+    f->module = 0;
+    f->screen = s;
+    return present(f, controller);
+}
+
 static int open_id(Pkg *p, const char *id, void *arg, void *controller)
 {
     if (!id)
         return BAD_ARGUMENT;
     if (!p) {
-        for (u32 j = 0; j < rvx_core_screen_count; j++) {
-            if (!cfw_string_equal(rvx_core_screens[j].id, id))
-                continue;
-            struct frame *f = frame(NULL, arg);
-            if (!f)
-                return NO_MEMORY;
-            f->module = 0;
-            f->screen = rvx_core_screens + j;
-            return present(f, controller);
-        }
+        for (u32 j = 0; j < rvx_core_screen_count; j++)
+            if (cfw_string_equal(rvx_core_screens[j].id, id))
+                return rvx_open_core(rvx_core_screens + j, arg, controller);
         return NOT_FOUND;
     }
     for (unsigned i = 0; i < p->manifest->modules; i++) {

@@ -55,7 +55,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 1,
-    RVX_API = (RVX_API_MAJOR << 16) | 97,
+    RVX_API = (RVX_API_MAJOR << 16) | 98,
     /* rv_row and rv_menu_entry grew in 1.86, rv_pane in 1.89, rv_pane_extra
      * changed in 1.92, rv_menu_entry's caption_setting moved to rv_pane in
      * 1.93 and rv_setting grew in 1.95, 1.96 and 1.97: an image an older SDK
@@ -212,9 +212,11 @@ extern const struct rvx_api {
     u32 (*bmap)(Pkg *, const void *);
     int (*bmap_update)(Pkg *, u32, const void *);
     u32 (*redraw_count)(void);
+    int (*library_reload)(Pkg *);
+    int (*library_reload_offer)(Pkg *, const char *, const char *, void (*)(Pkg *));
 } cfw_rvx_api;
 
-_Static_assert(sizeof(struct rvx_api) == 53 * 4 &&
+_Static_assert(sizeof(struct rvx_api) == 55 * 4 &&
                    sizeof(struct rvx_descriptor) == 48 &&
                    sizeof(struct rvx_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
@@ -240,6 +242,12 @@ void rvx_preload_assets(Pkg *);
 
 void rvx_forget_provider(Pkg *, const void *, u32);
 void rvx_forget_colors(Pkg *, const void *, u32);
+/* The music reload behind the runtime's loading screen, and its dialog
+ * (reload.c). */
+int rvx_library_reload(Pkg *);
+int rvx_library_reload_offer(Pkg *, const char *, const char *, void (*)(Pkg *));
+void rvx_forget_reload(Pkg *, const void *, u32);
+void rvx_reload_register(void);
 int rvx_decode(const uint8_t *, u32, uint8_t *, u32);
 void rvx_setting_updated(Pkg *, uint16_t);
 void rvx_menus_settings_reset(void);

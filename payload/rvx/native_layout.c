@@ -40,6 +40,11 @@ uint32_t core_clone_ids(const struct screen *d)
         /* screen, layout, title, 4 for layout clones, the VLyt, the message's,
          * detail's and buttons' sources, a property per button */
         return 11 + d->dialog.count;
+    case RV_SCREEN_KIND_PROGRESS:
+        /* screen, layout, title, 4 for layout clones, the VLyt, the message's,
+         * detail's and bar's sources; the bar's layout, its clones and VLyt
+         * beside a detail */
+        return d->progress.detail && d->progress.bar ? 17 : 11;
     case RV_SCREEN_KIND_CHOICE:
     case RV_SCREEN_KIND_MULTI_CHOICE:
     case RV_SCREEN_KIND_DYNAMIC_LIST:
@@ -564,6 +569,117 @@ int core_clone_dialog(struct core_screen *s)
     } else {
         built = 0;
     }
+    osos_import_free(scratch);
+    return built;
+}
+
+/* One view of the disk-mode view layout as a progress screen shows it:
+ * `visible` 0 or 1 replaces the view's ViewOption_Visible, -1 keeps it;
+ * `source` replaces or adds its SORC option, 0 keeps the stock binding. */
+static void rewrite_view(struct core_writer *w, const struct core_block *view,
+                         int visible, uint32_t source)
+{
+    uint32_t count = core_blocks_count(view->data), has_source = 0;
+    struct core_block option;
+    for (uint32_t o = 0; core_block_at(view->data, o, &option); o++)
+        has_source |= option.kind == Resource_SORC;
+    uint32_t begin = core_write_block_begin(w, view->kind);
+    core_write_word(w, count + (source && !has_source));
+    for (uint32_t o = 0; core_block_at(view->data, o, &option); o++) {
+        uint32_t b = core_write_block_begin(w, option.kind);
+        if (option.kind == ViewOption_Visible && visible >= 0)
+            core_write_word(w, (uint32_t)visible);
+        else if (option.kind == Resource_SORC && source)
+            core_write_word(w, source);
+        else
+            core_write_bytes(w, option.data, option.bytes);
+        core_write_block_end(w, b);
+    }
+    if (source && !has_source) {
+        uint32_t b = core_write_block_begin(w, Resource_SORC);
+        core_write_word(w, source);
+        core_write_block_end(w, b);
+    }
+    core_write_block_end(w, begin);
+}
+
+/* One layout of a progress screen at `layout`, its clones from `next` up to
+ * its view layout at `views`: the stock disk-mode Loading layout, its view
+ * layout with the sync arrows in place of the eject icon, the lines on the
+ * runtime's sources and the detail line or the bar, which share a place. The
+ * sync arrows keep Apple's binding to DiskModeProperty_SyncArrows. */
+static int progress_layout(struct core_screen *s, const void *vlyt, uint32_t layout,
+                           uint32_t next, uint32_t views, int bar, uint8_t *scratch)
+{
+    uint32_t rows = CORE_SCREEN_ROWS(s), none = 0;
+    struct core_writer w = {scratch, 0};
+    struct core_block view;
+    core_write_word(&w, core_blocks_count(vlyt));
+    for (uint32_t i = 0; core_block_at(vlyt, i, &view); i++) {
+        int visible = -1;
+        uint32_t source = 0;
+        if (view.kind == RES_DiskMode_SyncArrows_Image)
+            visible = 1;
+        else if (view.kind == RES_DiskMode_DisconnectIcon_Image)
+            visible = 0;
+        else if (view.kind == RES_DiskMode_Text1)
+            source = rows;
+        else if (view.kind == RES_DiskMode_Text2)
+            visible = !bar, source = rows + 1;
+        else if (view.kind == RES_DiskMode_Progress_View)
+            visible = bar, source = rows + 2;
+        rewrite_view(&w, &view, visible, source);
+    }
+    set(Resource_VLyt, views, scratch, w.at);
+    set(Resource_TEVT, views, &none, 4);
+    set(Resource_SEVT, layout, &none, 4);
+    struct layout_clone c = {RES_DiskMode_ScreenLayout_Loading,
+                             layout,
+                             RES_StatusBar_Title_Text,
+                             s->id + 2,
+                             0,
+                             RES_DiskMode_View,
+                             RES_DiskMode_View,
+                             NULL,
+                             views};
+    return core_clone_layout(&c, &next, scratch, CORE_CLONE_SCRATCH_BYTES) &&
+           next <= views;
+}
+
+/* Ids of a progress screen: id screen, +1 its layout, +2 title, +3.. layout
+ * clones, +7 the view layout, +8 the message's source, +9 the detail's, +10
+ * the bar's, and with both a detail and a bar +11 the bar's layout, +12..
+ * its clones, +16 its view layout. The first layout shows the detail line
+ * when there is one. Over a plain resource screen controller whose event
+ * slot progress.c replaces. */
+int core_clone_progress(struct core_screen *s)
+{
+    uint32_t rows = CORE_SCREEN_ROWS(s), bytes, none = 0;
+    const struct screen *d = s->declaration;
+    const void *vlyt = stock(Resource_VLyt, RES_DiskMode_View_Loading, &bytes);
+    /* room for the three SORC options rewrite_view may add, 12 bytes each */
+    if (!vlyt || bytes + 3 * 12 > CORE_CLONE_SCRATCH_BYTES)
+        return 0;
+    uint8_t *scratch = osos_import_alloc(CORE_CLONE_SCRATCH_BYTES);
+    if (!scratch)
+        return 0;
+    core_set_source(s->id + 2, s->id + 2, 1);
+    for (uint32_t i = 0; i < 3; i++)
+        core_set_source(rows + i, rows + i, 1);
+    int built = progress_layout(s, vlyt, s->id + 1, s->id + 3, s->id + 7,
+                                d->progress.bar && !d->progress.detail, scratch);
+    /* The screen lists the bar's layout too, or switching to it aborts. */
+    struct core_layout_entry bar = {RES_DiskMode_ScreenLayout_Loading,
+                                    s->id + CORE_PROGRESS_BAR_LAYOUT};
+    uint32_t switches = d->progress.detail && d->progress.bar;
+    if (built && switches)
+        built = progress_layout(s, vlyt, bar.clone, bar.clone + 1, bar.clone + 5, 1,
+                                scratch);
+    if (built)
+        built =
+            core_clone_screen(s->id, s->id + 1, RES_Settings_Legal_Screen,
+                              RES_DiskMode_Screen, RES_DiskMode_Screen, &bar, switches,
+                              &none, 4, scratch, CORE_CLONE_SCRATCH_BYTES);
     osos_import_free(scratch);
     return built;
 }

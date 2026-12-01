@@ -12,6 +12,11 @@ static void notify(u32 id)
         osos_model_notify(model, OSOS_NOTIFY_ALL, id);
 }
 
+void rvx_native_notify(u32 id)
+{
+    notify(id);
+}
+
 const struct core_screen *rvx_native_table_screen(u32 table)
 {
     for (const struct core_screen *s = layouts; s; s = s->next)
@@ -74,11 +79,12 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
     unsigned variant = 1u << split;
     if (!(s->built & variant)) {
         s->declaration = d;
-        int ok = list                               ? core_clone_list(s, split)
-                 : d->kind == RV_SCREEN_KIND_TEXT   ? core_clone_text(s)
-                 : d->kind == RV_SCREEN_KIND_DIALOG ? core_clone_dialog(s)
-                 : d->kind == RV_SCREEN_KIND_STOCK  ? core_clone_stock(s)
-                                                    : core_clone_slider(s);
+        int ok = list                                 ? core_clone_list(s, split)
+                 : d->kind == RV_SCREEN_KIND_TEXT     ? core_clone_text(s)
+                 : d->kind == RV_SCREEN_KIND_DIALOG   ? core_clone_dialog(s)
+                 : d->kind == RV_SCREEN_KIND_PROGRESS ? core_clone_progress(s)
+                 : d->kind == RV_SCREEN_KIND_STOCK    ? core_clone_stock(s)
+                                                      : core_clone_slider(s);
         s->declaration = NULL;
         if (!ok)
             return 0;
@@ -244,7 +250,21 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
     else if (d->kind == RV_SCREEN_KIND_DIALOG && type == Property_String &&
              id - rows < 3u + d->dialog.count)
         text = dialog_text(d, id - rows);
-    else if (d->kind == RV_SCREEN_KIND_SLIDER && id - rows < 2) {
+    else if (d->kind == RV_SCREEN_KIND_PROGRESS && id - rows < 3) {
+        if (id == rows + 2 && type == Property_Control && d->progress.bar) {
+            u32 value = 0, maximum = 0;
+            d->progress.bar(&f->ctx, &value, &maximum);
+            f->range[ControlRange_value / 4] =
+                (int32_t)(value < maximum ? value : maximum);
+            f->range[ControlRange_minimum / 4] = 0;
+            f->range[ControlRange_maximum / 4] = (int32_t)maximum;
+            *out = (uintptr_t)f->range;
+            return 1;
+        }
+        if (id == rows + 2 || type != Property_String)
+            return 0;
+        text = id == rows ? d->progress.message : d->progress.detail;
+    } else if (d->kind == RV_SCREEN_KIND_SLIDER && id - rows < 2) {
         u32 count = d->choice.count;
         u32 value = (u32)rvx_shown_value(f->ctx.self, d->choice.key);
         if (value >= count)
@@ -395,6 +415,8 @@ void rvx_native_refresh(struct frame *f)
     else {
         notify(first);
         notify(first + 1);
+        if (f->screen->kind == RV_SCREEN_KIND_PROGRESS && f->screen->progress.bar)
+            notify(first + 2);
         if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST)
             notify(f->native->id + 3);
     }

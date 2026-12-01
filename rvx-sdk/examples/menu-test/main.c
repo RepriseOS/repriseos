@@ -138,6 +138,7 @@ static const struct rv_row home[] = {
     RV_ROW_PUSH("Pickers", "pickers"),   RV_ROW_PUSH("Lists and rows", "lists"),
     RV_ROW_PUSH("Text page", "text"),    RV_ROW_PUSH("Drawing canvas", "canvas"),
     RV_ROW_PUSH("Stock Games", "games"), RV_ROW_PUSH("Dialog", "dialog"),
+    RV_ROW_PUSH("Progress", "progress"),
 };
 static const struct rv_pane panes[] = {
     {.caption = "Choices and sliders", .bitmap = RV_BITMAP("info")},
@@ -145,7 +146,8 @@ static const struct rv_pane panes[] = {
     {.caption = "Wrapped paragraphs"},
     {.caption_text = status},
     {.caption = "Stock game browser"},
-    {.caption = "A question with buttons"}};
+    {.caption = "A question with buttons"},
+    {.caption = "A spinner and a bar"}};
 _Static_assert(RV_COUNT(home) == RV_COUNT(panes), "one pane per row");
 static const struct rv_row pickers[] = {
     RV_ROW_PUSH("Split choice", "split"),     RV_ROW_PUSH("Full choice", "full"),
@@ -160,6 +162,25 @@ static const struct rv_row lists[] = {
     RV_ROW_PUSH("Empty list", "empty"),
 };
 static const char *const buttons[] = {"Yes", "Maybe", "No"};
+
+/* Each ask is a step: the first 8 report no maximum, which shows the detail
+ * line, then the bar fills over 40, and again. */
+static void progress_bar(const struct rv_context *ctx, uint32_t *value,
+                         uint32_t *maximum)
+{
+    static uint32_t step;
+    (void)ctx;
+    uint32_t at = step++ % 48;
+    *value = at < 8 ? 0 : at - 8;
+    *maximum = at < 8 ? 0 : 40;
+}
+
+static int progress_cancel(const struct rv_context *ctx)
+{
+    (void)ctx;
+    return 1;
+}
+
 static const struct rv_context_row context[] = {
     RV_CONTEXT_ROW(RV_ROW_ACTION("Toggle switch", toggle)),
     RV_CONTEXT_ROW(RV_ROW_PUSH("Read text", "text"), .available = is_on),
@@ -195,6 +216,8 @@ static const struct rv_screen screens[] = {
     RV_SCREEN_DIALOG("dialog", "Dialog", "A question?",
                      "Select closes it on any button, Menu without choosing.", buttons,
                      NULL),
+    RV_SCREEN_PROGRESS("progress", "Progress", "Working", "Menu stops it.",
+                       progress_bar, .progress.cancel = progress_cancel),
 };
 static const struct rv_menu_entry entries[] = {
     RV_MENUS_ENTRY((RV_MENU_BIT(RV_MENU_VIDEO_PLAYLIST_CONTEXT) * 2u - 1) &

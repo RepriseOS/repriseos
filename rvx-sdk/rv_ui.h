@@ -107,6 +107,14 @@
      .dialog.buttons = (buttons_),                                                     \
      .dialog.count = RV_COUNT(buttons_),                                               \
      .dialog.chosen = (chosen_)__VA_OPT__(, ) __VA_ARGS__}
+/* `.progress.cancel = fn` lets Menu stop the work. */
+#define RV_SCREEN_PROGRESS(id_, title_, message_, detail_, bar_, ...)                  \
+    {.id = (id_),                                                                      \
+     .title = (title_),                                                                \
+     .kind = RV_SCREEN_KIND_PROGRESS,                                                  \
+     .progress.message = (message_),                                                   \
+     .progress.detail = (detail_),                                                     \
+     .progress.bar = (bar_)__VA_OPT__(, ) __VA_ARGS__}
 #define RV_SCREEN_CANVAS(id_, title_, draw_, input_, ...)                              \
     {.id = (id_),                                                                      \
      .title = (title_),                                                                \

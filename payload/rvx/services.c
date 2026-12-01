@@ -50,6 +50,7 @@ void rvx_free(Pkg *p, void *data)
     if (p) {
         rvx_forget_colors(p, data, b->bytes);
         rvx_forget_provider(p, data, b->bytes);
+        rvx_forget_reload(p, data, b->bytes);
     }
     osos_import_free(b);
 }
@@ -464,4 +465,6 @@ const struct rvx_api cfw_rvx_api = {
     .bmap = bmap_resource,
     .bmap_update = bmap_resource_update,
     .redraw_count = redraws,
+    .library_reload = rvx_library_reload,
+    .library_reload_offer = rvx_library_reload_offer,
 };

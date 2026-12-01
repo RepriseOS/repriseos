@@ -28,6 +28,9 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
 _Static_assert(offsetof(struct screen, list.available) ==
                    offsetof(struct rv_screen, list.available),
                "RVX list screen ABI");
+_Static_assert(offsetof(struct screen, progress.cancel) ==
+                   offsetof(struct rv_screen, progress.cancel),
+               "RVX progress screen ABI");
 _Static_assert(sizeof(struct rvx_setting) == sizeof(struct rv_setting) &&
                    offsetof(struct rvx_setting, captions) ==
                        offsetof(struct rv_setting, captions) &&
@@ -217,6 +220,9 @@ int core_clone_text(struct core_screen *s);
 int core_clone_slider(struct core_screen *s);
 int core_clone_canvas(struct core_screen *s);
 int core_clone_dialog(struct core_screen *s);
+/* The id offset of a progress screen's bar layout, built beside a detail. */
+#define CORE_PROGRESS_BAR_LAYOUT 11
+int core_clone_progress(struct core_screen *s);
 int core_clone_stock(struct core_screen *s);
 int core_clone_layout(const struct layout_clone *, uint32_t *, uint8_t *, uint32_t);
 

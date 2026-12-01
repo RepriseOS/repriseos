@@ -140,6 +140,12 @@ struct screen {
             uint8_t count, initial;
             int (*chosen)(const struct context *, u32);
         } dialog;
+
+        struct {
+            const char *message, *detail;
+            void (*bar)(const struct context *, u32 *, u32 *);
+            int (*cancel)(const struct context *);
+        } progress;
     };
 
     const char *caption;
@@ -167,6 +173,7 @@ struct frame {
     uint8_t leaving; /* popped: its controller is deactivated until destroyed */
     int16_t style;   /* the canvas layout's enter style it opened with, -1: its own */
     uint8_t select_pending; /* ui_select while covered: `selected` on the next show */
+    uint8_t bar_layout;     /* a progress screen on its bar layout */
 };
 extern struct frame *rvx_top;
 extern void *rvx_bank;
@@ -185,8 +192,14 @@ u32 rvx_canvas_title(void);
 int rvx_native_property(u32, u32, uintptr_t *);
 int rvx_dialog_valid(const struct screen *);
 void rvx_dialog_attach(struct frame *);
+void rvx_progress_attach(struct frame *);
+/* Opens a screen of the runtime's own, with no package as its owner, over
+ * `controller` or the top screen when NULL. */
+int rvx_open_core(const struct screen *, void *arg, void *controller);
 int rvx_native_action(void *, const char *, u32);
 void rvx_native_refresh(struct frame *);
+/* Tells the views bound to Settings model property `id` to read it again. */
+void rvx_native_notify(u32 id);
 u32 rvx_row_count(struct frame *);
 const char *rvx_setting_label(Pkg *, uint16_t);
 /* What a pane with caption_setting shows: rvx_setting_label, or the value's

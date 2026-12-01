@@ -31,6 +31,7 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 | `RV_SCREEN_CONTEXT(rows)` | a long-press menu on a list or dynamic list |
 | `RV_SCREEN_STOCK(id, title, screen)` | one of Apple's screens with its controller and bindings, under the extension's title. `RV_STOCK_SCREEN_GAMES` is the Games list, showing the games service's single list |
 | `RV_SCREEN_DIALOG(id, title, message, detail, buttons, chosen)` | a question with one to three buttons, as the stock EU Volume Limit question, see [Dialogs](#dialogs) |
+| `RV_SCREEN_PROGRESS(id, title, message, detail, bar)` | work in progress: the sync spinner, a message and a detail line or a bar, as the stock disk-mode screen, see [Progress screens](#progress-screens) |
 
 | Screen field | |
 |---|---|
@@ -98,6 +99,20 @@ An empty list has no selection.
 | `chosen(ctx, index)` | Select on button `index`; returns 1 to close the dialog, 0 to leave it up until `ui_pop` closes it, and 0 when it pushed or popped a screen itself. NULL: Select closes it |
 | Menu | closes the dialog without calling `chosen` |
 
+The core's own Reload/Later dialog for the music library is `api->media_library_reload_offer`, see [Library reload](media.md#library-reload).
+
+## Progress screens
+
+`RV_SCREEN_PROGRESS` (API 1.98) shows Apple's sync arrows turning, `message` in the large font and under it `detail` or, with a `bar` callback, a progress bar. The two share a place: with both, `detail` shows while `bar` reports a maximum of 0 and the bar replaces it once the maximum is above 0, as the stock screen switches from a message to the load's bar. The core asks `bar(ctx, &value, &maximum)` every 250 ms while the screen shows and on `api->ui_refresh`, so a worker only updates its counters. `message` and `detail` are read on every draw; `api->ui_refresh` redraws them after a change.
+
+| | |
+|---|---|
+| `bar` | NULL shows no bar; whether there is one is fixed when the screen is first built. It must not push or pop a screen |
+| `.progress.cancel` | Menu's release; returns 1 to close the screen, 0 to leave it up until `ui_pop`, and 0 when it pushed or popped a screen itself. NULL: Menu does nothing |
+| other buttons | do nothing, so Previous, Next and Play-Pause leave playback alone while the screen shows |
+
+The extension closes the screen with `api->ui_pop` once the work is done. The core's music reload shows one, "Reloading Media Library" over Apple's load progress.
+
 ## Canvases
 
 A canvas draws with the `rv_gfx` table: fills, text in the stock fonts, colour roles and mixes between them, wrapped paragraphs, list rows, the selection bar (`bar`, across any rectangle), and bitmaps (whole, the top rows, or tiled). A fill with alpha below 0xff blends, and `bmap_rows_blend` draws the top rows of a picture at an opacity. One extension at a time may replace the colour roles for every canvas with `api->ui_set_colors`, as a theme does; the `RV_COLOR_BAR_*` roles are the bar's top line, gradient and bottom line. The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
@@ -120,6 +135,7 @@ Screens and entries are limited by the heap and by 4,096 resource ids per extens
 | choice, multi-choice or dynamic list | 21 |
 | stock screen | 8 |
 | dialog | 11 + 1 per button |
+| progress screen | 11, 17 with a detail and a bar |
 | context menu | 5 + 1 per context row |
 | text page | 8 + 1 per paragraph |
 | slider | 10 |

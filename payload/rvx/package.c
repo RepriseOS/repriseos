@@ -380,6 +380,7 @@ static void release(Pkg *p, struct rvx_module *m)
     rvx_remove_hooks(p, m);
     rvx_forget_colors(p, m->image, m->size);
     rvx_forget_provider(p, m->image, m->size);
+    rvx_forget_reload(p, m->image, m->size);
     osos_import_free(m->image);
     m->image = NULL;
     m->desc = NULL;

@@ -798,6 +798,7 @@ void cfw_rvx_register_ui(void *bank)
 {
     rvx_bank = bank;
     rvx_register_controller();
+    rvx_reload_register();
 }
 
 /* Appends the guests that follow `item`, a declared row of an extension's list

@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 97
+#define RV_API_MINOR 98
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -61,7 +61,8 @@ enum rv_file_mode { RV_FILE_READ = 1, RV_FILE_WRITE = 2 };
 
 enum rv_result {
     RV_OK,
-    RV_CONFLICT,   /* a replace handler meets another handler, or the site is exclusive */
+    RV_CONFLICT,   /* a replace handler meets another handler, or the site is exclusive;
+                      the music library is busy */
     RV_NO_MEMORY,
     RV_NOT_BOUND,
     RV_BAD_SITE,   /* no site with that id in this core */
@@ -224,6 +225,8 @@ enum rv_screen_kind {
                                extension's title; Apple's controller and bindings */
     RV_SCREEN_KIND_DIALOG,       /* a question over `dialog.buttons`, as the stock EU Volume
                                Limit question */
+    RV_SCREEN_KIND_PROGRESS,     /* work in progress: the sync spinner, `progress.message`
+                               and an optional bar, as the stock disk-mode screen */
 };
 
 /* The stock screens an extension may show under a title of its own. */
@@ -471,6 +474,20 @@ struct rv_screen {
              * calling chosen. */
             int (*chosen)(const struct rv_context *ctx, uint32_t index);
         } dialog;
+        struct {
+            const char *message; /* the large line */
+            const char *detail;  /* the small line under it, NULL for none; it
+                                    gives way to the bar once that reports a
+                                    maximum, and returns when it reports 0 */
+            /* Asked every 250 ms while the screen shows and on ui_refresh: the
+             * bar shows *value of *maximum. NULL shows no bar. It must not
+             * push or pop a screen. */
+            void (*bar)(const struct rv_context *ctx, uint32_t *value, uint32_t *maximum);
+            /* Menu. 1 closes the screen; 0 leaves it up until ui_pop, and 0
+             * when it pushed or popped a screen itself. NULL: Menu does
+             * nothing. The other buttons do nothing either way. */
+            int (*cancel)(const struct rv_context *ctx);
+        } progress;
     };
     /* A list in the split layout shows these in the preview pane beside the
      * title: a line of text and an icon on the system's box; NULL shows
@@ -819,6 +836,26 @@ struct rv_api {
      * colours or the stock artwork may have changed, for an extension that
      * keeps something made from them. Any task. */
     uint32_t (*ui_redraw_count)(void);
+
+    /* Apple's music reload, as after disk mode: playback stops, the core's
+     * loading screen, titled with the extension's name, shows the load's
+     * progress, and the load ends on the main menu. RV_OK when it started;
+     * RV_CONFLICT while a sync, disk mode or a load is in progress;
+     * RV_NO_MEMORY when the loading screen cannot open. UI task. */
+    int (*media_library_reload)(rv_extension_handle self);
+    /* Opens the core's dialog "Reload the music library?" with `title` and
+     * `detail` (NULL for none) and the buttons Reload and Later, Later
+     * highlighted. Reload runs the reload, whose loading screen opens above
+     * the dialog under `title` and the load's finish pops both. Later calls
+     * `later` (may be NULL), which must not push or pop a screen, and closes
+     * the dialog; Menu closes it without calling `later`. The strings stay
+     * the caller's and must live until the dialog closes; when the module or
+     * heap block holding them goes the dialog forgets them, and closes when
+     * it is on top. RV_OK; RV_CONFLICT while the dialog is open or the
+     * library is busy; RV_NO_MEMORY when it cannot open; RV_BAD_ARGUMENT
+     * without `title`. UI task. */
+    int (*media_library_reload_offer)(rv_extension_handle self, const char *title,
+                                      const char *detail, void (*later)(rv_extension_handle self));
 };
 
 /* Stops `*timer` when it runs and clears it; for a timer the extension keeps. */
