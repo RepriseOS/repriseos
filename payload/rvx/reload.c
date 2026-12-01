@@ -68,13 +68,15 @@ static const struct screen loading = {
 };
 
 static Pkg *caller;
-static void (*later)(Pkg *);
+static void (*later)(void *);
+static void *later_arg;
 static uint8_t choosing; /* inside the dialog's chosen */
 
 static void forget(void)
 {
     caller = NULL;
     later = NULL;
+    later_arg = NULL;
     dialog.title = "";
     dialog.dialog.detail = NULL;
 }
@@ -155,7 +157,7 @@ static int chosen(const struct context *ctx, u32 index)
     if (index != 0) {
         if (later) {
             choosing = 1;
-            later(caller);
+            later(later_arg);
             choosing = 0;
         }
         return 1;
@@ -172,7 +174,7 @@ static int dialog_open(void)
 }
 
 int rvx_library_reload_offer(Pkg *p, const char *title, const char *detail,
-                             void (*later_)(Pkg *))
+                             void (*later_)(void *), void *arg)
 {
     if (!p || !title)
         return BAD_ARGUMENT;
@@ -180,6 +182,7 @@ int rvx_library_reload_offer(Pkg *p, const char *title, const char *detail,
         return CONFLICT;
     caller = p;
     later = later_;
+    later_arg = arg;
     dialog.title = title;
     dialog.dialog.detail = detail;
     if (rvx_open_core(&dialog, NULL, rvx_origin ? rvx_origin->controller : NULL) == OK)
@@ -192,7 +195,8 @@ void rvx_forget_reload(Pkg *p, const void *start, u32 bytes)
 {
     if (!caller || caller != p)
         return;
-    const void *pointers[] = {(const void *)later, dialog.title, dialog.dialog.detail};
+    const void *pointers[] = {(const void *)later, later_arg, dialog.title,
+                              dialog.dialog.detail};
     int inside = 0;
     for (u32 i = 0; i < sizeof pointers / sizeof pointers[0] && !inside; i++)
         inside = (uintptr_t)pointers[i] - (uintptr_t)start < bytes;

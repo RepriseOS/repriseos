@@ -78,25 +78,6 @@ struct background {
     const struct bitmap *bitmap;
 };
 
-struct graphics {
-    u32 size;
-    u32 (*color)(uint8_t);
-    void (*fill)(const struct rect *, u32);
-    void (*text)(int, int, uint8_t, u32, const char *);
-    int (*measure)(uint8_t, const char *), (*line_height)(uint8_t);
-    void (*bitmap)(int, int, const struct bitmap *), (*bmap)(int, int, const void *);
-    int (*paragraph)(int, int, int, uint8_t, u32, const char *, u32);
-    void (*row)(int, int, const char *, const char *, int);
-    void (*rows)(int, int, const void *, int, u32),
-        (*blend)(int, int, const void *, int, uint8_t);
-    void (*tile)(int, int, int, const void *);
-    void (*card)(int, const char *, const char *, const struct bitmap *);
-    void (*text_in)(const struct rect *, uint8_t, u32, const char *, int8_t);
-    u32 (*mix)(u32, u32, uint8_t);
-    const struct rect *(*clip)(void);
-    void (*bar)(const struct rect *);
-};
-
 struct screen {
     const char *id, *title;
     uint8_t kind, layout, transition, reserved;
@@ -121,7 +102,7 @@ struct screen {
         } text;
 
         struct {
-            void (*draw)(const struct context *, const struct graphics *, int, int);
+            void (*draw)(const struct context *, int, int);
             int (*input)(const struct context *, const struct input *);
             const struct background *background;
         } canvas;
@@ -206,14 +187,17 @@ extern void *rvx_bank;
 /* NavigatorAction_PopToScreen filter: a pop to the Settings menu ends on the
  * newest open list holding a moved Settings row. */
 u32 rvx_pop_to_screen(u32 screen, u32 push_history, u32 skip_history, const void *next);
-extern const struct graphics rvx_graphics;
 void rvx_register_controller(void);
 struct frame *rvx_shown(void);
 
 /* The screen's height and the title bar's across its top, which a canvas's
  * drawing starts below. */
 enum { RVX_SCREEN_HEIGHT = 240, RVX_TITLE_BAR = 20 };
+/* Makes `context`, bound to the canvas view, the one the rv_gfx_ exports draw
+ * into, with `bounds` {top, left, bottom, right} as the canvas origin;
+ * rvx_end_draw leaves them drawing nothing. */
 void rvx_begin_draw(void *context, const int32_t *bounds);
+void rvx_end_draw(void);
 /* Paints the background rvx_drawing's screen declares over the view bound by
  * rvx_begin_draw, whose top lies `screen_y` px below the screen's. */
 void rvx_paint_background(int screen_y);
@@ -270,7 +254,9 @@ void rvx_pop(Pkg *);
 void rvx_select(Pkg *, const char *, u32);
 int rvx_colors(Pkg *, const u32 *);
 int rvx_provider(Pkg *, const void *);
-int rvx_act(const struct context *, const struct row *);
+/* Runs a row's selection. `pane` is the pane that shows the row, NULL for
+ * none: a screen generated for a setting row shows its picture. */
+int rvx_act(const struct context *, const struct row *, const struct pane *pane);
 extern const struct context *rvx_origin;
 const struct rvx_setting *rvx_declaration(Pkg *, uint16_t);
 

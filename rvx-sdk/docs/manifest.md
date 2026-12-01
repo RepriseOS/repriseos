@@ -25,7 +25,7 @@ description = "Shift the sound towards the left or right ear in decibel steps, o
 version = "0.1.0"
 author = "RevolaOS"
 license = "GPL-3.0-only"
-api = "1.101"
+api = "2.0"
 category = "effects"
 
 [[module]]

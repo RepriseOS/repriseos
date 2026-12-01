@@ -47,7 +47,12 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
 {
     const struct screen *d = f->screen;
     const char *name = d->id ? d->id : "";
-    u32 key = d->id ? 0 : d->choice.key;
+    int list = core_lists_kind(d->kind);
+    int split = list && f->split;
+    /* A generated setting screen shows its opener's picture in the split
+     * layout. It keeps one split layout with the pane's icon views and one
+     * without, so a push never rebuilds a layout a copy sliding out shows. */
+    u32 key = d->id ? 0 : d->choice.key | (split && d->bitmap ? 1u << 16 : 0);
     struct core_screen *s;
     for (s = layouts; s; s = s->next)
         if (s->owner == f->ctx.self && s->kind == d->kind && s->key == key &&
@@ -74,8 +79,6 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
         s->next = layouts;
         layouts = s;
     }
-    int list = core_lists_kind(d->kind);
-    int split = list && f->split;
     unsigned variant = 1u << split;
     if (!(s->built & variant)) {
         s->declaration = d;
@@ -536,7 +539,7 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
         ctx.list = controller;
         const struct context *prior = rvx_origin;
         rvx_origin = &ctx;
-        rvx_act(&ctx, &d->context_rows[id - base - 1].row);
+        rvx_act(&ctx, &d->context_rows[id - base - 1].row, NULL);
         rvx_origin = prior;
     } else if (f->split &&
                id == CORE_LIST_PANE_CAPTION(core_lists_screen_id(f->native, 1))) {
@@ -554,7 +557,7 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
                           : i;
         switch (d->kind) {
         case RV_SCREEN_KIND_LIST:
-            rvx_act(&f->ctx, d->list.rows + i);
+            rvx_act(&f->ctx, d->list.rows + i, d->list.panes ? d->list.panes + i : NULL);
             break;
         case RV_SCREEN_KIND_CHOICE:
             rvx_set_int(f->ctx.self, d->choice.key, rvx_choice_of_row(f, i));

@@ -31,19 +31,19 @@ class PackTests(unittest.TestCase):
             toml.parent.mkdir()
             toml.write_text(MANIFEST.format(api=api))
             rvx.pack(
-                "", Path(directory) / "probe.rvx", toml, [], manifest.LAYOUT_API, None
+                "", Path(directory) / "probe.rvx", toml, [], manifest.OLDEST_API, None
             )
 
     def test_refuses_a_manifest_below_the_layout_floor(self):
-        with self.assertRaisesRegex(ValueError, 'set api = "1.101"'):
-            self.pack("1.100")
+        with self.assertRaisesRegex(ValueError, 'set api = "2.0" or newer'):
+            self.pack("1.101")
 
     def test_accepts_a_manifest_at_the_layout_floor(self):
         # Past the API checks the packer wants an ELF per module.
         with self.assertRaisesRegex(
             ValueError, "the manifest's modules are main, in that order"
         ):
-            self.pack("1.101")
+            self.pack("2.0")
 
 
 if __name__ == "__main__":

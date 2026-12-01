@@ -398,7 +398,7 @@ int rvx_menu_action(void *controller, const char *action, u32 arg, int stock)
                 }
                 const struct context *prior = rvx_origin;
                 rvx_origin = &ctx;
-                int result = rvx_act(&ctx, &i->entry->row);
+                int result = rvx_act(&ctx, &i->entry->row, i->entry->pane);
                 rvx_origin = prior;
                 if (stock && i->entry->menus & 0xffe0u)
                     context_pushed(controller, result == OK);

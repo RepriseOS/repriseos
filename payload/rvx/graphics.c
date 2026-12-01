@@ -34,6 +34,11 @@ void rvx_begin_draw(void *context, const int32_t *bounds)
     area = (struct rect){0, 0, bounds[3] - left, bounds[2] - top};
 }
 
+void rvx_end_draw(void)
+{
+    gc = NULL;
+}
+
 int rvx_colors(Pkg *p, const u32 *r)
 {
     if (color_owner && color_owner != p)
@@ -368,46 +373,31 @@ static void bitmap(int x, int y, const struct bitmap *bitmap)
     bmap(x, y, rvx_frame_bitmap(rvx_drawing, bitmap, NULL));
 }
 
-/* The band comes from Settings > About, its gradient from rvx_paint_background;
- * the icon sits on the box the Settings pane draws behind the stock icons, both
- * without reflections. */
-enum { CARD_LEFT = 18, CARD_BAND = 52, TITLE = 0 };
+/* The parts of RES_About_Top_Template: the band image across the canvas with
+ * a label centred in a 120 px frame 8 px in from either side. The icon sits on
+ * the box the Settings pane draws behind the stock icons, centred on the band,
+ * both without reflections. */
+enum { ABOUT_TOP_BAND_HEIGHT = 39, ABOUT_TOP_LABEL_INSET = 8, ABOUT_TOP_LABEL_WIDTH = 120,
+       ABOUT_TOP_BOX = 79, TITLE = 0 };
 
-static void card(int width, const char *left_text, const char *right_text,
-                 const struct bitmap *icon)
+static void about_top(int y, int width, const char *left_text, const char *right_text,
+                      const struct bitmap *icon)
 {
+    bmap(0, y, (const void *)osos_ui_bitmap(RES_About_Band_Image));
     if (icon) {
+        int box_x = (width - 78) / 2, box_y = y + ABOUT_TOP_BAND_HEIGHT / 2 - ABOUT_TOP_BOX / 2;
         const void *box =
             (const void *)osos_ui_bitmap(RES_SettingsPreview_Background_Image);
         u32 bytes = 0;
         const void *glyph = rvx_frame_bitmap(rvx_drawing, icon, &bytes);
-        rows((width - 78) / 2, CARD_BAND - 39, box, 79, 0);
+        rows(box_x, box_y, box, ABOUT_TOP_BOX, 0);
         if (rvx_is_pane_icon(glyph, bytes))
-            rows((width - 78) / 2, CARD_BAND - 39, glyph, 79, 0xffffffff);
+            rows(box_x, box_y, glyph, ABOUT_TOP_BOX, 0xffffffff);
     }
-    int y = CARD_BAND - height(TITLE) / 2;
-    if (left_text)
-        text(CARD_LEFT, y, TITLE, 0xffffffff, left_text);
-    if (right_text)
-        text(width - CARD_LEFT - measure(TITLE, right_text), y, TITLE,
-             0xffffffff, right_text);
-}
-
-/* The gradient of Settings > About runs from the title bar to the bottom of
- * the screen in 4 px bands; the strip behind the bar keeps its top colour. */
-static void about_gradient(int screen_y)
-{
-    static const uint8_t from[3] = {0x84, 0x96, 0xa5}, to[3] = {0x42, 0x4d, 0x52};
-    int page = RVX_SCREEN_HEIGHT - RVX_TITLE_BAR;
-    fill(&(struct rect){0, -screen_y, area.w, RVX_TITLE_BAR},
-         0xff000000 | (u32)from[0] << 16 | (u32)from[1] << 8 | from[2]);
-    for (int y = 0; y < page; y += 4) {
-        int t = y * 256 / page;
-        u32 c = 0xff000000;
-        for (int i = 0; i < 3; i++)
-            c |= (u32)((from[i] * (256 - t) + to[i] * t) >> 8) << (16 - 8 * i);
-        fill(&(struct rect){0, RVX_TITLE_BAR + y - screen_y, area.w, 4}, c);
-    }
+    struct rect frame = {ABOUT_TOP_LABEL_INSET, y, ABOUT_TOP_LABEL_WIDTH, ABOUT_TOP_BAND_HEIGHT};
+    text_in(&frame, TITLE, 0xffffffff, left_text, RV_ALIGN_CENTER);
+    frame.x = width - ABOUT_TOP_LABEL_INSET - ABOUT_TOP_LABEL_WIDTH;
+    text_in(&frame, TITLE, 0xffffffff, right_text, RV_ALIGN_CENTER);
 }
 
 void rvx_paint_background(int screen_y)
@@ -415,7 +405,7 @@ void rvx_paint_background(int screen_y)
     const struct background *b =
         rvx_drawing ? rvx_drawing->screen->canvas.background : NULL;
     if (b && b->kind == RV_BACKGROUND_KIND_ABOUT) {
-        about_gradient(screen_y);
+        bmap(0, -screen_y, (const void *)osos_ui_bitmap(RES_ExtrasPreview_Background_Image));
         return;
     }
     uint8_t role =
@@ -447,24 +437,114 @@ static const struct rect *clip(void)
                          (int16_t)(y1 > y0 ? y1 - y0 : 0)};
     return &part;
 }
-const struct graphics rvx_graphics = {sizeof(struct graphics),
-                                      color,
-                                      fill,
-                                      text,
-                                      measure,
-                                      height,
-                                      bitmap,
-                                      bmap,
-                                      paragraph,
-                                      row,
-                                      rows,
-                                      blend,
-                                      tile,
-                                      card,
-                                      text_in,
-                                      mix,
-                                      clip,
-                                      bar};
+_Static_assert(sizeof(struct rect) == sizeof(struct rv_rect) &&
+                   sizeof(struct bitmap) == sizeof(struct rv_bitmap),
+               "rv_gfx structs");
+
+/* The drawing exports draw nothing outside a draw callback; measure and
+ * line_height return 0 there, paragraph returns `y` and clip an empty rect.
+ * color and mix work anywhere. struct rv_rect and struct rv_bitmap are
+ * struct rect and struct bitmap. */
+rv_color rv_gfx_color(uint8_t role)
+{
+    return color(role);
+}
+
+rv_color rv_gfx_mix(rv_color from, rv_color to, uint8_t weight)
+{
+    return mix(from, to, weight);
+}
+
+void rv_gfx_fill(const struct rv_rect *rect, rv_color c)
+{
+    if (gc)
+        fill((const struct rect *)rect, c);
+}
+
+void rv_gfx_bar(const struct rv_rect *rect)
+{
+    if (gc)
+        bar((const struct rect *)rect);
+}
+
+void rv_gfx_text(int x, int y, uint8_t font, rv_color c, const char *utf8)
+{
+    if (gc)
+        text(x, y, font, c, utf8);
+}
+
+void rv_gfx_text_in(const struct rv_rect *rect, uint8_t font, rv_color c,
+                    const char *utf8, int8_t align)
+{
+    if (gc)
+        text_in((const struct rect *)rect, font, c, utf8, align);
+}
+
+int rv_gfx_measure(uint8_t font, const char *utf8)
+{
+    return gc ? measure(font, utf8) : 0;
+}
+
+int rv_gfx_line_height(uint8_t font)
+{
+    return gc ? height(font) : 0;
+}
+
+int rv_gfx_paragraph(int x, int y, int width, uint8_t font, rv_color c,
+                     const char *utf8, uint32_t lines)
+{
+    return gc ? paragraph(x, y, width, font, c, utf8, lines) : y;
+}
+
+void rv_gfx_bitmap(int x, int y, const struct rv_bitmap *asset)
+{
+    if (gc)
+        bitmap(x, y, (const struct bitmap *)asset);
+}
+
+void rv_gfx_bmap(int x, int y, const void *b)
+{
+    if (gc)
+        bmap(x, y, b);
+}
+
+void rv_gfx_bmap_rows(int x, int y, const void *b, int n, rv_color tint)
+{
+    if (gc)
+        rows(x, y, b, n, tint);
+}
+
+void rv_gfx_bmap_rows_blend(int x, int y, const void *b, int n, uint8_t alpha)
+{
+    if (gc)
+        blend(x, y, b, n, alpha);
+}
+
+void rv_gfx_bmap_tile(int x, int y, int width, const void *b)
+{
+    if (gc)
+        tile(x, y, width, b);
+}
+
+void rv_gfx_row(int y, int width, const char *label, const char *value, int highlighted)
+{
+    if (gc)
+        row(y, width, label, value, highlighted);
+}
+
+void rv_gfx_about_top(int y, int width, const char *left_text, const char *right_text,
+                      const struct rv_bitmap *icon)
+{
+    if (gc)
+        about_top(y, width, left_text, right_text, (const struct bitmap *)icon);
+}
+
+const struct rv_rect *rv_gfx_clip(void)
+{
+    static const struct rv_rect none;
+    return gc ? (const struct rv_rect *)clip() : &none;
+}
+
 
 void rvx_forget_colors(Pkg *p, const void *start, u32 bytes)
 {

@@ -326,9 +326,11 @@ void rvx_remove_hooks(Pkg *p, const struct rvx_module *m)
     cfw_rvx_unlock(irq);
 }
 
+/* What a handler gets as `next`. The second word is the value a PUSH site
+ * adds, which rv_hook_added reads. */
 struct continuation {
     struct binding *binding;
-    u32 original, argc;
+    u32 added, original, argc;
 };
 
 typedef u32 (*Fn)(u32, u32, u32, u32, u32, u32, u32, u32);
@@ -342,7 +344,7 @@ invoke(const struct continuation *ctx, u32 args[8])
     u32 fn = ctx->original;
     struct continuation next;
     if (b) {
-        next = (struct continuation){b->next, ctx->original, ctx->argc};
+        next = (struct continuation){b->next, ctx->added, ctx->original, ctx->argc};
         fn = b->fn;
         for (unsigned i = 7; i > ctx->argc; i--)
             args[i] = args[i - 1];
@@ -353,15 +355,10 @@ invoke(const struct continuation *ctx, u32 args[8])
               : 0;
 }
 
-u32 rvx_next7(const void *ctx, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f, u32 g)
-{
-    u32 args[] = {a, b, c, d, e, f, g, 0};
-    return invoke(ctx, args);
-}
-
 u32 rvx_next(const void *ctx, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f)
 {
-    return rvx_next7(ctx, a, b, c, d, e, f, 0);
+    u32 args[] = {a, b, c, d, e, f, 0, 0};
+    return invoke(ctx, args);
 }
 
 u32 rvx_dispatch(u32 *regs, unsigned slot)
@@ -376,11 +373,10 @@ u32 rvx_dispatch(u32 *regs, unsigned slot)
     }
     for (unsigned i = 0; i < stack; i++)
         args[4 + i] = regs[14 + i];
-    if (copy >> 16)
-        args[4 + stack] = regs[copy >> 16];
     u32 irq = cfw_rvx_lock();
     active++;
-    struct continuation ctx = {c->head, c->original, argc};
+    struct continuation ctx = {c->head, copy >> 16 ? regs[copy >> 16] : 0, c->original,
+                               argc};
     if (c->kind == CALL && (c->previous & 0xfffffff0) == 0xe12fff30)
         ctx.original = regs[c->previous & 15];
     cfw_rvx_unlock(irq);

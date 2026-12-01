@@ -28,8 +28,7 @@ static inline int rv_item_valid(const void *item)
  * a library reload apart. */
 static inline int rv_item_same(const void *a, const void *b)
 {
-    return RV_FIELD(a, MediaItem_record, void *) ==
-               RV_FIELD(b, MediaItem_record, void *) &&
+    return RV_FIELD(a, MediaItem_record, void *) == RV_FIELD(b, MediaItem_record, void *) &&
            RV_FIELD(a, MediaItem_generation, uint32_t) ==
                RV_FIELD(b, MediaItem_generation, uint32_t);
 }
@@ -104,8 +103,7 @@ static inline int rv_player_position_of(void *player, const void *item, uint32_t
 {
     uint32_t current[MediaItem_bytes / 4];
     rv_player_current(player, rv_media_item(current));
-    int playing =
-        MediaItem_IsValid(rv_media_item(current)) && rv_item_same(current, item);
+    int playing = MediaItem_IsValid(rv_media_item(current)) && rv_item_same(current, item);
     if (playing)
         *ms = MediaPlayer_GetPosition(player);
     MediaItem_Destroy(rv_media_item(current));

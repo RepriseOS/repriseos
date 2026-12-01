@@ -480,7 +480,7 @@ static const struct screen *declared_setting_screen(Pkg *p, uint16_t key,
 }
 
 /* Runs a row's selection; for a row that opens a screen, whether it did. */
-int rvx_act(const struct context *ctx, const struct row *r)
+int rvx_act(const struct context *ctx, const struct row *r, const struct pane *pane)
 {
     Pkg *p = ctx->self;
     switch (r->kind) {
@@ -527,6 +527,8 @@ int rvx_act(const struct context *ctx, const struct row *r)
                 f->setting_screen.choice.key = r->key;
                 f->setting_screen.choice.labels = s->labels;
                 f->setting_screen.choice.count = s->label_count;
+                /* The opener's picture; a computed one gives none. */
+                f->setting_screen.bitmap = pane && !pane->image ? pane->bitmap : NULL;
             }
             present(f, ctx->controller);
         }
@@ -775,8 +777,8 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
     rvx_drawing = f;
     rvx_paint_background(strip ? 0 : RVX_TITLE_BAR);
     if (!strip && (!leaving || popped_waiting))
-        f->screen->canvas.draw(&f->ctx, &rvx_graphics, bounds[3] - bounds[1],
-                               bounds[2] - bounds[0]);
+        f->screen->canvas.draw(&f->ctx, bounds[3] - bounds[1], bounds[2] - bounds[0]);
+    rvx_end_draw();
     rvx_drawing = outer;
     if (leaving && !strip)
         canvas_closed(); /* the last call of the draw callback */

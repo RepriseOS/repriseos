@@ -1,10 +1,10 @@
 # Canvas kit
 
-`rv_canvas.h` builds editor canvases on the `rv_gfx` table: palette, plots, value cells, Select/Menu input and computed pictures. `rv.mk` links `rv_canvas.c` into every module; a module carries only what it calls. The editors of the first-party audio effects use it.
+`rv_canvas.h` builds editor canvases on the `rv_gfx_` exports: palette, plots, value cells, Select/Menu input and computed pictures. `rv.mk` links `rv_canvas.c` into every module; a module carries only what it calls. The editors of the first-party audio effects use it.
 
 ## Palette
 
-`rv_canvas_begin(&canvas, gfx, width, height)` fills a `struct rv_canvas` with the palette. The core paints the screen's background before the draw callback runs (see [Canvases](ui.md#canvases)). `canvas.width` and `canvas.height` are the drawable area under the title bar; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
+`rv_canvas_begin(&canvas, width, height)` fills a `struct rv_canvas` with the palette. The core paints the screen's background before the draw callback runs (see [Canvases](ui.md#canvases)). `canvas.width` and `canvas.height` are the drawable area under the title bar; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
 
 | Colour | What it is |
 |---|---|
@@ -24,7 +24,7 @@
 | `rv_canvas_cells(&canvas, y, height, titles, values, states, count)` | a row of cells across the canvas, a muted title over a large value each, with a border above and dividers between |
 | `rv_canvas_fields(&canvas, y, height, titles, values, states, count)` | the same row with the title at the left of each cell and the value at the right, for a row too low for two lines |
 
-A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_SELECTION`) or `RV_CELL_EDITING` (a highlighted list row: the selection bar of `gfx->bar` with the title and value in `RV_CANVAS_ON_BAR`). Add `RV_CELL_MUTED` to draw a value that currently has no effect as inactive.
+A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_SELECTION`) or `RV_CELL_EDITING` (a highlighted list row: the selection bar of `rv_gfx_bar` with the title and value in `RV_CANVAS_ON_BAR`). Add `RV_CELL_MUTED` to draw a value that currently has no effect as inactive.
 
 ## Plots
 
@@ -63,20 +63,20 @@ static int input(const struct rv_context *ctx, const struct rv_input *input)
     default:
         break;
     }
-    api->ui_invalidate(self);
+    rv_ui_invalidate(self, NULL);
     return 1;
 }
 ```
 
 ## Pictures
 
-A canvas that computes its own pixels, such as a scaled cover, keeps them as a BMap, the format every `rv_gfx` bitmap call takes. `rv_canvas_bmap(block, width, height)` writes an RGB565 header into a word-aligned block of `RV_CANVAS_BMAP_BYTES(width, height)` and returns the first pixel. Rows are `RV_CANVAS_BMAP_PITCH(width)` pixels apart, padded to a word. The block is read only during the draw, so a stack block works for a strip drawn with `gfx->bmap_rows`; use `api->alloc` for a picture kept while the canvas is open.
+A canvas that computes its own pixels, such as a scaled cover, keeps them as a BMap, the format every `rv_gfx_` bitmap call takes. `rv_canvas_bmap(block, width, height)` writes an RGB565 header into a word-aligned block of `RV_CANVAS_BMAP_BYTES(width, height)` and returns the first pixel. Rows are `RV_CANVAS_BMAP_PITCH(width)` pixels apart, padded to a word. The block is read only during the draw, so a stack block works for a strip drawn with `rv_gfx_bmap_rows`; use `rv_alloc` for a picture kept while the canvas is open.
 
 ```c
 static uint32_t cover[RV_CANVAS_BMAP_BYTES(77, 77) / 4];
 uint16_t *pixels = rv_canvas_bmap(cover, 77, 77);
 /* fill pixels[y * RV_CANVAS_BMAP_PITCH(77) + x] */
-g->bmap(x, y, cover);
+rv_gfx_bmap(x, y, cover);
 ```
 
 ## Value labels

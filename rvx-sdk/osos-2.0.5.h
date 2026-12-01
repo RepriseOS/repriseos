@@ -6550,6 +6550,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define RES_StatusBar_Title_Text 0x0dad020e
 #define RES_FullScreenImage_Template 0x0dad06b4
 #define RES_About_Top_Template 0x0dad0b24
+#define RES_About_Band_Image 0x0dad0ae0
 #define RES_About_Screen 0x0dad0b6c
 #define RES_About_Accessory_Screen 0x0dad0b70
 #define RES_Background_Template 0x0dad01d8
