@@ -364,7 +364,7 @@ const void *rvx_frame_bitmap(struct frame *f, const struct bitmap *bitmap, u32 *
 
 static void bitmap(int x, int y, const struct bitmap *bitmap)
 {
-    bmap(x, y, rvx_frame_bitmap(rvx_top, bitmap, NULL));
+    bmap(x, y, rvx_frame_bitmap(rvx_drawing, bitmap, NULL));
 }
 
 /* The colours and the band come from Settings > About; the icon sits on the box
@@ -386,7 +386,7 @@ static void card(int width, int h, const char *left_text, const char *right_text
         const void *box =
             (const void *)osos_ui_bitmap(RES_SettingsPreview_Background_Image);
         u32 bytes = 0;
-        const void *glyph = rvx_frame_bitmap(rvx_top, icon, &bytes);
+        const void *glyph = rvx_frame_bitmap(rvx_drawing, icon, &bytes);
         rows((width - 78) / 2, CARD_BAND - 39, box, 79, 0);
         if (rvx_is_pane_icon(glyph, bytes))
             rows((width - 78) / 2, CARD_BAND - 39, glyph, 79, 0xffffffff);

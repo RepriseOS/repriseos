@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 98
+#define RV_API_MINOR 99
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -498,7 +498,9 @@ struct rv_screen {
     /* After the screen was pushed, and after it closed for good: for a canvas
      * after the last draw of its slide-out, so what it draws with can be freed
      * there. Either may be NULL. Not called when the extension unloads under
-     * an open screen; unload covers that. */
+     * an open screen; unload covers that. A screen of any other kind may still
+     * get callbacks during its slide-out after closed. Those calls get a NULL
+     * controller, arg, item and list, and row -1. */
     void (*opened)(const struct rv_context *ctx);
     void (*closed)(const struct rv_context *ctx);
     /* List and dynamic-list screens: the rows a long press of Select offers,

@@ -5,6 +5,11 @@
 #include "patch.h"
 
 struct frame *rvx_top;
+struct frame *rvx_closing;
+struct frame *rvx_drawing;
+/* The canvas popped last while no other canvas stays open, until its last
+ * draw, the next push or its retirement; its `closed` runs then. */
+static struct frame *popped_canvas;
 const struct context *rvx_origin;
 /* Wheel motion per step, as the stock menu lists count it: their MenuView
  * overrides the accumulator's threshold with 4 for an ordinary row height and
@@ -25,6 +30,34 @@ struct frame *rvx_shown(void)
     return f;
 }
 
+struct frame *rvx_canvas_frame(void)
+{
+    for (struct frame *f = rvx_shown(); f; f = f->parent)
+        if (f->screen->kind == RV_SCREEN_KIND_CANVAS)
+            return f;
+    return popped_canvas;
+}
+
+/* Runs the screen's `closed`. Callbacks after it get a NULL arg, item and
+ * list, and row -1. Destroy clears the controller. */
+static void screen_closed(struct frame *f)
+{
+    if (f->screen->closed)
+        f->screen->closed(&f->ctx);
+    f->ctx.arg = f->ctx.list = NULL;
+    f->ctx.item = NULL;
+    f->ctx.row = -1;
+}
+
+/* Runs the popped canvas's `closed`. */
+static void canvas_closed(void)
+{
+    struct frame *f = popped_canvas;
+    popped_canvas = NULL;
+    if (f)
+        screen_closed(f);
+}
+
 static void refresh_title(void)
 {
     void *model = ((void *(*)(void))0x081e0ff4)();
@@ -40,7 +73,8 @@ static PATCH_ARM int event(void *controller, void *e);
 
 /* A slider or canvas slides in as Settings > About does, through its
  * template's styles; from a split list it may instead start at the pane, as
- * Extras > Stopwatch does, with Stopwatch's own style. Over another full
+ * Extras > Stopwatch opens, with Stopwatch's enter style. It leaves by the
+ * template's style, as Settings > About does. Over another full
  * screen the two share the template, which then would not move, so the whole
  * screen slides. */
 static int slide_in(struct frame *f, u32 layout, enum core_template template,
@@ -105,6 +139,7 @@ static PATCH_ARM u32 activate(void *controller, u32 entering)
 
 static int present(struct frame *f, void *parent)
 {
+    canvas_closed();
     if (!parent) {
         void *nav = ((void *(*)(void))0x08104d00)();
         parent = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
@@ -615,7 +650,8 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
 {
     /* Canvas screens share the template's view: it draws the canvas on top,
      * not counting one being popped. Under another kind of screen it draws
-     * the canvas it last drew, which slides out after a pop. */
+     * the canvas it last drew. A pop with no other canvas open draws the
+     * popped canvas once more, into the copy that slides out. */
     struct frame *top = rvx_shown();
     struct frame *f = top && top->screen->kind == RV_SCREEN_KIND_CANVAS ? top : NULL;
     if (f)
@@ -623,6 +659,9 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
     else
         for (f = rvx_top; f && f->view != view; f = f->parent) {
         }
+    int leaving = !f && popped_canvas && popped_canvas->view == view;
+    if (leaving)
+        f = popped_canvas;
     if (!f || !f->screen->canvas.draw) {
         typedef void (*Draw)(void *, void *, const int32_t *);
         ((const Draw *)OSOS_VIEW_VTABLE)[View_draw_method / 4](view, arg, clip);
@@ -634,8 +673,13 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
     osos_view_bind_graphics(view, context);
     osos_view_local_rect(view, bounds);
     rvx_begin_draw(context, bounds);
+    struct frame *outer = rvx_drawing;
+    rvx_drawing = f;
     f->screen->canvas.draw(&f->ctx, &rvx_graphics, bounds[3] - bounds[1],
                            bounds[2] - bounds[0]);
+    rvx_drawing = outer;
+    if (leaving)
+        canvas_closed(); /* that was the last draw */
 }
 
 static uintptr_t view_table[(12 + 0x104) / 4], controller_table[(12 + 0x128) / 4];
@@ -661,9 +705,18 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
     Destroy orig = ((const Destroy *)OSOS_CONTROLLER_SCREEN_VTABLE)[1];
     if (f && f->stock_methods)
         orig = (Destroy)f->native_methods[1];
-    if (f && f->screen->closed)
-        f->screen->closed(&f->ctx);
+    /* A canvas popped while no other canvas stays open draws once more:
+     * its `closed` waits for that draw. */
+    int popped = f && f->screen->kind == RV_SCREEN_KIND_CANVAS;
+    for (struct frame *o = rvx_top; popped && o; o = o->parent)
+        popped = o == f || o->screen->kind != RV_SCREEN_KIND_CANVAS;
+    if (f && !popped)
+        screen_closed(f);
     u32 result = orig(controller, mode);
+    if (popped) {
+        canvas_closed();
+        popped_canvas = f;
+    }
     if (f) {
         struct frame **link = &rvx_top;
         while (*link && *link != f)
@@ -674,24 +727,63 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
             pressed_frame = NULL;
         if (rvx_top && rvx_top->screen->kind == RV_SCREEN_KIND_CANVAS)
             refresh_title();
-        if (f->stock_methods)
-            osos_import_free(f->stock_methods);
-        Pkg *p = f->ctx.self;
-        unsigned module = f->module;
-        if (f->context_actions)
-            osos_import_free(f->context_actions);
-        rvx_clear_bitmaps(f);
-        osos_import_free(f);
-        if (module &&
-            (p->records[module].trigger == 1 || p->modules[module].pending_unload) &&
-            p->records[module].preload != 0) {
-            for (f = rvx_top; f; f = f->parent)
-                if (f->ctx.self == p && f->module == module)
-                    return result;
-            rvx_release_screen(p, module);
-        }
+        /* The pop destroys the controller before the transition draws the
+         * screen once more, so the frame answers its properties for two more
+         * grace ticks. */
+        f->ctx.controller = NULL;
+        f->retiring = 2;
+        f->parent = rvx_closing;
+        rvx_closing = f;
+        rvx_retire_later();
     }
     return result;
+}
+
+int rvx_module_open(const Pkg *p, u32 module)
+{
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        if (f->ctx.self == p && f->module == module)
+            return 1;
+    for (struct frame *f = rvx_closing; f; f = f->parent)
+        if (f->ctx.self == p && f->module == module)
+            return 1;
+    return 0;
+}
+
+static void retire(struct frame *f)
+{
+    if (f->stock_methods)
+        osos_import_free(f->stock_methods);
+    Pkg *p = f->ctx.self;
+    unsigned module = f->module;
+    if (f->context_actions)
+        osos_import_free(f->context_actions);
+    rvx_clear_bitmaps(f);
+    osos_import_free(f);
+    if (module &&
+        (p->records[module].trigger == 1 || p->modules[module].pending_unload) &&
+        p->records[module].preload != 0 && !rvx_module_open(p, module))
+        rvx_release_screen(p, module);
+}
+
+int rvx_retire_frames(void)
+{
+    int waiting = 0;
+    /* A popped canvas that retires this tick runs `closed` while its frame
+     * still keeps its module loaded. */
+    if (popped_canvas && popped_canvas->retiring == 1)
+        canvas_closed();
+    for (struct frame **link = &rvx_closing; *link;) {
+        struct frame *f = *link;
+        if (--f->retiring == 0) {
+            *link = f->parent;
+            retire(f);
+            continue;
+        }
+        waiting = 1;
+        link = &f->parent;
+    }
+    return waiting;
 }
 
 /* A canvas shown again gives the shared canvas layout its own style back,
@@ -708,9 +800,9 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
     return stock[ScreenController_activate_method / 4](controller, entering);
 }
 
-/* A pop deactivates the controller before the transition draws the screens
- * once more; the controller is destroyed after it. Canvases and the frames'
- * copies of a stock class both pass here. */
+/* A pop deactivates and destroys the controller before the transition draws
+ * the screens once more. Canvases and the frames' copies of a stock class
+ * both pass here. */
 static PATCH_ARM u32 deactivate(void *controller, u32 leaving)
 {
     typedef u32 (*Deactivate)(void *, u32);

@@ -58,7 +58,7 @@ void rvx_free(Pkg *p, void *data)
 /* Extension timers: each is its own recipient, a native timer and the
  * callback. A stopped timer stays allocated for two grace ticks, because an
  * event it posted before the stop may still be in the queue; the grace timer
- * runs only while a stopped one waits. */
+ * runs only while a stopped timer or a closing frame waits. */
 struct rvx_timer {
     const void *vtable; /* the recipient's: only the event slot */
     u32 native[EventTimer_bytes / 4];
@@ -110,6 +110,8 @@ static PATCH_ARM u32 grace_event(void *self, const uint8_t *event)
             waiting |= t->retiring != 0;
             link = &t->next;
         }
+    if (rvx_retire_frames())
+        waiting = 1;
     if (waiting)
         arm_grace();
     return 1;
@@ -117,6 +119,12 @@ static PATCH_ARM u32 grace_event(void *self, const uint8_t *event)
 
 static const void *const grace_vtable[EventRecipient_event_method / 4 + 1] = {
     [EventRecipient_event_method / 4] = grace_event};
+
+void rvx_retire_later(void)
+{
+    grace.vtable = grace_vtable;
+    arm_grace();
+}
 
 static void stop(Pkg *p, struct rvx_timer *t)
 {
@@ -130,8 +138,7 @@ static void stop(Pkg *p, struct rvx_timer *t)
     ((TimerOp)ADDR_Timer_Stop)(t->native);
     t->callback = NULL;
     t->retiring = 2;
-    grace.vtable = grace_vtable;
-    arm_grace();
+    rvx_retire_later();
 }
 
 /* A repeating timer is armed again before its callback runs, so the period

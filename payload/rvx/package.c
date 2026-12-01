@@ -424,11 +424,9 @@ void rvx_unload(Pkg *p, u32 i)
 {
     if (i && i < p->manifest->modules && p->records[i].trigger == 2 &&
         p->records[i].preload != 0 && !p->modules[i].loading) {
-        for (struct frame *f = rvx_top; f; f = f->parent) {
-            if (f->ctx.self == p && f->module == i) {
-                p->modules[i].pending_unload = 1;
-                return;
-            }
+        if (rvx_module_open(p, i)) {
+            p->modules[i].pending_unload = 1;
+            return;
         }
         release(p, p->modules + i);
     }

@@ -75,19 +75,27 @@ static int kept(const struct core_block *view, const struct view_sources *extra,
 
 /* The VCvs of one instance with the title view's source and the item table
  * rebound and `extra` sources applied: a block per view holding option blocks,
- * or one ViewBinding_ItemTable block naming the ITEM table. `vcvs` may be NULL
- * when the instance has none. Returns the bytes written, 0 when nothing changed. */
+ * or one ViewBinding_ItemTable block naming the ITEM table. `titled` says the
+ * instance's template has the title view. That view gets the title also where
+ * the stock VCvs binds it to no source. `vcvs` may be NULL when the instance
+ * has none. Returns the bytes written, 0 when nothing changed. */
 static uint32_t rebind_views(struct core_writer *w, const void *vcvs,
                              const struct layout_clone *c,
-                             const struct view_sources *extra)
+                             const struct view_sources *extra, int titled)
 {
     uint32_t start = w->at, changed = 0, count = vcvs ? core_blocks_count(vcvs) : 0;
     uint32_t bound = 0, kept_count = 0,
              added = 0; /* extra views the stock VCvs gives a source, as a bit each */
     int swapped = extra && c->to != c->from;
+    int title_block = 0, title_bound = 0;
     struct core_block view, option;
     for (uint32_t i = 0; i < count && core_block_at(vcvs, i, &view); i++) {
         kept_count += kept(&view, extra, swapped);
+        if (titled && view.kind == c->title_view) {
+            title_block = 1;
+            for (uint32_t o = 0; core_block_at(view.data, o, &option); o++)
+                title_bound |= option.kind == Resource_SORC;
+        }
         for (uint32_t o = 0; extra && view.kind - extra->view < extra->count &&
                              core_block_at(view.data, o, &option);
              o++)
@@ -96,6 +104,7 @@ static uint32_t rebind_views(struct core_writer *w, const void *vcvs,
     }
     for (uint32_t i = 0; extra && i < extra->count; i++)
         added += !(bound >> i & 1);
+    added += titled && !title_block;
     changed = kept_count != count;
     core_write_word(w, kept_count + added);
     for (uint32_t i = 0; i < count; i++) {
@@ -115,7 +124,8 @@ static uint32_t rebind_views(struct core_writer *w, const void *vcvs,
         uint32_t source = view.kind == c->title_view ? c->title : 0;
         if (extra && view.kind - extra->view < extra->count)
             source = extra->source + (view.kind - extra->view);
-        core_write_word(w, core_blocks_count(view.data));
+        int unbound = titled && view.kind == c->title_view && !title_bound;
+        core_write_word(w, core_blocks_count(view.data) + unbound);
         for (uint32_t o = 0;; o++) {
             struct core_block option;
             if (!core_block_at(view.data, o, &option))
@@ -129,7 +139,22 @@ static uint32_t rebind_views(struct core_writer *w, const void *vcvs,
             }
             core_write_block_end(w, b);
         }
+        if (unbound) {
+            uint32_t b = core_write_block_begin(w, Resource_SORC);
+            core_write_word(w, c->title);
+            core_write_block_end(w, b);
+            changed = 1;
+        }
         core_write_block_end(w, begin);
+    }
+    if (titled && !title_block) {
+        uint32_t begin = core_write_block_begin(w, c->title_view);
+        core_write_word(w, 1);
+        uint32_t option = core_write_block_begin(w, Resource_SORC);
+        core_write_word(w, c->title);
+        core_write_block_end(w, option);
+        core_write_block_end(w, begin);
+        changed = 1;
     }
     for (uint32_t i = 0; extra && i < extra->count; i++) {
         if (bound >> i & 1)
@@ -143,6 +168,15 @@ static uint32_t rebind_views(struct core_writer *w, const void *vcvs,
         changed = 1;
     }
     return changed ? w->at - start : 0;
+}
+
+/* 1 when the stock template has a view with id `view`. */
+static int has_view(uint32_t template, uint32_t view)
+{
+    uint32_t bytes;
+    const void *views = stock(Resource_View, template, &bytes);
+    return views &&
+           core_block_with_word(views, ViewDescriptor_id, view, &bytes) != NULL;
 }
 
 /* Clones a stock layout: every SSin list and the VCvs of instances whose
@@ -183,14 +217,15 @@ int core_clone_layout(const struct layout_clone *c, uint32_t *next, uint8_t *scr
                 view_id ? stock(Resource_VCvs, view_id, &vcvs_bytes) : NULL;
             const struct view_sources *sources =
                 c->from && template == c->from ? c->extra : NULL;
-            if (vcvs || sources) {
+            int titled = c->title && has_view(template, c->title_view);
+            if (vcvs || sources || titled) {
                 struct core_writer measure = {NULL, 0};
-                if (rebind_views(&measure, vcvs, c, sources)) {
+                if (rebind_views(&measure, vcvs, c, sources, titled)) {
                     uint8_t *out = scratch + bytes + ssin_bytes;
                     if (bytes + ssin_bytes + measure.at > scratch_bytes)
                         return 0;
                     struct core_writer w = {out, 0};
-                    rebind_views(&w, vcvs, c, sources);
+                    rebind_views(&w, vcvs, c, sources, titled);
                     uint32_t id = (*next)++;
                     set(Resource_VCvs, id, out, w.at);
                     /* The stock instance's frame, keyed by its VCvs id. */
@@ -273,8 +308,7 @@ void core_clone_set_style(uint32_t layout, uint32_t template, int16_t style)
             for (uint32_t b = 0; b < 2; b++) {
                 words[SsinInstance_enter_style + b] =
                     (uint8_t)((uint16_t)style >> (8 * b));
-                words[SsinInstance_leave_style + b] =
-                    (uint8_t)((uint16_t)style >> (8 * b));
+                words[SsinInstance_leave_style + b] = 0xff; /* -1: the template's */
             }
         }
     }
@@ -541,7 +575,7 @@ int core_clone_dialog(struct core_screen *s)
     static const struct layout_clone none;
     struct view_sources views = {RES_DialogNotice_View, rows, 3};
     w.at = 0;
-    rebind_views(&w, vlyt, &none, &views);
+    rebind_views(&w, vlyt, &none, &views, 0);
     set(Resource_VLyt, layout, scratch, w.at);
     set(Resource_TEVT, layout, tevt, event_bytes);
     struct layout_clone c = {RES_SettingsMenus_EUVolume_Confirmation_Screen_Default,

@@ -174,8 +174,26 @@ struct frame {
     int16_t style;   /* the canvas layout's enter style it opened with, -1: its own */
     uint8_t select_pending; /* ui_select while covered: `selected` on the next show */
     uint8_t bar_layout;     /* a progress screen on its bar layout */
+    uint8_t retiring;       /* closing: grace ticks left before it is freed */
 };
 extern struct frame *rvx_top;
+/* Frames whose controller was destroyed, newest first through `parent`, kept
+ * until rvx_retire_frames frees them. */
+extern struct frame *rvx_closing;
+/* The canvas frame whose draw callback runs, NULL outside it. */
+extern struct frame *rvx_drawing;
+/* The canvas frame the shared canvas title belongs to: the newest open canvas
+ * not being popped, else the canvas sliding out; NULL for none. */
+struct frame *rvx_canvas_frame(void);
+/* One grace tick for the closing frames: frees those whose ticks ran out and
+ * releases a screen module that no open or closing frame shows. Returns
+ * whether any is left. */
+int rvx_retire_frames(void);
+/* Arms the grace timer that retires closing frames and stopped extension
+ * timers. */
+void rvx_retire_later(void);
+/* Whether an open or closing frame shows a screen of the module. */
+int rvx_module_open(const Pkg *, u32 module);
 extern void *rvx_bank;
 /* NavigatorAction_PopToScreen filter: a pop to the Settings menu ends on the
  * newest open list holding a moved Settings row. */

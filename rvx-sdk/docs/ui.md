@@ -37,7 +37,7 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 |---|---|
 | `.layout` | `RV_LAYOUT_FULL` or `RV_LAYOUT_SPLIT` for a list kind; `RV_LAYOUT_AUTO` follows the screen it opens from |
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `api->ui_refresh` (API 1.94); a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
-| `.transition` | for a slider or canvas, `RV_TRANSITION_FROM_PANE`: opened from a split list it starts where the preview pane is and slides into place, as Extras > Stopwatch does |
+| `.transition` | for a slider or canvas, `RV_TRANSITION_FROM_PANE`: opened from a split list it starts where the preview pane is and slides into place, as Extras > Stopwatch opens. It closes as Settings > About does |
 | `.caption`, `.bitmap` | the line of text and the icon beside a list in the split layout |
 | `.opened`, `.closed` | after the screen was pushed, and after it closed for good; a canvas's `.closed` runs after the last draw of its slide-out. Not called when the extension unloads under an open screen; `unload` covers that |
 | `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |

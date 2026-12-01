@@ -75,16 +75,17 @@ static inline int rv_player_playing(void)
     return MediaPlayer_IsPlaying(MediaPlayer_GetInstance());
 }
 
-/* Milliseconds since the power controller's idle timer last restarted: on
- * every button or wheel input, the hold switch and a library reload;
- * playback does not restart it. The deadline is the restart plus one
- * period. Counts up to about 71 minutes, then starts again from 0. */
+/* Milliseconds since the power controller last restarted its backlight
+ * timer. Every button or wheel input restarts it, on battery and on
+ * external power, whatever the Backlight setting. Playback does not
+ * restart it. The deadline is the restart plus one period. Counts up to
+ * about 71 minutes, then starts again from 0. */
 static inline uint32_t rv_input_idle_ms(void)
 {
     const uint8_t *power = PowerController_Instance;
     if (!power)
         return 0;
-    const uint8_t *timer = power + PowerController_idle_timer;
+    const uint8_t *timer = power + PowerController_backlight_timer;
     uint32_t restart = RV_FIELD(timer, EventTimer_deadline_us, uint32_t) -
                        RV_FIELD(timer, EventTimer_period_ms, uint32_t) * 1000;
     return (Clock_GetMicroseconds() - restart) / 1000;

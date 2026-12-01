@@ -130,6 +130,10 @@ static struct frame *owner_of(u32 id)
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->native && id - f->native->id < f->native->ids)
             return f;
+    /* A popped screen's views read it once more as it slides out. */
+    for (struct frame *f = rvx_closing; f; f = f->parent)
+        if (f->native && id - f->native->id < f->native->ids)
+            return f;
     return NULL;
 }
 

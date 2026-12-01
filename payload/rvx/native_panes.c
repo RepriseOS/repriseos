@@ -174,7 +174,6 @@ static uint32_t pointed[MENUS]; /* the layout each menu's pane name points at */
 static struct shown {
     Pkg *pkg;
     const struct menu_entry *entry;
-    void *controller;
     uint32_t item;
     void *picture, *badge; /* NULL for a Settings icon, which native_icon holds */
     int kind;              /* the kind the picture asks for, -1 for none */
@@ -335,17 +334,23 @@ static uint8_t *definition_of(const struct menu *m, void *controller)
 static struct pane_layout *build(const struct menu *m, uint32_t kind, void *controller)
 {
     uint32_t slst_bytes, entry_bytes, event_bytes;
-    /* A kind on another menu's row layout carries this menu's title in its
-     * status bar; a menu whose status bar text binds no source (Main) cannot
-     * have it. */
-    uint32_t title = kinds[kind].layout ? title_source(m->stock) : 0;
+    /* The status bar text keeps the source of the last layout that bound one.
+     * Main's row layout binds no title source. Its clone binds the source of
+     * RES_MainMenus_Main_Layout. A kind on another menu's row layout carries
+     * the title source of the menu's row layout. Main has none to give it. */
+    uint32_t own = title_source(m->stock);
+    if (kinds[kind].layout && !own)
+        return NULL;
+    uint32_t title = kinds[kind].layout ? own
+                     : !own && m->screen == RES_MainMenus_Main_Screen
+                         ? title_source(RES_MainMenus_Main_Layout)
+                         : 0;
     uint32_t cloned = kinds[kind].layout ? kinds[kind].layout : m->stock;
     const void *slst = stock(Resource_SLst, m->screen, &slst_bytes);
     const void *events = stock(Resource_SEVT, cloned, &event_bytes);
     const uint8_t *entry =
         slst ? core_block_with_word(slst, 0, m->stock, &entry_bytes) : NULL;
-    if (!entry || !events || entry_bytes < ScreenLayoutEntry_bytes ||
-        (kinds[kind].layout && !title))
+    if (!entry || !events || entry_bytes < ScreenLayoutEntry_bytes)
         return NULL;
     uint32_t scratch_bytes = slst_bytes + 16 > CORE_CLONE_SCRATCH_BYTES
                                  ? slst_bytes + 16
@@ -361,11 +366,11 @@ static struct pane_layout *build(const struct menu *m, uint32_t kind, void *cont
     uint32_t next = id + 1;
     struct core_writer w = {scratch, 0};
     struct layout_clone c = {m->stock, id, 0, 0, 0, m->template, m->template, NULL, 0};
-    if (title) {
+    c.title_view = RES_StatusBarWhite_Text;
+    c.title = title;
+    if (kinds[kind].layout) {
         c.stock = cloned;
         c.from = kinds[kind].template;
-        c.title_view = RES_StatusBarWhite_Text;
-        c.title = title;
     }
     struct view_sources views;
     int built = kind == PANE_ICON || kind == PANE_ICON_PLAIN
@@ -481,7 +486,7 @@ const void *rvx_native_icon(const u32 *image, u32 bytes)
 static const char *line_of(const struct shown *s, uint32_t role)
 {
     const struct menu_entry *e = s->entry;
-    struct context ctx = {s->pkg, s->controller, NULL, NULL, -1, NULL};
+    struct context ctx = {s->pkg, NULL, NULL, NULL, -1, NULL};
     const struct pane *pane = e->pane;
     const struct pane_extra *extra = e->extra;
     const char *text = NULL;
@@ -503,7 +508,7 @@ static const char *line_of(const struct shown *s, uint32_t role)
 static void load(struct shown *s, int caption_change, void **old)
 {
     const struct menu_entry *e = s->entry;
-    struct context ctx = {s->pkg, s->controller, NULL, NULL, -1, NULL};
+    struct context ctx = {s->pkg, NULL, NULL, NULL, -1, NULL};
     const struct pane *pane = e->pane;
     const struct pane_extra *extra = e->extra;
     u32 bytes = 0;
@@ -568,7 +573,6 @@ void core_panes_show(uint32_t item, void *controller)
     void *old[2];
     s->pkg = pkg;
     s->entry = e;
-    s->controller = controller;
     s->item = item;
     load(s, 0, old);
     /* An icon is a Settings pane: on another menu the icon pane would write the

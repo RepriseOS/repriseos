@@ -105,7 +105,7 @@ struct view_sources {
 struct layout_clone {
     uint32_t stock;
     uint32_t layout;     /* id of the clone */
-    uint32_t title_view; /* status bar view whose source becomes `title` */
+    uint32_t title_view; /* status bar view bound to `title` */
     uint32_t title;
     uint32_t items; /* ITEM table for the list binding, 0 to keep */
     uint32_t from,
@@ -365,5 +365,8 @@ const void *rvx_native_icon(const u32 *image, u32 bytes);
  * NULL for no such row (menus.c). */
 const struct menu_entry *rvx_menu_row(u32 item, Pkg **pkg);
 
+/* Sets the instance showing `template` in layout clone `layout` to enter by
+ * `style`, -1 for the template's, and to leave by the template's style. The
+ * bank's SSin copy is changed in place: prepared layouts read it there. */
 void core_clone_set_style(uint32_t layout, uint32_t template, int16_t style);
 int16_t core_templates_enter_style(uint32_t template, uint32_t kind);
