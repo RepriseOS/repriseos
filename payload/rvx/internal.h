@@ -55,13 +55,14 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 1,
-    RVX_API = (RVX_API_MAJOR << 16) | 100,
+    RVX_API = (RVX_API_MAJOR << 16) | 101,
     /* rv_row and rv_menu_entry grew in 1.86, rv_pane in 1.89, rv_pane_extra
      * changed in 1.92, rv_menu_entry's caption_setting moved to rv_pane in
-     * 1.93, rv_setting grew in 1.95, 1.96 and 1.97, and rv_gfx.card lost its
-     * height in 1.100: an image an older SDK packed lays its rows, entries,
-     * panes and settings out differently or calls card with a height. */
-    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 100
+     * 1.93, rv_setting grew in 1.95, 1.96 and 1.97, rv_gfx.card lost its
+     * height in 1.100 and rv_screen grew in 1.101: an image an older SDK packed
+     * lays its rows, entries, panes, settings and screens out differently or
+     * calls card with a height. */
+    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 101
 };
 
 enum {

@@ -35,15 +35,15 @@ class PackTests(unittest.TestCase):
             )
 
     def test_refuses_a_manifest_below_the_layout_floor(self):
-        with self.assertRaisesRegex(ValueError, 'set api = "1.100"'):
-            self.pack("1.99")
+        with self.assertRaisesRegex(ValueError, 'set api = "1.101"'):
+            self.pack("1.100")
 
     def test_accepts_a_manifest_at_the_layout_floor(self):
         # Past the API checks the packer wants an ELF per module.
         with self.assertRaisesRegex(
             ValueError, "the manifest's modules are main, in that order"
         ):
-            self.pack("1.100")
+            self.pack("1.101")
 
 
 if __name__ == "__main__":

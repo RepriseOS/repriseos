@@ -31,8 +31,10 @@ uint32_t core_clone_ids(const struct screen *d)
         /* screen, layout, title, 5 for layout clones, one source per paragraph */
         return 8 + d->text.count;
     case RV_SCREEN_KIND_SLIDER:
-        /* screen, layout, title, 5 for layout clones, the bar's and the value's source */
-        return 10;
+        /* screen, layout, title, 5 for layout clones, the bar's and the value's
+         * source, and when it reveals itself the layout without the status bar
+         * and its instance list */
+        return d->transition == RV_TRANSITION_REVEAL ? CORE_REVEAL_LAYOUT + 2 : 10;
     case RV_SCREEN_KIND_STOCK:
         /* screen, layout, title, 5 for layout clones */
         return 8;
@@ -292,7 +294,8 @@ int core_clone_screen(uint32_t screen, uint32_t layout, uint32_t controller_scre
     return 1;
 }
 
-void core_clone_set_style(uint32_t layout, uint32_t template, int16_t style)
+void core_clone_set_style(uint32_t layout, uint32_t template, int16_t enter,
+                          int16_t leave)
 {
     uint32_t bytes;
     const void *slyt = stock(Resource_SLyt, layout, &bytes);
@@ -307,8 +310,9 @@ void core_clone_set_style(uint32_t layout, uint32_t template, int16_t style)
                 continue;
             for (uint32_t b = 0; b < 2; b++) {
                 words[SsinInstance_enter_style + b] =
-                    (uint8_t)((uint16_t)style >> (8 * b));
-                words[SsinInstance_leave_style + b] = 0xff; /* -1: the template's */
+                    (uint8_t)((uint16_t)enter >> (8 * b));
+                words[SsinInstance_leave_style + b] =
+                    (uint8_t)((uint16_t)leave >> (8 * b));
             }
         }
     }
@@ -462,15 +466,74 @@ int core_clone_text(struct core_screen *s)
     return built;
 }
 
+/* Copies layout `from` into `to` without the status bar's and the full-screen
+ * background's instances. The background would slide out with layer 0. The
+ * copy's instance list takes id `list`. */
+static int clone_bare(uint32_t from, uint32_t to, uint32_t list, uint8_t *scratch)
+{
+    uint32_t bytes, ssin_bytes, kept = 0;
+    struct core_block block, instance;
+    const void *slyt = stock(Resource_SLyt, from, &bytes);
+    if (!slyt || core_blocks_count(slyt) != 1 || !core_block_at(slyt, 0, &block))
+        return 0;
+    const void *ssin = stock(Resource_SSin, core_word_at(block.data, 0), &ssin_bytes);
+    if (!ssin || ssin_bytes > CORE_CLONE_SCRATCH_BYTES)
+        return 0;
+    struct core_writer w = {scratch, 4};
+    for (uint32_t n = 0; core_block_at(ssin, n, &instance); n++) {
+        uint32_t template = core_word_at(instance.data, SsinInstance_template);
+        if (template == RES_StatusBar_Template ||
+            template == RES_FullScreenImage_Template)
+            continue;
+        uint32_t begin = core_write_block_begin(&w, instance.kind);
+        core_write_bytes(&w, instance.data, instance.bytes);
+        core_write_block_end(&w, begin);
+        kept++;
+    }
+    core_write_word_at(&w, 0, kept);
+    set(Resource_SSin, list, scratch, w.at);
+    uint32_t words[2] = {12, list}; /* word 0 of the first block */
+    w.at = 0;
+    core_write_copy(&w, slyt, bytes, words, 1);
+    set(Resource_SLyt, to, scratch, w.at);
+    return 1;
+}
+
+/* The menus a screen opens over pick how they leave by its layout's kind:
+ * sets layout `layout` of screen `screen` to `kind`. The bank's SLst copy is
+ * changed in place: a controller created afterwards reads it there. */
+static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
+{
+    uint32_t bytes;
+    const void *slst = stock(Resource_SLst, screen, &bytes);
+    uint8_t *entry = slst ? (uint8_t *)core_block_with_word(
+                                slst, ScreenLayoutEntry_layout, layout, &bytes)
+                          : NULL;
+    if (entry)
+        *(uint32_t *)(entry + ScreenLayoutEntry_kind) = kind;
+}
+
 /* Ids of a slider or canvas: id screen, +1 layout, +2 title, +3.. layout clones,
- * +8 the bar's source, +9 the value text's. Both are the Brightness layout over
- * a plain resource screen controller, whose event slot screens.c replaces. The
- * full-screen background stays under a canvas too: Settings shares it, so it
- * holds still when the screen opens or closes. Otherwise it enters into the
- * window on a pop, in front of the layer the leaving screen slides out on. */
+ * +8 the bar's source, +9 the value text's, +10 the layout a screen that
+ * reveals itself opens on and +11 its instance list. Both are the Brightness
+ * layout over a plain resource screen controller, whose event slot screens.c
+ * replaces. The full-screen background stays under a canvas too: Settings
+ * shares it, so it holds still when the screen opens or closes. Otherwise it
+ * enters into the window on a pop, in front of the layer the leaving screen
+ * slides out on.
+ *
+ * A screen that reveals itself opens as Cover Flow does:
+ * - It opens on a layout without the status bar and the full-screen
+ *   background, and switches to its full layout when the push ends
+ *   (screens.c). The bar then enters as Cover Flow's does.
+ * - Its layouts take Cover Flow's kind. The menus it opens over pick how they
+ *   leave by that kind, so they slide away on layer 0 as they do for Cover Flow.
+ * - Cover Flow draws on a hardware layer of its own. The screen's template
+ *   stays still in layer 2, below layer 0, while it enters and leaves.
+ * Every canvas shares one screen. It is always built with `reveals` set. */
 static int clone_brightness(struct core_screen *s, uint32_t template,
                             const struct view_sources *views, const void *events,
-                            uint32_t event_bytes)
+                            uint32_t event_bytes, int reveals)
 {
     uint32_t next = s->id + 3;
     if (!template)
@@ -490,15 +553,40 @@ static int clone_brightness(struct core_screen *s, uint32_t template,
                              0};
     int built = core_clone_layout(&c, &next, scratch, CORE_CLONE_SCRATCH_BYTES) &&
                 next <= CORE_SCREEN_ROWS(s);
+    struct core_layout_entry bare = {RES_Settings_Brightness_Screen_Default,
+                                     s->id + CORE_REVEAL_LAYOUT};
+    if (built && reveals) {
+        core_clone_set_style(s->id + 1, template, InstanceStyle_StillLayer2,
+                             InstanceStyle_StillLayer2);
+        built = clone_bare(s->id + 1, bare.clone, bare.clone + 1, scratch);
+        set(Resource_SEVT, bare.clone, events, event_bytes);
+    }
     if (built) {
         uint32_t none = 0;
         set(Resource_SEVT, s->id + 1, events, event_bytes);
-        built = core_clone_screen(s->id, s->id + 1, RES_Settings_Legal_Screen,
-                                  RES_Settings_Brightness_Screen, 0, NULL, 0, &none, 4,
-                                  scratch, CORE_CLONE_SCRATCH_BYTES);
+        built = core_clone_screen(
+            s->id, s->id + 1, RES_Settings_Legal_Screen, RES_Settings_Brightness_Screen,
+            RES_Settings_Brightness_Screen, &bare, (uint32_t)reveals, &none, 4, scratch,
+            CORE_CLONE_SCRATCH_BYTES);
     }
+    if (built && reveals)
+        set_kind(s->id, bare.clone, LayoutKind_CoverFlow);
     osos_import_free(scratch);
     return built;
+}
+
+void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu)
+{
+    set_kind(screen, screen + 1,
+             over_menu ? LayoutKind_CoverFlow : LayoutKind_FullScreen);
+    int16_t still = over_menu ? InstanceStyle_StillLayer2 : -1;
+    core_clone_set_style(screen + 1, template, still, still);
+    /* Cover Flow's bar has no style for Cover Flow's kind and takes its kind-0 one. */
+    core_clone_set_style(screen + 1, RES_StatusBar_Template,
+                         over_menu ? core_templates_enter_style(
+                                         RES_NowPlaying_StatusBarWhite_Template, 0)
+                                   : -1,
+                         -1);
 }
 
 /* The stock layout's events: Select pops, as on the Brightness page. */
@@ -513,7 +601,8 @@ int core_clone_slider(struct core_screen *s)
         return 0;
     core_set_source(rows, rows, 1);
     core_set_source(rows + 1, rows + 1, 1);
-    return clone_brightness(s, template, &views, events, bytes);
+    return clone_brightness(s, template, &views, events, bytes,
+                            s->declaration->transition == RV_TRANSITION_REVEAL);
 }
 
 /* The canvas screen: the Brightness layout with the canvas template in the
@@ -530,7 +619,7 @@ int core_clone_canvas(struct core_screen *s)
         return 0;
     struct core_writer w = {events, 0};
     core_clone_layout_events(&w);
-    int built = clone_brightness(s, template, NULL, events, w.at);
+    int built = clone_brightness(s, template, NULL, events, w.at, 1);
     osos_import_free(events);
     if (!built)
         return 0;

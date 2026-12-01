@@ -83,22 +83,76 @@ static PATCH_ARM u32 deactivate(void *controller, u32 leaving);
 static struct frame *lookup(void *controller);
 static PATCH_ARM int event(void *controller, void *e);
 
-/* A slider or canvas slides in as Settings > About does, through its
- * template's styles; from a split list it may instead start at the pane, as
- * Extras > Stopwatch opens, with Stopwatch's enter style. It leaves by the
- * template's style, as Settings > About does. Over another full
- * screen the two share the template, which then would not move, so the whole
- * screen slides. */
-static int slide_in(struct frame *f, u32 layout, enum core_template template,
-                    uint8_t from)
+/* Gives the layout of slider or canvas `screen` built on `template` the kind
+ * and styles frame `f` opened with. */
+static void reveal_styles(const struct frame *f, u32 screen,
+                          enum core_template template)
 {
-    int pane = f->screen->transition == RV_TRANSITION_FROM_PANE &&
-               from == LayoutKind_SplitList;
-    f->style = pane ? core_templates_enter_style(RES_Stopwatch_Template,
-                                                 LayoutKind_SplitList)
-                    : -1;
-    core_clone_set_style(layout, core_template(template), f->style);
-    return from == LayoutKind_FullScreen ? Transition_ScreenPush : Transition_Standard;
+    u32 t = core_template(template);
+    /* Every canvas shares one screen. A canvas undoes another's reveal. */
+    if (f->screen->transition == RV_TRANSITION_REVEAL ||
+        template == CORE_TEMPLATE_CANVAS)
+        core_clone_reveal(screen, t, f->reveal);
+    if (!f->reveal)
+        core_clone_set_style(screen + 1, t, f->style, -1);
+}
+
+/* The transition that opens slider or canvas `f` on `screen` over the layout
+ * on screen now; *layout is changed when `f` opens on another of its layouts.
+ * - It slides in as Settings > About does, through its template's styles;
+ *   from a split list it may instead start at the pane, as Extras >
+ *   Stopwatch opens, with Stopwatch's enter style. It leaves by the
+ *   template's style, as Settings > About does.
+ * - One that reveals itself opens and closes as Music > Cover Flow over the
+ *   Main, Music and Videos menus, with or without covers, by the kind and
+ *   styles of its layouts (native_layout.c). It opens on its layout without
+ *   the status bar. Over other screens it slides in as Settings > About
+ *   does: their panes would show and hide in place. A Main row's own copy of
+ *   a pane counts as another screen.
+ * - Over another full screen or Cover Flow's kind the two share the
+ *   template, which then would not move, so the whole screen slides. */
+static int slide_in(struct frame *f, u32 screen, u32 *layout,
+                    enum core_template template, uint8_t from)
+{
+    uint8_t transition = f->screen->transition;
+    u32 shown = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32);
+    f->reveal = transition == RV_TRANSITION_REVEAL &&
+                (from == LayoutKind_Menu ||
+                 (from == LayoutKind_SplitList && core_templates_coverless(shown)));
+    f->style =
+        transition == RV_TRANSITION_FROM_PANE && from == LayoutKind_SplitList
+            ? core_templates_enter_style(RES_Stopwatch_Template, LayoutKind_SplitList)
+            : -1;
+    reveal_styles(f, screen, template);
+    if (from == LayoutKind_FullScreen || from == LayoutKind_CoverFlow)
+        return Transition_ScreenPush;
+    if (f->reveal)
+        *layout = screen + CORE_REVEAL_LAYOUT;
+    return Transition_Standard;
+}
+
+/* The controller of the slider or canvas pushed last, until its push ends, and
+ * the full layout it switches to then when it opened without the status bar. */
+static void *pushing;
+static u32 pushing_full;
+
+/* The push of a slider or canvas ends. One that revealed itself switches from
+ * its layout without the status bar to its full one, as Cover Flow does; the
+ * switch's own transition ends on the full layout and changes nothing. Its
+ * settled callback runs then, as the bar comes in. */
+static void push_ended(struct frame *f, void *controller, void *e)
+{
+    void *notification = RV_FIELD(e, Event_notification, void *);
+    if (controller != pushing || RV_FIELD(e, Event_kind, u32) != Event_Notification ||
+        !notification ||
+        RV_FIELD(notification, Notification_code, u32) != Notification_LayoutChanged)
+        return;
+    pushing = NULL;
+    if (pushing_full)
+        RV_METHOD(controller, ScreenController_switch_layout_method,
+                  void (*)(void *, u32, u32, u32))(controller, pushing_full, 0, 0);
+    if (f->screen->settled)
+        f->screen->settled(&f->ctx);
 }
 
 /* The layout a list screen opens in from `controller`'s screen: what it
@@ -185,6 +239,7 @@ static int present(struct frame *f, void *parent)
     typedef void (*SetMax)(void *, int);
     ((SetMax)ADDR_WheelAccumulator_SetMaxMultiplier)(wheel, WHEEL_MAX_MULTIPLIER);
     void *c = NULL;
+    int shown = 0; /* a canvas opens on the canvas layout on screen */
     if (native || f->screen->kind == RV_SCREEN_KIND_STOCK) {
         if (!native && f->screen->stock.screen != RV_STOCK_SCREEN_GAMES) {
             osos_import_free(f);
@@ -204,10 +259,15 @@ static int present(struct frame *f, void *parent)
             int transition = dialog     ? Transition_ForegroundPush
                              : f->split ? Transition_Standard
                                         : Transition_ScreenPush;
+            u32 opens_on = layout;
             if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
-                transition = slide_in(f, layout, CORE_TEMPLATE_SLIDER, from);
+                transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_SLIDER, from);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
-                                              layout, transition);
+                                              opens_on, transition);
+            if (c && f->screen->kind == RV_SCREEN_KIND_SLIDER) {
+                pushing = c;
+                pushing_full = opens_on != layout ? layout : 0;
+            }
             if (c) {
                 f->native_methods = *(const uintptr_t **)c;
                 for (unsigned i = 0; i < (12 + 0x200) / 4; i++)
@@ -238,10 +298,18 @@ static int present(struct frame *f, void *parent)
     } else {
         u32 screen, layout;
         rvx_top = f;
-        if (rvx_prepare_canvas(&screen, &layout))
-            c = osos_create_screen_controller(
-                osos_controller_registry(), screen, layout,
-                slide_in(f, layout, CORE_TEMPLATE_CANVAS, from));
+        if (rvx_prepare_canvas(&screen, &layout)) {
+            u32 opens_on = layout;
+            u32 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_CANVAS, from);
+            shown = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout,
+                             u32) == opens_on;
+            c = osos_create_screen_controller(osos_controller_registry(), screen,
+                                              opens_on, transition);
+            if (c) {
+                pushing = c;
+                pushing_full = opens_on != layout ? layout : 0;
+            }
+        }
     }
     if (!c) {
         rvx_top = f->parent;
@@ -263,6 +331,13 @@ static int present(struct frame *f, void *parent)
         osos_ui_list_select(f->selected);
     if (f->screen->opened)
         f->screen->opened(&f->ctx);
+    /* A canvas pushed over another canvas opens on the layout already shown.
+     * Nothing slides and no layout change follows. Its push ends here. */
+    if (shown && c == pushing && rvx_shown() == f) {
+        pushing = NULL;
+        if (f->screen->settled)
+            f->screen->settled(&f->ctx);
+    }
     return OK;
 }
 
@@ -648,6 +723,11 @@ static struct frame *lookup(void *controller)
 static PATCH_ARM int event(void *controller, void *e)
 {
     struct frame *f = lookup(controller);
+    if (f) {
+        push_ended(f, controller, e);
+        if (lookup(controller) != f)
+            return 1; /* settled closed the screen */
+    }
     if (f && rvx_input(f, RV_FIELD(e, InputEvent_kind, u32), e))
         return 1; /* also when the callback closed the screen */
     if (f && f->native_methods) {
@@ -725,6 +805,8 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
     Destroy orig = ((const Destroy *)OSOS_CONTROLLER_SCREEN_VTABLE)[1];
     if (f && f->stock_methods)
         orig = (Destroy)f->native_methods[1];
+    if (controller == pushing)
+        pushing = NULL;
     /* A canvas popped while no other canvas stays open draws once more:
      * its `closed` waits for that draw or the second grace tick. */
     int popped = f && f->screen->kind == RV_SCREEN_KIND_CANVAS;
@@ -807,17 +889,23 @@ int rvx_retire_frames(void)
     return waiting;
 }
 
-/* A canvas shown again gives the shared canvas layout its own style back,
- * whatever screen covered it. */
+/* Gives the shared canvas layout the kind and styles canvas `f` opened with. */
+static void canvas_styles(const struct frame *f)
+{
+    u32 screen, layout;
+    if (rvx_prepare_canvas(&screen, &layout))
+        reveal_styles(f, screen, CORE_TEMPLATE_CANVAS);
+}
+
+/* A canvas shown again gives the shared canvas layout its own kind and styles
+ * back, whatever screen covered it. */
 static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
 {
     typedef u32 (*Activate)(void *, u32);
     const Activate *stock = (const Activate *)OSOS_CONTROLLER_SCREEN_VTABLE;
     struct frame *f = lookup(controller);
-    u32 screen, layout;
-    if (f && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
-        rvx_prepare_canvas(&screen, &layout))
-        core_clone_set_style(layout, core_template(CORE_TEMPLATE_CANVAS), f->style);
+    if (f && f->screen->kind == RV_SCREEN_KIND_CANVAS)
+        canvas_styles(f);
     return stock[ScreenController_activate_method / 4](controller, entering);
 }
 
@@ -838,14 +926,11 @@ static PATCH_ARM u32 deactivate(void *controller, u32 leaving)
         f->leaving = 1;
     if (f && leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS) {
         /* Every canvas screen is the same layout, so a pop back to one
-         * switches no layout: it takes that screen's style again and its view
-         * is redrawn here. */
+         * switches no layout: it takes that screen's kind and styles again and
+         * its view is redrawn here. */
         struct frame *top = rvx_shown();
         if (top && top->screen->kind == RV_SCREEN_KIND_CANVAS) {
-            u32 screen, layout;
-            if (rvx_prepare_canvas(&screen, &layout))
-                core_clone_set_style(layout, core_template(CORE_TEMPLATE_CANVAS),
-                                     top->style);
+            canvas_styles(top);
             osos_ui_invalidate();
         }
     }

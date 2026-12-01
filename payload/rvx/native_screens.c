@@ -102,7 +102,8 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
 }
 
 /* The canvas screen every canvas opens on, built on the first push. */
-static struct core_screen canvas = {.kind = RV_SCREEN_KIND_CANVAS, .ids = 8};
+static struct core_screen canvas = {.kind = RV_SCREEN_KIND_CANVAS,
+                                    .ids = CORE_REVEAL_LAYOUT + 2};
 
 int rvx_prepare_canvas(u32 *screen_id, u32 *layout_id)
 {

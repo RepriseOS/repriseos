@@ -53,6 +53,105 @@ int16_t core_templates_enter_style(uint32_t template, uint32_t kind)
                                                        << 8);
 }
 
+/* Panes of the Main, Music and Videos menus without covers, which have no
+ * styles for a full screen. */
+static const uint32_t coverless_panes[] = {
+    RES_MediaMenuPreview_Template,
+    RES_VoiceMemoIcon_Template,
+    RES_PreviewArea_MainMenu_Shuffle_Template,
+    RES_PreviewArea_MainMenu_Backlight_Template,
+    RES_PreviewArea_MainMenu_Sleep_Template,
+};
+
+static uint8_t *template_view(uint32_t template)
+{
+    return NATIVE_CALL(UI_ResolveTemplateView)(NATIVE_CALL(UI_GetLayoutManager)(),
+                                               template, NULL);
+}
+
+int core_templates_coverless(uint32_t layout)
+{
+    uint32_t bytes;
+    struct core_block list, instance;
+    const void *slyt = stock(Resource_SLyt, layout, &bytes);
+    for (uint32_t l = 0; slyt && core_block_at(slyt, l, &list); l++) {
+        const void *ssin = stock(Resource_SSin, core_word_at(list.data, 0), &bytes);
+        for (uint32_t n = 0; ssin && core_block_at(ssin, n, &instance); n++)
+            for (uint32_t i = 0; i < sizeof coverless_panes / sizeof coverless_panes[0];
+                 i++)
+                if (core_word_at(instance.data, SsinInstance_template) ==
+                    coverless_panes[i])
+                    return 1;
+    }
+    return 0;
+}
+
+/* Apple's templates copy their styles from their TMLT when they are built at
+ * UI start, before the first layout shows. Stock gives the menus without
+ * covers no styles for a full screen or Cover Flow, so their pane and
+ * background show and hide in place while a full screen slides in or out, or
+ * Cover Flow leaves. They take these styles:
+ * - A pane without covers slides out and back in with the list for a full
+ *   screen, by the Settings pane's styles for Settings > About. For Cover Flow
+ *   it enters as the pane with covers does and leaves with the list, staying
+ *   in place on the window that slides away.
+ * - The background returns from a full screen with the Settings pane. For
+ *   Cover Flow it leaves and returns in place with the list.
+ * - Cover Flow stays on screen until the menu without covers slid back, by
+ *   its style for the menu with covers.
+ */
+static void restyle_templates(void)
+{
+    const uint8_t *settings = template_view(RES_SettingsPreview_Template);
+    const uint8_t *covers = template_view(RES_MenuPreview_Artwork_Template);
+    uint8_t *background = template_view(RES_Background_Template);
+    uint8_t *flow = template_view(RES_CoverFlow_Template);
+    if (settings && covers && background && flow) {
+        for (uint32_t i = 0; i < sizeof coverless_panes / sizeof coverless_panes[0];
+             i++) {
+            uint8_t *pane = template_view(coverless_panes[i]);
+            if (!pane)
+                continue;
+            pane[TemplateView_enter_styles + LayoutKind_FullScreen] =
+                settings[TemplateView_enter_styles + LayoutKind_FullScreen];
+            pane[TemplateView_leave_styles + LayoutKind_FullScreen] =
+                settings[TemplateView_leave_styles + LayoutKind_FullScreen];
+            /* The pane with covers enters by its entry 0 for Cover Flow's kind. */
+            pane[TemplateView_enter_styles + LayoutKind_CoverFlow] =
+                covers[TemplateView_enter_styles];
+            pane[TemplateView_leave_styles + LayoutKind_CoverFlow] =
+                InstanceStyle_InPlaceAfterSlides;
+        }
+        background[TemplateView_enter_styles + LayoutKind_FullScreen] =
+            settings[TemplateView_enter_styles + LayoutKind_FullScreen];
+        background[TemplateView_enter_styles + LayoutKind_CoverFlow] =
+            InstanceStyle_InPlace;
+        background[TemplateView_leave_styles + LayoutKind_CoverFlow] =
+            InstanceStyle_InPlaceAfterSlides;
+        flow[TemplateView_leave_styles + LayoutKind_SplitList] =
+            flow[TemplateView_leave_styles + LayoutKind_Menu];
+    }
+}
+
+/* The templates take their styles on the first prepared layout. */
+static u32 restyle(u32 manager, u32 layout, const void *next)
+{
+    static uint8_t done;
+    if (!done) {
+        done = 1;
+        restyle_templates();
+    }
+    return rvx_next(next, manager, layout, 0, 0, 0, 0);
+}
+
+static const struct rvx_hook restyle_hook = {
+    0xd21f3e6a /* UI_DisplayPreparedLayout_call */, (u32)restyle, 0, 0, 0};
+
+void core_templates_register(void)
+{
+    rvx_bind_core(&restyle_hook);
+}
+
 /* Stock firmware gives the Brightness template enter and leave styles only for
  * a split list (the window slides in from the right and back out); template
  * `id`'s copy gets them for every list kind a core screen opens from. The

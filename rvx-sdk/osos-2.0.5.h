@@ -1768,6 +1768,12 @@ void *Layout_Destruct(void *layout);
 uint32_t SettingsMenuListController_Deactivate(void *controller, uint32_t leaving);
 uint32_t GamesMenuController_Deactivate(void *controller, uint32_t leaving);
 int ResourceScreen_HandleEvent(void *controller, void *event);
+int CoverFlowScreen_HandleEvent(void *controller, void *event);
+int CoverFlowController_TransitionEnded(void *controller, uint8_t show_reason);
+uint32_t CoverFlowController_Deactivate(void *controller, uint32_t leaving);
+void UI_FinishTransition(void *manager, uint32_t serial);
+void UI_RemovePendingAnimation(void *manager, uint32_t animation_id);
+void AnimationScheduler_ReapFinished(void *scheduler);
 int ScreenController_DispatchNamedEvent(void *controller, void *event);
 int BrightnessController_HandleEvent(void *controller, void *event);
 int BrightnessController_HandleWheel(void *controller, void *event);
@@ -1784,10 +1790,24 @@ void BitmapView_SizeToBitmap(void *view);
 void BitmapView_InvalidateBitmap(void *view);
 void *Object_GetInterface(void *object, uint32_t interface);
 uint8_t Layout_GetKind(void *layout);
+void UI_AnimateInstanceIn(void *manager, void *instance, int popping, int transition_5,
+                          uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateInstanceOut(void *manager, void *instance, int popping, int transition_5,
+                           uint32_t old_kind, uint32_t new_kind);
+void UI_ShowInstanceView(void *manager, void *view, int after_slides);
+void UI_HideInstanceView(void *manager, void *view, int after_slides);
+void UI_StartPendingAnimations(void *manager);
 int UI_InstanceEnterStyle(void *manager, void *instance, int transition_5,
                           int other_kind);
 int UI_InstanceLeaveStyle(void *manager, void *instance, int transition_5,
                           int other_kind);
+void UI_SlideLayerIn(void *manager, void *view, uint32_t layer, int from_left,
+                     int own_layer);
+void UI_SlideLayerOut(void *manager, void *view, uint32_t layer, int to_left,
+                      int own_layer, int ease_in);
+void UI_SlideStatusBarChildren(void *manager, void *view, int from_above,
+                               int by_height);
+void UI_SlideStatusBarChildrenOut(void *manager, void *view, int upward);
 void *UI_GetCompositorLayer(void *layers, uint32_t index);
 int UI_EmitControllerEvent(void *controller, void *event_name);
 void *ControllerLayoutCache_GetOrInsert(void *definition, uint32_t layout_id);
@@ -3657,6 +3677,14 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_SettingsMenuListController_Deactivate 0x083a4a90
 #define ADDR_GamesMenuController_Deactivate 0x0839736c
 #define ADDR_ResourceScreen_HandleEvent 0x08398bdc
+#define ADDR_ScreenController_SwitchLayout 0x08398a70
+#define ADDR_CoverFlowScreen_HandleEvent 0x0839a920
+#define ADDR_CoverFlowController_TransitionEnded 0x081632b4
+#define ADDR_CoverFlowController_Deactivate 0x08163084
+#define ADDR_LayoutManager_HandleEvent 0x0817a10c
+#define ADDR_UI_FinishTransition 0x081798ec
+#define ADDR_UI_RemovePendingAnimation 0x081743a0
+#define ADDR_AnimationScheduler_ReapFinished 0x08163944
 #define ADDR_ScreenController_DispatchNamedEvent 0x0812a070
 #define ADDR_BrightnessController_HandleEvent 0x081ec9d4
 #define ADDR_BrightnessController_HandleWheel 0x081ec864
@@ -3675,6 +3703,9 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_Layout_GetKind 0x081d6ad4
 #define ADDR_UI_AnimateInstanceIn 0x081774c8
 #define ADDR_UI_AnimateInstanceOut 0x08177d84
+#define ADDR_UI_ShowInstanceView 0x08174abc
+#define ADDR_UI_HideInstanceView 0x081749d0
+#define ADDR_UI_StartPendingAnimations 0x081788ac
 #define ADDR_UI_AnimateSharedInstance 0x08176b28
 #define ADDR_UI_InstanceEnterStyle 0x08179d04
 #define ADDR_UI_InstanceLeaveStyle 0x0817a040
@@ -3683,6 +3714,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_UI_MoveViewToLayer 0x08179684
 #define ADDR_UI_HoldViewInBackgroundLayer 0x08179dbc
 #define ADDR_UI_SlideStatusBarChildren 0x08178e2c
+#define ADDR_UI_SlideStatusBarChildrenOut 0x081794fc
 #define ADDR_UI_SlideLayerFromPane 0x081790ec
 #define ADDR_UI_GetCompositorLayer 0x0826dfec
 #define ADDR_SportTimerChosenDispatcher_Activate 0x0821abc4
@@ -5233,6 +5265,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ScreenController_selection_model 0x44
 #define ScreenController_pop_method 0xbc
 #define ScreenController_switch_layout_method 0x120
+#define ScreenController_transition_ended_method 0x108
 #define ScreenController_emit_event_method 0x11c
 #define ScreenController_pop_self_method 0xb8
 #define ScreenController_named_event_method 0x110
@@ -5368,6 +5401,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define LayoutInstance_id 0x8
 #define LayoutScreen_id 0x4
 #define ResourceScreenController_screen_definition 0xb0
+#define ResourceScreenController_layout 0xe0
+#define ResourceScreenController_show_reason 0xe4
 #define ResourceScreenController_bytes 0xec
 #define ExtrasMenuController_screen_definition 0xb8
 #define ExtrasMenuController_bytes 0xf4
@@ -5446,6 +5481,9 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define LayoutManager_layout 0x28
 #define LayoutManager_kind 0x2c
 #define LayoutManager_saved_transition 0x80
+#define LayoutManager_transition_serial 0x70
+#define LayoutManager_start_time 0x84
+#define LayoutManager_instance_group 0xcd
 #define ViewOptions_left_offset 0x0
 #define ViewOptions_top_offset 0xc
 #define ViewOptions_bottom_offset 0x18
@@ -6209,6 +6247,14 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define MenuRowStyle_Artwork 0xd
 #define MenuRowStyle_ArtworkSubmenu 0xe
 #define MenuRowStyle_InlineValue 0xc
+#define InstanceStyle_InPlace 0x0
+#define InstanceStyle_InPlaceAfterSlides 0x1
+#define InstanceStyle_StatusBarFromAbove 0x5
+#define InstanceStyle_StillLayer2 0xc
+#define InstanceStyle_StillLayer1 0xd
+#define ShowReason_Push 0x0
+#define ShowReason_Return 0x1
+#define ShowReason_Switch 0x2
 #define Event_ModelChange 0x13
 #define SourceDestination_InlineValue 0xa
 #define SourceDestination_RowBitmap 0xc
@@ -6477,6 +6523,24 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define RES_DateTimePicker_Value3 0x0dad0266
 #define RES_CoverFlow_Backside_AlbumTitle_Text 0x0dad05e6
 #define RES_CoverFlow_Backside_AlbumArtist_Text 0x0dad05e7
+#define RES_CoverFlow_Screen 0x0dad05ec
+#define RES_CoverFlow_Screen_Default 0x0dad05ed
+#define RES_CoverFlow_Screen_DefaultNoTextNoStatusBar 0x0dad05f0
+#define RES_CoverFlow_Screen_DefaultNoAlbumInfo 0x0dad05f1
+#define RES_CoverFlow_Screen_Backside 0x0dad05f2
+#define RES_CoverFlow_Screen_BacksideForCapture 0x0dad05f3
+#define RES_CoverFlow_Template 0x0dad05dc
+#define RES_CoverFlow_GLESView 0x0dad05dd
+#define RES_CoverFlow_AlbumTitle_Text 0x0dad05de
+#define RES_CoverFlow_AlbumArtist_Text 0x0dad05df
+#define RES_CoverFlow_Template_Default 0x0dad05e0
+#define RES_CoverFlow_Template_Classic 0x0dad05e1
+#define RES_CoverFlow_Template_NoText 0x0dad05e2
+#define RES_CoverFlow_Backside_Template 0x0dad05e3
+#define RES_CoverFlow_Backside_Tracks_List 0x0dad05e9
+#define RES_CoverFlow_Backside_Template_Default 0x0dad05eb
+#define RES_NowPlaying_StatusBarWhite_Template 0x0dad05ee
+#define RES_NowPlaying_StatusBarWhite_Template_Default 0x0dad05ef
 #define RES_Notes_List_Screen_Alt 0x0dad09fa
 #define RES_Notes_List_Screen_Alt_Default 0x0dad09fb
 #define RES_Settings_Legal_Template 0x0dad0041
@@ -6573,6 +6637,20 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define RES_MusicMenu_Items 0x0000001b
 #define RES_MainMenus_Main_Screen 0x0dad076e
 #define RES_MainMenus_Main_Layout 0x0dad0798
+#define RES_MainMenus_Main_Screen_NikePlus 0x0dad079c
+#define RES_MainMenus_Main_Screen_Speakers 0x0dad07a1
+#define RES_MainMenus_Main_Screen_VoiceMemos 0x0dad07a4
+#define RES_MainMenus_Main_Screen_Shuffle 0x0dad07c1
+#define RES_MainMenus_Main_Screen_Backlight 0x0dad07c2
+#define RES_MainMenus_Main_Screen_Sleep 0x0dad07c3
+#define RES_VoiceMemoIcon_Template 0x0dad01f6
+#define RES_SpeakersIcon_Template 0x0dad07a2
+#define RES_PreviewArea_MainMenu_Shuffle_Template 0x0dad074a
+#define RES_PreviewArea_MainMenu_Backlight_Template 0x0dad074f
+#define RES_PreviewArea_MainMenu_Sleep_Template 0x0dad0754
+#define RES_NikePlus_Swoosh_Icon_Template 0x0dad079d
+#define RES_NikePlus_Apple_Icon_Template 0x0dad079f
+#define RES_NikePlusBackground_Template 0x0dad01f9
 #define RES_MainMenus_Music_Screen 0x0dad07c8
 #define RES_ContextMenu_Screen 0x0dad01c9
 #define RES_ContextMenu_Layout 0x0dad01ca

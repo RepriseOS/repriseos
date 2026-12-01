@@ -37,10 +37,11 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 |---|---|
 | `.layout` | `RV_LAYOUT_FULL` or `RV_LAYOUT_SPLIT` for a list kind; `RV_LAYOUT_AUTO` follows the screen it opens from |
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `api->ui_refresh` (API 1.94); a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
-| `.transition` | for a slider or canvas, `RV_TRANSITION_FROM_PANE`: opened from a split list it starts where the preview pane is and slides into place, as Extras > Stopwatch opens. It closes as Settings > About does |
+| `.transition` | for a slider or canvas, `RV_TRANSITION_FROM_PANE`: opened from a split list it starts where the preview pane is and slides into place, as Extras > Stopwatch opens. It closes as Settings > About does. `RV_TRANSITION_REVEAL`: the screen it opens over slides away to the left and reveals it, as Music > Cover Flow opens. The title bar drops in when the slide ends, and on close the screen below slides back over it. This works over the Main, Music and Videos menus. Over any other screen it opens as `RV_TRANSITION_SLIDE` (API 1.101) |
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_BACKGROUND` (API 1.100) |
 | `.caption`, `.bitmap` | the line of text and the icon beside a list in the split layout |
 | `.opened`, `.closed` | after the screen was pushed, and after it closed for good; a canvas's `.closed` runs after the last call of its draw callback. Not called when the extension unloads under an open screen; `unload` covers that |
+| `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms. A canvas opened over another canvas runs it after `.opened` (API 1.101) |
 | `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes.

@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 100
+#define RV_API_MINOR 101
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -251,6 +251,11 @@ enum rv_transition {
                              else as RV_TRANSITION_SLIDE. The whole screen moves, so this
                              suits a screen whose picture continues what the pane showed.
                              It closes as Settings > About does */
+    RV_TRANSITION_REVEAL,    /* the screen it opens over slides away to the left and reveals it,
+                             as Music > Cover Flow opens. The title bar drops in when the
+                             slide ends. On close the screen below slides back over it.
+                             This works over the Main, Music and Videos menus. Over any
+                             other screen it opens as RV_TRANSITION_SLIDE (API 1.101) */
 };
 
 /* A bitmap asset of the extension by name, from a PNG in manifest.toml:
@@ -522,6 +527,10 @@ struct rv_screen {
      * controller, arg, item and list, and row -1. */
     void (*opened)(const struct rv_context *ctx);
     void (*closed)(const struct rv_context *ctx);
+    /* Slider and canvas screens: once per push, when the open transition
+     * ended. With RV_TRANSITION_REVEAL the title bar starts to drop in then,
+     * in 90 ms. May be NULL (API 1.101). */
+    void (*settled)(const struct rv_context *ctx);
     /* List and dynamic-list screens: the rows a long press of Select offers,
      * at most 16, before the system's Cancel row. */
     const struct rv_context_row *context;

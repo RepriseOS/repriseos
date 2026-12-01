@@ -32,6 +32,8 @@ _Static_assert(sizeof(struct background) == sizeof(struct rv_background) &&
                    offsetof(struct screen, canvas.background) ==
                        offsetof(struct rv_screen, canvas.background),
                "RVX canvas screen ABI");
+_Static_assert(offsetof(struct screen, settled) == offsetof(struct rv_screen, settled),
+               "RVX screen callbacks ABI");
 _Static_assert(offsetof(struct screen, progress.cancel) ==
                    offsetof(struct rv_screen, progress.cancel),
                "RVX progress screen ABI");
@@ -167,6 +169,9 @@ _Static_assert(RES_SettingsMenu_ResetSettings_Item - RES_SettingsMenu_About_Item
 #define CORE_LIST_STOCK_IDS 6
 
 #define CORE_CLONE_SCRATCH_BYTES 1536
+/* The id offset of the layout a slider or canvas that reveals itself opens on,
+ * without the status bar; its instance list follows. */
+#define CORE_REVEAL_LAYOUT 10
 /* First row item id (list), paragraph source id (text), bar source id (slider)
  * or message source id (dialog). */
 #define CORE_SCREEN_ROWS(s) ((s)->id + 8)
@@ -370,7 +375,19 @@ const void *rvx_native_icon(const u32 *image, u32 bytes);
 const struct menu_entry *rvx_menu_row(u32 item, Pkg **pkg);
 
 /* Sets the instance showing `template` in layout clone `layout` to enter by
- * `style`, -1 for the template's, and to leave by the template's style. The
- * bank's SSin copy is changed in place: prepared layouts read it there. */
-void core_clone_set_style(uint32_t layout, uint32_t template, int16_t style);
+ * `enter` and leave by `leave`, -1 for the template's style. The bank's SSin
+ * copy is changed in place: prepared layouts read it there. */
+void core_clone_set_style(uint32_t layout, uint32_t template, int16_t enter,
+                          int16_t leave);
+/* Sets up the full layout of slider or canvas `screen` that reveals itself,
+ * built on `template`, for its next push: over the Main, Music or Videos menu
+ * it has Cover Flow's kind and styles. Over any other screen it opens as
+ * RV_TRANSITION_SLIDE. */
+void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu);
+/* 1 when layout `layout` shows a pane of the Main, Music or Videos menu
+ * without covers. */
+int core_templates_coverless(uint32_t layout);
 int16_t core_templates_enter_style(uint32_t template, uint32_t kind);
+/* Binds the hook that gives the menus without covers styles for a full screen
+ * and Cover Flow on the first prepared layout. */
+void core_templates_register(void);

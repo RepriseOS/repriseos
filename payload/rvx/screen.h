@@ -157,6 +157,7 @@ struct screen {
     const char *caption;
     const struct bitmap *bitmap;
     void (*opened)(const struct context *), (*closed)(const struct context *);
+    void (*settled)(const struct context *);
     const struct context_row *context_rows;
     u32 context_count;
 };
@@ -178,6 +179,7 @@ struct frame {
     int split;
     uint8_t leaving; /* popped: its controller is deactivated until destroyed */
     int16_t style;   /* the canvas layout's enter style it opened with, -1: its own */
+    uint8_t reveal;  /* opened over a menu as Cover Flow opens */
     uint8_t select_pending; /* ui_select while covered: `selected` on the next show */
     uint8_t bar_layout;     /* a progress screen on its bar layout */
     uint8_t retiring;       /* closing: grace ticks left before it is freed */
