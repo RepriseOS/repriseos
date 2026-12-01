@@ -119,7 +119,8 @@
     {.id = (id_),                                                                      \
      .title = (title_),                                                                \
      .kind = RV_SCREEN_KIND_CANVAS,                                                    \
-     .canvas = {(draw_), (input_)} __VA_OPT__(, ) __VA_ARGS__}
+     .canvas.draw = (draw_),                                                           \
+     .canvas.input = (input_)__VA_OPT__(, ) __VA_ARGS__}
 /* A list from callbacks; `.dynamic.select = fn` when choosing a row does
  * something, `.dynamic.initial = fn` for the row it opens on. */
 #define RV_SCREEN_DYNAMIC_LIST(id_, title_, count_, row_, ...)                         \
@@ -133,6 +134,15 @@
  * `.pane = RV_PANE(.caption = "Classic", .bitmap = RV_BITMAP("theme"))`. */
 #define RV_PANE(...) (&(const struct rv_pane){__VA_ARGS__})
 #define RV_PANE_EXTRA(...) (&(const struct rv_pane_extra){__VA_ARGS__})
+
+/* A canvas's background: `.canvas.background = RV_BACKGROUND_BITMAP("stage")`. */
+#define RV_BACKGROUND_ROLE(role_)                                                      \
+    (&(const struct rv_background){.kind = RV_BACKGROUND_KIND_ROLE, .role = (role_)})
+#define RV_BACKGROUND_BITMAP(name_)                                                    \
+    (&(const struct rv_background){.kind = RV_BACKGROUND_KIND_BITMAP,                  \
+                                   .bitmap = RV_BITMAP(name_)})
+#define RV_BACKGROUND_ABOUT                                                            \
+    (&(const struct rv_background){.kind = RV_BACKGROUND_KIND_ABOUT})
 
 /* A row of a screen's long-press menu: `row_` is one of the row macros,
  * .available decides when it is offered. RV_SCREEN_CONTEXT(rows) goes after

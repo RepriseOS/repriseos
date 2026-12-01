@@ -45,7 +45,6 @@ void rv_canvas_begin(struct rv_canvas *canvas, const struct rv_gfx *gfx, int wid
     int dark = brightness(colors[RV_CANVAS_BACKGROUND]) < 128 * 256;
     colors[RV_CANVAS_SELECTION] = gfx->mix(colors[RV_CANVAS_BACKGROUND],
                                            colors[RV_CANVAS_ACCENT], dark ? 64 : 40);
-    rv_canvas_rect(canvas, 0, 0, width, height, RV_CANVAS_BACKGROUND);
 }
 
 void rv_canvas_rect(const struct rv_canvas *canvas, int x, int y, int width, int height,

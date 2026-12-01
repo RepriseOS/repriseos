@@ -2,6 +2,7 @@
 #include "screen.h"
 #include "osos.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
+#include "../../rvx-sdk/rv_api.h"
 
 static void *gc;
 static int left, top;
@@ -367,21 +368,14 @@ static void bitmap(int x, int y, const struct bitmap *bitmap)
     bmap(x, y, rvx_frame_bitmap(rvx_drawing, bitmap, NULL));
 }
 
-/* The colours and the band come from Settings > About; the icon sits on the box
- * the Settings pane draws behind the stock icons, both without reflections. */
+/* The band comes from Settings > About, its gradient from rvx_paint_background;
+ * the icon sits on the box the Settings pane draws behind the stock icons, both
+ * without reflections. */
 enum { CARD_LEFT = 18, CARD_BAND = 52, TITLE = 0 };
 
-static void card(int width, int h, const char *left_text, const char *right_text,
+static void card(int width, const char *left_text, const char *right_text,
                  const struct bitmap *icon)
 {
-    static const uint8_t from[3] = {0x84, 0x96, 0xa5}, to[3] = {0x42, 0x4d, 0x52};
-    for (int y = 0; y < h; y += 4) {
-        int t = y * 256 / h;
-        u32 c = 0xff000000;
-        for (int i = 0; i < 3; i++)
-            c |= (u32)((from[i] * (256 - t) + to[i] * t) >> 8) << (16 - 8 * i);
-        fill(&(struct rect){0, y, width, 4}, c);
-    }
     if (icon) {
         const void *box =
             (const void *)osos_ui_bitmap(RES_SettingsPreview_Background_Image);
@@ -397,6 +391,38 @@ static void card(int width, int h, const char *left_text, const char *right_text
     if (right_text)
         text(width - CARD_LEFT - measure(TITLE, right_text), y, TITLE,
              0xffffffff, right_text);
+}
+
+/* The gradient of Settings > About runs from the title bar to the bottom of
+ * the screen in 4 px bands; the strip behind the bar keeps its top colour. */
+static void about_gradient(int screen_y)
+{
+    static const uint8_t from[3] = {0x84, 0x96, 0xa5}, to[3] = {0x42, 0x4d, 0x52};
+    int page = RVX_SCREEN_HEIGHT - RVX_TITLE_BAR;
+    fill(&(struct rect){0, -screen_y, area.w, RVX_TITLE_BAR},
+         0xff000000 | (u32)from[0] << 16 | (u32)from[1] << 8 | from[2]);
+    for (int y = 0; y < page; y += 4) {
+        int t = y * 256 / page;
+        u32 c = 0xff000000;
+        for (int i = 0; i < 3; i++)
+            c |= (u32)((from[i] * (256 - t) + to[i] * t) >> 8) << (16 - 8 * i);
+        fill(&(struct rect){0, RVX_TITLE_BAR + y - screen_y, area.w, 4}, c);
+    }
+}
+
+void rvx_paint_background(int screen_y)
+{
+    const struct background *b =
+        rvx_drawing ? rvx_drawing->screen->canvas.background : NULL;
+    if (b && b->kind == RV_BACKGROUND_KIND_ABOUT) {
+        about_gradient(screen_y);
+        return;
+    }
+    uint8_t role =
+        b && b->kind == RV_BACKGROUND_KIND_ROLE ? b->role : RV_COLOR_BACKGROUND;
+    fill(&(struct rect){0, -screen_y, area.w, RVX_SCREEN_HEIGHT}, color(role));
+    if (b && b->kind == RV_BACKGROUND_KIND_BITMAP)
+        bitmap(0, -screen_y, b->bitmap);
 }
 
 /* The context's clip is the region the firmware repaints, in surface

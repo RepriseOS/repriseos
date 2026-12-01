@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 1
-#define RV_API_MINOR 99
+#define RV_API_MINOR 100
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -249,7 +249,8 @@ enum rv_transition {
     RV_TRANSITION_FROM_PANE, /* opened from a split list, it starts where the preview pane is
                              and slides into place, as Extras > Stopwatch; from anywhere
                              else as RV_TRANSITION_SLIDE. The whole screen moves, so this
-                             suits a screen whose picture continues what the pane showed */
+                             suits a screen whose picture continues what the pane showed.
+                             It closes as Settings > About does */
 };
 
 /* A bitmap asset of the extension by name, from a PNG in manifest.toml:
@@ -287,6 +288,23 @@ enum rv_color_role {
     RV_COLOR_BAR_END,
     RV_COLOR_BAR_BOTTOM_LINE,
     RV_COLOR_ROLE_COUNT,
+};
+
+/* What a canvas shows behind its drawing. The core paints it over the whole
+ * screen, the strip behind the title bar too, and paints it again under each
+ * draw. Build one with RV_BACKGROUND_ROLE, RV_BACKGROUND_BITMAP or
+ * RV_BACKGROUND_ABOUT (rv_ui.h). */
+enum rv_background_kind {
+    RV_BACKGROUND_KIND_ROLE,   /* colour role `role` */
+    RV_BACKGROUND_KIND_BITMAP, /* `bitmap` with its top left at the screen's, on
+                                  RV_COLOR_BACKGROUND */
+    RV_BACKGROUND_KIND_ABOUT,  /* the gradient of Settings > About, under rv_gfx.card */
+};
+struct rv_background {
+    uint8_t kind; /* rv_background_kind */
+    uint8_t role; /* rv_color_role, RV_BACKGROUND_KIND_ROLE only */
+    uint8_t reserved[2];
+    const struct rv_bitmap *bitmap; /* RV_BACKGROUND_KIND_BITMAP only */
 };
 
 /* The stock fonts: the title bar's, the text pages' and the preview pane's
@@ -329,11 +347,10 @@ struct rv_gfx {
     void (*bmap_rows_blend)(int x, int y, const void *bmap, int rows, uint8_t alpha);
     /* A BMap repeated across `width` columns from (x, y), the last copy cut to fit. */
     void (*bmap_tile)(int x, int y, int width, const void *bmap);
-    /* A page in the style of Settings > About: the background, `icon` (a menu
+    /* The band of Settings > About, on RV_BACKGROUND_ABOUT: `icon` (a menu
      * bitmap of the extension, NULL for none) on the box of the Settings icons,
      * and `left` and `right` on either side of it. */
-    void (*card)(int width, int height, const char *left, const char *right,
-                 const struct rv_bitmap *icon);
+    void (*card)(int width, const char *left, const char *right, const struct rv_bitmap *icon);
     /* `utf8` on one line in `rect`: vertically centred, across it by `align`
      * (rv_align). Nothing is clipped to the rectangle. */
     void (*text_in)(const struct rv_rect *rect, uint8_t font, rv_color color, const char *utf8,
@@ -439,12 +456,14 @@ struct rv_screen {
             uint32_t count;
         } text;
         struct {
-            /* Draws the canvas, `width` by `height` pixels; input returns 1 when
-             * consumed, 0 to leave the key to the system. A release goes
-             * where its press went whatever input returns for it. */
+            /* Draws the canvas, `width` by `height` pixels, over the background
+             * the core painted; input returns 1 when consumed, 0 to leave the
+             * key to the system. A release goes where its press went whatever
+             * input returns for it. */
             void (*draw)(const struct rv_context *ctx, const struct rv_gfx *gfx, int width,
                          int height);
             int (*input)(const struct rv_context *ctx, const struct rv_input *input);
+            const struct rv_background *background; /* NULL: RV_COLOR_BACKGROUND */
         } canvas;
         struct {
             uint32_t (*count)(const struct rv_context *ctx);
@@ -496,8 +515,8 @@ struct rv_screen {
     const char *caption;
     const struct rv_bitmap *bitmap;
     /* After the screen was pushed, and after it closed for good: for a canvas
-     * after the last draw of its slide-out, so what it draws with can be freed
-     * there. Either may be NULL. Not called when the extension unloads under
+     * after the last call of its draw callback, so what it draws with can be
+     * freed there. Either may be NULL. Not called when the extension unloads under
      * an open screen; unload covers that. A screen of any other kind may still
      * get callbacks during its slide-out after closed. Those calls get a NULL
      * controller, arg, item and list, and row -1. */

@@ -81,6 +81,30 @@ static void slide_like_brightness(uint32_t id)
     ((uint8_t *)block.data)[TemplateResource_has_styles] = 1;
 }
 
+/* A template's container carries its View's id with the top bit set, which is
+ * how UI_FindTemplateView finds it among the owner's children. */
+#define CONTAINER_ID 0x80000000u
+
+/* A view draws its children in list order. Moves `template`, the last of its
+ * parent's children, to just before the status bar's template, so the bar
+ * draws over it. */
+static void below_status_bar(uint8_t *template)
+{
+    uint8_t *parent = RV_FIELD(template, View_parent, uint8_t *);
+    uint32_t count = RV_FIELD(parent, View_child_count, uint32_t);
+    uint8_t **children = RV_FIELD(parent, View_child_items, uint8_t **);
+    uint32_t bar = count;
+    for (uint32_t i = 0; children && i < count && bar == count; i++)
+        if (children[i] && RV_FIELD(children[i], View_id, uint32_t) ==
+                               (CONTAINER_ID | RES_StatusBar_Template))
+            bar = i;
+    if (bar == count || children[count - 1] != template)
+        return;
+    for (uint32_t i = count - 1; i > bar; i--)
+        children[i] = children[i - 1];
+    children[bar] = template;
+}
+
 /* Builds the template of View `id` as UI_InitializeViewTemplates builds each
  * stock one: a zeroed options block whose edge offsets are the owner's bounds
  * (its parent's when it has one), the owner as event target when it has one,
@@ -93,7 +117,7 @@ static void slide_like_brightness(uint32_t id)
  * the enumeration; the first layout then hides every template it does not
  * show. A template built now gets the same three steps, or its views never
  * leave the waiting state and a layout showing them finds nothing to show. */
-static int construct(uint32_t id)
+static int construct(uint32_t id, int under_status_bar)
 {
     uint8_t *owner = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
                               LayoutManager_template_owner, uint8_t *);
@@ -126,6 +150,8 @@ static int construct(uint32_t id)
     enabled(root, 1);
     shown(root, 1);
     show(root, 0);
+    if (under_status_bar)
+        below_status_bar(root);
     return 1;
 }
 
@@ -146,7 +172,7 @@ uint32_t core_pane_template(void)
             return 0;
         set(types[i], id, data, size);
     }
-    if (construct(id))
+    if (construct(id, 0))
         pane = id;
     return pane;
 }
@@ -258,21 +284,35 @@ static int write_slider(struct core_writer *w, uint32_t t, const void *views)
     return 1;
 }
 
-/* Canvas: the full-screen image view with the canvas type, below the 20 px
- * title bar. Zero edge offsets with mode 0 fill the parent. */
-#define CANVAS_TOP 20
-
+/* Canvas: two copies of the full-screen image view with the canvas type. The
+ * first is the canvas below the title bar; the second is the strip behind the
+ * bar, where the runtime paints only the background. The template sits under
+ * the status bar's (below_status_bar). Zero edge offsets with mode 0 fill the
+ * parent. */
 static int write_canvas(struct core_writer *w, uint32_t t, const void *views)
 {
     struct core_block image;
     if (!core_block_at(views, 0, &image) || image.bytes < View_options_bytes)
         return 0;
-    uint32_t words[] = {ViewDescriptor_top_offset, CANVAS_TOP, ViewDescriptor_id, t + 1,
-                        ViewDescriptor_type, CORE_VIEW_CANVAS};
-    core_write_word(w, 1);
+    uint32_t canvas[] = {ViewDescriptor_top_offset, RVX_TITLE_BAR,
+                         ViewDescriptor_id,         t + 1,
+                         ViewDescriptor_type,       CORE_VIEW_CANVAS};
+    uint32_t strip[] = {ViewDescriptor_bottom_offset,
+                        RVX_TITLE_BAR,
+                        ViewDescriptor_bottom_anchor_mode,
+                        AnchorMode_Height,
+                        ViewDescriptor_id,
+                        t + 2,
+                        ViewDescriptor_type,
+                        CORE_VIEW_CANVAS};
+    core_write_word(w, 2);
     uint32_t begin = core_write_block_begin(w, CORE_VIEW_CANVAS);
-    core_write_copy(w, image.data, image.bytes, words,
-                    sizeof words / sizeof words[0] / 2);
+    core_write_copy(w, image.data, image.bytes, canvas,
+                    sizeof canvas / sizeof canvas[0] / 2);
+    core_write_block_end(w, begin);
+    begin = core_write_block_begin(w, CORE_VIEW_CANVAS);
+    core_write_copy(w, image.data, image.bytes, strip,
+                    sizeof strip / sizeof strip[0] / 2);
     core_write_block_end(w, begin);
     return 1;
 }
@@ -359,7 +399,7 @@ uint32_t core_templates_copy(uint32_t stock_template, uint32_t second_template,
     ids = 1 + core_blocks_count(views) +
           (copy_second ? core_blocks_count(copy_second) : 0);
     uint32_t id = build(stock_template, ids, write_copy);
-    if (!id || !construct(id))
+    if (!id || !construct(id, 0))
         return 0;
     copies[copies_made].id = id;
     copies[copies_made].stock = stock_template;
@@ -416,7 +456,7 @@ uint32_t core_text_template(struct core_screen *s)
     if (!tmlt)
         return 0;
     set(Resource_TMLT, id, tmlt, size);
-    return construct(id) ? id : 0;
+    return construct(id, 0) ? id : 0;
 }
 
 static const struct {
@@ -426,7 +466,7 @@ static const struct {
 } templates[CORE_TEMPLATES] = {
     [CORE_TEMPLATE_SLIDER] = {RES_Settings_Brightness_Template, 3, write_slider, 1},
     [CORE_TEMPLATE_EMPTY] = {RES_Calendar_Empty_Template, 2, write_empty, 0},
-    [CORE_TEMPLATE_CANVAS] = {RES_FullScreenImage_Template, 2, write_canvas, 1},
+    [CORE_TEMPLATE_CANVAS] = {RES_FullScreenImage_Template, 3, write_canvas, 1},
 };
 
 static uint32_t built[CORE_TEMPLATES]; /* 0 until built */
@@ -439,7 +479,7 @@ uint32_t core_template(enum core_template which)
         build(templates[which].stock, templates[which].ids, templates[which].write);
     if (id && templates[which].slides)
         slide_like_brightness(id);
-    if (id && construct(id))
+    if (id && construct(id, which == CORE_TEMPLATE_CANVAS))
         built[which] = id;
     return built[which];
 }

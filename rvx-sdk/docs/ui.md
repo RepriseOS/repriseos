@@ -38,8 +38,9 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 | `.layout` | `RV_LAYOUT_FULL` or `RV_LAYOUT_SPLIT` for a list kind; `RV_LAYOUT_AUTO` follows the screen it opens from |
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `api->ui_refresh` (API 1.94); a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
 | `.transition` | for a slider or canvas, `RV_TRANSITION_FROM_PANE`: opened from a split list it starts where the preview pane is and slides into place, as Extras > Stopwatch opens. It closes as Settings > About does |
+| `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_BACKGROUND` (API 1.100) |
 | `.caption`, `.bitmap` | the line of text and the icon beside a list in the split layout |
-| `.opened`, `.closed` | after the screen was pushed, and after it closed for good; a canvas's `.closed` runs after the last draw of its slide-out. Not called when the extension unloads under an open screen; `unload` covers that |
+| `.opened`, `.closed` | after the screen was pushed, and after it closed for good; a canvas's `.closed` runs after the last call of its draw callback. Not called when the extension unloads under an open screen; `unload` covers that |
 | `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes.
@@ -115,11 +116,13 @@ The extension closes the screen with `api->ui_pop` once the work is done. The co
 
 ## Canvases
 
-A canvas draws with the `rv_gfx` table: fills, text in the stock fonts, colour roles and mixes between them, wrapped paragraphs, list rows, the selection bar (`bar`, across any rectangle), and bitmaps (whole, the top rows, or tiled). A fill with alpha below 0xff blends, and `bmap_rows_blend` draws the top rows of a picture at an opacity. One extension at a time may replace the colour roles for every canvas with `api->ui_set_colors`, as a theme does; the `RV_COLOR_BAR_*` roles are the bar's top line, gradient and bottom line. The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
+A canvas draws with the `rv_gfx` table: fills, text in the stock fonts, colour roles and mixes between them, wrapped paragraphs, list rows, the selection bar (`bar`, across any rectangle), bitmaps (whole, the top rows, or tiled) and the band of Settings > About (`card`). A fill with alpha below 0xff blends, and `bmap_rows_blend` draws the top rows of a picture at an opacity. One extension at a time may replace the colour roles for every canvas with `api->ui_set_colors`, as a theme does; the `RV_COLOR_BAR_*` roles are the bar's top line, gradient and bottom line. The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
+
+The core paints a canvas's background over the whole screen before each draw. The strip behind the title bar shows it while the bar slides. The draw callback gets the area below the bar, with y = 0 at its top. The background is a colour role, the gradient of Settings > About, or a bitmap asset with its top left at the screen's, on `RV_COLOR_BACKGROUND`. A full-screen bitmap is 320 x 240. The bitmap stays decoded while the screen is open and while it slides out.
 
 Input is wheel and key events, `RV_INPUT_LONG_PRESS` after a key is held for about a second (no release follows), and `RV_INPUT_HOLD` when the hold switch moves. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
 
-`ui_invalidate_rect` redraws part of the canvas, and `gfx->clip()` tells a draw which part it covers. `.closed` runs after the last draw of the slide-out, so free drawing resources there.
+`ui_invalidate_rect` redraws part of the canvas, and `gfx->clip()` tells a draw which part it covers. `.closed` runs after the last call of the draw callback, so free drawing resources there.
 
 ## Timers
 

@@ -7,9 +7,14 @@
 struct frame *rvx_top;
 struct frame *rvx_closing;
 struct frame *rvx_drawing;
-/* The canvas popped last while no other canvas stays open, until its last
- * draw, the next push or its retirement; its `closed` runs then. */
+/* The canvas popped last while no other canvas stays open, until the next
+ * push or its retirement. A pop deactivates the controller before the
+ * transition draws the leaving screen once more, into the copy that slides
+ * out. The status bar's children then leave on layers of their own, and the
+ * strip they uncover draws the background again; the frame keeps its bitmaps
+ * for that until it retires. */
 static struct frame *popped_canvas;
+static uint8_t popped_waiting; /* popped_canvas's `closed` has not run yet */
 const struct context *rvx_origin;
 /* Wheel motion per step, as the stock menu lists count it: their MenuView
  * overrides the accumulator's threshold with 4 for an ordinary row height and
@@ -49,13 +54,20 @@ static void screen_closed(struct frame *f)
     f->ctx.row = -1;
 }
 
-/* Runs the popped canvas's `closed`. */
+/* Runs the popped canvas's `closed` once. */
 static void canvas_closed(void)
 {
-    struct frame *f = popped_canvas;
+    if (popped_canvas && popped_waiting) {
+        popped_waiting = 0;
+        screen_closed(popped_canvas);
+    }
+}
+
+/* Runs the popped canvas's `closed` if it is due and forgets it. */
+static void drop_popped_canvas(void)
+{
+    canvas_closed();
     popped_canvas = NULL;
-    if (f)
-        screen_closed(f);
 }
 
 static void refresh_title(void)
@@ -139,7 +151,7 @@ static PATCH_ARM u32 activate(void *controller, u32 entering)
 
 static int present(struct frame *f, void *parent)
 {
-    canvas_closed();
+    drop_popped_canvas();
     if (!parent) {
         void *nav = ((void *(*)(void))0x08104d00)();
         parent = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
@@ -648,18 +660,24 @@ static PATCH_ARM int event(void *controller, void *e)
 
 static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
 {
-    /* Canvas screens share the template's view: it draws the canvas on top,
-     * not counting one being popped. Under another kind of screen it draws
-     * the canvas it last drew. A pop with no other canvas open draws the
-     * popped canvas once more, into the copy that slides out. */
+    /* Canvas screens share the template's two views, the canvas and the strip
+     * behind the title bar: they draw the canvas on top, not counting one
+     * being popped. Under another kind of screen they draw the canvas they
+     * last drew. A pop with no other canvas open draws the popped canvas once
+     * more, into the copy that slides out; after its `closed` only its
+     * background is painted. */
+    int strip = RV_FIELD(view, View_id, u32) == core_template(CORE_TEMPLATE_CANVAS) + 2;
     struct frame *top = rvx_shown();
     struct frame *f = top && top->screen->kind == RV_SCREEN_KIND_CANVAS ? top : NULL;
-    if (f)
+    if (f && strip)
+        f->strip = view;
+    else if (f)
         f->view = view;
     else
-        for (f = rvx_top; f && f->view != view; f = f->parent) {
+        for (f = rvx_top; f && (strip ? f->strip : f->view) != view; f = f->parent) {
         }
-    int leaving = !f && popped_canvas && popped_canvas->view == view;
+    int leaving = !f && popped_canvas &&
+                  (strip ? popped_canvas->strip : popped_canvas->view) == view;
     if (leaving)
         f = popped_canvas;
     if (!f || !f->screen->canvas.draw) {
@@ -675,11 +693,13 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
     rvx_begin_draw(context, bounds);
     struct frame *outer = rvx_drawing;
     rvx_drawing = f;
-    f->screen->canvas.draw(&f->ctx, &rvx_graphics, bounds[3] - bounds[1],
-                           bounds[2] - bounds[0]);
+    rvx_paint_background(strip ? 0 : RVX_TITLE_BAR);
+    if (!strip && (!leaving || popped_waiting))
+        f->screen->canvas.draw(&f->ctx, &rvx_graphics, bounds[3] - bounds[1],
+                               bounds[2] - bounds[0]);
     rvx_drawing = outer;
-    if (leaving)
-        canvas_closed(); /* that was the last draw */
+    if (leaving && !strip)
+        canvas_closed(); /* the last call of the draw callback */
 }
 
 static uintptr_t view_table[(12 + 0x104) / 4], controller_table[(12 + 0x128) / 4];
@@ -706,7 +726,7 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
     if (f && f->stock_methods)
         orig = (Destroy)f->native_methods[1];
     /* A canvas popped while no other canvas stays open draws once more:
-     * its `closed` waits for that draw. */
+     * its `closed` waits for that draw or the second grace tick. */
     int popped = f && f->screen->kind == RV_SCREEN_KIND_CANVAS;
     for (struct frame *o = rvx_top; popped && o; o = o->parent)
         popped = o == f || o->screen->kind != RV_SCREEN_KIND_CANVAS;
@@ -714,8 +734,9 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
         screen_closed(f);
     u32 result = orig(controller, mode);
     if (popped) {
-        canvas_closed();
+        drop_popped_canvas();
         popped_canvas = f;
+        popped_waiting = 1;
     }
     if (f) {
         struct frame **link = &rvx_top;
@@ -770,9 +791,9 @@ int rvx_retire_frames(void)
 {
     int waiting = 0;
     /* A popped canvas that retires this tick runs `closed` while its frame
-     * still keeps its module loaded. */
+     * keeps its module loaded, and is forgotten before it is freed. */
     if (popped_canvas && popped_canvas->retiring == 1)
-        canvas_closed();
+        drop_popped_canvas();
     for (struct frame **link = &rvx_closing; *link;) {
         struct frame *f = *link;
         if (--f->retiring == 0) {

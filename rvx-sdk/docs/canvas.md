@@ -4,7 +4,7 @@
 
 ## Palette
 
-`rv_canvas_begin(&canvas, gfx, width, height)` fills a `struct rv_canvas` with the palette and clears the canvas. `canvas.width` and `canvas.height` are the drawable area under the title bar; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
+`rv_canvas_begin(&canvas, gfx, width, height)` fills a `struct rv_canvas` with the palette. The core paints the screen's background before the draw callback runs (see [Canvases](ui.md#canvases)). `canvas.width` and `canvas.height` are the drawable area under the title bar; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
 
 | Colour | What it is |
 |---|---|

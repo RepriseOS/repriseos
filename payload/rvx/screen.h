@@ -73,6 +73,11 @@ struct bitmap {
     const char *name;
 };
 
+struct background {
+    uint8_t kind, role, reserved[2];
+    const struct bitmap *bitmap;
+};
+
 struct graphics {
     u32 size;
     u32 (*color)(uint8_t);
@@ -85,7 +90,7 @@ struct graphics {
     void (*rows)(int, int, const void *, int, u32),
         (*blend)(int, int, const void *, int, uint8_t);
     void (*tile)(int, int, int, const void *);
-    void (*card)(int, int, const char *, const char *, const struct bitmap *);
+    void (*card)(int, const char *, const char *, const struct bitmap *);
     void (*text_in)(const struct rect *, uint8_t, u32, const char *, int8_t);
     u32 (*mix)(u32, u32, uint8_t);
     const struct rect *(*clip)(void);
@@ -118,6 +123,7 @@ struct screen {
         struct {
             void (*draw)(const struct context *, const struct graphics *, int, int);
             int (*input)(const struct context *, const struct input *);
+            const struct background *background;
         } canvas;
 
         struct {
@@ -165,7 +171,7 @@ struct frame {
     struct core_screen *native;
     char (*context_actions)[11];
     int32_t range[3];
-    void *view;
+    void *view, *strip; /* the canvas's views: below the title bar, behind it */
     struct cached_bitmap *bitmaps;
     uintptr_t *stock_methods;
     const uintptr_t *native_methods;
@@ -201,7 +207,14 @@ u32 rvx_pop_to_screen(u32 screen, u32 push_history, u32 skip_history, const void
 extern const struct graphics rvx_graphics;
 void rvx_register_controller(void);
 struct frame *rvx_shown(void);
+
+/* The screen's height and the title bar's across its top, which a canvas's
+ * drawing starts below. */
+enum { RVX_SCREEN_HEIGHT = 240, RVX_TITLE_BAR = 20 };
 void rvx_begin_draw(void *context, const int32_t *bounds);
+/* Paints the background rvx_drawing's screen declares over the view bound by
+ * rvx_begin_draw, whose top lies `screen_y` px below the screen's. */
+void rvx_paint_background(int screen_y);
 int rvx_prepare_native(struct frame *, u32 *screen, u32 *layout);
 /* The shared canvas screen and its layout; 0 when it cannot be built. */
 int rvx_prepare_canvas(u32 *screen, u32 *layout);

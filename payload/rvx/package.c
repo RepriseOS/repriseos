@@ -5,6 +5,7 @@
 #include "osos.h"
 #include "store.h"
 #include "../../game-sdk/runtime/native_directory.h"
+#include "../../rvx-sdk/rv_api.h"
 
 /* RVX format 1 and RVMF version 4, as emitted by Revola SDK 1.89. */
 struct rvx_header {
@@ -287,6 +288,20 @@ static int within(const struct rvx_module *m, const void *ptr, u32 count, u32 st
            (!(offset & 3) && offset < m->size && count <= (m->size - offset) / stride);
 }
 
+/* A canvas's background: none, a colour role, a named bitmap or the About
+ * gradient. */
+static int valid_background(const struct rvx_module *m, const struct background *b)
+{
+    if (!b)
+        return 1;
+    if (!within(m, b, 1, sizeof *b))
+        return 0;
+    return (b->kind == RV_BACKGROUND_KIND_ROLE && b->role < RV_COLOR_ROLE_COUNT) ||
+           (b->kind == RV_BACKGROUND_KIND_BITMAP && b->bitmap &&
+            within(m, b->bitmap, 1, sizeof *b->bitmap) && b->bitmap->name) ||
+           b->kind == RV_BACKGROUND_KIND_ABOUT;
+}
+
 static int link_module(Pkg *p, u32 index, const struct module_header *h, File *file)
 {
     struct rvx_module *m = p->modules + index;
@@ -356,9 +371,12 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
         (index == 0 && !rvx_entries_valid(p, d->entries, d->entry_count)))
         return 0;
     const struct screen *screens = d->screens;
-    for (u32 i = 0; i < d->screen_count; i++) /* kind 0: a list's rows */
-        if (screens[i].kind == 0 &&
-            !within(m, screens[i].list.rows, screens[i].list.count, sizeof(struct row)))
+    for (u32 i = 0; i < d->screen_count; i++)
+        if ((screens[i].kind == RV_SCREEN_KIND_LIST &&
+             !within(m, screens[i].list.rows, screens[i].list.count,
+                     sizeof(struct row))) ||
+            (screens[i].kind == RV_SCREEN_KIND_CANVAS &&
+             !valid_background(m, screens[i].canvas.background)))
             return 0;
     if (!rvx_stock_rows_valid(p, screens, d->screen_count, index == 0))
         return 0;

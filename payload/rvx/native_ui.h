@@ -28,6 +28,10 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
 _Static_assert(offsetof(struct screen, list.available) ==
                    offsetof(struct rv_screen, list.available),
                "RVX list screen ABI");
+_Static_assert(sizeof(struct background) == sizeof(struct rv_background) &&
+                   offsetof(struct screen, canvas.background) ==
+                       offsetof(struct rv_screen, canvas.background),
+               "RVX canvas screen ABI");
 _Static_assert(offsetof(struct screen, progress.cancel) ==
                    offsetof(struct rv_screen, progress.cancel),
                "RVX progress screen ABI");

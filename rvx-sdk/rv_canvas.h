@@ -38,7 +38,8 @@ struct rv_canvas {
     rv_color colors[RV_CANVAS_COLOR_COUNT];
 };
 
-/* Loads the palette and clears the canvas to the background. */
+/* Loads the palette. The core paints the screen's background before the draw
+ * callback runs. */
 RV_MODULE_CALL void rv_canvas_begin(struct rv_canvas *canvas, const struct rv_gfx *gfx,
                                     int width, int height);
 
