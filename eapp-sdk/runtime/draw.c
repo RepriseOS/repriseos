@@ -3,6 +3,7 @@
 
 #include "eapp_draw.h"
 #include "eapp_libc.h"
+#include "eapp_math.h"
 
 /* The glyphs of the printable ASCII characters, 32 to 126, five bits per
  * row from the top, the high bit at the left. */
@@ -167,8 +168,8 @@ void eapp_draw_pixel(const struct eapp_framebuffer *fb, int x, int y, uint16_t c
         pixel(fb, x, y, color);
 }
 
-void eapp_draw_line(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
-                    uint16_t color)
+void eapp_draw_line_pixel(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
+                          uint16_t color)
 {
     if (!usable(fb))
         return;
@@ -212,8 +213,8 @@ static void widen(int *a, int *b, int x)
         *b = x;
 }
 
-void eapp_fill_triangle(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
-                        int x2, int y2, uint16_t color)
+void eapp_fill_triangle_pixel(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
+                              int x2, int y2, uint16_t color)
 {
     if (!usable(fb))
         return;
@@ -397,14 +398,14 @@ static void circle(const struct eapp_framebuffer *fb, int cx, int cy, int radius
     }
 }
 
-void eapp_draw_circle(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
-                      uint16_t color)
+void eapp_draw_circle_pixel(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
+                            uint16_t color)
 {
     circle(fb, cx, cy, radius, color, 1);
 }
 
-void eapp_fill_circle(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
-                      uint16_t color)
+void eapp_fill_circle_pixel(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
+                            uint16_t color)
 {
     circle(fb, cx, cy, radius, color, 0);
 }
@@ -627,8 +628,8 @@ void eapp_draw_text_in(const struct eapp_framebuffer *fb, int x, int y, unsigned
 
 /* Midpoint arcs as in circle(); each row of the top and bottom bands is one
  * span from the left arc to the right one. */
-void eapp_fill_round_rect(const struct eapp_framebuffer *fb, int x, int y, int width,
-                          int height, int radius, uint16_t color)
+void eapp_fill_round_rect_pixel(const struct eapp_framebuffer *fb, int x, int y, int width,
+                                int height, int radius, uint16_t color)
 {
     if (!usable(fb) || width <= 0 || height <= 0)
         return;
@@ -658,8 +659,8 @@ void eapp_fill_round_rect(const struct eapp_framebuffer *fb, int x, int y, int w
     }
 }
 
-void eapp_draw_round_rect(const struct eapp_framebuffer *fb, int x, int y, int width,
-                          int height, int radius, uint16_t color)
+void eapp_draw_round_rect_pixel(const struct eapp_framebuffer *fb, int x, int y, int width,
+                                int height, int radius, uint16_t color)
 {
     if (!usable(fb) || width <= 0 || height <= 0)
         return;
@@ -693,5 +694,329 @@ void eapp_draw_round_rect(const struct eapp_framebuffer *fb, int x, int y, int w
             --dx;
             error += 2 * (dy - dx) + 1;
         }
+    }
+}
+
+/* The smooth shapes below blend each pixel in by how much of it the shape
+ * covers. The share comes from the distance between the pixel's centre and
+ * the shape's edge, in 1/16 px. Integer positions are pixel centres. A filled
+ * shape's edge lies half a pixel out from them, where the outer pixels of the
+ * _pixel shape end. */
+
+struct ink {
+    uint16_t color;
+    int r, g, b;
+};
+
+static struct ink ink_of(uint16_t color)
+{
+    return (struct ink){color, color >> 11, color >> 5 & 63, color & 31};
+}
+
+/* `coverage` from 0 to 16 of the pixel at (x, y) in the ink. */
+static void cover(const struct eapp_framebuffer *fb, int x, int y, int coverage,
+                  const struct ink *ink)
+{
+    if (coverage <= 0 || x < 0 || y < 0 || x >= (int)fb->width || y >= (int)fb->height)
+        return;
+    uint16_t *out = fb->pixels + (unsigned)y * fb->stride_pixels + (unsigned)x;
+    if (coverage >= 16)
+        *out = ink->color;
+    else
+        blend_pixel(out, coverage * 255 / 16, ink->r, ink->g, ink->b);
+}
+
+/* The coverage of a pixel whose centre is `distance` inside an edge, or
+ * outside for a negative one, in 1/16 px. */
+static int edge_coverage(int64_t distance)
+{
+    return distance <= -8 ? 0 : distance >= 8 ? 16 : (int)distance + 8;
+}
+
+/* The distance from (x, y) to the line through the origin along (dx, dy),
+ * all in 1/16 px. It is positive to the right of the direction on screen.
+ * `inverse` is 2^32 over the direction's length. */
+static int64_t across(int64_t x, int64_t y, int64_t dx, int64_t dy, int64_t inverse)
+{
+    int64_t cross = y * dx - x * dy;
+    int64_t distance = (cross < 0 ? -cross : cross) * inverse >> 32;
+    return cross < 0 ? -distance : distance;
+}
+
+static int64_t inverse_length(int64_t dx, int64_t dy)
+{
+    int64_t length2 = dx * dx + dy * dy;
+    int64_t length = length2 < 0x100000000LL ? eapp_isqrt((uint32_t)length2)
+                                             : (int64_t)eapp_isqrt((uint32_t)(length2 >> 8)) << 4;
+    /* 2^32 / length rounded up, as (2^32 - 1) / length + 1 in 32 bits. A
+     * length of 0 gives 0, which no caller reads. */
+    return length ? (int64_t)(0xffffffffu / (uint32_t)length) + 1 : 0;
+}
+
+/* The square root of `value`, under 256, rounded down: eapp_isqrt starting
+ * from the highest bit such a value has. */
+static int small_root(int value)
+{
+    int root = 0;
+    for (int bit = 64; bit; bit >>= 2) {
+        if (value >= root + bit) {
+            value -= root + bit;
+            root = (root >> 1) + bit;
+        } else {
+            root >>= 1;
+        }
+    }
+    return root;
+}
+
+/* A 1 px line with round ends, walked along its longer axis u inside the
+ * framebuffer. Each pixel across it within reach is covered by its distance
+ * to the segment. The centre row v of each column steps on as an exact
+ * fraction. The products for the pixels across a column step on by
+ * addition. */
+void eapp_draw_line(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
+                    uint16_t color)
+{
+    if (!usable(fb))
+        return;
+    struct ink ink = ink_of(color);
+    int steep = (y1 > y0 ? y1 - y0 : y0 - y1) > (x1 > x0 ? x1 - x0 : x0 - x1);
+    int u0 = steep ? y0 : x0, v0 = steep ? x0 : y0, u1 = steep ? y1 : x1, v1 = steep ? x1 : y1;
+    if (u0 > u1) {
+        swap(&u0, &u1);
+        swap(&v0, &v1);
+    }
+    int64_t du = (int64_t)(u1 - u0) * 16, dv = (int64_t)(v1 - v0) * 16;
+    int64_t length2 = du * du + dv * dv;
+    uint32_t inverse = (uint32_t)inverse_length(du, dv);
+    int limit = (int)(steep ? fb->height : fb->width) - 1;
+    int first = u0 - 1 < 0 ? 0 : u0 - 1, last = u1 + 1 > limit ? limit : u1 + 1;
+    /* v = v0 + rise * (along - u0) / span, rounded towards zero, kept as
+     * whole steps `q` and a remainder `r` of climb * (along - u0) / span. */
+    int span = u1 - u0, climb = v1 > v0 ? v1 - v0 : v0 - v1, sign = v1 < v0 ? -1 : 1;
+    int along = first < u0 ? u0 : first > u1 ? u1 : first;
+    int q = span ? climb * (along - u0) / span : 0, r = span ? climb * (along - u0) % span : 0;
+    for (int u = first; u <= last; u++) {
+        int v = v0 + sign * q;
+        int64_t x = (int64_t)(u - u0) * 16, y = (int64_t)(v - 2 - v0) * 16;
+        int64_t dot = x * du + y * dv;
+        /* The cross product of each of the five pixels stays under 2^26. It
+         * steps exactly in 32 bits even when the products wrap. */
+        uint32_t cross = (uint32_t)y * (uint32_t)du - (uint32_t)x * (uint32_t)dv;
+        for (int w = v - 2; w <= v + 2;
+             w++, y += 16, dot += 16 * dv, cross += 16 * (uint32_t)du) {
+            int64_t distance;
+            if (dot <= 0 || dot >= length2) {
+                int64_t ex = dot > 0 ? x - du : x, ey = dot > 0 ? y - dv : y;
+                int64_t distance2 = ex * ex + ey * ey;
+                if (distance2 >= 256)
+                    continue;
+                distance = small_root((int)distance2);
+            } else {
+                uint32_t size = (int32_t)cross < 0 ? 0 - cross : cross;
+                distance = (int64_t)((uint64_t)size * inverse >> 32);
+            }
+            if (distance >= 16)
+                continue;
+            int coverage = edge_coverage(8 - distance);
+            if (steep)
+                cover(fb, w, u, coverage, &ink);
+            else
+                cover(fb, u, w, coverage, &ink);
+        }
+        if (u >= u0 && u < u1) {
+            r += climb;
+            if (r >= span) {
+                r -= span;
+                q++;
+            }
+        }
+    }
+}
+
+/* The triangle grown by half a pixel. Each pixel of its box is covered by its
+ * distance inside the nearest edge. A triangle with no area is a line between
+ * its farthest corners. */
+void eapp_fill_triangle(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
+                        int x2, int y2, uint16_t color)
+{
+    if (!usable(fb))
+        return;
+    int64_t area = (int64_t)(x1 - x0) * (y2 - y0) - (int64_t)(y1 - y0) * (x2 - x0);
+    if (area == 0) {
+        int64_t d01 = (int64_t)(x1 - x0) * (x1 - x0) + (int64_t)(y1 - y0) * (y1 - y0);
+        int64_t d02 = (int64_t)(x2 - x0) * (x2 - x0) + (int64_t)(y2 - y0) * (y2 - y0);
+        int64_t d12 = (int64_t)(x2 - x1) * (x2 - x1) + (int64_t)(y2 - y1) * (y2 - y1);
+        if (d01 >= d02 && d01 >= d12)
+            eapp_draw_line(fb, x0, y0, x1, y1, color);
+        else if (d02 >= d12)
+            eapp_draw_line(fb, x0, y0, x2, y2, color);
+        else
+            eapp_draw_line(fb, x1, y1, x2, y2, color);
+        return;
+    }
+    /* Corners in screen order, so that the inside lies right of each edge. */
+    if (area < 0) {
+        swap(&x1, &x2);
+        swap(&y1, &y2);
+    }
+    const int xs[3] = {x0, x1, x2}, ys[3] = {y0, y1, y2};
+    int64_t dx[3], dy[3], inverse[3];
+    for (int e = 0; e < 3; e++) {
+        dx[e] = (int64_t)(xs[(e + 1) % 3] - xs[e]) * 16;
+        dy[e] = (int64_t)(ys[(e + 1) % 3] - ys[e]) * 16;
+        inverse[e] = inverse_length(dx[e], dy[e]);
+    }
+    int left = x0 < x1 ? x0 : x1, right = x0 > x1 ? x0 : x1;
+    int top = y0 < y1 ? y0 : y1, bottom = y0 > y1 ? y0 : y1;
+    left = (x2 < left ? x2 : left) - 1;
+    right = (x2 > right ? x2 : right) + 1;
+    top = (y2 < top ? y2 : top) - 1;
+    bottom = (y2 > bottom ? y2 : bottom) + 1;
+    if (top < 0)
+        top = 0;
+    if (bottom >= (int)fb->height)
+        bottom = (int)fb->height - 1;
+    if (left < 0)
+        left = 0;
+    if (right >= (int)fb->width)
+        right = (int)fb->width - 1;
+    struct ink ink = ink_of(color);
+    for (int y = top; y <= bottom; y++) {
+        for (int x = left; x <= right; x++) {
+            int64_t inside = 0x7fffffff;
+            for (int e = 0; e < 3; e++) {
+                int64_t d = across((int64_t)(x - xs[e]) * 16, (int64_t)(y - ys[e]) * 16, dx[e],
+                                   dy[e], inverse[e]);
+                inside = d < inside ? d : inside;
+            }
+            cover(fb, x, y, edge_coverage(inside + 8), &ink);
+        }
+    }
+}
+
+/* The pixels in row `dy` from a circle's centre whose centres lie between
+ * `inner` and `outer` from it, in 1/16 px. `near` and `far` are their columns
+ * either side, as offsets from the centre column. */
+static void ring_span(int dy, int inner, int outer, int *near, int *far)
+{
+    int y = dy * 16, y2 = y * y;
+    *far = outer * outer > y2 ? (int)eapp_isqrt((uint32_t)(outer * outer - y2)) / 16 + 1 : -1;
+    *near = inner > 0 && inner * inner > y2 ? (int)eapp_isqrt((uint32_t)(inner * inner - y2)) / 16
+                                             : 0;
+}
+
+/* Row `y` of a disc with edge radius `edge`, in 1/16 px, around the columns
+ * from `left` to `right` and the row `y - dy`. One column makes a filled
+ * circle. Two columns make a pair of round corners. */
+static void disc_row(const struct eapp_framebuffer *fb, int left, int right, int y, int dy,
+                     int edge, const struct ink *ink)
+{
+    int near, far;
+    ring_span(dy, edge - 8, edge + 8, &near, &far);
+    if (far < 0)
+        return;
+    int full = edge - 8 > 0 && (edge - 8) * (edge - 8) >= dy * dy * 256 ? near : -1;
+    if (full >= 0)
+        span(fb, left - full, y, right - left + 1 + 2 * full, ink->color);
+    for (int k = full + 1; k <= far; k++) {
+        int distance = (int)eapp_isqrt((uint32_t)(k * k * 256 + dy * dy * 256));
+        int coverage = edge_coverage(edge - distance);
+        cover(fb, left - k, y, coverage, ink);
+        if (k || right != left)
+            cover(fb, right + k, y, coverage, ink);
+    }
+}
+
+/* Row `y` of a 1 px ring of `radius` around column `cx` and row `y - dy`,
+ * on the left half when `sides` has 1 and the right when it has 2. */
+static void ring_row(const struct eapp_framebuffer *fb, int cx, int y, int dy, int radius,
+                     int sides, const struct ink *ink)
+{
+    int near, far, r = radius * 16;
+    ring_span(dy, r - 16, r + 16, &near, &far);
+    for (int k = near; k <= far; k++) {
+        int distance = (int)eapp_isqrt((uint32_t)(k * k * 256 + dy * dy * 256)) - r;
+        int coverage = edge_coverage(8 - (distance < 0 ? -distance : distance));
+        if (sides & 1)
+            cover(fb, cx - k, y, coverage, ink);
+        if ((sides & 2) && (k || !(sides & 1)))
+            cover(fb, cx + k, y, coverage, ink);
+    }
+}
+
+void eapp_draw_circle(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
+                      uint16_t color)
+{
+    if (!usable(fb) || radius < 0)
+        return;
+    struct ink ink = ink_of(color);
+    int top = -radius - 1 < -cy ? -cy : -radius - 1;
+    int bottom = radius + 1 < (int)fb->height - 1 - cy ? radius + 1 : (int)fb->height - 1 - cy;
+    for (int dy = top; dy <= bottom; dy++)
+        ring_row(fb, cx, cy + dy, dy, radius, 3, &ink);
+}
+
+void eapp_fill_circle(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
+                      uint16_t color)
+{
+    if (!usable(fb) || radius < 0)
+        return;
+    struct ink ink = ink_of(color);
+    int top = -radius - 1 < -cy ? -cy : -radius - 1;
+    int bottom = radius + 1 < (int)fb->height - 1 - cy ? radius + 1 : (int)fb->height - 1 - cy;
+    for (int dy = top; dy <= bottom; dy++)
+        disc_row(fb, cx, cx, cy + dy, dy, radius * 16 + 8, &ink);
+}
+
+/* The radius cut as the _pixel shapes cut it; 0 or less for square corners. */
+static int corner_radius(int width, int height, int radius)
+{
+    int limit = ((width < height ? width : height) - 1) / 2;
+    return radius > limit ? limit : radius;
+}
+
+void eapp_fill_round_rect(const struct eapp_framebuffer *fb, int x, int y, int width,
+                          int height, int radius, uint16_t color)
+{
+    if (!usable(fb) || width <= 0 || height <= 0)
+        return;
+    radius = corner_radius(width, height, radius);
+    if (radius <= 0) {
+        eapp_fill_rect(fb, x, y, width, height, color);
+        return;
+    }
+    struct ink ink = ink_of(color);
+    int left = x + radius, right = x + width - 1 - radius;
+    int top = y + radius, bottom = y + height - 1 - radius;
+    eapp_fill_rect(fb, x, top, width, bottom - top + 1, color);
+    for (int dy = 1; dy <= radius + 1; dy++) {
+        disc_row(fb, left, right, top - dy, dy, radius * 16 + 8, &ink);
+        disc_row(fb, left, right, bottom + dy, dy, radius * 16 + 8, &ink);
+    }
+}
+
+void eapp_draw_round_rect(const struct eapp_framebuffer *fb, int x, int y, int width,
+                          int height, int radius, uint16_t color)
+{
+    if (!usable(fb) || width <= 0 || height <= 0)
+        return;
+    radius = corner_radius(width, height, radius);
+    if (radius <= 0) {
+        eapp_draw_rect(fb, x, y, width, height, color);
+        return;
+    }
+    struct ink ink = ink_of(color);
+    int left = x + radius, right = x + width - 1 - radius;
+    int top = y + radius, bottom = y + height - 1 - radius;
+    span(fb, left + 1, y, right - left - 1, color);
+    span(fb, left + 1, y + height - 1, right - left - 1, color);
+    eapp_fill_rect(fb, x, top + 1, 1, bottom - top - 1, color);
+    eapp_fill_rect(fb, x + width - 1, top + 1, 1, bottom - top - 1, color);
+    for (int dy = -radius - 1; dy <= 0; dy++) {
+        ring_row(fb, left, top + dy, dy, radius, 1, &ink);
+        ring_row(fb, right, top + dy, dy, radius, 2, &ink);
+        ring_row(fb, left, bottom - dy, -dy, radius, 1, &ink);
+        ring_row(fb, right, bottom - dy, -dy, radius, 2, &ink);
     }
 }

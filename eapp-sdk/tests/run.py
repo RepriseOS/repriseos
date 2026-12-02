@@ -34,7 +34,7 @@ PROGRAMS = {
     ),
     "gl_test": ("gl.c", "math.c", "pack.c"),
     "media_test": ("text.c", "users.c", "media.c", "media_image.c"),
-    "draw_test": ("draw.c", "random.c", "ui.c", "bitmap.c", "pack.c"),
+    "draw_test": ("draw.c", "math.c", "random.c", "ui.c", "bitmap.c", "pack.c"),
     "format_test": ("format.c", "text.c"),
     "math_test": ("math.c",),
     "memory_test": (),

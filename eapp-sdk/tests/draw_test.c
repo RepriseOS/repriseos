@@ -87,21 +87,21 @@ static void lines(void)
     assert(count() == 1 && at(3, 4) == INK);
 
     clear();
-    eapp_draw_line(&fb, 1, 1, 6, 1, INK);
+    eapp_draw_line_pixel(&fb, 1, 1, 6, 1, INK);
     assert(count() == 6 && at(1, 1) == INK && at(6, 1) == INK);
     clear();
-    eapp_draw_line(&fb, 6, 8, 6, 3, INK);
+    eapp_draw_line_pixel(&fb, 6, 8, 6, 3, INK);
     assert(count() == 6 && at(6, 3) == INK && at(6, 8) == INK);
     clear();
-    eapp_draw_line(&fb, 0, 0, 5, 5, INK);
+    eapp_draw_line_pixel(&fb, 0, 0, 5, 5, INK);
     for (int i = 0; i <= 5; ++i)
         assert(at(i, i) == INK);
     assert(count() == 6);
     clear();
-    eapp_draw_line(&fb, 10, 2, 0, 7, INK);
+    eapp_draw_line_pixel(&fb, 10, 2, 0, 7, INK);
     assert(at(10, 2) == INK && at(0, 7) == INK && count() == 11);
     clear();
-    eapp_draw_line(&fb, -5, 5, 20, 5, INK);
+    eapp_draw_line_pixel(&fb, -5, 5, 20, 5, INK);
     assert(count() == W);
     padding_clean();
 }
@@ -109,25 +109,25 @@ static void lines(void)
 static void triangles(void)
 {
     clear();
-    eapp_fill_triangle(&fb, 2, 1, 2, 7, 8, 7, INK);
+    eapp_fill_triangle_pixel(&fb, 2, 1, 2, 7, 8, 7, INK);
     assert(at(2, 1) == INK && at(2, 7) == INK && at(8, 7) == INK);
     assert(at(3, 1) == BG && at(8, 6) == BG && at(4, 5) == INK);
     unsigned right = count();
     assert(right >= 25 && right <= 28);
 
     clear();
-    eapp_fill_triangle(&fb, 8, 7, 2, 1, 2, 7, INK);
+    eapp_fill_triangle_pixel(&fb, 8, 7, 2, 1, 2, 7, INK);
     assert(count() == right);
 
     clear();
-    eapp_fill_triangle(&fb, 5, 1, 5, 1, 5, 1, INK);
+    eapp_fill_triangle_pixel(&fb, 5, 1, 5, 1, 5, 1, INK);
     assert(count() == 1 && at(5, 1) == INK);
     clear();
-    eapp_fill_triangle(&fb, 1, 3, 9, 3, 5, 3, INK);
+    eapp_fill_triangle_pixel(&fb, 1, 3, 9, 3, 5, 3, INK);
     assert(count() == 9);
 
     clear();
-    eapp_fill_triangle(&fb, -4, -4, 30, -4, -4, 30, INK);
+    eapp_fill_triangle_pixel(&fb, -4, -4, 30, -4, -4, 30, INK);
     assert(at(0, 0) == INK && at(15, 0) == INK && at(0, 11) == INK && at(15, 11) == INK);
     assert(count() == W * H);
     padding_clean();
@@ -199,7 +199,7 @@ static void blends(void)
 static void circles(void)
 {
     clear();
-    eapp_draw_circle(&fb, 7, 5, 4, INK);
+    eapp_draw_circle_pixel(&fb, 7, 5, 4, INK);
     assert(at(3, 5) == INK && at(11, 5) == INK && at(7, 1) == INK && at(7, 9) == INK);
     assert(at(7, 5) == BG && at(2, 5) == BG);
     for (int y = 0; y < H; ++y)
@@ -211,7 +211,7 @@ static void circles(void)
     memcpy(ring, pixels, sizeof ring);
 
     clear();
-    eapp_fill_circle(&fb, 7, 5, 4, INK);
+    eapp_fill_circle_pixel(&fb, 7, 5, 4, INK);
     assert(at(7, 5) == INK && at(3, 5) == INK && at(7, 1) == INK && at(2, 5) == BG);
     assert(at(3, 2) == BG && at(11, 8) == BG);
     unsigned filled = count();
@@ -241,16 +241,16 @@ static void circles(void)
     }
 
     clear();
-    eapp_draw_circle(&fb, 7, 5, 1, INK);
+    eapp_draw_circle_pixel(&fb, 7, 5, 1, INK);
     assert(count() == 4 && at(7, 5) == BG);
     clear();
-    eapp_fill_circle(&fb, 7, 5, 1, INK);
+    eapp_fill_circle_pixel(&fb, 7, 5, 1, INK);
     assert(count() == 5 && at(7, 5) == INK && at(6, 4) == BG);
     clear();
-    eapp_fill_circle(&fb, 7, 5, 0, INK);
+    eapp_fill_circle_pixel(&fb, 7, 5, 0, INK);
     assert(count() == 1);
     clear();
-    eapp_fill_circle(&fb, 0, 0, 30, INK);
+    eapp_fill_circle_pixel(&fb, 0, 0, 30, INK);
     assert(count() == W * H);
     padding_clean();
 }
@@ -258,7 +258,7 @@ static void circles(void)
 static void round_rects(void)
 {
     clear();
-    eapp_fill_round_rect(&fb, 1, 1, 12, 9, 3, INK);
+    eapp_fill_round_rect_pixel(&fb, 1, 1, 12, 9, 3, INK);
     /* The corners are cut, the edges and the middle filled. */
     assert(at(1, 1) == BG && at(12, 1) == BG && at(1, 9) == BG && at(12, 9) == BG);
     assert(at(4, 1) == INK && at(1, 4) == INK && at(6, 5) == INK && at(12, 4) == INK);
@@ -274,7 +274,7 @@ static void round_rects(void)
 
     /* The outline lies on the fill and is thinner. */
     clear();
-    eapp_draw_round_rect(&fb, 1, 1, 12, 9, 3, INK);
+    eapp_draw_round_rect_pixel(&fb, 1, 1, 12, 9, 3, INK);
     assert(at(1, 1) == BG && at(4, 1) == INK && at(1, 4) == INK && at(6, 5) == BG);
     assert(at(12, 4) == INK && at(6, 9) == INK);
     for (int y = 0; y < H; ++y)
@@ -285,18 +285,130 @@ static void round_rects(void)
     /* No radius is a plain rectangle; a radius of half the shorter side or
      * more is cut below it; clipping covers the framebuffer. */
     clear();
-    eapp_fill_round_rect(&fb, 2, 2, 6, 4, 0, INK);
+    eapp_fill_round_rect_pixel(&fb, 2, 2, 6, 4, 0, INK);
     assert(count() == 24 && at(2, 2) == INK);
     clear();
-    eapp_fill_round_rect(&fb, 2, 2, 6, 4, 10, INK);
+    eapp_fill_round_rect_pixel(&fb, 2, 2, 6, 4, 10, INK);
     assert(count() < 24 && at(2, 2) == BG && at(4, 3) == INK);
     unsigned cut = count();
     clear();
-    eapp_fill_round_rect(&fb, 2, 2, 6, 4, 1, INK);
+    eapp_fill_round_rect_pixel(&fb, 2, 2, 6, 4, 1, INK);
     assert(count() == cut);
     clear();
-    eapp_fill_round_rect(&fb, -4, -4, 40, 30, 6, INK);
+    eapp_fill_round_rect_pixel(&fb, -4, -4, 40, 30, 6, INK);
     assert(count() == W * H);
+    padding_clean();
+}
+
+/* Pixels a smooth shape blended in part. */
+static unsigned partial(void)
+{
+    unsigned n = 0;
+    for (int y = 0; y < H; ++y)
+        for (int x = 0; x < W; ++x)
+            n += at(x, y) != INK && at(x, y) != BG;
+    return n;
+}
+
+/* The smooth shapes: solid where the _pixel shape's area is well inside,
+ * blended along slanted and round edges, symmetric like it, clipped. */
+static void smooth_shapes(void)
+{
+    /* An axis-aligned line is the _pixel one; a slanted one blends. */
+    clear();
+    eapp_draw_line(&fb, 1, 1, 6, 1, INK);
+    assert(count() == 6 && partial() == 0 && at(1, 1) == INK && at(6, 1) == INK);
+    clear();
+    eapp_draw_line(&fb, 0, 0, 9, 4, INK);
+    assert(at(0, 0) == INK && at(9, 4) == INK && partial() > 0);
+    for (int y = 0; y <= 4; ++y)
+        for (int x = 0; x <= 9; ++x)
+            assert(at(x, y) == at(9 - x, 4 - y));
+    clear();
+    eapp_draw_line(&fb, -5, 5, 20, 5, INK);
+    assert(count() == W);
+    padding_clean();
+
+    clear();
+    eapp_fill_circle(&fb, 7, 5, 4, INK);
+    assert(at(7, 5) == INK && at(3, 5) == INK && at(7, 1) == INK && at(2, 5) == BG);
+    assert(partial() > 0);
+    for (int y = 1; y <= 9; ++y)
+        for (int x = 3; x <= 11; ++x)
+            assert(at(x, y) == at(14 - x, y) && at(x, y) == at(x, 10 - y));
+    clear();
+    eapp_fill_circle(&fb, 7, 5, 0, INK);
+    assert(count() == 1 && partial() == 0);
+    clear();
+    eapp_draw_circle(&fb, 7, 5, 4, INK);
+    assert(at(3, 5) == INK && at(7, 1) == INK && at(7, 5) == BG && partial() > 0);
+    clear();
+    eapp_fill_circle(&fb, 0, 0, 30, INK);
+    assert(count() == W * H);
+    padding_clean();
+
+    clear();
+    eapp_fill_round_rect(&fb, 1, 1, 12, 9, 3, INK);
+    assert(at(1, 1) == BG && at(4, 1) == INK && at(1, 4) == INK && at(6, 5) == INK);
+    assert(at(0, 5) == BG && at(6, 10) == BG && partial() > 0);
+    for (int y = 1; y <= 9; ++y)
+        for (int x = 1; x <= 12; ++x)
+            assert(at(x, y) == at(13 - x, y) && at(x, y) == at(x, 10 - y));
+    clear();
+    eapp_draw_round_rect(&fb, 1, 1, 12, 9, 3, INK);
+    assert(at(6, 1) == INK && at(1, 5) == INK && at(6, 5) == BG && partial() > 0);
+
+    /* The legs of a right triangle are solid, its slant blends. */
+    clear();
+    eapp_fill_triangle(&fb, 2, 1, 2, 7, 8, 7, INK);
+    assert(at(2, 4) == INK && at(5, 7) == INK && at(8, 1) == BG && partial() > 0);
+    clear();
+    eapp_fill_triangle(&fb, 1, 3, 9, 3, 5, 3, INK);
+    assert(at(1, 3) == INK && at(9, 3) == INK);
+    clear();
+    eapp_fill_triangle(&fb, -4, -4, 30, -4, -4, 30, INK);
+    assert(at(0, 0) == INK);
+    padding_clean();
+
+    /* Degenerate shapes: one pixel, and the corner order does not matter. */
+    clear();
+    eapp_draw_line(&fb, 4, 4, 4, 4, INK);
+    assert(count() == 1 && at(4, 4) == INK);
+    clear();
+    eapp_fill_triangle(&fb, 5, 1, 5, 1, 5, 1, INK);
+    assert(count() == 1 && at(5, 1) == INK);
+    clear();
+    eapp_draw_circle(&fb, 7, 5, 0, INK);
+    assert(count() == 1 && at(7, 5) == INK);
+    clear();
+    eapp_draw_circle(&fb, 7, 5, 1, INK);
+    assert(at(6, 5) == INK && at(8, 5) == INK && at(7, 4) == INK && at(7, 6) == INK);
+    {
+        uint16_t first[W * H];
+        clear();
+        eapp_fill_triangle(&fb, 2, 1, 2, 7, 8, 7, INK);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                first[y * W + x] = at(x, y);
+        clear();
+        eapp_fill_triangle(&fb, 8, 7, 2, 1, 2, 7, INK);
+        for (int y = 0; y < H; ++y)
+            for (int x = 0; x < W; ++x)
+                assert(at(x, y) == first[y * W + x]);
+    }
+    clear();
+    eapp_fill_round_rect(&fb, 2, 2, 6, 4, 0, INK);
+    assert(count() == 24 && partial() == 0);
+
+    /* Calls at the limits in eapp_draw.h stay inside the framebuffer. */
+    clear();
+    eapp_draw_line(&fb, -16383, -16383, 16383, 16383, INK);
+    eapp_draw_line(&fb, -16383, 5, 16383, 6, INK);
+    eapp_fill_triangle(&fb, -16383, -16383, 16383, -16382, 0, 16383, INK);
+    eapp_draw_circle(&fb, 7, 5, 2047, INK);
+    eapp_fill_circle(&fb, -16383, -16383, 2047, INK);
+    eapp_fill_round_rect(&fb, -2000, -2000, 4100, 4100, 2047, INK);
+    eapp_draw_round_rect(&fb, -2000, -2000, 4100, 4100, 2047, INK);
     padding_clean();
 }
 
@@ -1101,6 +1213,7 @@ int main(void)
     blends();
     circles();
     round_rects();
+    smooth_shapes();
     bitmaps();
     text();
     random_stream();

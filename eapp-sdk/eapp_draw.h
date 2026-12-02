@@ -30,11 +30,22 @@ void eapp_fill_rect(const struct eapp_framebuffer *fb, int x, int y, int width, 
 void eapp_draw_rect(const struct eapp_framebuffer *fb, int x, int y, int width, int height,
                     uint16_t color);
 void eapp_draw_pixel(const struct eapp_framebuffer *fb, int x, int y, uint16_t color);
-/* Both ends included. */
+
+/* Lines, triangles, circles and round rectangles come in two looks. The plain
+ * calls are smooth: each pixel blends in by how much of it the shape covers.
+ * The _pixel calls set whole pixels, for a pixel-art look. Both take the same
+ * arguments and cover the same area. Positions are pixel centres. The smooth
+ * calls take positions within +/-16383 and a radius up to 2047. */
+
+/* A 1 px line, both ends included. */
 void eapp_draw_line(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
                     uint16_t color);
+void eapp_draw_line_pixel(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
+                          uint16_t color);
 void eapp_fill_triangle(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
                         int x2, int y2, uint16_t color);
+void eapp_fill_triangle_pixel(const struct eapp_framebuffer *fb, int x0, int y0, int x1, int y1,
+                              int x2, int y2, uint16_t color);
 /* Blends `color` over the triangle with corners x[i], y[i] in 16.16 pixels;
  * alpha goes linearly from alpha[i] (0 to 255) at each corner. Pixels whose
  * centres lie inside are drawn, so neighbouring triangles never both draw a
@@ -43,15 +54,23 @@ void eapp_blend_triangle(const struct eapp_framebuffer *fb, const int32_t x[3],
                          const int32_t y[3], const uint8_t alpha[3], uint16_t color);
 void eapp_draw_circle(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
                       uint16_t color);
+void eapp_draw_circle_pixel(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
+                            uint16_t color);
 void eapp_fill_circle(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
                       uint16_t color);
+void eapp_fill_circle_pixel(const struct eapp_framebuffer *fb, int cx, int cy, int radius,
+                            uint16_t color);
 /* The 1 px outline of a rectangle with quarter-circle corners of `radius`,
  * cut to less than half the shorter side. */
 void eapp_draw_round_rect(const struct eapp_framebuffer *fb, int x, int y, int width,
                           int height, int radius, uint16_t color);
+void eapp_draw_round_rect_pixel(const struct eapp_framebuffer *fb, int x, int y, int width,
+                                int height, int radius, uint16_t color);
 /* The same, filled. */
 void eapp_fill_round_rect(const struct eapp_framebuffer *fb, int x, int y, int width,
                           int height, int radius, uint16_t color);
+void eapp_fill_round_rect_pixel(const struct eapp_framebuffer *fb, int x, int y, int width,
+                                int height, int radius, uint16_t color);
 
 /* A framebuffer in the heap, `width` x `height` pixels with the width as
  * stride, cleared to black, for drawing that outlives a frame; every call

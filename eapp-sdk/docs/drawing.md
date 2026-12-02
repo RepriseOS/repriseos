@@ -18,6 +18,8 @@
 | `eapp_draw_mono_bitmap(fb, x, y, bits, width, height, color)` | The set bits in `color`: one bit per pixel, most significant first, rows padded to a byte |
 | `eapp_copy_rect(fb, x, y, source, source_x, source_y, width, height)` | A rectangle of the framebuffer `source`, cut to both. The two must not share pixels |
 
+Lines, triangles, circles and round rectangles are smooth: each pixel blends in by how much of it the shape covers. Each also has a `_pixel` call with the same arguments, such as `eapp_draw_line_pixel`, that sets whole pixels for a pixel-art look. Both cover the same area. Positions are pixel centres. The smooth calls take positions within ±16,383 and a radius up to 2,047.
+
 ## Bitmaps and packs
 
 A `struct eapp_bitmap` is RGB565 pixels with a width, height and stride, and a `transparent` colour that is skipped (-1 for none).
