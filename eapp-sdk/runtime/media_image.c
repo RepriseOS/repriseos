@@ -184,7 +184,8 @@ int32_t eapp_media_photo_album_index(const char *name)
 {
     if (!name || open_photo_library() < 0)
         return -1;
-    return GameMetadata_PhotoLibraryFindAlbum(photo_library, name);
+    /* The name compare stops at the terminator, so the byte limit only has to be large. */
+    return GameMetadata_PhotoLibraryFindAlbum(photo_library, name, INT32_MAX);
 }
 
 uint32_t eapp_media_photo_count(int32_t album)

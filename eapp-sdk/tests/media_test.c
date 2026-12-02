@@ -248,6 +248,7 @@ static int order_selector = -1;
         order_selector = n;                                                                    \
         built_lists = 0;                                                                       \
     }
+SET_ORDER(0)
 SET_ORDER(1)
 SET_ORDER(2)
 SET_ORDER(3)
@@ -817,9 +818,11 @@ uint32_t GameMetadata_PhotoLibraryGetImageCount(int32_t photo_library)
     return 3;
 }
 
-int32_t GameMetadata_PhotoLibraryFindAlbum(int32_t photo_library, const char *name)
+int32_t GameMetadata_PhotoLibraryFindAlbum(int32_t photo_library, const char *name,
+                                           int32_t name_bytes)
 {
     assert(object(photo_library, PHOTOS));
+    assert(name_bytes > (int32_t)strlen(name));
     return strcmp(name, "Trip") ? -1 : 0;
 }
 
@@ -988,13 +991,13 @@ static void check_library(void)
     eapp_media_track_close(first);
     eapp_media_select_playlist(found);
     assert(selected_playlist == 0 && eapp_media_count(EAPP_MEDIA_TRACKS) == 2);
-    static const int selectors[] = {5, 4, 1, 3, 2};
+    static const int selectors[] = {5, 4, 1, 3, 0};
     for (int order = EAPP_MEDIA_ORDER_LIST; order <= EAPP_MEDIA_ORDER_GENRE; ++order) {
         eapp_media_set_order((enum eapp_media_order)order);
         assert(order_selector == selectors[order]);
     }
     eapp_media_set_order((enum eapp_media_order)5);
-    assert(order_selector == 2);
+    assert(order_selector == 0);
     unsigned before = count_calls;
     eapp_media_set_order(EAPP_MEDIA_ORDER_LIST);
     assert(eapp_media_count(EAPP_MEDIA_TRACKS) == 2 && count_calls == before + 1);

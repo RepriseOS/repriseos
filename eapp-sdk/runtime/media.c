@@ -184,7 +184,7 @@ void eapp_media_set_order(enum eapp_media_order order)
         [EAPP_MEDIA_ORDER_TITLE] = GameMetadata_LibrarySetOrderMode4,
         [EAPP_MEDIA_ORDER_ARTIST] = GameMetadata_LibrarySetOrderMode1,
         [EAPP_MEDIA_ORDER_ALBUM] = GameMetadata_LibrarySetOrderMode3,
-        [EAPP_MEDIA_ORDER_GENRE] = GameMetadata_LibrarySetOrderMode2,
+        [EAPP_MEDIA_ORDER_GENRE] = GameMetadata_LibrarySetOrderMode0,
     };
     if ((unsigned)order < sizeof set / sizeof set[0] && open_library() >= 0) {
         set[order](library);

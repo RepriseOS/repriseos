@@ -436,7 +436,7 @@ void GameMetadata_PhotoLibraryDestroy(int32_t photo_library);
 uint32_t GameMetadata_PhotoLibraryGetAlbumCount(int32_t photo_library);
 uint32_t GameMetadata_PhotoLibraryGetImageCount(int32_t photo_library);
 uint32_t GameMetadata_PhotoLibraryGetFormatCount(int32_t photo_library);
-int32_t GameMetadata_PhotoLibraryFindAlbum(int32_t photo_library, const char *name);
+int32_t GameMetadata_PhotoLibraryFindAlbum(int32_t photo_library, const char *name, int32_t name_bytes);
 int32_t GameMetadata_PhotoLibraryGetAlbumAt(int32_t photo_library, uint32_t index);
 int32_t GameMetadata_PhotoLibraryGetImageAt(int32_t photo_library, uint32_t index);
 int32_t GameMetadata_PhotoLibraryGetImageById(int32_t photo_library, uint32_t artwork_id);
@@ -5807,8 +5807,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define FileStatus_VolumeUnavailable 0x2
 #define FileStatus_BadHandle 0x4
 #define FileStatus_NotFound 0x7
-#define FileStatus_OpenForWrite 0x9
-#define FileStatus_OpenForRead 0xa
+#define FileStatus_OpenForRead 0x9
+#define FileStatus_OpenForWrite 0xa
 #define FileStatus_ListTruncated 0x14
 #define FileStatus_NotPermitted 0x15
 #define FileStatus_NoSlot 0x19

@@ -95,7 +95,7 @@ enum eapp_media_order {
     EAPP_MEDIA_ORDER_TITLE = 1,  /* Title, then artist, then album. */
     EAPP_MEDIA_ORDER_ARTIST = 2, /* Artist, then album. */
     EAPP_MEDIA_ORDER_ALBUM = 3,
-    EAPP_MEDIA_ORDER_GENRE = 4, /* Genre, then album. */
+    EAPP_MEDIA_ORDER_GENRE = 4, /* Genre, then artist and album. */
 };
 /* Sorts the tracks list from now on; a reset keeps the order. An app that
  * needs an order sets it before reading the list. */
