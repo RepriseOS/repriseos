@@ -142,7 +142,7 @@ static int split_from(const struct screen *s, void *controller)
     if (parent)
         return core_lists_kind(parent->screen->kind) && parent->split;
     return RV_FIELD(controller, 0, const void *) ==
-           (const void *)ADDR_SettingsMenuListController_vtable;
+           (const void *)ADDR_SettingsMenuListScreenController_vtable;
 }
 
 /* The controller on top of the navigation stack. */

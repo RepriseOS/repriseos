@@ -459,19 +459,19 @@ static u32 menu_opening(u32 controller, const void *next)
 /* The layout fields of the controller a context menu opened on, by menu kind;
  * the nested playlists' when a song menu comes from their Cancel site. */
 static const struct {
-    uint16_t layout, cache;
+    uint16_t layout, definition;
 } menu_layouts[15] = {
-    [5] = {NowPlayingController_layout, NowPlayingController_layout_cache},
-    [6] = {SongListController_layout, SongListController_layout_cache},
-    [7] = {AlbumsController_layout, AlbumsController_layout_cache},
-    [8] = {ArtistsController_layout, ArtistsController_layout_cache},
-    [9] = {PodcastEpisodesController_layout, PodcastEpisodesController_layout_cache},
-    [10] = {ITunesUEpisodesController_layout, ITunesUEpisodesController_layout_cache},
-    [11] = {AudiobooksController_layout, AudiobooksController_layout_cache},
-    [12] = {MoviesController_layout, MoviesController_layout_cache},
-    [13] = {TVEpisodesController_layout, TVEpisodesController_layout_cache},
+    [5] = {NowPlayingController_layout, NowPlayingController_screen_definition},
+    [6] = {SongListController_layout, SongListController_screen_definition},
+    [7] = {AlbumsController_layout, AlbumsController_screen_definition},
+    [8] = {ArtistsController_layout, ArtistsController_screen_definition},
+    [9] = {PodcastEpisodesController_layout, PodcastEpisodesController_screen_definition},
+    [10] = {ITunesUEpisodesController_layout, ITunesUEpisodesController_screen_definition},
+    [11] = {AudiobooksController_layout, AudiobooksController_screen_definition},
+    [12] = {MoviesController_layout, MoviesController_screen_definition},
+    [13] = {TVEpisodesController_layout, TVEpisodesController_screen_definition},
     [14] = {NestedVideoPlaylistsController_layout,
-            NestedVideoPlaylistsController_layout_cache},
+            NestedVideoPlaylistsController_screen_definition},
 };
 
 static u32 context_cancel(unsigned kind, unsigned source, void *menu, u32 label,
@@ -480,7 +480,7 @@ static u32 context_cancel(unsigned kind, unsigned source, void *menu, u32 label,
     /* Video playlists share the nested playlists' builder and Cancel row. */
     if (source == 1 && menu_list &&
         RV_FIELD(menu_list, 0, const void *) ==
-            (const void *)ADDR_NestedVideoPlaylistsController_vtable)
+            (const void *)ADDR_NestedVideoPlaylistsScreenController_vtable)
         kind = 14;
     if (!(menu_mask & (1u << kind)))
         return rvx_next(next, (u32)menu, label, (u32)name, flags, 0, 0);
@@ -556,16 +556,16 @@ static void context_pushed(void *controller, int pushed)
                                    ScreenController_switch_layout_method, void *);
     unsigned kind = menu_kind == 6 && menu_source == 1 ? 15 : menu_kind;
     if (pushed || switch_layout == (void *)ADDR_ScreenController_SwitchLayoutDefault ||
-        (kind < 15 && !menu_layouts[kind].cache))
+        (kind < 15 && !menu_layouts[kind].definition))
         return;
     uint16_t layout = NestedPlaylistsController_layout,
-             cache = NestedPlaylistsController_layout_cache;
+             definition = NestedPlaylistsController_screen_definition;
     if (kind < 15) {
         layout = menu_layouts[kind].layout;
-        cache = menu_layouts[kind].cache;
+        definition = menu_layouts[kind].definition;
     }
-    void *prepared = NATIVE_CALL(ControllerLayoutCache_GetOrInsert)(
-        (uint8_t *)controller + cache, RV_FIELD(controller, layout, u32));
+    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
+        (uint8_t *)controller + definition, RV_FIELD(controller, layout, u32));
     if (prepared) {
         void *manager = NATIVE_CALL(UI_GetLayoutManager)();
         NATIVE_CALL(UI_DisplayPreparedLayout)(manager, prepared);
