@@ -7,12 +7,11 @@
 struct frame *rvx_top;
 struct frame *rvx_closing;
 struct frame *rvx_drawing;
-/* The canvas popped last while no other canvas stays open, until the next
- * push or its retirement. A pop deactivates the controller before the
- * transition draws the leaving screen once more, into the copy that slides
- * out. The status bar's children then leave on layers of their own, and the
- * strip they uncover draws the background again; the frame keeps its bitmaps
- * for that until it retires. */
+/* The canvas popped last, until the next push or its retirement. A pop
+ * deactivates the controller before the transition draws the leaving screen
+ * once more, into the copy that slides out. The status bar's children then
+ * leave on layers of their own, and the strip they uncover draws the
+ * background again; the frame keeps its bitmaps for that until it retires. */
 static struct frame *popped_canvas;
 static uint8_t popped_waiting; /* popped_canvas's `closed` has not run yet */
 const struct context *rvx_origin;
@@ -33,14 +32,6 @@ struct frame *rvx_shown(void)
     while (f && f->leaving)
         f = f->parent;
     return f;
-}
-
-struct frame *rvx_canvas_frame(void)
-{
-    for (struct frame *f = rvx_shown(); f; f = f->parent)
-        if (f->screen->kind == RV_SCREEN_KIND_CANVAS)
-            return f;
-    return popped_canvas;
 }
 
 /* Runs the screen's `closed`. Callbacks after it get a NULL arg, item and
@@ -70,32 +61,10 @@ static void drop_popped_canvas(void)
     popped_canvas = NULL;
 }
 
-static void refresh_title(void)
-{
-    void *model = ((void *(*)(void))0x081e0ff4)();
-    u32 title = rvx_canvas_title();
-    if (model && title)
-        osos_model_notify(model, OSOS_NOTIFY_ALL, title);
-}
-
 static PATCH_ARM u32 destroy(void *controller, u32 mode);
 static PATCH_ARM u32 deactivate(void *controller, u32 leaving);
 static struct frame *lookup(void *controller);
 static PATCH_ARM int event(void *controller, void *e);
-
-/* Gives the layout of slider or canvas `screen` built on `template` the kind
- * and styles frame `f` opened with. */
-static void reveal_styles(const struct frame *f, u32 screen,
-                          enum core_template template)
-{
-    u32 t = core_template(template);
-    /* Every canvas shares one screen. A canvas undoes another's reveal. */
-    if (f->screen->transition == RV_TRANSITION_REVEAL ||
-        template == CORE_TEMPLATE_CANVAS)
-        core_clone_reveal(screen, t, f->reveal);
-    if (!f->reveal)
-        core_clone_set_style(screen + 1, t, f->style, -1);
-}
 
 /* The transition that opens slider or canvas `f` on `screen` over the layout
  * on screen now; *layout is changed when `f` opens on another of its layouts.
@@ -114,19 +83,25 @@ static void reveal_styles(const struct frame *f, u32 screen,
 static int slide_in(struct frame *f, u32 screen, u32 *layout,
                     enum core_template template, uint8_t from)
 {
+    u32 t = core_template(template);
     uint8_t transition = f->screen->transition;
     u32 shown = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32);
-    f->reveal = transition == RV_TRANSITION_REVEAL &&
-                (from == LayoutKind_Menu ||
-                 (from == LayoutKind_SplitList && core_templates_coverless(shown)));
-    f->style =
-        transition == RV_TRANSITION_FROM_PANE && from == LayoutKind_SplitList
-            ? core_templates_enter_style(RES_Stopwatch_Template, LayoutKind_SplitList)
-            : -1;
-    reveal_styles(f, screen, template);
+    int reveal = transition == RV_TRANSITION_REVEAL &&
+                 (from == LayoutKind_Menu ||
+                  (from == LayoutKind_SplitList && core_templates_coverless(shown)));
+    if (transition == RV_TRANSITION_REVEAL)
+        core_clone_reveal(screen, t, reveal);
+    else
+        core_clone_set_style(screen + 1, t,
+                             transition == RV_TRANSITION_FROM_PANE &&
+                                     from == LayoutKind_SplitList
+                                 ? core_templates_enter_style(RES_Stopwatch_Template,
+                                                              LayoutKind_SplitList)
+                                 : -1,
+                             -1);
     if (from == LayoutKind_FullScreen || from == LayoutKind_CoverFlow)
         return Transition_ScreenPush;
-    if (f->reveal)
+    if (reveal)
         *layout = screen + CORE_REVEAL_LAYOUT;
     return Transition_Standard;
 }
@@ -239,7 +214,6 @@ static int present(struct frame *f, void *parent)
     typedef void (*SetMax)(void *, int);
     ((SetMax)ADDR_WheelAccumulator_SetMaxMultiplier)(wheel, WHEEL_MAX_MULTIPLIER);
     void *c = NULL;
-    int shown = 0; /* a canvas opens on the canvas layout on screen */
     if (native || f->screen->kind == RV_SCREEN_KIND_STOCK) {
         if (!native && f->screen->stock.screen != RV_STOCK_SCREEN_GAMES) {
             osos_import_free(f);
@@ -298,11 +272,9 @@ static int present(struct frame *f, void *parent)
     } else {
         u32 screen, layout;
         rvx_top = f;
-        if (rvx_prepare_canvas(&screen, &layout)) {
+        if (rvx_prepare_native(f, &screen, &layout)) {
             u32 opens_on = layout;
             u32 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_CANVAS, from);
-            shown = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout,
-                             u32) == opens_on;
             c = osos_create_screen_controller(osos_controller_registry(), screen,
                                               opens_on, transition);
             if (c) {
@@ -322,8 +294,6 @@ static int present(struct frame *f, void *parent)
     if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial)
         f->selected = f->screen->dynamic.initial(&f->ctx);
     osos_controller_push(parent, c);
-    if (!f->stock_methods)
-        refresh_title();
     if ((f->screen->kind == RV_SCREEN_KIND_CHOICE ||
          (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
           f->screen->dynamic.initial)) &&
@@ -331,13 +301,6 @@ static int present(struct frame *f, void *parent)
         osos_ui_list_select(f->selected);
     if (f->screen->opened)
         f->screen->opened(&f->ctx);
-    /* A canvas pushed over another canvas opens on the layout already shown.
-     * Nothing slides and no layout change follows. Its push ends here. */
-    if (shown && c == pushing && rvx_shown() == f) {
-        pushing = NULL;
-        if (f->screen->settled)
-            f->screen->settled(&f->ctx);
-    }
     return OK;
 }
 
@@ -743,25 +706,18 @@ static PATCH_ARM int event(void *controller, void *e)
 static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
 {
     /* Canvas screens share the template's two views, the canvas and the strip
-     * behind the title bar: they draw the canvas on top, not counting one
-     * being popped. Under another kind of screen they draw the canvas they
-     * last drew. A pop with no other canvas open draws the popped canvas once
-     * more, into the copy that slides out; after its `closed` only its
-     * background is painted. */
+     * behind the title bar. A transition draws each screen through them in
+     * turn, with the views bound to that screen's sources: the bound property
+     * names the canvas. A popped canvas draws once more, into the copy that
+     * slides out; after its `closed` only its background is painted. */
     int strip = RV_FIELD(view, View_id, u32) == core_template(CORE_TEMPLATE_CANVAS) + 2;
-    struct frame *top = rvx_shown();
-    struct frame *f = top && top->screen->kind == RV_SCREEN_KIND_CANVAS ? top : NULL;
-    if (f && strip)
-        f->strip = view;
-    else if (f)
+    struct frame *f = rvx_owner_of(RV_FIELD(view, View_property, u32));
+    if (f && f->screen->kind != RV_SCREEN_KIND_CANVAS)
+        f = NULL;
+    int leaving = f && !f->ctx.controller;
+    int waiting = leaving && f == popped_canvas && popped_waiting;
+    if (f && !leaving && !strip)
         f->view = view;
-    else
-        for (f = rvx_top; f && (strip ? f->strip : f->view) != view; f = f->parent) {
-        }
-    int leaving = !f && popped_canvas &&
-                  (strip ? popped_canvas->strip : popped_canvas->view) == view;
-    if (leaving)
-        f = popped_canvas;
     if (!f || !f->screen->canvas.draw) {
         typedef void (*Draw)(void *, void *, const int32_t *);
         ((const Draw *)OSOS_VIEW_VTABLE)[View_draw_method / 4](view, arg, clip);
@@ -776,11 +732,11 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
     struct frame *outer = rvx_drawing;
     rvx_drawing = f;
     rvx_paint_background(strip ? 0 : RVX_TITLE_BAR);
-    if (!strip && (!leaving || popped_waiting))
+    if (!strip && (!leaving || waiting))
         f->screen->canvas.draw(&f->ctx, bounds[3] - bounds[1], bounds[2] - bounds[0]);
     rvx_end_draw();
     rvx_drawing = outer;
-    if (leaving && !strip)
+    if (waiting && !strip)
         canvas_closed(); /* the last call of the draw callback */
 }
 
@@ -809,11 +765,9 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
         orig = (Destroy)f->native_methods[1];
     if (controller == pushing)
         pushing = NULL;
-    /* A canvas popped while no other canvas stays open draws once more:
-     * its `closed` waits for that draw or the second grace tick. */
+    /* A popped canvas draws once more: its `closed` waits for that draw or
+     * the second grace tick. */
     int popped = f && f->screen->kind == RV_SCREEN_KIND_CANVAS;
-    for (struct frame *o = rvx_top; popped && o; o = o->parent)
-        popped = o == f || o->screen->kind != RV_SCREEN_KIND_CANVAS;
     if (f && !popped)
         screen_closed(f);
     u32 result = orig(controller, mode);
@@ -830,8 +784,6 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
             *link = f->parent;
         if (pressed_frame == f)
             pressed_frame = NULL;
-        if (rvx_top && rvx_top->screen->kind == RV_SCREEN_KIND_CANVAS)
-            refresh_title();
         /* The pop destroys the controller before the transition draws the
          * screen once more, so the frame answers its properties for two more
          * grace ticks. */
@@ -891,26 +843,6 @@ int rvx_retire_frames(void)
     return waiting;
 }
 
-/* Gives the shared canvas layout the kind and styles canvas `f` opened with. */
-static void canvas_styles(const struct frame *f)
-{
-    u32 screen, layout;
-    if (rvx_prepare_canvas(&screen, &layout))
-        reveal_styles(f, screen, CORE_TEMPLATE_CANVAS);
-}
-
-/* A canvas shown again gives the shared canvas layout its own kind and styles
- * back, whatever screen covered it. */
-static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
-{
-    typedef u32 (*Activate)(void *, u32);
-    const Activate *stock = (const Activate *)OSOS_CONTROLLER_SCREEN_VTABLE;
-    struct frame *f = lookup(controller);
-    if (f && f->screen->kind == RV_SCREEN_KIND_CANVAS)
-        canvas_styles(f);
-    return stock[ScreenController_activate_method / 4](controller, entering);
-}
-
 /* A pop deactivates and destroys the controller before the transition draws
  * the screens once more. Canvases and the frames' copies of a stock class
  * both pass here. */
@@ -926,16 +858,6 @@ static PATCH_ARM u32 deactivate(void *controller, u32 leaving)
     u32 result = stock(controller, leaving);
     if (f && leaving)
         f->leaving = 1;
-    if (f && leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS) {
-        /* Every canvas screen is the same layout, so a pop back to one
-         * switches no layout: it takes that screen's kind and styles again and
-         * its view is redrawn here. */
-        struct frame *top = rvx_shown();
-        if (top && top->screen->kind == RV_SCREEN_KIND_CANVAS) {
-            canvas_styles(top);
-            osos_ui_invalidate();
-        }
-    }
     return result;
 }
 
@@ -983,8 +905,6 @@ void rvx_register_controller(void)
     controller_table[4] = (uintptr_t)destroy;
     controller_table[3 + ScreenController_deactivate_method / 4] =
         (uintptr_t)deactivate;
-    controller_table[3 + ScreenController_activate_method / 4] =
-        (uintptr_t)canvas_activate;
     osos_register_view_factory(CORE_VIEW_CANVAS, create_view);
     osos_ui_register_controllers(osos_controller_registry(), CORE_CANVAS_FACTORY, NULL,
                                  create_controller);

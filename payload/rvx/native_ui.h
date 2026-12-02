@@ -172,8 +172,8 @@ _Static_assert(RES_SettingsMenu_ResetSettings_Item - RES_SettingsMenu_About_Item
 /* The id offset of the layout a slider or canvas that reveals itself opens on,
  * without the status bar; its instance list follows. */
 #define CORE_REVEAL_LAYOUT 10
-/* First row item id (list), paragraph source id (text), bar source id (slider)
- * or message source id (dialog). */
+/* First row item id (list), paragraph source id (text), bar source id (slider),
+ * canvas view source id (canvas) or message source id (dialog). */
 #define CORE_SCREEN_ROWS(s) ((s)->id + 8)
 #define ROW_BYTES 0x98
 /* The Legal row, or with `value` Sound Check's: the ROW_BYTES rows of an

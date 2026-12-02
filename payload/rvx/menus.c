@@ -336,12 +336,6 @@ void rvx_theme_changed(void)
 
 int cfw_rvx_property(u32 type, u32 property, uintptr_t *out)
 {
-    u32 title = rvx_canvas_title();
-    struct frame *canvas = title && property == title ? rvx_canvas_frame() : NULL;
-    if (type == OSOS_PROPERTY_STRING && canvas) {
-        *out = (uintptr_t)(canvas->screen->title ? canvas->screen->title : "");
-        return 1;
-    }
     for (struct installed *i = installed; property >= 0x72500000 && i; i = i->next) {
         const struct menu_entry *e = i->entry;
         /* A model-backed title sets its list's row count: one row per title. */

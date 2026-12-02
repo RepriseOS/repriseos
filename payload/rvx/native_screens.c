@@ -87,6 +87,7 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
                  : d->kind == RV_SCREEN_KIND_DIALOG   ? core_clone_dialog(s)
                  : d->kind == RV_SCREEN_KIND_PROGRESS ? core_clone_progress(s)
                  : d->kind == RV_SCREEN_KIND_STOCK    ? core_clone_stock(s)
+                 : d->kind == RV_SCREEN_KIND_CANVAS   ? core_clone_canvas(s)
                                                       : core_clone_slider(s);
         s->declaration = NULL;
         if (!ok)
@@ -104,30 +105,7 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
     return 1;
 }
 
-/* The canvas screen every canvas opens on, built on the first push. */
-static struct core_screen canvas = {.kind = RV_SCREEN_KIND_CANVAS,
-                                    .ids = CORE_REVEAL_LAYOUT + 2};
-
-int rvx_prepare_canvas(u32 *screen_id, u32 *layout_id)
-{
-    if (!canvas.id && !(canvas.id = core_resource_take(canvas.ids)))
-        return 0;
-    if (!canvas.built) {
-        if (!core_clone_canvas(&canvas))
-            return 0;
-        canvas.built = 1;
-    }
-    *screen_id = canvas.id;
-    *layout_id = canvas.id + 1;
-    return 1;
-}
-
-u32 rvx_canvas_title(void)
-{
-    return canvas.built ? canvas.id + 2 : 0;
-}
-
-static struct frame *owner_of(u32 id)
+struct frame *rvx_owner_of(u32 id)
 {
     if ((id >> 24) != 0x71)
         return NULL;
@@ -243,7 +221,7 @@ static const char *dialog_text(const struct screen *d, u32 index)
 
 int rvx_native_property(u32 type, u32 id, uintptr_t *out)
 {
-    struct frame *f = owner_of(id);
+    struct frame *f = rvx_owner_of(id);
     if (!f)
         return 0;
     const struct screen *d = f->screen;
@@ -365,7 +343,7 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
 
 int cfw_rvx_indexed_property(u32 type, u32 id, u32 index, uintptr_t *out)
 {
-    struct frame *f = owner_of(id);
+    struct frame *f = rvx_owner_of(id);
     if (!f || id - CORE_SCREEN_ROWS(f->native) > 1 ||
         !core_lists_indexed(f->screen->kind) || index >= rvx_row_count(f))
         return 0;
@@ -414,7 +392,8 @@ static void refresh_pane(struct frame *f)
 
 void rvx_native_refresh(struct frame *f)
 {
-    if (!f || !f->native || f->screen->kind == RV_SCREEN_KIND_STOCK)
+    if (!f || !f->native || f->screen->kind == RV_SCREEN_KIND_STOCK ||
+        f->screen->kind == RV_SCREEN_KIND_CANVAS)
         return;
     u32 first = CORE_SCREEN_ROWS(f->native);
     if (f->screen->kind == RV_SCREEN_KIND_LIST)
@@ -522,7 +501,7 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
     }
     if (!id && rvx_menu_action(controller, name, argument, 0))
         return 1; /* a guest row of this list */
-    if (!id || owner_of(id) != f) {
+    if (!id || rvx_owner_of(id) != f) {
         typedef int (*Action)(void *, const char *, u32);
         return ((Action)f->native_methods[ScreenController_action_method / 4])(
             controller, name, argument);

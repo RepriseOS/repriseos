@@ -153,14 +153,12 @@ struct frame {
     struct core_screen *native;
     char (*context_actions)[11];
     int32_t range[3];
-    void *view, *strip; /* the canvas's views: below the title bar, behind it */
+    void *view; /* the canvas's view below the title bar */
     struct cached_bitmap *bitmaps;
     uintptr_t *stock_methods;
     const uintptr_t *native_methods;
     int split;
     uint8_t leaving; /* popped: its controller is deactivated until destroyed */
-    int16_t style;   /* the canvas layout's enter style it opened with, -1: its own */
-    uint8_t reveal;  /* opened over a menu as Cover Flow opens */
     uint8_t select_pending; /* ui_select while covered: `selected` on the next show */
     uint8_t bar_layout;     /* a progress screen on its bar layout */
     uint8_t retiring;       /* closing: grace ticks left before it is freed */
@@ -171,9 +169,6 @@ extern struct frame *rvx_top;
 extern struct frame *rvx_closing;
 /* The canvas frame whose draw callback runs, NULL outside it. */
 extern struct frame *rvx_drawing;
-/* The canvas frame the shared canvas title belongs to: the newest open canvas
- * not being popped, else the canvas sliding out; NULL for none. */
-struct frame *rvx_canvas_frame(void);
 /* One grace tick for the closing frames: frees those whose ticks ran out and
  * releases a screen module that no open or closing frame shows. Returns
  * whether any is left. */
@@ -202,11 +197,9 @@ void rvx_end_draw(void);
  * rvx_begin_draw, whose top lies `screen_y` px below the screen's. */
 void rvx_paint_background(int screen_y);
 int rvx_prepare_native(struct frame *, u32 *screen, u32 *layout);
-/* The shared canvas screen and its layout; 0 when it cannot be built. */
-int rvx_prepare_canvas(u32 *screen, u32 *layout);
-/* The property the canvas screen's title is bound to, 0 until it is built. */
-u32 rvx_canvas_title(void);
 int rvx_native_property(u32, u32, uintptr_t *);
+/* The open or closing frame whose screen owns resource `id`, else NULL. */
+struct frame *rvx_owner_of(u32 id);
 int rvx_dialog_valid(const struct screen *);
 void rvx_dialog_attach(struct frame *);
 void rvx_progress_attach(struct frame *);

@@ -41,7 +41,7 @@ Every row macro takes `.id = "name"` after its arguments, the name other extensi
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_BACKGROUND` |
 | `.caption`, `.bitmap` | the line of text and the icon beside a list in the split layout |
 | `.opened`, `.closed` | after the screen was pushed, and after it closed for good; a canvas's `.closed` runs after the last call of its draw callback. |
-| `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms. A canvas opened over another canvas runs it after `.opened` |
+| `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms |
 | `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes.

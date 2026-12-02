@@ -31,9 +31,10 @@ uint32_t core_clone_ids(const struct screen *d)
         /* screen, layout, title, 5 for layout clones, one source per paragraph */
         return 8 + d->text.count;
     case RV_SCREEN_KIND_SLIDER:
-        /* screen, layout, title, 5 for layout clones, the bar's and the value's
-         * source, and when it reveals itself the layout without the status bar
-         * and its instance list */
+    case RV_SCREEN_KIND_CANVAS:
+        /* screen, layout, title, 5 for layout clones, the sources of the
+         * template's two views, and when it reveals itself the layout without
+         * the status bar and its instance list */
         return d->transition == RV_TRANSITION_REVEAL ? CORE_REVEAL_LAYOUT + 2 : 10;
     case RV_SCREEN_KIND_STOCK:
         /* screen, layout, title, 5 for layout clones */
@@ -514,10 +515,10 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
 }
 
 /* Ids of a slider or canvas: id screen, +1 layout, +2 title, +3.. layout clones,
- * +8 the bar's source, +9 the value text's, +10 the layout a screen that
- * reveals itself opens on and +11 its instance list. Both are the Brightness
- * layout over a plain resource screen controller, whose event slot screens.c
- * replaces. The full-screen background stays under a canvas too: Settings
+ * +8 the bar's or canvas view's source, +9 the value text's or strip's, +10 the
+ * layout a screen that reveals itself opens on and +11 its instance list. Both
+ * are the Brightness layout over a plain resource screen controller, whose
+ * event slot screens.c replaces. The full-screen background stays under a canvas too: Settings
  * shares it, so it holds still when the screen opens or closes. Otherwise it
  * enters into the window on a pop, in front of the layer the leaving screen
  * slides out on.
@@ -529,11 +530,10 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
  * - Its layouts take Cover Flow's kind. The menus it opens over pick how they
  *   leave by that kind, so they slide away on layer 0 as they do for Cover Flow.
  * - Cover Flow draws on a hardware layer of its own. The screen's template
- *   stays still in layer 2, below layer 0, while it enters and leaves.
- * Every canvas shares one screen. It is always built with `reveals` set. */
+ *   stays still in layer 2, below layer 0, while it enters and leaves. */
 static int clone_brightness(struct core_screen *s, uint32_t template,
                             const struct view_sources *views, const void *events,
-                            uint32_t event_bytes, int reveals)
+                            uint32_t event_bytes)
 {
     uint32_t next = s->id + 3;
     if (!template)
@@ -553,6 +553,7 @@ static int clone_brightness(struct core_screen *s, uint32_t template,
                              0};
     int built = core_clone_layout(&c, &next, scratch, CORE_CLONE_SCRATCH_BYTES) &&
                 next <= CORE_SCREEN_ROWS(s);
+    int reveals = s->declaration->transition == RV_TRANSITION_REVEAL;
     struct core_layout_entry bare = {RES_Settings_Brightness_Screen_Default,
                                      s->id + CORE_REVEAL_LAYOUT};
     if (built && reveals) {
@@ -601,14 +602,13 @@ int core_clone_slider(struct core_screen *s)
         return 0;
     core_set_source(rows, rows, 1);
     core_set_source(rows + 1, rows + 1, 1);
-    return clone_brightness(s, template, &views, events, bytes,
-                            s->declaration->transition == RV_TRANSITION_REVEAL);
+    return clone_brightness(s, template, &views, events, bytes);
 }
 
-/* The canvas screen: the Brightness layout with the canvas template in the
- * bar's place (the bar's instance binds no views: the bar's and the value's
- * sources are in the template), Menu popping and held Menu going to the main
- * menu; the canvas controller class (screens.c) sees every other key first. */
+/* A canvas's screen: the Brightness layout with the canvas template in the
+ * bar's place, Menu popping and held Menu going to the main menu; the canvas
+ * controller class (screens.c) sees every other key first. The template's two
+ * views bind to the screen's own sources (screens.c). */
 int core_clone_canvas(struct core_screen *s)
 {
     uint32_t template = core_template(CORE_TEMPLATE_CANVAS);
@@ -619,7 +619,11 @@ int core_clone_canvas(struct core_screen *s)
         return 0;
     struct core_writer w = {events, 0};
     core_clone_layout_events(&w);
-    int built = clone_brightness(s, template, NULL, events, w.at, 1);
+    uint32_t rows = CORE_SCREEN_ROWS(s);
+    struct view_sources views = {template + 1, rows, 2};
+    core_set_source(rows, rows, 1);
+    core_set_source(rows + 1, rows + 1, 1);
+    int built = clone_brightness(s, template, &views, events, w.at);
     osos_import_free(events);
     if (!built)
         return 0;
