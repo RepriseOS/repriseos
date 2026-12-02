@@ -1702,8 +1702,8 @@ int MainMediaMenu_DispatchAction(void *controller, const char *action,
                                  uint32_t argument);
 int MainMediaMenu_DispatchCommonAction(void *controller, const char *action,
                                        uint32_t argument);
-void MusicMenu_InvalidateLibraryBrowserCache(void *controller);
-uint32_t MusicMenu_ConfigureLibraryBrowser(void *controller, uint32_t include_kinds,
+void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
+uint32_t MainMediaMenu_ConfigureLibraryBrowser(void *controller, uint32_t include_kinds,
                                            uint32_t exclude_kinds, int reset,
                                            uint32_t grouping, uint32_t sort,
                                            uint32_t option);
@@ -1712,7 +1712,7 @@ int ComposersController_SelectRow(void *controller, int index, int reset_selecti
 int NowPlaying_DispatchAction(void *controller, const char *action, uint32_t argument);
 int SongList_ViewAlbum(void *controller);
 int SongList_ViewArtist(void *controller);
-int MainMediaMenu_Activate(void *controller, int entering);
+int MainMenu_Activate(void *controller, int entering);
 int MusicMenu_Activate(void *controller, int entering);
 int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
 int ArtistsController_ApplyRequestedArtist(void *controller, int entering);
@@ -3582,13 +3582,13 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_VideosMenu_InitController 0x0822a8ec
 #define ADDR_MainMediaMenu_DispatchAction 0x0822a780
 #define ADDR_MainMediaMenu_DispatchCommonAction 0x08223d20
-#define ADDR_MusicMenu_InvalidateLibraryBrowserCache 0x08224a9c
-#define ADDR_MusicMenu_ConfigureLibraryBrowser 0x08223ab8
-#define ADDR_MusicMenu_HandleSongsSelected 0x08225134
-#define ADDR_MusicMenu_HandleArtistsSelected 0x082258f4
-#define ADDR_MusicMenu_HandleAlbumsSelected 0x08225298
-#define ADDR_MusicMenu_HandleGenresSelected 0x08225400
-#define ADDR_MusicMenu_HandleComposersSelected 0x082261d8
+#define ADDR_MainMediaMenu_InvalidateLibraryBrowserCache 0x08224a9c
+#define ADDR_MainMediaMenu_ConfigureLibraryBrowser 0x08223ab8
+#define ADDR_MainMediaMenu_HandleSongsSelected 0x08225134
+#define ADDR_MainMediaMenu_HandleArtistsSelected 0x082258f4
+#define ADDR_MainMediaMenu_HandleAlbumsSelected 0x08225298
+#define ADDR_MainMediaMenu_HandleGenresSelected 0x08225400
+#define ADDR_MainMediaMenu_HandleComposersSelected 0x082261d8
 #define ADDR_ArtistsController_SelectRow 0x0821faf8
 #define ADDR_ComposersController_SelectRow 0x082288a4
 #define ADDR_NowPlaying_DispatchAction 0x08212dbc
@@ -3597,7 +3597,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_SongList_ViewArtist 0x08218f74
 #define ADDR_NowPlaying_ViewAlbum 0x082138d8
 #define ADDR_NowPlaying_ViewArtist 0x08213af0
-#define ADDR_MainMediaMenu_Activate 0x08226fb0
+#define ADDR_MainMenu_Activate 0x08226fb0
 #define ADDR_MusicMenu_Activate 0x08228290
 #define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
 #define ADDR_ArtistsController_ApplyRequestedArtist 0x0821f66c
@@ -5481,8 +5481,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define OptionBarSegment_string 0x4
 #define OptionBarSegment_width 0x8
 #define OptionBarSegment_bytes 0xc
-#define MusicMenu_library_cache_valid 0xb1
-#define MusicMenu_library_cache_result 0xc0
+#define MainMediaMenu_library_cache_valid 0xb1
+#define MainMediaMenu_library_cache_result 0xc0
 #define QuickScrollModel_row 0x18
 #define QuickScrollModel_source 0x1c
 #define QuickScrollModel_visible 0x24
