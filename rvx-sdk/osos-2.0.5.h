@@ -2005,8 +2005,8 @@ extern void *const MenuList_vtable[];
 extern void *const TextMenuRow_vtable[];
 extern void *const MenuListModel_vtable[];
 extern void *const GLAlbumArtView_vtable[];
-extern uint8_t SelectionBar_RamGradient[2][4];
-extern uint8_t SelectionBar_RamHighlight[4];
+extern uint8_t SelectionBar_RamGradientStart[4];
+extern uint8_t SelectionBar_RamGradientEnd[4];
 extern uint8_t SelectionGradient_Bitmap[];
 extern void *MediaArtworkProvider;
 extern const int32_t MediaArtworkShowcaseAlbumsPerBlock[4];
@@ -3920,8 +3920,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_TextMenuRow_vtable 0x0899b904
 #define ADDR_MenuListModel_vtable 0x08992c70
 #define ADDR_GLAlbumArtView_vtable 0x08990618
-#define ADDR_SelectionBar_RamGradient 0x089d4ee8
-#define ADDR_SelectionBar_RamHighlight 0x089d4eec
+#define ADDR_SelectionBar_RamGradientStart 0x089d4ee8
+#define ADDR_SelectionBar_RamGradientEnd 0x089d4eec
 #define ADDR_SelectionGradient_Bitmap 0x08a82324
 #define ADDR_MediaArtworkProvider 0x089d4c74
 #define ADDR_MediaArtworkShowcaseAlbumsPerBlock 0x083ecfb0
@@ -4309,7 +4309,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define SITE_AlbumArt_RendererDraw_call 0x0815cd54
 #define SITE_AlbumArt_EdgeLines_call 0x0815cd7c
 #define SITE_SelectionBar_StyleBranch_word 0x08263704
-#define SITE_SelectionBar_Highlight_literal 0x08263e10
+#define SITE_SelectionBar_TopLine_literal 0x08263e10
 #define SITE_SelectionBar_Gradient_literal 0x08263e14
 #define SITE_MediaArtworkProvider_GetSlotArtwork_entry 0x081ac834
 #define SITE_MediaArtworkProvider_LoadShowcases_entry 0x081ad33c

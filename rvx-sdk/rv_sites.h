@@ -153,6 +153,7 @@
 #define RV_SITE_AlbumArt_RendererDraw_call 0x3c632bd8
 #define RV_SITE_AlbumArt_EdgeLines_call 0x3e3549f3
 #define RV_SITE_SelectionBar_StyleBranch_word 0x53a91735
+#define RV_SITE_SelectionBar_TopLine_literal 0x3d4ba6e8
 #define RV_SITE_MediaArtworkProvider_GetSlotArtwork_entry 0x01b1b48a
 #define RV_SITE_UI_ProcessMessage_call 0xde9baaa9
 #define RV_SITE_IAP_VerifyDeviceSignatureRSA_call 0xf96f0726

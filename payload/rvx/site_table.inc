@@ -147,6 +147,7 @@
     {0x3c632bd8, 0x0815cd54, 0xeb045491, CALL, 1, 1, 0x0}, /* AlbumArt_RendererDraw_call */
     {0x3e3549f3, 0x0815cd7c, 0xeb0435b2, CALL, 1, 1, 0x0}, /* AlbumArt_EdgeLines_call */
     {0x53a91735, 0x08263704, 0x0a000138, WORD, 0, 0, 0x0}, /* SelectionBar_StyleBranch_word */
+    {0x3d4ba6e8, 0x08263e10, 0x089d4eec, WORD, 0, 0, 0x0}, /* SelectionBar_TopLine_literal */
     {0x01b1b48a, 0x081ac834, 0xe92d4070, ENTRY, 1, 2, 0x0}, /* MediaArtworkProvider_GetSlotArtwork_entry */
     {0xde9baaa9, 0x08288b98, 0xebfa628e, CALL, 1, 2, 0x0}, /* UI_ProcessMessage_call */
     {0xf96f0726, 0x081893a8, 0xebfe923e, CALL, 0, 20, 0x0}, /* IAP_VerifyDeviceSignatureRSA_call */
