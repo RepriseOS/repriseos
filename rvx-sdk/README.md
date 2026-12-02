@@ -1,7 +1,7 @@
 # RVX extension SDK
 
-Build RepriseOS extensions for iPod Classic OSOS 2.0.5 with RVX API 2.1. Based on
-the Revola SDK, revision `1399b2016701` (API 2.1). Its headers differ only in the
+Build RepriseOS extensions for iPod Classic OSOS 2.0.5 with RVX API 2.3. Based on
+the Revola SDK, revision `2b6aa1491831` (API 2.3). Its headers differ only in the
 `/Reprise/` paths and the core's id, `reprise`. The upstream [license](COPYING),
 [notices](NOTICE) and [SDK reference](docs/README.md) are included.
 

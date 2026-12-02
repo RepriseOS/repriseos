@@ -26,6 +26,8 @@ Every colour but the zero line is a colour role. A theme may set each of them. T
 |---|---|
 | `rv_canvas_rect(&canvas, x, y, width, height, color)` | a filled rectangle |
 | `rv_canvas_text(&canvas, x, y, width, height, text, large, align, color)` | one line in the box, vertically centred; `large` asks for the large font and falls back to the text font when the text does not fit |
+| `rv_canvas_line(&canvas, x0, y0, x1, y1, thickness, color)` | a line between two points |
+| `rv_canvas_arc(&canvas, cx, cy, radius, from_x, from_y, to_x, to_y, thickness, color)` | an arc of a circle, anticlockwise from one direction to another |
 | `rv_canvas_header(&canvas, title, legend, count)` | the title at the left of the header line and, from the right, a swatch and label per `struct rv_canvas_legend` |
 | `rv_canvas_cells(&canvas, y, height, titles, values, states, count)` | a row of cells across the canvas, a paragraph-coloured title over a large value each, with a separator line above and dividers between |
 | `rv_canvas_fields(&canvas, y, height, titles, values, states, count)` | the same row with the title at the left of each cell and the value at the right, for a row too low for two lines |
@@ -41,7 +43,9 @@ A `struct rv_plot` gives the plot's columns, `points` from `left`, and the value
 | `rv_plot_y(&plot, value)` | the row of a value, clamped to the plot |
 | `rv_plot_grid(&canvas, &plot, scale, lines)` | horizontal grid lines evenly spaced from top to bottom, each with its `scale` label left of the plot |
 | `rv_plot_ticks(&canvas, &plot, labels, count, y, height)` | vertical grid lines evenly spaced across the plot, each with its label under it at `y`; the last label is right-aligned to the canvas edge |
-| `rv_plot_curve(&canvas, &plot, values, thickness, color)` | a curve through one value per column |
+| `rv_plot_curve(&canvas, &plot, values, thickness, color)` | a smooth curve through one value per column |
+
+Lines, arcs and curves are anti-aliased. Positions for lines and arcs are in 1/16 px, within ±8,192 (512 px). Lines and arcs are 1 to 512 px thick, and curves 1 to 7 px. Give plot values in a unit fine enough for the plot's height, such as hundredths of a decibel.
 
 ## Input
 

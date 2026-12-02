@@ -55,7 +55,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 1,
+    RVX_API = (RVX_API_MAJOR << 16) | 3,
     /* 2.1 reads 14 colour roles from rv_ui_set_colors: an image an older SDK
      * packed passes 11. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 1
