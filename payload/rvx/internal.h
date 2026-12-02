@@ -55,10 +55,10 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 0,
-    /* 2.0 calls the core's services as imports of the library core: an image
-     * an older SDK packed expects a table of them. */
-    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 0
+    RVX_API = (RVX_API_MAJOR << 16) | 1,
+    /* 2.1 reads 14 colour roles from rv_ui_set_colors: an image an older SDK
+     * packed passes 11. */
+    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 1
 };
 
 enum {

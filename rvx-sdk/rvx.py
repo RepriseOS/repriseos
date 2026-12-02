@@ -3,7 +3,7 @@
 """rvx-pack: build an extension's one .rvx file from its manifest.toml, module
 ELFs and assets.
 
-    rvx-pack hello.rvx manifest.toml main.elf editor.elf --api 2.0 \
+    rvx-pack hello.rvx manifest.toml main.elf editor.elf --api 2.1 \
         --firmware 0x660eb6ff --library ../dsp/manifest.toml
 
 The ELFs come in the manifest's module order, main first. Each is linked at

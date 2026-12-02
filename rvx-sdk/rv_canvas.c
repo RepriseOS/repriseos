@@ -7,21 +7,12 @@
  * baseline: the text font's caps are 9 px, 6 px under the header line's top. */
 enum { HEADER_TOP = 3, HEADER_HEIGHT = 24, SWATCH = 9, SWATCH_TOP = HEADER_TOP + 6, SCALE_WIDTH = 38 };
 
-static const uint8_t roles[] = {RV_COLOR_BACKGROUND, RV_COLOR_ACCENT_TEXT, RV_COLOR_TEXT,
-                                RV_COLOR_HIGHLIGHT_TEXT};
-
-/* Greys are the background mixed toward the text by weight/255. */
-static const uint8_t greys[][2] = {
-    {RV_CANVAS_TRACK, 22},     {RV_CANVAS_GRID, 28},  {RV_CANVAS_BORDER, 46},
-    {RV_CANVAS_ZERO, 89},      {RV_CANVAS_INACTIVE, 130}, {RV_CANVAS_MUTED, 185},
+/* The colour role of each canvas colour before the zero line. */
+static const uint8_t roles[RV_CANVAS_ZERO] = {
+    RV_COLOR_BACKGROUND, RV_COLOR_ACCENT_TEXT, RV_COLOR_TEXT, RV_COLOR_HIGHLIGHT_TEXT,
+    RV_COLOR_PARAGRAPH,  RV_COLOR_DIM,         RV_COLOR_SEPARATOR, RV_COLOR_FILL,
+    RV_COLOR_ACCENT_WASH,
 };
-
-/* Weighted RGB brightness, scaled by 256. */
-static int brightness(rv_color color)
-{
-    return 54 * (int)(color >> 16 & 0xff) + 183 * (int)(color >> 8 & 0xff) +
-           19 * (int)(color & 0xff);
-}
 
 void rv_canvas_begin(struct rv_canvas *canvas, int width, int height)
 {
@@ -30,13 +21,7 @@ void rv_canvas_begin(struct rv_canvas *canvas, int width, int height)
     canvas->height = height;
     for (unsigned int i = 0; i < sizeof roles; i++)
         colors[i] = rv_gfx_color(roles[i]);
-    for (unsigned int i = 0; i < sizeof greys / sizeof greys[0]; i++)
-        colors[greys[i][0]] =
-            rv_gfx_mix(colors[RV_CANVAS_BACKGROUND], colors[RV_CANVAS_TEXT], greys[i][1]);
-    /* The selection tints the background toward the accent, further on a dark one. */
-    int dark = brightness(colors[RV_CANVAS_BACKGROUND]) < 128 * 256;
-    colors[RV_CANVAS_SELECTION] =
-        rv_gfx_mix(colors[RV_CANVAS_BACKGROUND], colors[RV_CANVAS_ACCENT], dark ? 64 : 40);
+    colors[RV_CANVAS_ZERO] = rv_gfx_mix(colors[RV_CANVAS_SEPARATOR], colors[RV_CANVAS_DIM], 128);
 }
 
 void rv_canvas_rect(const struct rv_canvas *canvas, int x, int y, int width, int height,
@@ -65,7 +50,7 @@ void rv_canvas_header(const struct rv_canvas *canvas, const char *title,
         int width = rv_gfx_measure(RV_FONT_TEXT, legend[count].label);
         x -= width;
         rv_canvas_text(canvas, x, HEADER_TOP, width, HEADER_HEIGHT, legend[count].label, 0,
-                       RV_ALIGN_LEFT, RV_CANVAS_MUTED);
+                       RV_ALIGN_LEFT, RV_CANVAS_PARAGRAPH);
         x -= 4 + SWATCH;
         rv_canvas_rect(canvas, x, SWATCH_TOP, SWATCH, SWATCH, legend[count].color);
         x -= 10;
@@ -90,9 +75,9 @@ void rv_plot_grid(const struct rv_canvas *canvas, const struct rv_plot *plot,
 {
     for (unsigned int i = 0; i < lines; i++) {
         int y = plot->top + (int)i * (plot->bottom - plot->top) / ((int)lines - 1);
-        rv_canvas_rect(canvas, plot->left, y, plot->points, 1, RV_CANVAS_GRID);
+        rv_canvas_rect(canvas, plot->left, y, plot->points, 1, RV_CANVAS_FILL);
         rv_canvas_text(canvas, 0, y - 9, SCALE_WIDTH, 18, scale[i], 0, RV_ALIGN_CENTER,
-                       RV_CANVAS_MUTED);
+                       RV_CANVAS_PARAGRAPH);
     }
 }
 
@@ -102,15 +87,15 @@ void rv_plot_ticks(const struct rv_canvas *canvas, const struct rv_plot *plot,
     int span = plot->points - 1, steps = (int)count - 1;
     for (unsigned int i = 0; i < count; i++) {
         int x = plot->left + ((int)i * span + steps / 2) / steps;
-        rv_canvas_rect(canvas, x, plot->top, 1, plot->bottom - plot->top + 1, RV_CANVAS_GRID);
+        rv_canvas_rect(canvas, x, plot->top, 1, plot->bottom - plot->top + 1, RV_CANVAS_FILL);
         /* The last label would run off the canvas centred on its tick, so its
          * box leans left and reaches the edge. */
         if (i + 1 < count)
             rv_canvas_text(canvas, x - 21, y, 42, height, labels[i], 0, RV_ALIGN_CENTER,
-                           RV_CANVAS_MUTED);
+                           RV_CANVAS_PARAGRAPH);
         else
             rv_canvas_text(canvas, x - 33, y, canvas->width - (x - 33), height, labels[i], 0,
-                           RV_ALIGN_CENTER, RV_CANVAS_MUTED);
+                           RV_ALIGN_CENTER, RV_CANVAS_PARAGRAPH);
     }
 }
 
@@ -132,15 +117,15 @@ static void cells(const struct rv_canvas *canvas, int y, int height, const char 
                   int stacked)
 {
     int width = canvas->width;
-    rv_canvas_rect(canvas, 0, y - 1, width, 1, RV_CANVAS_BORDER);
+    rv_canvas_rect(canvas, 0, y - 1, width, 1, RV_CANVAS_SEPARATOR);
     for (unsigned int i = 0; i < count; i++) {
         int left = (int)i * width / (int)count;
         int cell_width = (int)(i + 1) * width / (int)count - left;
         uint8_t state = states[i] & ~RV_CELL_MUTED;
-        uint8_t title_color = RV_CANVAS_MUTED;
-        uint8_t value_color = states[i] & RV_CELL_MUTED ? RV_CANVAS_INACTIVE : RV_CANVAS_TEXT;
+        uint8_t title_color = RV_CANVAS_PARAGRAPH;
+        uint8_t value_color = states[i] & RV_CELL_MUTED ? RV_CANVAS_DIM : RV_CANVAS_TEXT;
         if (i)
-            rv_canvas_rect(canvas, left, y, 1, height, RV_CANVAS_BORDER);
+            rv_canvas_rect(canvas, left, y, 1, height, RV_CANVAS_SEPARATOR);
         if (state == RV_CELL_EDITING) {
             /* The bar covers the border row above with its top line and the
              * row below with its bottom line, which the next row's border or
@@ -150,7 +135,7 @@ static void cells(const struct rv_canvas *canvas, int y, int height, const char 
             rv_gfx_bar(&r);
             title_color = value_color = RV_CANVAS_ON_BAR;
         } else if (state == RV_CELL_SELECTED) {
-            rv_canvas_rect(canvas, left, y, cell_width, height, RV_CANVAS_SELECTION);
+            rv_canvas_rect(canvas, left, y, cell_width, height, RV_CANVAS_ACCENT_WASH);
         }
         if (stacked) {
             rv_canvas_text(canvas, left, y + 5, cell_width, 16, titles[i], 0, RV_ALIGN_CENTER,

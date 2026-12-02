@@ -17,7 +17,7 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 
 ## Versions
 
-`RV_API_MAJOR` and `RV_API_MINOR` in `rv_api.h` name the SDK. The manifest's `api` is the oldest core the extension runs on: the core leaves an extension asking for a newer minor off, and `rvx-pack` refuses one newer than the SDK it builds with, of another major, or older than the SDK's layout floor (2.0, `OLDEST_API` in `manifest.py`). Until the first release a minor may change a layout, and the core refuses an image packed with an SDK older than the last such change.
+`RV_API_MAJOR` and `RV_API_MINOR` in `rv_api.h` name the SDK. The manifest's `api` is the oldest core the extension runs on: the core leaves an extension asking for a newer minor off, and `rvx-pack` refuses one newer than the SDK it builds with, of another major, or older than the SDK's layout floor (2.1, `OLDEST_API` in `manifest.py`). Until the first release a minor may change a layout, and the core refuses an image packed with an SDK older than the last such change.
 
 The core's services are exports of the library `core`, which every build imports from without listing it. `core.toml` names each export with the API it appeared in. A call becomes an import that the core fills in by name when the module loads, so a module carries only the services it calls. An export newer than the manifest's `api` links weak, and a bare call to it does not compile: call it with `RV_OPTIONAL`, or test it and call it as `(rv_name)(...)`, as for an optional library below. A core without the export leaves the import NULL and loads the extension anyway.
 

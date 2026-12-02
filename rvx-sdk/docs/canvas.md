@@ -11,8 +11,14 @@
 | `RV_CANVAS_BACKGROUND`, `RV_CANVAS_TEXT` | the stock roles |
 | `RV_CANVAS_ACCENT` | the accent as text: a curve, the selected label |
 | `RV_CANVAS_ON_BAR` | text on the selection bar |
-| `RV_CANVAS_MUTED`, `RV_CANVAS_INACTIVE`, `RV_CANVAS_ZERO`, `RV_CANVAS_BORDER`, `RV_CANVAS_GRID`, `RV_CANVAS_TRACK` | greys between the background and the text, nearest the background first |
-| `RV_CANVAS_SELECTION` | the background tinted toward the accent |
+| `RV_CANVAS_PARAGRAPH` | titles and scale labels |
+| `RV_CANVAS_DIM` | what has no effect: an unselected curve, an inactive value |
+| `RV_CANVAS_SEPARATOR` | lines between cells, an off band |
+| `RV_CANVAS_FILL` | the plot grid and faint fills, such as a bar's groove |
+| `RV_CANVAS_ACCENT_WASH` | the background tinted toward the accent: a selected cell or band |
+| `RV_CANVAS_ZERO` | the zero line of a plot, halfway between the separator and dim |
+
+Every colour but the zero line is a colour role. A theme may set each of them. The theme compiler derives the ones a theme leaves out. `rv_ui_set_colors` takes one colour for each of the 14 roles and derives none of them.
 
 ## Drawing
 
@@ -21,10 +27,10 @@
 | `rv_canvas_rect(&canvas, x, y, width, height, color)` | a filled rectangle |
 | `rv_canvas_text(&canvas, x, y, width, height, text, large, align, color)` | one line in the box, vertically centred; `large` asks for the large font and falls back to the text font when the text does not fit |
 | `rv_canvas_header(&canvas, title, legend, count)` | the title at the left of the header line and, from the right, a swatch and label per `struct rv_canvas_legend` |
-| `rv_canvas_cells(&canvas, y, height, titles, values, states, count)` | a row of cells across the canvas, a muted title over a large value each, with a border above and dividers between |
+| `rv_canvas_cells(&canvas, y, height, titles, values, states, count)` | a row of cells across the canvas, a paragraph-coloured title over a large value each, with a separator line above and dividers between |
 | `rv_canvas_fields(&canvas, y, height, titles, values, states, count)` | the same row with the title at the left of each cell and the value at the right, for a row too low for two lines |
 
-A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_SELECTION`) or `RV_CELL_EDITING` (a highlighted list row: the selection bar of `rv_gfx_bar` with the title and value in `RV_CANVAS_ON_BAR`). Add `RV_CELL_MUTED` to draw a value that currently has no effect as inactive.
+A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_ACCENT_WASH`) or `RV_CELL_EDITING` (a highlighted list row: the selection bar of `rv_gfx_bar` with the title and value in `RV_CANVAS_ON_BAR`). Add `RV_CELL_MUTED` to draw a value that currently has no effect as inactive.
 
 ## Plots
 

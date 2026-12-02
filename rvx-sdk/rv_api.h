@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 0
+#define RV_API_MINOR 1
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -287,10 +287,13 @@ enum rv_color_role {
     RV_COLOR_ACCENT_TEXT,    /* the highlight's colour as text, such as the Search box's caret */
     /* The selection bar rv_gfx_bar draws: its top line, the gradient from
      * `start` at the top to `end` at the bottom, and its bottom line. */
-    RV_COLOR_BAR_TOP_LINE,
-    RV_COLOR_BAR_START,
-    RV_COLOR_BAR_END,
-    RV_COLOR_BAR_BOTTOM_LINE,
+    RV_COLOR_SELECTION_TOP_LINE,
+    RV_COLOR_SELECTION_START,
+    RV_COLOR_SELECTION_END,
+    RV_COLOR_SELECTION_BOTTOM_LINE,
+    RV_COLOR_FILL,        /* faint fills and grid lines, such as a bar's groove */
+    RV_COLOR_SEPARATOR,   /* lines between cells */
+    RV_COLOR_ACCENT_WASH, /* the background tinted toward the accent: a selected cell */
     RV_COLOR_ROLE_COUNT,
 };
 
@@ -343,7 +346,7 @@ rv_color (rv_gfx_stock_text)(rv_color c);
 rv_color (rv_gfx_stock_tint)(rv_color c);
 /* A rectangle in `color`; an alpha below 0xff blends it over what is there. */
 void (rv_gfx_fill)(const struct rv_rect *rect, rv_color color);
-/* The stock selection bar across `rect`: the RV_COLOR_BAR_* top line, the
+/* The stock selection bar across `rect`: the RV_COLOR_SELECTION_* top line, the
  * gradient and the bottom line; under three rows, the gradient alone. */
 void (rv_gfx_bar)(const struct rv_rect *rect);
 /* `y` is the top of the text line. */

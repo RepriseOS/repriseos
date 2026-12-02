@@ -14,21 +14,20 @@
 #include "rv_api.h"
 #include "rv_libc.h"
 
-/* Four stock roles, then greys between the background and the text and a
- * tint of the background toward the accent, derived on every rv_canvas_begin
- * since a theme may change the roles. */
+/* The colour roles a canvas draws with, read on every rv_canvas_begin since a
+ * theme may change them, then the zero line halfway between the separator and
+ * dim. */
 enum rv_canvas_color {
     RV_CANVAS_BACKGROUND,
-    RV_CANVAS_ACCENT,  /* the accent as text: a curve, the selected label */
+    RV_CANVAS_ACCENT,      /* the accent as text: a curve, the selected label */
     RV_CANVAS_TEXT,
-    RV_CANVAS_ON_BAR,  /* text on the selection bar */
-    RV_CANVAS_MUTED,   /* titles, scales */
-    RV_CANVAS_INACTIVE,
-    RV_CANVAS_ZERO,    /* the zero line of a plot */
-    RV_CANVAS_BORDER,
-    RV_CANVAS_GRID,
-    RV_CANVAS_TRACK,     /* the groove a bar moves in */
-    RV_CANVAS_SELECTION, /* the background tinted toward the accent: the selected cell or band */
+    RV_CANVAS_ON_BAR,      /* text on the selection bar */
+    RV_CANVAS_PARAGRAPH,   /* titles, scales */
+    RV_CANVAS_DIM,         /* what has no effect: an unselected curve, an inactive value */
+    RV_CANVAS_SEPARATOR,   /* lines between cells, an off band */
+    RV_CANVAS_FILL,        /* the plot grid, the groove a bar moves in */
+    RV_CANVAS_ACCENT_WASH, /* the background tinted toward the accent: the selected cell or band */
+    RV_CANVAS_ZERO,        /* the zero line of a plot */
     RV_CANVAS_COLOR_COUNT,
 };
 
@@ -88,10 +87,10 @@ RV_MODULE_CALL void rv_plot_ticks(const struct rv_canvas *canvas, const struct r
 RV_MODULE_CALL void rv_plot_curve(const struct rv_canvas *canvas, const struct rv_plot *plot,
                                   const int16_t *values, int thickness, uint8_t color);
 
-/* A row of cells across the canvas, each a muted title over a large value,
- * with a border above and dividers between. A state is one of the first
- * three, with RV_CELL_MUTED added when the value plays no part in what is
- * chosen. */
+/* A row of cells across the canvas, each a paragraph-coloured title over a
+ * large value, with a separator line above and dividers between. A state is
+ * one of the first three, with RV_CELL_MUTED added when the value plays no
+ * part in what is chosen. */
 enum rv_cell_state {
     RV_CELL_IDLE,
     RV_CELL_SELECTED, /* tinted toward the accent: the wheel would edit it */

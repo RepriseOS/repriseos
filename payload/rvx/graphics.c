@@ -11,20 +11,29 @@ static u32 fonts[3][2];
 static uint8_t fonts_built;
 static Pkg *color_owner;
 static const u32 *roles;
-/* The stock list colours until an extension sets the colour roles: the
- * highlight is the middle of Apple's gradient, the bar colours are the ones its
- * selection bar is rendered from. */
-static const u32 palette[11] = {0xffffffff,
-                                0xff000000,
-                                0xff0084dc,
-                                0xffffffff,
-                                0xff6b6d6b,
-                                0xff424542,
-                                0xff3185d0,
-                                0xff000000 | SelectionBarColor_TopLine,
-                                0xff000000 | SelectionBarColor_GradientStart,
-                                0xff000000 | SelectionBarColor_GradientEnd,
-                                0xff000000 | SelectionBarColor_BottomLine};
+/* Classic light's colours until an extension sets the colour roles, the same as
+ * the Classic pack's in the extensions repository's themes/rvt/data/classic.toml.
+ * Text, dim and paragraph are the colours Apple's labels, row details and text
+ * pages pass to the draw. The highlight is the middle of Apple's gradient. The
+ * selection colours are the ones Apple's selection bar is rendered from. Fill
+ * and separator are white moved toward text by 28 and 46 of 255. The accent
+ * wash is white moved toward Classic's accent fill #236cc5 by 40. */
+static const u32 palette[RV_COLOR_ROLE_COUNT] = {
+    [RV_COLOR_BACKGROUND] = 0xffffffff,
+    [RV_COLOR_TEXT] = 0xff000000,
+    [RV_COLOR_HIGHLIGHT] = 0xff0084dc,
+    [RV_COLOR_HIGHLIGHT_TEXT] = 0xffffffff,
+    [RV_COLOR_DIM] = 0xff6d6d6d,
+    [RV_COLOR_PARAGRAPH] = 0xff474747,
+    [RV_COLOR_ACCENT_TEXT] = 0xff3185d0,
+    [RV_COLOR_SELECTION_TOP_LINE] = 0xff000000 | SelectionBarColor_TopLine,
+    [RV_COLOR_SELECTION_START] = 0xff000000 | SelectionBarColor_GradientStart,
+    [RV_COLOR_SELECTION_END] = 0xff000000 | SelectionBarColor_GradientEnd,
+    [RV_COLOR_SELECTION_BOTTOM_LINE] = 0xff000000 | SelectionBarColor_BottomLine,
+    [RV_COLOR_FILL] = 0xffe3e3e3,
+    [RV_COLOR_SEPARATOR] = 0xffd1d1d1,
+    [RV_COLOR_ACCENT_WASH] = 0xffdce8f6,
+};
 
 void rvx_begin_draw(void *context, const int32_t *bounds)
 {
@@ -51,7 +60,7 @@ int rvx_colors(Pkg *p, const u32 *r)
 
 static u32 color(uint8_t role)
 {
-    return (roles ? roles : palette)[role < 11 ? role : 1];
+    return (roles ? roles : palette)[role < RV_COLOR_ROLE_COUNT ? role : RV_COLOR_TEXT];
 }
 
 static void rgba(u32 c, uint8_t out[4])

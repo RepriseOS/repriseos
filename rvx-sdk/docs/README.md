@@ -53,7 +53,7 @@ description = "Adds a Hello page to Settings."
 version = "0.1.0"
 author = "You"
 license = "GPL-3.0-only"
-api = "2.0"                  # the oldest core API major.minor the extension runs on
+api = "2.1"                  # the oldest core API major.minor the extension runs on
 category = "other"           # where Settings > Extensions lists it
 
 [[module]]
