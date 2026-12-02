@@ -77,6 +77,8 @@ exports = [
     # Canvas drawing, inside a draw callback
     { name = "rv_gfx_color", since = "2.0" },
     { name = "rv_gfx_mix", since = "2.0" },
+    { name = "rv_gfx_stock_text", since = "2.0" },
+    { name = "rv_gfx_stock_tint", since = "2.0" },
     { name = "rv_gfx_fill", since = "2.0" },
     { name = "rv_gfx_bar", since = "2.0" },
     { name = "rv_gfx_text", since = "2.0" },

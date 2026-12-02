@@ -129,6 +129,10 @@ void rvx_bind_core(const struct rvx_hook *);
 int rvx_unbind(Pkg *, const struct rvx_hook *);
 void rvx_remove_hooks(Pkg *, const struct rvx_module *);
 u32 rvx_next(const void *, u32, u32, u32, u32, u32, u32);
+/* Runs the handlers of named CALL site `id` (RV_SITE_*) from the first down to
+ * Apple's callee, as Apple's call there does. Only for a site over a BL with
+ * at most three register arguments; 0 for any other. The pushed word is 0. */
+u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c);
 u32 cfw_rvx_lock(void);
 void cfw_rvx_unlock(u32);
 void cfw_rvx_sync(const void *, const void *);

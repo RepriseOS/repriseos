@@ -373,6 +373,46 @@ static void bitmap(int x, int y, const struct bitmap *bitmap)
     bmap(x, y, rvx_frame_bitmap(rvx_drawing, bitmap, NULL));
 }
 
+/* Runs CALL site `id` (context, rgba, view) on a scratch context and reads back
+ * the colour its handlers leave there; `c`'s alpha stays. The rgba is a copy,
+ * so it is never a palette entry a handler recognises by address. The view is
+ * a stand-in zeroed through BitmapView_color, the last field the colour
+ * handlers read: id 0, no flags and no vtable. */
+static u32 site_color(u32 id, u32 c, void *view)
+{
+    u32 scratch[GraphicsContext_bytes / 4];
+    uint8_t bytes[4];
+    rgba(c, bytes);
+    osos_graphics_construct(scratch);
+    rvx_site_call(id, (u32)scratch, (u32)bytes, (u32)view);
+    const uint8_t *set = (const uint8_t *)scratch + GraphicsContext_color;
+    return (c & 0xff000000) | (u32)set[0] << 16 | (u32)set[1] << 8 | set[2];
+}
+
+enum { STAND_IN_WORDS = (BitmapView_color + 4) / 4 };
+typedef void (*zero_fn)(void *, int32_t);
+
+static u32 stock_text(u32 c)
+{
+    u32 view[STAND_IN_WORDS];
+    ((zero_fn)ADDR_Memory_Zero)(view, sizeof view);
+    return site_color(0x9aa6f322 /* TextView_DrawColor_call */, c, view);
+}
+
+/* The stand-in's context holds a bitmap whose pixels are no stock bitmap's,
+ * as an extension icon's are. */
+static u32 stock_tint(u32 c)
+{
+    u32 view[STAND_IN_WORDS], context[GraphicsContext_bytes / 4], bitmap[Bitmap_bytes / 4];
+    ((zero_fn)ADDR_Memory_Zero)(view, sizeof view);
+    ((zero_fn)ADDR_Memory_Zero)(context, sizeof context);
+    ((zero_fn)ADDR_Memory_Zero)(bitmap, sizeof bitmap);
+    *(void **)((uint8_t *)bitmap + Bitmap_pixels) = bitmap;
+    *(void **)((uint8_t *)context + GraphicsContext_bitmap) = bitmap;
+    *(void **)((uint8_t *)view + BitmapView_context) = context;
+    return site_color(0x3ea14f1a /* BitmapView_DrawColor_call */, c, view);
+}
+
 /* The parts of RES_About_Top_Template: the band image across the canvas with
  * a label centred in a 120 px frame 8 px in from either side. The icon sits on
  * the box the Settings pane draws behind the stock icons, centred on the band,
@@ -392,12 +432,13 @@ static void about_top(int y, int width, const char *left_text, const char *right
         const void *glyph = rvx_frame_bitmap(rvx_drawing, icon, &bytes);
         rows(box_x, box_y, box, ABOUT_TOP_BOX, 0);
         if (rvx_is_pane_icon(glyph, bytes))
-            rows(box_x, box_y, glyph, ABOUT_TOP_BOX, 0xffffffff);
+            rows(box_x, box_y, glyph, ABOUT_TOP_BOX, stock_tint(0xffffffff));
     }
     struct rect frame = {ABOUT_TOP_LABEL_INSET, y, ABOUT_TOP_LABEL_WIDTH, ABOUT_TOP_BAND_HEIGHT};
-    text_in(&frame, TITLE, 0xffffffff, left_text, RV_ALIGN_CENTER);
+    u32 ink = stock_text(0xffffffff);
+    text_in(&frame, TITLE, ink, left_text, RV_ALIGN_CENTER);
     frame.x = width - ABOUT_TOP_LABEL_INSET - ABOUT_TOP_LABEL_WIDTH;
-    text_in(&frame, TITLE, 0xffffffff, right_text, RV_ALIGN_CENTER);
+    text_in(&frame, TITLE, ink, right_text, RV_ALIGN_CENTER);
 }
 
 void rvx_paint_background(int screen_y)
@@ -453,6 +494,16 @@ rv_color rv_gfx_color(uint8_t role)
 rv_color rv_gfx_mix(rv_color from, rv_color to, uint8_t weight)
 {
     return mix(from, to, weight);
+}
+
+rv_color rv_gfx_stock_text(rv_color c)
+{
+    return stock_text(c);
+}
+
+rv_color rv_gfx_stock_tint(rv_color c)
+{
+    return stock_tint(c);
 }
 
 void rv_gfx_fill(const struct rv_rect *rect, rv_color c)

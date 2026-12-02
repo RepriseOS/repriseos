@@ -361,6 +361,17 @@ u32 rvx_next(const void *ctx, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f)
     return invoke(ctx, args);
 }
 
+/* Runs a chain begun under the lock with `active` raised. A binding retired
+ * during the walk stays reserved while `active` is raised. */
+static u32 walk(const struct continuation *ctx, u32 args[8])
+{
+    u32 result = invoke(ctx, args);
+    u32 irq = cfw_rvx_lock();
+    active--;
+    cfw_rvx_unlock(irq);
+    return result;
+}
+
 u32 rvx_dispatch(u32 *regs, unsigned slot)
 {
     struct chain *c = rvx_chains[slot];
@@ -380,9 +391,23 @@ u32 rvx_dispatch(u32 *regs, unsigned slot)
     if (c->kind == CALL && (c->previous & 0xfffffff0) == 0xe12fff30)
         ctx.original = regs[c->previous & 15];
     cfw_rvx_unlock(irq);
-    u32 result = invoke(&ctx, args);
-    irq = cfw_rvx_lock();
-    active--;
+    return walk(&ctx, args);
+}
+
+u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c)
+{
+    struct site s;
+    u32 args[8] = {a, b, c};
+    u32 irq = cfw_rvx_lock();
+    int slot = locate(NULL, id, &s);
+    if (slot < 0 || s.kind != CALL || s.word >> 24 != 0xeb || s.argc > 3) {
+        cfw_rvx_unlock(irq);
+        return 0;
+    }
+    active++;
+    struct chain *chain = rvx_chains[slot];
+    struct continuation ctx = {chain ? chain->head : NULL, 0,
+                               s.address + 8 + ((int32_t)(s.word << 8) >> 6), s.argc & 15};
     cfw_rvx_unlock(irq);
-    return result;
+    return walk(&ctx, args);
 }

@@ -328,11 +328,19 @@ enum rv_align { RV_ALIGN_LEFT = -1, RV_ALIGN_CENTER, RV_ALIGN_RIGHT };
  * below act on the canvas being drawn. Outside a draw callback they draw
  * nothing. rv_gfx_measure and rv_gfx_line_height return 0 there.
  * rv_gfx_paragraph returns `y` there. rv_gfx_clip returns an empty rect
- * there. rv_gfx_color and rv_gfx_mix work anywhere. */
+ * there. rv_gfx_color, rv_gfx_mix, rv_gfx_stock_text and rv_gfx_stock_tint
+ * work anywhere. */
 rv_color (rv_gfx_color)(uint8_t role);
 /* Each channel of `from` moved toward `to` by weight/255, rounded to
  * nearest; opaque. For the greys and tints between two roles. */
 rv_color (rv_gfx_mix)(rv_color from, rv_color to, uint8_t weight);
+/* The colour a stock label drawn in `c` takes in the current look. `c`'s
+ * alpha stays. For text in a fixed stock colour, such as white on the About
+ * band. */
+rv_color (rv_gfx_stock_text)(rv_color c);
+/* The colour a stock icon mask tinted `c` takes in the current look while it
+ * is not highlighted, such as the Settings menu icons. `c`'s alpha stays. */
+rv_color (rv_gfx_stock_tint)(rv_color c);
 /* A rectangle in `color`; an alpha below 0xff blends it over what is there. */
 void (rv_gfx_fill)(const struct rv_rect *rect, rv_color color);
 /* The stock selection bar across `rect`: the RV_COLOR_BAR_* top line, the
@@ -368,8 +376,8 @@ void (rv_gfx_row)(int y, int width, const char *label, const char *value, int hi
 /* The top of Settings > About, on RV_BACKGROUND_ABOUT: its band, 39 rows
  * from `y` across the canvas, `icon` (a menu bitmap of the extension, NULL for
  * none) on the box of the Settings icons centred on the band, and `left` and
- * `right` centred in the stock frames on either side of it. The band and the
- * background follow the theme. */
+ * `right` centred in the stock frames on either side of it. The band, the
+ * background, the labels and a mask icon follow the theme. */
 void (rv_gfx_about_top)(int y, int width, const char *left, const char *right,
                         const struct rv_bitmap *icon);
 /* The part of the canvas this draw covers, in canvas coordinates: the
