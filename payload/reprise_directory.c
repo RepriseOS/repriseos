@@ -92,7 +92,8 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
     return ref;
 }
 
-/* A lookup that overlaps a write or remount must never republish an old sector. */
+/* A lookup that overlaps an unmount or a media reload must never republish an old
+ * sector. */
 static void begin_change(void)
 {
     uint32_t irq = cfw_rvx_lock();
@@ -121,16 +122,6 @@ int cfw_reprise_reload_database(void *database)
 {
     begin_change();
     int result = ((int (*)(void *))OSOS_MEDIA_DATABASE_RELOAD)(database);
-    end_change();
-    return result;
-}
-
-PATCH_ARM int cfw_reprise_volume_write(unsigned drive, uint32_t sector, void *data,
-                                       unsigned count, unsigned flags)
-{
-    typedef int (*write_fn)(unsigned, uint32_t, void *, unsigned, unsigned);
-    begin_change();
-    int result = ((write_fn)OSOS_FAT_WRITE_SECTORS)(drive, sector, data, count, flags);
     end_change();
     return result;
 }

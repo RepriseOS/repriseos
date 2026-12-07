@@ -8,12 +8,10 @@
 #undef OSOS_FAT_LOOKUP_FROM_SECTOR
 #undef OSOS_FAT_RELEASE_DIRECTORY
 #undef OSOS_FAT_INVALIDATE_VOLUME
-#undef OSOS_FAT_WRITE_SECTORS
 #undef OSOS_MEDIA_DATABASE_RELOAD
 #define OSOS_FAT_LOOKUP_FROM_SECTOR lookup_child
 #define OSOS_FAT_RELEASE_DIRECTORY release_child
 #define OSOS_FAT_INVALIDATE_VOLUME unmount
-#define OSOS_FAT_WRITE_SECTORS write_sectors
 #define OSOS_MEDIA_DATABASE_RELOAD reload
 
 struct directory_ref;
@@ -21,7 +19,6 @@ static struct directory_ref *lookup_child(void *, struct directory_ref *, const 
                                           void *, unsigned, uint32_t);
 static void release_child(struct directory_ref *);
 static void unmount(void *);
-static int write_sectors(unsigned, uint32_t, void *, unsigned, unsigned);
 static int reload(void *);
 
 #include "../../../payload/reprise_directory.c"
@@ -31,6 +28,7 @@ static struct fat_entry entry = {
 static struct directory_ref child = {.entry = &entry, .sector = 127, .slot = 0};
 static struct directory_ref parent = {.volume = &entry, .root = 1};
 static unsigned full, seeded, released, locked;
+static uint32_t seeded_from;
 static int absent, change_during_search;
 
 uint32_t cfw_rvx_lock(void)
@@ -54,7 +52,7 @@ static struct directory_ref *lookup_child(void *cursor, struct directory_ref *di
     if (start == UINT32_MAX)
         full++;
     else {
-        assert(start == entry.long_sector);
+        seeded_from = start;
         seeded++;
     }
     if (change_during_search) {
@@ -79,21 +77,13 @@ static void release_child(struct directory_ref *ref)
 static void unmount(void *volume)
 {
     assert(volume == parent.volume && changes_in_progress && !reprise.volume);
+    assert(find_name("Reprise") == &child && !reprise.volume);
 }
 
 static int reload(void *database)
 {
     unmount(database);
     return 7;
-}
-
-static int write_sectors(unsigned drive, uint32_t sector, void *data, unsigned count,
-                         unsigned flags)
-{
-    assert(!drive && sector == 12 && data == &child && count == 1 && !flags);
-    assert(changes_in_progress && !locked);
-    assert(find_name("Reprise") == &child && !reprise.volume);
-    return -1;
 }
 
 int main(void)
@@ -111,12 +101,14 @@ int main(void)
     change_during_search = 1;
     assert(find_name("reprise") == &child && released == 2 && !reprise.volume);
     find_name("Reprise");
-    assert(cfw_reprise_volume_write(0, 12, &child, 1, 0) == -1 && !reprise.volume);
+    assert(reprise.volume == parent.volume && reprise.start == 91);
 
+    /* A moved entry fails the check after the seeded scan; a full scan finds it again. */
     entry.long_sector = 401;
     child.sector = 402;
+    seeded_from = 0;
     find_name("Reprise");
-    assert(reprise.start == 401);
+    assert(seeded_from == 91 && released == 3 && reprise.start == 401);
     cfw_reprise_invalidate_volume(parent.volume);
     assert(!reprise.volume);
     find_name("Reprise");
