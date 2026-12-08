@@ -66,8 +66,9 @@ bootloader builds share the file-loading and memory interface.
 
 ## Current memory layout
 
-The payload occupies 1 MiB at `0x08b33000`. The OSOS patch moves the heap start
-to `0x08c33000`, and the companion copies the appended payload into that reservation.
+The payload starts at `0x08b3c000` and takes up to 960 KiB. The OSOS patch
+starts Apple's heap at the end of the linked payload, rounded up to 4 KiB. The
+companion copies the appended payload into that reservation.
 
 Native driver initialization matters: Rockbox disk reads do not establish
 that Apple's ATA and OSOS state are initialized. The companion resumes DXE
