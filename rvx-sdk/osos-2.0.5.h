@@ -1848,6 +1848,7 @@ void OptionBarView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void OptionBarView_SetSelected(void *bar, uint32_t index);
 void CalendarView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
 void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip);
+void GeniusSliderView_DrawLabel(void *view, void *context, const int32_t *rect);
 void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void *GLAlbumArtView_GetImage(void *view);
 void GLAlbumArtAnimation_RenderCover(void *animation);
@@ -1882,6 +1883,8 @@ void *MediaArtworkAlbumSourceRef_Assign(void *destination, void *source);
 void MediaArtworkAlbumSourceRef_Release(void *reference);
 void *AlarmsService_Get(void);
 void AlarmsService_SelectSleepTimer(void *service, uint32_t choice);
+void *ScreenLockService_Get(void);
+int ScreenLockService_GetFocusedDigit(void *service);
 void USB_HandleSetupPacket(void *usb);
 void *USB_DispatchControlRead(void *usb, uint32_t *inout_length);
 void *USB_HandleVendorDeviceRead(void *usb, uint32_t *inout_length);
@@ -3769,6 +3772,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_OptionBarView_SetSelected 0x081e0688
 #define ADDR_CalendarView_DrawClipped 0x081363fc
 #define ADDR_CalendarDayCell_Draw 0x081bff58
+#define ADDR_GeniusSliderView_DrawLabel 0x08196dd4
 #define ADDR_GLAlbumArtView_Draw 0x08163efc
 #define ADDR_GLAlbumArtView_GetImage 0x08163d64
 #define ADDR_GLAlbumArtAnimation_RenderCover 0x0815cd4c
@@ -3802,6 +3806,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_MediaArtworkAlbumSourceRef_Release 0x0839387c
 #define ADDR_AlarmsService_Get 0x080ff998
 #define ADDR_AlarmsService_SelectSleepTimer 0x080fdf5c
+#define ADDR_ScreenLockService_Get 0x08275c10
+#define ADDR_ScreenLockService_GetFocusedDigit 0x08275b98
 #define ADDR_USB_HandleSetupPacket 0x0828a404
 #define ADDR_USB_DispatchControlRead 0x0828a7d4
 #define ADDR_USB_HandleVendorDeviceRead 0x0828a27c
@@ -4320,6 +4326,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define SITE_CalendarDayCell_BottomMarkerBlit_call 0x081c010c
 #define SITE_CalendarDayCell_DrawColor_call 0x081c0170
 #define SITE_CalendarView_DrawColor_call 0x081365e4
+#define SITE_GeniusSliderView_DrawColor_call 0x08196e24
 #define SITE_GLAlbumArtView_Draw_slot 0x0899068c
 #define SITE_AlbumArt_RendererDraw_call 0x0815cd54
 #define SITE_AlbumArt_EdgeLines_call 0x0815cd7c
@@ -5570,6 +5577,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define NowPlayingController_layout 0x11c
 #define Navigator_top_controller 0x4
 #define TextView_context 0xa4
+#define TextView_text_flags 0xf0
 #define TextView_text 0xf8
 #define ScreenLayoutEntry_layout 0x0
 #define ScreenLayoutEntry_kind 0x4
@@ -6314,6 +6322,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ViewFlags_LayoutPending 0x20
 #define ViewFlags_CenterInParent 0x100
 #define ViewFlags_BackgroundStyle 0x38000
+#define TextFlags_Engraved 0x1000
 #define ViewType_Image 0x696d6167
 #define ViewType_AnalogClock 0x61636c6b
 #define Property_DateTime 0x4474546d

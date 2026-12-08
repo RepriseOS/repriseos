@@ -143,6 +143,7 @@
 #define RV_SITE_OptionBarView_DrawColor_call 0x955ff78b
 #define RV_SITE_CalendarDayCell_DrawColor_call 0x62b3235a
 #define RV_SITE_CalendarView_DrawColor_call 0x72492211
+#define RV_SITE_GeniusSliderView_DrawColor_call 0xb1d81647
 #define RV_SITE_BitmapView_Blit_call 0xc1f5f7fc
 #define RV_SITE_BitmapView_TileBlit_call 0x370966f0
 #define RV_SITE_MenuRowBitmapView_Blit_call 0xe3f97673
