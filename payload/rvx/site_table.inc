@@ -138,6 +138,7 @@
     {0x955ff78b, 0x081e0930, 0xeb01e47c, CALL, 1, 3, 0x400}, /* OptionBarView_DrawColor_call */
     {0x62b3235a, 0x081c0170, 0xeb02666c, CALL, 1, 2, 0x0}, /* CalendarDayCell_DrawColor_call */
     {0x72492211, 0x081365e4, 0xeb048d4f, CALL, 1, 2, 0x0}, /* CalendarView_DrawColor_call */
+    {0xb1d81647, 0x08196e24, 0xeb030b3f, CALL, 1, 3, 0x400}, /* GeniusSliderView_DrawColor_call */
     {0xc1f5f7fc, 0x081002e4, 0xeb05649f, CALL, 1, 36, 0x40000}, /* BitmapView_Blit_call */
     {0x370966f0, 0x08100278, 0xeb0564ba, CALL, 1, 36, 0x40000}, /* BitmapView_TileBlit_call */
     {0xe3f97673, 0x081913b8, 0xeb03206a, CALL, 1, 36, 0x40000}, /* MenuRowBitmapView_Blit_call */
