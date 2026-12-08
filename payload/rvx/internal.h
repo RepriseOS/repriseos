@@ -183,6 +183,9 @@ int rvx_storage_is_flash(const uint16_t *identify);
 void rvx_memory_bind(void);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
 void rvx_artwork_bind(void);
+/* Waits for a ready drive after each disk power-up and retries a failed open
+ * (disk.c). */
+void rvx_disk_bind(void);
 
 u32 rvx_hash(const char *);
 int rvx_load(Pkg *, u32);

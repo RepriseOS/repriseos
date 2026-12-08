@@ -216,3 +216,5 @@
 #define RV_SITE_MediaPlayer_Notify_entry 0xa3e04931
 #define RV_SITE_MediaPlayer_Event_entry 0x0afc5806
 #define RV_SITE_ArtworkReflection_Background_word 0x7aba078c
+#define RV_SITE_ATA_Open_WaitNotBusy_call 0xdf6c36b1
+#define RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x837335d3

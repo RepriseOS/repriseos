@@ -701,6 +701,7 @@ void cfw_rvx_boot(void)
     scanned = 1;
     rvx_memory_bind();
     rvx_artwork_bind();
+    rvx_disk_bind();
     scan(&rvx_packages, "/Reprise/Extensions");
     scan(&rvx_packages, "/Revola/Extensions");
     Pkg **rejected = &rvx_rejected;
