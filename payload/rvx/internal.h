@@ -59,7 +59,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 5,
+    RVX_API = (RVX_API_MAJOR << 16) | 6,
     /* 2.5 adds the repository to the manifest: an image an older SDK packed
      * has a version 4 manifest. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 5
@@ -75,6 +75,11 @@ enum {
     NOT_FOUND,
     ALREADY_BOUND
 };
+
+/* rvx_manifest flags: bits 0-1 hold the stability. A library has category 0.
+ * An SDK before API 2.6 packed a library as category 5 without the flag. */
+#define RVX_MANIFEST_LIBRARY (1u << 2)
+#define RVX_CATEGORY_OLD_LIBRARY 5
 
 struct rvx_manifest {
     u32 magic, version, minimum_api, flags, modules, sites, strings;

@@ -5,7 +5,7 @@
 # the runtime answers from (patching/rvx_exports.py).
 id = "reprise"
 name = "RepriseOS"
-category = "library"
+library = true
 exports = [
     "reprise_legacy_preference",
     "reprise_extension_count",

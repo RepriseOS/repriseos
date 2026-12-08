@@ -172,9 +172,12 @@ static int inspect(Pkg *p, void *f)
         return RVX_FAIL_INCOMPATIBLE;
     if (m->minimum_api > RVX_API)
         return RVX_FAIL_TOO_NEW;
-    if (m->category < 1 || m->category > 5 || !m->modules || m->modules > RVX_MODULES ||
-        m->modules > h.entries || m->sites > RVX_RAW_MAX || m->content_count > 4 ||
-        m->library_count > 4 || m->optional_count > m->library_count)
+    /* Any category loads: Extension Info lists one it does not know under
+     * Other. A library has the flag and category 0. */
+    if (!m->category == !(m->flags & RVX_MANIFEST_LIBRARY) || !m->modules ||
+        m->modules > RVX_MODULES || m->modules > h.entries || m->sites > RVX_RAW_MAX ||
+        m->content_count > 4 || m->library_count > 4 ||
+        m->optional_count > m->library_count)
         return RVX_FAIL_UNREADABLE;
     p->sites = (const void *)(m + 1);
     p->records = (const void *)(p->sites + m->sites);
@@ -248,10 +251,16 @@ static int inspect(Pkg *p, void *f)
     return RVX_RUNNING;
 }
 
+/* Whether a manifest describes a library, as any SDK packs one. */
+static int is_library(const struct rvx_manifest *m)
+{
+    return (m->flags & RVX_MANIFEST_LIBRARY) || m->category == RVX_CATEGORY_OLD_LIBRARY;
+}
+
 static Pkg *library(u32 hash)
 {
     for (Pkg *p = rvx_packages; p; p = p->next)
-        if (p->manifest->category == 5 && rvx_hash(p->id) == hash)
+        if (is_library(p->manifest) && rvx_hash(p->id) == hash)
             return p;
     return NULL;
 }
@@ -312,10 +321,13 @@ int reprise_extension(uint32_t index, struct reprise_extension *out)
     out->version = manifest_text(p, 3);
     out->author = manifest_text(p, 4);
     out->note = manifest_text(p, 7);
-    out->category = p->manifest ? (uint8_t)p->manifest->category : 0;
+    /* A category past a byte reads as 255, one Extension Info does not know. */
+    u32 category = p->manifest && !is_library(p->manifest) ? p->manifest->category : 0;
+    out->category = category > 0xff ? 0xff : (uint8_t)category;
     out->stability = p->manifest ? (uint8_t)(p->manifest->flags & 3) : 0;
     out->state = failed ? p->failure : RVX_RUNNING;
-    out->reserved = 0;
+    out->kind = p->manifest && is_library(p->manifest) ? REPRISE_KIND_LIBRARY
+                                                       : REPRISE_KIND_EXTENSION;
     int library = failed && (p->failure == RVX_FAIL_NO_LIBRARY ||
                              p->failure == RVX_FAIL_LIBRARY_SYMBOL);
     out->library = library ? library_id(p, p->library, NULL) : NULL;
@@ -519,7 +531,7 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
     rvx_leave(outer);
     p->failure = RVX_RUNNING; /* what the entry tried and carried on without */
     if (!d)
-        return index != 0 || p->manifest->category == 5;
+        return index != 0 || is_library(p->manifest);
     if (!within(m, d, 1, sizeof *d) || d->size != sizeof *d ||
         !within(m, d->hooks, d->count, sizeof *d->hooks) ||
         !within(m, d->settings, d->setting_count, sizeof *d->settings) ||

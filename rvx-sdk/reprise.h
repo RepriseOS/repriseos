@@ -16,8 +16,9 @@ uint32_t (reprise_legacy_preference)(uint32_t key, void *data, uint32_t capacity
 /* Whether an installed extension runs, or why it stopped. The core reads
  * every .rvx file in /Reprise/Extensions and /Revola/Extensions at boot. It
  * starts them in path order. One it has yet to start reads as RUNNING. A file
- * it refuses has no manifest. Its category is NONE, it has a path and at most
- * an id, and its state is NO_MEMORY or one from INCOMPATIBLE on. */
+ * it refuses has no manifest. Its category is NONE, its kind is EXTENSION, it
+ * has a path and at most an id, and its state is NO_MEMORY or one from
+ * INCOMPATIBLE on. */
 enum reprise_extension_state {
     REPRISE_EXTENSION_RUNNING,
     REPRISE_EXTENSION_CONFLICT,       /* `holder` (NULL: the core) holds a content
@@ -34,14 +35,24 @@ enum reprise_extension_state {
     REPRISE_EXTENSION_DUPLICATE,     /* an earlier file has the same id */
 };
 
-/* The manifest's category. */
+/* The manifest's category. Values are never reused. A library reports NONE
+ * and the kind LIBRARY. Cores before API 2.6 report it as 5 with the kind
+ * EXTENSION. A newer manifest may carry a value this list lacks; list it as
+ * OTHER. */
 enum reprise_extension_category {
-    REPRISE_CATEGORY_NONE, /* a refused file */
-    REPRISE_CATEGORY_EFFECTS,
-    REPRISE_CATEGORY_MEDIA,
-    REPRISE_CATEGORY_SYSTEM,
-    REPRISE_CATEGORY_OTHER,
-    REPRISE_CATEGORY_LIBRARY,
+    REPRISE_CATEGORY_NONE, /* a refused file or a library */
+    REPRISE_CATEGORY_EFFECTS = 1,
+    REPRISE_CATEGORY_MEDIA = 2,
+    REPRISE_CATEGORY_SYSTEM = 3,
+    REPRISE_CATEGORY_OTHER = 4,
+    REPRISE_CATEGORY_CODECS = 6,
+};
+
+/* What the manifest describes. A library is shared code that other
+ * extensions call. The core loads it while an extension that uses it is on. */
+enum reprise_extension_kind {
+    REPRISE_KIND_EXTENSION, /* also a refused file */
+    REPRISE_KIND_LIBRARY,   /* the manifest says library = true */
 };
 
 /* An installed extension. The texts stay valid until the iPod restarts. A
@@ -50,10 +61,10 @@ enum reprise_extension_category {
 struct reprise_extension {
     const char *path; /* "/Reprise/Extensions/balance.rvx" */
     const char *id, *name, *version, *author, *description, *note;
-    uint8_t category;  /* reprise_extension_category */
+    uint8_t category;  /* reprise_extension_category, 255 past a byte */
     uint8_t stability; /* 0 unset, 1 alpha, 2 beta, 3 stable */
     uint8_t state;     /* reprise_extension_state */
-    uint8_t reserved;
+    uint8_t kind;      /* reprise_extension_kind */
     const char *library; /* the library id NO_LIBRARY and LIBRARY_SYMBOL name */
     const char *holder;  /* the name of the extension CONFLICT names */
     /* The heap it holds (its record, manifest, modules, blocks, files,

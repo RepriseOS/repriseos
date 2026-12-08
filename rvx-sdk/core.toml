@@ -6,7 +6,7 @@
 # bare call fails to compile and RV_OPTIONAL or a NULL test guards it.
 id = "core"
 name = "RepriseOS"
-category = "library"
+library = true
 api = "2.0"
 exports = [
     # Hooks

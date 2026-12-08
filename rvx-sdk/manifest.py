@@ -17,9 +17,11 @@ manifest.toml:
     api = "2.5"                  # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
-                                 # system, other, or library: one module, no sites or
-                                 # content, nothing required, loaded while an extension
-                                 # that lists it is
+                                 # codecs, system or other; Extension Info lists a
+                                 # category it does not know under Other. Not for a library
+    library = true               # optional: functions other extensions call, listed under
+                                 # Libraries: one module, no sites or content, nothing
+                                 # required, loaded while an extension that lists it is
     note = "Adapted from X"      # optional: one line under the version, shown to listeners
     content = "Themes"           # optional: a folder under /Reprise/ the extension reads, or a
                                  # list of them; [A-Z][a-z0-9]{1,15}. One owner per folder: a
@@ -99,8 +101,13 @@ import bitmap
 MAGIC = 0x464D5652  # RVMF
 VERSION = 5
 STABILITY = {"alpha": 1, "beta": 2, "stable": 3}  # flags bits 0-1
-# Settings > Extensions lists a category per row, in this order, libraries last.
-CATEGORIES = {"effects": 1, "media": 2, "system": 3, "other": 4, "library": 5}
+LIBRARY = 1 << 2  # flags bit 2: RVX_MANIFEST_LIBRARY
+# enum reprise_extension_category. Values are never reused: 5 is how an SDK
+# before API 2.6 packed a library. A library has category 0.
+CATEGORIES = {"effects": 1, "media": 2, "codecs": 6, "system": 3, "other": 4}
+# The API whose cores read the library flag and the codecs category. Older
+# cores refuse both as unreadable.
+LIBRARY_FLAG_API = 2 << 16 | 6
 # Magic, version, api, flags, module and site counts and string bytes; the offsets
 # of the seven texts, the note, the first content folder and the first library id;
 # the category; the folder count; the library count and how many of those, last in
@@ -181,6 +188,7 @@ MANIFEST_KEYS = {
     "content",
     "libraries",
     "category",
+    "library",
     "exports",
     "module",
     "site",
@@ -279,6 +287,12 @@ def compile_manifest(document):
         raise ValueError(f"1 to {MAX_MODULES} modules")
     library = is_library(document)
     exports(document)
+    if (library or category(document) == "codecs") and api_word(
+        document["api"]
+    ) < LIBRARY_FLAG_API:
+        raise ValueError(
+            "a library or a codecs extension needs api 2.6 or newer: older cores refuse it"
+        )
     if library:
         if len(modules) != 1:
             raise ValueError("a library has one module")
@@ -351,14 +365,14 @@ def compile_manifest(document):
         MAGIC,
         VERSION,
         api_word(document["api"]),
-        stability_bits(document),
+        flags(document),
         len(records),
         len(site_records),
         len(strings.data),
         *texts,
         content_offset,
         libraries_offset,
-        CATEGORIES[category(document)],
+        CATEGORIES.get(category(document), 0),
         len(content),
         len(listed),
         len(optional),
@@ -425,8 +439,12 @@ def libraries(document):
 
 
 def category(document):
-    """The manifest's category, checked."""
+    """The manifest's category, checked; None for a library, which has none."""
     name = document.get("category")
+    if is_library(document):
+        if "category" in document:
+            raise ValueError("a library has no category")
+        return None
     if not isinstance(name, str) or name not in CATEGORIES:
         raise ValueError(f"category is one of {', '.join(CATEGORIES)}")
     return name
@@ -434,7 +452,10 @@ def category(document):
 
 def is_library(document):
     """Whether the manifest describes a library."""
-    return category(document) == "library"
+    library = document.get("library", False)
+    if not isinstance(library, bool):
+        raise ValueError("library is true or false")
+    return library
 
 
 def exports(document):
@@ -540,13 +561,15 @@ def exports_script(document):
     return "".join(f"EXTERN({name})\n" for name in exports(document))
 
 
-def stability_bits(document):
-    """0 without a stability field, else its value in STABILITY."""
+def flags(document):
+    """The flags word: the stability's value in STABILITY, 0 without a
+    stability field, and LIBRARY for a library."""
+    bits = LIBRARY if is_library(document) else 0
     if "stability" not in document:
-        return 0
+        return bits
     if document["stability"] not in STABILITY:
         raise ValueError(f"stability must be one of {', '.join(STABILITY)}")
-    return STABILITY[document["stability"]]
+    return bits | STABILITY[document["stability"]]
 
 
 def assets(document):

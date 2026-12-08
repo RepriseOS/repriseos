@@ -59,7 +59,8 @@ const struct worker_service *worker = rv_module_service(self, 1);
 
 A library is an extension whose functions other extensions call directly.
 
-- Its manifest says `category = "library"` and lists the functions in `exports`.
+- Its manifest says `library = true`, has no `category` and lists the functions in `exports`. Settings > Extensions lists it under Libraries.
+- Its manifest asks for API 2.6 or newer. A core before API 2.6 refuses it.
 - Each export name starts with the library's id and an underscore: `dsp_biquad` for `dsp`. A `-` in the id is written as `_`. The `rv_` prefix is the core's.
 - A library has one module, no sites and no content folders. Its entry may return NULL.
 - A caller lists the library's id under `[libraries]`, as `required` or `optional`. It lists at most four ids in all.
@@ -71,7 +72,7 @@ A library is an extension whose functions other extensions call directly.
 
 ```toml
 # dsp/manifest.toml
-category = "library"
+library = true
 exports = ["dsp_biquad", "dsp_limiter_run"]
 
 # equalizer/manifest.toml
