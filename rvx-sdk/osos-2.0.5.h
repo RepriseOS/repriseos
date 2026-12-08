@@ -1421,6 +1421,10 @@ int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 int ATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
 void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write,
                   int mode);
+int ATA_Open(uint32_t unit, void **out_drive);
+int ATA_ReadRegister(volatile const uint8_t *reg, uint32_t *out_value);
+int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
+int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 void DateTime_FromFat(uint32_t fat_date, uint32_t fat_time, void *out);
 void DateTime_FromHfs(uint32_t hfs_seconds, void *out, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
@@ -1947,6 +1951,9 @@ extern uint8_t MemoryWindow[16];
 extern void *BlockCache;
 extern void *MainHeap;
 extern uint16_t ATA_Identify[256];
+extern void *const ATA_DriverTable[13];
+extern void *const *Disk_Driver;
+extern void *Disk_Handle;
 extern void *const MediaStream_vtable[];
 extern void *const MP4Parser_vtable[];
 extern void *LoadProgress_Instance;
@@ -3337,6 +3344,10 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_ATA_ReadSectors 0x08362f1c
 #define ADDR_ATA_WriteSectors 0x083638ec
 #define ADDR_ATA_SetupDma 0x0808748c
+#define ADDR_ATA_Open 0x08362d18
+#define ADDR_ATA_ReadRegister 0x080b07e4
+#define ADDR_ATA_WaitNotBusy 0x080ccd48
+#define ADDR_Disk_InitAndOpen 0x082b36b0
 #define ADDR_DateTime_FromFat 0x0809f90c
 #define ADDR_DateTime_FromHfs 0x0809fb30
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
@@ -3862,6 +3873,9 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_MainHeap 0x089d2c78
 #define ADDR_ATA_Identify 0x08ae087c
+#define ADDR_ATA_DriverTable 0x089d313c
+#define ADDR_Disk_Driver 0x089d3134
+#define ADDR_Disk_Handle 0x089d3138
 #define ADDR_MediaStream_vtable 0x08996bdc
 #define ADDR_MP4Parser_vtable 0x08994a58
 #define ADDR_LoadProgress_Instance 0x089d2c14
@@ -4320,7 +4334,12 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define SITE_USB_HandleVendorDeviceRead_call 0x0828a820
 #define SITE_USB_DispatchNoDataRequest_call 0x0828a458
 #define SITE_USB_GetControlWriteBuffer_call 0x0828a434
+#define SITE_ATA_Open_WaitNotBusy_call 0x08362e00
+#define SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x08130c0c
 
+#define ATADrive_registers 0x3c
+#define ATADrive_open 0x44
+#define ATARegisters_status 0x1c
 #define ArtworkDatabase_image_count 0x8
 #define ArtworkDatabase_first_image 0xc
 #define ArtworkDatabase_last_image 0x10

@@ -21,6 +21,9 @@ Third-party work included or built upon:
     Sikken.
   - The disk check's flash markers follow firmware/export/ata.h
     ata_disk_isssd, Copyright (C) 2002 Alan Korr.
+  - The disk wake's ready wait and retries follow
+    firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c ata_wait_for_rdy and
+    ata_reset, Copyright (C) 2007 Dave Chapman.
 - wInd3x (https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski: the
   BootROM exploit, DFU protocol and payload assembler code ported from Go to
   Rust in host/crates/reprise-device.

@@ -212,3 +212,5 @@
     {0xa3e04931, 0x08172420, 0xe92d4038, ENTRY, 1, 2, 0}, /* MediaPlayer_Notify_entry */
     {0x0afc5806, 0x08172894, 0xe92d4070, ENTRY, 1, 2, 0}, /* MediaPlayer_Event_entry */
     {0x7aba078c, 0x0826a9a4, 0x0000ffff, WORD, 0, 0, 0}, /* ArtworkReflection_Background_word */
+    {0xdf6c36b1, 0x08362e00, 0xebf5a7d0, CALL, 0, 2, 0x0}, /* ATA_Open_WaitNotBusy_call */
+    {0x837335d3, 0x08130c0c, 0xea060aa7, BRANCH, 0, 2, 0x0}, /* ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch */
