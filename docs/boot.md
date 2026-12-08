@@ -26,7 +26,8 @@ extension's repository as the place to open an issue. A crash in RepriseOS
 itself points to the RepriseOS issues. The extension is skipped at every start
 until its `.rvx` file changes: replace it with another build, or delete it,
 start once and copy it back. Holding Previous while RepriseOS starts loads no
-extension for that start.
+extension for that start. The memory rules and the disk wake apply on that start
+too.
 
 ## RepriseOS boot
 

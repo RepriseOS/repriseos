@@ -8,6 +8,7 @@
 #include "../../rvx-sdk/rv_api.h"
 #include "../../rvx-sdk/rv_debug.h"
 #include "../../rvx-sdk/reprise.h"
+#include "../../rvx-sdk/osos-2.0.5.h"
 
 /* RVX format 1 and RVMF version 5. */
 struct rvx_header {
@@ -705,15 +706,9 @@ failed:
     return 0;
 }
 
-void cfw_rvx_boot(void)
+/* Finds, checks and starts the extensions. */
+static void load_extensions(void)
 {
-    static int scanned;
-    if (scanned)
-        return;
-    scanned = 1;
-    rvx_memory_bind();
-    rvx_artwork_bind();
-    rvx_disk_bind();
     scan(&rvx_packages, "/Reprise/Extensions");
     scan(&rvx_packages, "/Revola/Extensions");
     Pkg **rejected = &rvx_rejected;
@@ -761,6 +756,21 @@ void cfw_rvx_boot(void)
     rvx_quarantine();
     for (Pkg *p = rvx_packages; p; p = p->next)
         start(p);
+}
+
+void cfw_rvx_boot(void)
+{
+    static int scanned;
+    if (scanned)
+        return;
+    scanned = 1;
+    rvx_memory_bind();
+    rvx_artwork_bind();
+    rvx_disk_bind();
+    /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
+     * held at start boots without extensions. */
+    if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous))
+        load_extensions();
     rvx_install_menus();
     rvx_indicators_bind();
 }
