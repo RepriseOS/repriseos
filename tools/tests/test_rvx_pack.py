@@ -73,5 +73,42 @@ class RepositoryTests(unittest.TestCase):
                 self.compile(value)
 
 
+class CategoryTests(unittest.TestCase):
+    def header(self, api="2.6", **change):
+        document = {**tomllib.loads(MANIFEST.format(api=api)), **change}
+        for key in [k for k, v in change.items() if v is None]:
+            del document[key]
+        return manifest.HEADER.unpack_from(manifest.compile_manifest(document))
+
+    def test_codecs_is_six(self):
+        self.assertEqual(self.header(category="codecs")[-4], 6)
+
+    def test_library_has_the_flag_and_no_category(self):
+        header = self.header(
+            category=None, library=True, exports=["probe_f"], stability="beta"
+        )
+        self.assertEqual((header[3], header[-4]), (manifest.LIBRARY | 2, 0))
+
+    def test_refuses_bad_categories_and_libraries(self):
+        cases = {
+            "unknown category": {"category": "fx"},
+            "retired library value": {"category": "library"},
+            "missing category": {"category": None},
+            "library with a category": {"library": True, "exports": ["probe_f"]},
+            "library not a boolean": {"library": "yes"},
+        }
+        for name, change in cases.items():
+            with self.subTest(name), self.assertRaises(ValueError):
+                self.header(**change)
+
+    def test_refuses_the_flag_and_codecs_below_2_6(self):
+        for change in (
+            {"category": "codecs"},
+            {"category": None, "library": True, "exports": ["probe_f"]},
+        ):
+            with self.subTest(change), self.assertRaisesRegex(ValueError, "2.6"):
+                self.header(api="2.5", **change)
+
+
 if __name__ == "__main__":
     unittest.main()
