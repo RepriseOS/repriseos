@@ -1,6 +1,7 @@
 # Memory
 
 The runtime adjusts Apple's memory policy at boot, before the extensions start.
+The rules apply when Previous is held at start too.
 `payload/rvx/memory.c` and `payload/rvx/artwork.c` have the reasoning and
 numbers; `payload/rvx/storage.c` tells flash adapters from Apple's hard disks by
 the ATA IDENTIFY data.
