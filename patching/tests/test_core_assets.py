@@ -17,8 +17,10 @@ class CoreAssetsTests(unittest.TestCase):
         self.assertEqual((magic, size, reserved), (core_assets.MAGIC, len(trailer), 0))
         pngs = sorted((SOURCE / "rvx/assets").glob("*.png"))
         self.assertEqual(count, len(pngs) + len(pools))
+        tags = sorted(p.stem for p in (SOURCE / "rvx/translations").glob("*.toml"))
         self.assertEqual(
-            [name for name, _ in pools], ["translations/en", "translations/de"]
+            [name for name, _ in pools],
+            [f"translations/{tag}" for tag in ["en", *(t for t in tags if t != "en")]],
         )
         for index, (name, data) in enumerate(pools):
             entry = core_assets.rvx.ENTRY.unpack_from(
