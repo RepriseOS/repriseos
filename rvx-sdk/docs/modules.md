@@ -7,7 +7,7 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 | Field | |
 |---|---|
 | `size` | `sizeof(struct rv_descriptor)` as built; the core refuses another size |
-| `hooks`, `hook_count` | `RV_HOOKS(array)`; bound in order, a conflict fails the load with the site named in Settings > Extensions |
+| `hooks`, `hook_count` | `RV_HOOKS(array)`; bound in order; a conflict fails the load. Settings > Extensions names the extension that holds the site |
 | `settings`, `setting_count` | `RV_SETTINGS(array)` |
 | `screens`, `screen_count` | `RV_SCREENS(array)` |
 | `entries`, `entry_count` | `RV_ENTRIES(array)` |
@@ -30,11 +30,13 @@ The core's services are exports of the library `core`. Every build imports from 
 
 | `trigger` in the manifest | Loaded | Unloaded |
 |---|---|---|
-| `always` | while the extension is enabled; only the first module, `main` | when the extension is disabled |
+| `always` | at boot; only the first module, `main` | when the iPod restarts |
 | `screen` | when a push looks up one of the ids in its `screens` list | when its last screen closes, unless `preload = "always"` |
 | `manual` | `rv_module_load` | on `rv_module_unload` once its last screen closes, unless `preload = "always"` |
 
 A non-main module's hooks and screens are bound when it loads and dropped when it unloads.
+
+A started extension's main module stays loaded until the iPod restarts. When a start fails, the core releases the loaded modules, highest manifest index first and `main` last. Each module's `unload` runs as it is released.
 
 `preload = "always"` loads a module with `main` and keeps it resident. An `optional` (default) or `never` module loads on its trigger. Reopening an unloaded screen runs its module entry again with fresh static storage. Keep state that must survive closing the screen in `main` or in an extension setting.
 
@@ -43,8 +45,6 @@ A non-main module's hooks and screens are bound when it loads and dropped when i
 Each module's symbols are private. A module exposes functions by pointing its descriptor's `service` at a table. `rv_module_service(self, module)` returns that pointer, or NULL while the module is unloaded. Module 0 is `main`. A manual module can fetch `main`'s table in its entry. The table stays valid while the extension is loaded. `rv_module_unload` keeps no count. One module should own each load and unload pair.
 
 Between extensions, `rv_extension_service(id)` returns the `service` of the main module of the extension with manifest id `id` while it runs, or NULL. Call it on the UI task each time the table is needed. Use it for a dependency the caller works without. An extension that needs another to work lists it under `[libraries]`. The provider declares the table's struct and its manifest id in a header the caller includes.
-
-On extension unload, `main`'s `unload` callback runs first. The other modules are loaded at that point and can be loaded. Then the other modules unload, highest manifest index first, and `main` last.
 
 ```c
 struct worker_service { int (*run)(const struct job *job); };
@@ -60,16 +60,14 @@ const struct worker_service *worker = rv_module_service(self, 1);
 A library is an extension whose functions other extensions call directly.
 
 - Its manifest says `library = true`, has no `category` and lists the functions in `exports`. Settings > Extensions lists it under Libraries.
-- Its manifest asks for API 2.6 or newer. A core before API 2.6 refuses it.
 - Each export name starts with the library's id and an underscore: `dsp_biquad` for `dsp`. A `-` in the id is written as `_`. The `rv_` prefix is the core's.
-- A library has one module, no raw sites and no content folders. Its entry returns NULL, or a descriptor with hooks and an unload callback.
+- A library has one module, no raw sites, no content folders and no `[libraries]`. Its entry returns NULL, or a descriptor with hooks and an unload callback.
 - A library's hooks stay bound while it is loaded.
 - A caller lists the library's id under `[libraries]`, as `required` or `optional`. It lists at most four ids in all.
 - `rv.mk` finds the library's directory under `LIBRARY_PATH` (`..` by default) and adds it to the include path.
 - The core starts the listed libraries before the extension.
 - Library code runs on the task that calls it.
 - A static inside the library is shared by every caller.
-- A library has no Enabled setting.
 
 ```toml
 # dsp/manifest.toml
@@ -81,7 +79,7 @@ exports = ["dsp_biquad", "dsp_limiter_run"]
 required = ["dsp"]
 ```
 
-Declare the exports in the library's header without `RV_MODULE_CALL` and with the name in parentheses: `int32_t (example_double)(int32_t value);`. Imports resolve by name alone. A changed export signature gets a new name; the old one stays.
+Declare the exports in the library's header with the name in parentheses: `int32_t (example_double)(int32_t value);`. Leave out `RV_MODULE_CALL`, the short-call attribute `rv_libc.h` puts on code linked into the calling module. Imports resolve by name alone. A changed export signature gets a new name; the old one stays.
 
 | Settings > Extensions shows | When |
 |---|---|
@@ -163,10 +161,16 @@ Mark single functions `RV_ARM`, or list whole files in `<module>_ARM_SOURCES`.
 
 | `rv_hook_bind` returns | When |
 |---|---|
+| `RV_OK` | bound |
+| `RV_BAD_SITE` | no site with that id in this core, or a raw site that fails a check, see [Raw sites](raw-sites.md#checks) |
+| `RV_CONFLICT` | the site is exclusive and taken, a replace handler meets another handler, or the site holds a word other than the stock word |
 | `RV_ALREADY_BOUND` | the extension already has the handler at the site, from a descriptor or a previous `rv_hook_bind` |
-| `RV_BAD_ARGUMENT` | the handler is NULL, or neither ARM nor Thumb code |
+| `RV_BAD_ARGUMENT` | the handler is NULL, neither ARM nor Thumb code, or outside the extension's module text |
+| `RV_NO_MEMORY` | the heap is full, or the core's 256 bindings are in use |
 
-When a module unloads, the core unbinds the bound hooks whose handler or pointer lies in its image. A word patch stays until the main module unloads.
+`rv_hook_unbind` unbinds only hooks bound with `rv_hook_bind`.
+
+When a module unloads, the core unbinds every hook whose `struct rv_hook` or handler lies in its image, word patches included.
 
 A handler that picks a view by id passes the id through `rv_ui_stock_view` first; see [The pane](menus.md#the-pane).
 
@@ -180,6 +184,6 @@ A handler that picks a view by id passes the id through `rv_ui_stock_view` first
 - A BMap of another size replaces the copy under the same id. First point every view that shows the id elsewhere.
 - The copy stays until the iPod restarts, as a string resource does.
 - `rv_resource_string` and `rv_resource_bmap` return 0 when the ids or the heap run out.
-- `rv_resource_bmap` and `rv_resource_bmap_update` return 0 for a partial BMap.
+- `rv_resource_bmap` and `rv_resource_bmap_update` return 0 for a BMap whose rows and palette overrun its payload.
 - Each string or bitmap resource takes one of the extension's resource ids; see [Resource ids](ui.md#resource-ids).
 - Make a copy built from stock artwork again when [`rv_ui_redraw_count()`](ui.md#redraws) changes.

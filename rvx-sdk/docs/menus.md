@@ -2,9 +2,17 @@
 
 `RV_MENU_ENTRY(menu, after, row)` places a row in a stock menu after an anchor from `rv_menus.h` for that menu.
 
-- An `after` of `0` uses the menu's default end anchor. On Main this is Sleep. The entry then sits at root level in the Main Menu editor.
+- An `after` of `0` places the row after the menu's default anchor, listed below. On Main the entry then sits at root level in the Main Menu editor. In a context menu the row follows the stock rows.
 - `RV_MENUS_ENTRY(menus, 0, row)` places the same row in every menu of a mask, such as `RV_MENU_BIT(RV_MENU_SONG_CONTEXT) | RV_MENU_BIT(RV_MENU_AUDIOBOOK_CONTEXT)`.
 - An anchor belongs to one menu. A mask of several menus needs an `after` of 0.
+
+| Menu | Default anchor |
+|---|---|
+| Main | Sleep |
+| Music | Search |
+| Extras | Stopwatch |
+| Settings | Legal |
+| Videos | Settings |
 
 In Settings > Main Menu an entry takes its anchor's indentation. `RV_MAIN_AUDIOBOOKS`, for example, places a row under Music, between Audiobooks and Search.
 
@@ -41,7 +49,8 @@ A music or video item without a `.pane` or `.extra` shows the stock Music or Vid
 - Rows in Music and Videos are such items.
 - On Main, a row needs `.preview = RV_PREVIEW_MUSIC` or `RV_PREVIEW_VIDEOS`. The core reads `.preview` on Main only.
 - A `.pane` or `.extra` gives the row its own pane.
-- The choice is made when the menu loads. A `.bitmap_for` returning NULL shows the caption alone.
+- Whether a row shows the stock pane or its own is decided when the menu loads.
+- A row with its own pane keeps it. Its `.bitmap_for` returning NULL shows the caption alone.
 
 ### An entry's own pane
 
@@ -68,11 +77,13 @@ A music or video item without a `.pane` or `.extra` shows the stock Music or Vid
 
 Captions take the stock capitalisation: a word or a title-cased phrase, like Apple's "3 Games" and "Adjust Your Sound". Examples: "Says Hello", "Make It Your Own".
 
+A row with no picture takes a default shape. On Main, Music and Videos it is the 119 x 119 shape, for a row with other pane fields or a Main row without `.preview`. Under Extras it is the 142 x 87 shape. Under Settings it is the icon shape without the box. Music and Videos rows without pane fields show the stock pane. Pictures are `kind = "picture"` assets. The badge is a `kind = "badge"` asset.
+
 | Picture | Shows | Where |
 |---|---|---|
 | 78 x 121 mask, `kind = "icon"` | the label, the caption below and the icon on the system's box (or without it, with the pane's `.plain_icon`) | Settings only; every Settings row |
-| 119 x 119 | the picture with the caption beneath | Main, Music, Videos, Extras, Settings; the pane of a row without a picture on Main, Music and Videos that has another pane field, or on Main no `.preview` |
-| 142 x 87 | the picture with the caption beneath | the same; the pane of a row without a picture under Extras |
+| 119 x 119 | the picture with the caption beneath | Main, Music, Videos, Extras, Settings |
+| 142 x 87 | the picture with the caption beneath | Main, Music, Videos, Extras, Settings |
 | 130 x 128 | the label as a title line at the top, `.line` over the picture with `.number` in large digits under it, the caption beneath | Main, Music, Videos, Extras, Settings |
 | 146 x 110 | the picture with the caption beneath it on a line about 90 pixels wide, and the badge before it | Main, Music, Videos, Extras, Settings |
 | 132 x 145 | the picture in the clock's box over the World Clock pane's world map, the caption on the date line | Music, Videos, Extras, Settings |

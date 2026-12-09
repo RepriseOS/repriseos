@@ -4,19 +4,19 @@
 
 ## Palette
 
-`rv_canvas_begin(&canvas, width, height)` fills a `struct rv_canvas` with the palette. `canvas.width` and `canvas.height` are the drawable area under the title bar; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
+Call `rv_canvas_begin(&canvas, width, height)` with the draw callback's `width` and `height`. It fills a `struct rv_canvas` with the palette. `canvas.width` and `canvas.height` are the drawable area under the title bar; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
 
-| Colour | What it is |
-|---|---|
-| `RV_CANVAS_BACKGROUND`, `RV_CANVAS_TEXT` | the stock roles |
-| `RV_CANVAS_ACCENT` | the accent as text: a curve, the selected label |
-| `RV_CANVAS_ON_BAR` | text on the selection bar |
-| `RV_CANVAS_PARAGRAPH` | titles and scale labels |
-| `RV_CANVAS_DIM` | what has no effect: an unselected curve, an inactive value |
-| `RV_CANVAS_SEPARATOR` | lines between cells, an off band |
-| `RV_CANVAS_FILL` | the plot grid and faint fills, such as a bar's groove |
-| `RV_CANVAS_ACCENT_WASH` | the background tinted toward the accent: a selected cell or band |
-| `RV_CANVAS_ZERO` | the zero line of a plot, halfway between the separator and dim |
+| Colour | Role | What it is |
+|---|---|---|
+| `RV_CANVAS_BACKGROUND`, `RV_CANVAS_TEXT` | `RV_COLOR_BACKGROUND`, `RV_COLOR_TEXT` | the stock roles |
+| `RV_CANVAS_ACCENT` | `RV_COLOR_ACCENT_TEXT` | the accent as text: a curve, the selected label |
+| `RV_CANVAS_ON_BAR` | `RV_COLOR_HIGHLIGHT_TEXT` | text on the selection bar |
+| `RV_CANVAS_PARAGRAPH` | `RV_COLOR_PARAGRAPH` | titles and scale labels |
+| `RV_CANVAS_DIM` | `RV_COLOR_DIM` | what has no effect: an unselected curve, an inactive value |
+| `RV_CANVAS_SEPARATOR` | `RV_COLOR_SEPARATOR` | lines between cells, an off band |
+| `RV_CANVAS_FILL` | `RV_COLOR_FILL` | the plot grid and faint fills, such as a bar's groove |
+| `RV_CANVAS_ACCENT_WASH` | `RV_COLOR_ACCENT_WASH` | the background tinted toward the accent: a selected cell or band |
+| `RV_CANVAS_ZERO` | none | the zero line of a plot, halfway between the separator and dim |
 
 Every colour but the zero line is a colour role. A theme may set each of them. `rv_ui_set_colors` takes one colour for each of the 14 roles and derives none of them.
 
@@ -27,7 +27,7 @@ Every colour but the zero line is a colour role. A theme may set each of them. `
 | `rv_canvas_rect(&canvas, x, y, width, height, color)` | a filled rectangle |
 | `rv_canvas_text(&canvas, x, y, width, height, text, large, align, color)` | one line in the box, vertically centred; `large` asks for the large font and falls back to the text font when the text does not fit |
 | `rv_canvas_line(&canvas, x0, y0, x1, y1, thickness, color)` | a line between two points |
-| `rv_canvas_arc(&canvas, cx, cy, radius, from_x, from_y, to_x, to_y, thickness, color)` | an arc of a circle, anticlockwise from one direction to another |
+| `rv_canvas_arc(&canvas, cx, cy, radius, from_x, from_y, to_x, to_y, thickness, color)` | an arc of the circle of `radius` around (`cx`, `cy`), anticlockwise from direction (`from_x`, `from_y`) to (`to_x`, `to_y`). Directions point from the centre with y down, each coordinate within ±32,767. The same direction twice draws the whole circle; the top half runs from (1, 0) to (-1, 0) |
 | `rv_canvas_header(&canvas, title, legend, count)` | the title at the left of the header line and, from the right, a swatch and label per `struct rv_canvas_legend` |
 | `rv_canvas_cells(&canvas, y, height, titles, values, states, count)` | a row of cells across the canvas, a paragraph-coloured title over a large value each, with a separator line above and dividers between |
 | `rv_canvas_fields(&canvas, y, height, titles, values, states, count)` | the same row with the title at the left of each cell and the value at the right, for a row too low for two lines |
@@ -36,7 +36,11 @@ A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_ACC
 
 ## Plots
 
-A `struct rv_plot` gives the plot's columns, `points` from `left`, and the values at its `top` and `bottom` rows in the curve's unit.
+| `struct rv_plot` field | |
+|---|---|
+| `left`, `points` | the first column and the number of columns |
+| `top`, `bottom` | the plot's top and bottom rows, in pixels |
+| `top_value`, `bottom_value` | the values at those rows, in the curve's unit; they must differ |
 
 | Call | Draws |
 |---|---|
@@ -45,7 +49,7 @@ A `struct rv_plot` gives the plot's columns, `points` from `left`, and the value
 | `rv_plot_ticks(&canvas, &plot, labels, count, y, height)` | vertical grid lines evenly spaced across the plot, each with its label under it at `y`; the last label is right-aligned to the canvas edge |
 | `rv_plot_curve(&canvas, &plot, values, thickness, color)` | a smooth curve through one value per column |
 
-Lines, arcs and curves are anti-aliased. Positions for lines and arcs are in 1/16 px, within ±8,192 (512 px). Lines and arcs are 1 to 512 px thick, and curves 1 to 7 px. Give plot values in a unit fine enough for the plot's height, such as hundredths of a decibel.
+Lines, arcs and curves are anti-aliased. Line ends and arc centres are in 1/16 px, within ±8,192 (512 px). Arc radii are in 1/16 px, from 0 to 8,192. Lines and arcs are 1 to 512 px thick, and curves 1 to 7 px. Give plot values in a unit fine enough for the plot's height, such as hundredths of a decibel.
 
 ## Input
 
@@ -60,20 +64,22 @@ Lines, arcs and curves are anti-aliased. Positions for lines and arcs are in 1/1
 | `RV_EDITOR_RESET` | puts what `editor.depth` highlights back to its default, then redraws |
 
 ```c
+static struct rv_editor editor = {.depths = 2};
+
 static int input(const struct rv_context *ctx, const struct rv_input *input)
 {
-    switch (rv_editor_input(&editor.input, input)) {
+    switch (rv_editor_input(&editor, input)) {
     case RV_EDITOR_IGNORED:
         return 0;
     case RV_EDITOR_CONSUMED:
         return 1;
     case RV_EDITOR_WHEEL:
-        wheel(input->delta);
+        change_value(editor.depth, input->delta); /* the extension's own */
         break;
     default:
         break;
     }
-    rv_ui_invalidate(self, NULL);
+    rv_ui_invalidate(ctx->self, NULL);
     return 1;
 }
 ```

@@ -24,12 +24,11 @@ Every row macro takes `.id = "name"` after its arguments. Other extensions ancho
 |---|---|
 | `RV_SCREEN_LIST(id, title, rows)` | a menu, full width or beside the Settings preview pane as the screen it opens from decides; `.layout` overrides |
 | `RV_SCREEN_LIST_PANES(id, title, rows, panes)` | the same with an `rv_pane` per row, shown while the row is highlighted; see [List panes](#list-panes) |
-| `RV_SCREEN_CHOICE`, `RV_SCREEN_MULTI_CHOICE`, `RV_SCREEN_SLIDER` | a screen over a setting, with its own title; see [Setting screens](#setting-screens) |
-| `RV_SCREEN_TEXT(id, title, paragraphs)` | a text page of up to 12 paragraphs |
+| `RV_SCREEN_CHOICE(id, title, key, labels)`, `RV_SCREEN_MULTI_CHOICE(...)`, `RV_SCREEN_SLIDER(...)` | a screen over the setting `key`, with its own title; see [Setting screens](#setting-screens) |
+| `RV_SCREEN_TEXT(id, title, paragraphs)` | a text page with every paragraph of `paragraphs` |
 | `RV_SCREEN_DYNAMIC_LIST(id, title, count, row)` | rows from callbacks, with an inline or stacked detail; `.dynamic.select` when choosing a row does something |
 | `RV_SCREEN_CANVAS(id, title, draw, input)` | the extension draws and reads wheel and key input |
-| `RV_SCREEN_CONTEXT(rows)` | a long-press menu on a list or dynamic list |
-| `RV_SCREEN_STOCK(id, title, screen)` | one of Apple's screens with its controller and bindings, under the extension's title. `RV_STOCK_SCREEN_GAMES` is the Games list, showing the games service's single list |
+| `RV_SCREEN_STOCK(id, title, screen)` | one of Apple's screens with its controller and bindings, under the extension's title. `RV_STOCK_SCREEN_GAMES` is Apple's Games list, the list Extras > Games shows |
 | `RV_SCREEN_DIALOG(id, title, message, detail, buttons, chosen)` | a question with one to three buttons, as the stock EU Volume Limit question, see [Dialogs](#dialogs) |
 | `RV_SCREEN_PROGRESS(id, title, message, detail, bar)` | work in progress: a message and a detail line or a bar, as the stock disk-mode screen, see [Progress screens](#progress-screens) |
 
@@ -40,14 +39,14 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 - `.caption` (an id) and `.bitmap` are static.
 - `.caption_text` and `.bitmap_for` compute them.
 - `.caption_setting = key` shows the setting's caption or label, as on a menu pane.
-- The icon stands on the system's box.
+- The icon stands on the system's box, the background the stock Settings pane draws behind its icons.
 - A row without a bitmap, or with `.plain_icon`, leaves the box out.
 
 ### Setting screens
 
 `RV_SCREEN_CHOICE`, `RV_SCREEN_MULTI_CHOICE` and `RV_SCREEN_SLIDER` show a setting.
 
-- Beside Settings, a choice screen's pane names the highlighted choice under its `.bitmap`, like Settings > EQ.
+- In the split layout, a choice screen's pane names the highlighted choice under its `.bitmap`, like Settings > EQ.
 - When the setting has [captions or `.caption_text`](settings.md#labels), the pane shows the highlighted choice's caption.
 - A choice the setting's [`.available`](settings.md#labels) hides has no row.
 
@@ -62,7 +61,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.caption`, `.caption_text`, `.bitmap` | the line of text and the icon beside a list in the split layout; the callback gives the line as it is now |
 | `.title_text` | the title as it is now, for a screen whose title is made at run time; `.title` may then be 0 |
 | `.opened` | runs after the screen was pushed |
-| `.closed` | runs after the screen closed for good; on a canvas, after the last call of its draw callback, so free drawing resources there |
+| `.closed` | runs after the screen closed for good; on a canvas, after the last call of its draw callback, so free drawing resources there. A screen of any other kind may get callbacks after `.closed`, while it slides out; they get a NULL controller, arg, item and list, and row -1. |
 | `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms |
 | `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |
 
@@ -99,13 +98,16 @@ Every UI callback receives a `struct rv_context`.
 | `self` | the extension's handle |
 | `controller` | the Apple controller of the screen or menu, for Apple calls |
 | `arg` | what `rv_ui_push` passed; NULL for a screen a row opened |
-| `item`, `row`, `list` | in a context menu's action: the song, episode, audiobook or video, the model row and the list controller (`list` is NULL for Now Playing) |
+| `item`, `row`, `list` | in a context menu's action: the song, episode, audiobook or video (NULL on the album and artist menus), the model row (-1 on an "All" row) and the list controller (NULL for Now Playing). A screen the context row opens, by push or from its action, keeps all three until it closes. So does any screen opened above it. Elsewhere `item` and `list` are NULL and `row` is -1 |
 
 ## Dynamic lists
 
 | | |
 |---|---|
-| `.dynamic.initial` | the row the list opens on |
+| `.dynamic.count(ctx)`, the macro's `count` | the number of rows |
+| `.dynamic.row(ctx, index, &detail)`, the macro's `row` | row `index`'s label; sets `*detail` to its detail text or NULL |
+| `.dynamic.select(ctx, index)` | Select on row `index`; returns 1 to close the screen |
+| `.dynamic.initial` | the row the list opens on. Without it the highlight can start at the row the previous list had highlighted |
 | `.dynamic.status(ctx, index)` | `RV_ROW_STATUS_NONE` or `RV_ROW_STATUS_PLAYING`; the core supplies the stock speaker icons |
 | `.dynamic.empty` | a centred message (an id) when the row count is zero |
 | `rv_ui_refresh(self, id)` | re-reads the rows and the empty message |
@@ -121,7 +123,7 @@ An empty list has no selection.
 
 ## Context menus
 
-`RV_SCREEN_CONTEXT(rows)` of `RV_CONTEXT_ROW(row, .available = predicate)` attaches to a list or dynamic list. Unavailable rows are hidden. Action and push rows get the highlighted row in `ctx->row`:
+`RV_SCREEN_CONTEXT(rows)` goes after the other arguments of an `RV_SCREEN_LIST` or `RV_SCREEN_DYNAMIC_LIST`: `RV_SCREEN_LIST("main", RV_TEXT(title), rows, RV_SCREEN_CONTEXT(context_rows))`. Each entry of `context_rows` is `RV_CONTEXT_ROW(row, .available = predicate)` with an action or push row. A long press of Select shows them, then the system's Cancel row. Rows past the 16th are left out. Unavailable rows are hidden. Action and push rows get the highlighted row in `ctx->row`:
 
 - on a dynamic list, its index;
 - on a list, its index in `rows`, the one `.list.available` gets;
@@ -178,6 +180,8 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | `rv_gfx_stock_text(color)` | the colour a stock label drawn in `color` takes in the current look |
 | `rv_gfx_stock_tint(color)` | the same for a Settings icon mask |
 
+Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') and `RV_FONT_LARGE` (the preview pane's large caption). `rv_gfx_text_in` aligns by `RV_ALIGN_LEFT`, `RV_ALIGN_CENTER` or `RV_ALIGN_RIGHT`.
+
 One extension at a time may replace the colour roles for every canvas with `rv_ui_set_colors`, as a theme does. The `RV_COLOR_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given. The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 
 The core paints a canvas's background over the whole screen before each draw. The draw callback gets the area below the title bar, with y = 0 at its top.
@@ -186,7 +190,7 @@ The core paints a canvas's background over the whole screen before each draw. Th
 - A bitmap background has its top left at the screen's. A full-screen bitmap is 320 x 240.
 - The bitmap stays decoded while the screen is open and while it closes.
 
-Input is wheel and key events. `RV_INPUT_LONG_PRESS` arrives after a key is held for about a second, with no release after it. `RV_INPUT_HOLD` arrives when the hold switch moves. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
+Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_HOLD`, 1 when the switch locked). A long press of Menu goes to the system. `RV_INPUT_LONG_PRESS` arrives after a key is held for about a second, with no release after it. `RV_INPUT_HOLD` arrives when the hold switch moves. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
 
 `rv_ui_invalidate(self, &rect)` redraws part of the canvas, NULL all of it.
 
@@ -201,18 +205,4 @@ Input is wheel and key events. `RV_INPUT_LONG_PRESS` arrives after a key is held
 
 ## Resource ids
 
-Screens and entries are limited by the heap and by 4,096 resource ids per extension. A load that runs out shows No memory in Settings > Extensions. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions. `rv_heap_free_bytes()` returns the bytes free on the Apple heap across all its free blocks. The largest single block may be smaller.
-
-| Declaration | Ids |
-|---|---|
-| list | 19 + 2 per row |
-| choice, multi-choice or dynamic list | 21 |
-| stock screen | 8 |
-| dialog | 11 + 1 per button |
-| progress screen | 11, 17 with a detail and a bar |
-| context menu | 5 + 1 per context row |
-| text page | 8 + 1 per paragraph |
-| slider | 10 |
-| canvas | 8 (held bitmaps, in total across open canvases) |
-| menu entry | 2, or 3 under Settings |
-| `rv_resource_string`, `rv_resource_bmap` | 1 each |
+Screens and entries are limited by the heap. `rv_resource_string` and `rv_resource_bmap` each take one of the extension's 4,096 resource ids. They return 0 once those run out. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions. `rv_heap_free_bytes()` returns the bytes free on the Apple heap across all its free blocks. The largest single block may be smaller.

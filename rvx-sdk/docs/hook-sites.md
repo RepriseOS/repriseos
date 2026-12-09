@@ -14,7 +14,7 @@ A named site's id is the 32-bit FNV-1a hash of its name, such as `Preferences_Lo
 |---|---|
 | id | the site id |
 | address | the patched word |
-| stock word | the word Apple has there; the first bind refuses any other word, except inside the payload's own patches |
+| stock word | the word Apple has there; the first bind refuses any other word, except at a word the RepriseOS core patches itself |
 | kind | what the word is, see [Kinds](#kinds) |
 | chain | 1 when several filters may share the site, 0 for an exclusive site |
 | argc | Apple's register arguments in the low four bits, its stack arguments in the high four; `20` (0x14) is four register arguments and one stack argument |
@@ -27,7 +27,7 @@ A nonzero `copy` hands the handler arguments from other registers, such as calle
 | Kind | Patches | At the chain end |
 |---|---|---|
 | `CALL` over a `BL` or `BLX` | a call | `rv_hook_next` calls Apple's original target |
-| `BRANCH` | a `B` to a tail-call thunk | as `CALL` |
+| `BRANCH` | the `B` that is a tail-call thunk | as `CALL` |
 | `VTABLE` | a pointer in a vtable or table | `rv_hook_next` calls Apple's original function |
 | `ENTRY` | the first word of a function, or the first two when the function is out of branch range | `rv_hook_next` runs Apple's function |
 | `CALL` over another instruction | an instruction on an exclusive site | `rv_hook_next` returns 0; the handler does the replaced instruction's work |
@@ -45,7 +45,7 @@ A handler receives Apple's arguments followed by `next`. `next` arrives in the r
 | filter | may continue with `rv_hook_next(next, ...)` or return without it; filters on a chained site run lowest priority first, equal priorities in binding order |
 | replace | exclusive; a second handler or filter on the site is a conflict |
 
-`rv_hook_next` passes 0 for unused trailing arguments. On a site that adds a value, pass Apple's arguments alone to `rv_hook_next`. A handler may unbind itself once its `rv_hook_next` has returned.
+`rv_hook_next(next, a, b, c, d, e, f)` takes six values after `next`. Pass 0 for the ones the site lacks: `rv_hook_next(next, a, b, 0, 0, 0, 0)`. On a site that adds a value, pass Apple's arguments alone to `rv_hook_next`. A handler may unbind itself once its `rv_hook_next` has returned.
 
 A handler must lie in the text of one of the extension's modules. A failed bind of a descriptor hook stops the module from loading. When a module unloads, the core removes the bindings whose hook or handler lies in its image.
 
@@ -58,5 +58,5 @@ A manifest declares up to eight [raw sites](raw-sites.md). They are exclusive. [
 Propose a named site to the RepriseOS repository when other extensions could use it too:
 
 1. Name the function and the patch site in `rvx-sdk/osos-2.0.5.h` and `osos-2.0.5.ld`.
-2. Add the row to `payload/rvx/site_table.inc` with the FNV-1a id and the name in its comment. The table holds at most 256 sites.
+2. Add the row to `payload/rvx/site_table.inc` with the FNV-1a id and the name in its comment. The core has 256 hook vectors. The named sites take one each. Raw sites bind to the rest.
 3. Add `RV_SITE_<name>` with the same id to `rv_sites.h`.
