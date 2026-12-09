@@ -15,7 +15,7 @@ void cfw_settings_boot(void *preferences)
     native_preferences = preferences;
     cfw_store_load();
     cfw_recovery_prepare();
-    cfw_rvx_boot();
+    cfw_rvx_boot((const uint8_t *)preferences + 4); /* Preferences_LoadFile's argument */
     cfw_store_flush();
 }
 

@@ -1515,6 +1515,8 @@ int Settings_HandleAction(void *controller, const char *action, uint32_t argumen
 void *SettingsModel_GetInstance(void);
 void SettingsModel_ToggleClicker(void *model);
 void SettingsModel_NotifyClicker(void *model);
+void SettingsModel_SetLanguage(void *model, uint32_t menu_index);
+void SettingsModel_ApplyLanguage(void *model, uint32_t preference);
 int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property,
                               uintptr_t *out);
 int SettingsModel_GetIndexedProperty(void *model, uint32_t type, uint32_t property,
@@ -3486,6 +3488,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_SettingsModel_Construct 0x081e4010
 #define ADDR_SettingsModel_ToggleClicker 0x081e300c
 #define ADDR_SettingsModel_NotifyClicker 0x081e22f8
+#define ADDR_SettingsModel_SetLanguage 0x081e226c
+#define ADDR_SettingsModel_ApplyLanguage 0x081e38a8
 #define ADDR_SettingsModel_GetProperty 0x081e11f4
 #define ADDR_SettingsModel_GetIndexedProperty 0x081e30ac
 #define ADDR_SettingsModel_ToggleMainMenuItem 0x081e3460
@@ -4270,6 +4274,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_MusicMenu_Apply_call 0x081e3f48
 #define SITE_SettingsModel_ResetMainMenu_entry 0x081e1024
 #define SITE_SettingsModel_ResetMusicMenu_entry 0x081e1134
+#define SITE_SettingsModel_SetLanguage_Stored_call 0x081e22c0
+#define SITE_SettingsModel_ApplyLanguage_Stored_call 0x081e3928
 #define SITE_SettingsModel_ResetAllSettings_call 0x08212844
 #define SITE_TrackCount_0803b2d8_word 0x0803b2d8
 #define SITE_TrackCount_0803bf9c_word 0x0803bf9c
@@ -4561,6 +4567,9 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define GameInputEvent_timestamp 0x4
 #define GameInputEvent_next 0x8
 #define GameInputEvent_bytes 0xc
+#define GameLanguage_preference 0x0
+#define GameLanguage_locale 0x4
+#define GameLanguage_bytes 0x8
 #define GameSurface_color_mode 0x64
 #define GameSurface_pixels 0x68
 #define GameSurface_width 0x94
@@ -5329,6 +5338,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define Preferences_set_method 0xd4
 #define Preferences_get_typed_method 0xe0
 #define Preferences_set_typed_method 0xd8
+#define PreferencesFile_language_index 0xafc
 #define PreferencesFile_clicker_route 0xb00
 #define PreferencesFile_preference_60bc 0xb4c
 #define PreferencesFile_eq_settings_id 0xb64

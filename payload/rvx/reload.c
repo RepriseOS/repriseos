@@ -8,23 +8,39 @@
  * App_ExitDiskMode, back on the main menu, which pops the runtime's loading
  * screen pushed over it. One runtime dialog serves every caller: its title
  * and detail are read on every draw, so they point at the caller's strings
- * until the caller goes. */
+ * until the caller goes. The other texts are the runtime's (text.c). */
 
 #include "native_ui.h"
 #include "patch.h"
 
 static int chosen(const struct context *ctx, u32 index);
 
-static const char *const buttons[] = {"Reload", "Later"};
+static const uint16_t buttons[] = {CORE_TEXT(reload), CORE_TEXT(later)};
 
-static struct screen dialog = {
+/* The caller's title and detail while the dialog is up, NULL otherwise. */
+static const char *offer_title, *offer_detail;
+
+static const char *offer_title_text(const struct context *ctx)
+{
+    (void)ctx;
+    return offer_title;
+}
+
+static const char *offer_detail_text(const struct context *ctx)
+{
+    (void)ctx;
+    return offer_detail;
+}
+
+static const struct screen dialog = {
     .id = "core.reload",
-    .title = "",
+    .title_text = offer_title_text,
     .kind = RV_SCREEN_KIND_DIALOG,
-    .dialog = {.message = "Reload the music library?",
+    .dialog = {.message = CORE_TEXT(reload_library_question),
                .buttons = buttons,
                .count = 2,
                .initial = 1,
+               .detail_text = offer_detail_text,
                .chosen = chosen},
 };
 
@@ -60,11 +76,17 @@ static void copy_title(const char *title)
     *end = 0;
 }
 
+static const char *loading_title_text(const struct context *ctx)
+{
+    (void)ctx;
+    return loading_title;
+}
+
 static const struct screen loading = {
     .id = "core.loading",
-    .title = loading_title,
+    .title_text = loading_title_text,
     .kind = RV_SCREEN_KIND_PROGRESS,
-    .progress = {.message = "Reloading Media Library", .bar = load_bar},
+    .progress = {.message = CORE_TEXT(reloading_media_library), .bar = load_bar},
 };
 
 static Pkg *caller;
@@ -77,8 +99,8 @@ static void forget(void)
     caller = NULL;
     later = NULL;
     later_arg = NULL;
-    dialog.title = "";
-    dialog.dialog.detail = NULL;
+    offer_title = NULL;
+    offer_detail = NULL;
 }
 
 /* In disk mode Apple hands the volumes to the computer: it closes the fonts
@@ -140,13 +162,12 @@ static int reload(const char *title)
     return OK;
 }
 
-/* The loading screen is titled with the caller's manifest name. */
+/* The loading screen is titled with the caller's name. */
 int rvx_library_reload(Pkg *p)
 {
     if (!p)
         return BAD_ARGUMENT;
-    const struct rvx_manifest *m = p->manifest;
-    return reload(m->text[1] < m->strings ? p->strings + m->text[1] : p->id);
+    return reload(rvx_text(p, RV_TEXT_MANIFEST_NAME));
 }
 
 /* Reload leaves the dialog under the loading screen: the load's finish pops
@@ -162,7 +183,7 @@ static int chosen(const struct context *ctx, u32 index)
         }
         return 1;
     }
-    return reload(dialog.title) != OK;
+    return reload(offer_title) != OK;
 }
 
 static int dialog_open(void)
@@ -183,8 +204,8 @@ int rvx_library_reload_offer(Pkg *p, const char *title, const char *detail,
     caller = p;
     later = later_;
     later_arg = arg;
-    dialog.title = title;
-    dialog.dialog.detail = detail;
+    offer_title = title;
+    offer_detail = detail;
     if (rvx_open_core(&dialog, NULL, rvx_origin ? rvx_origin->controller : NULL) == OK)
         return OK;
     forget();
@@ -195,8 +216,7 @@ void rvx_forget_reload(Pkg *p, const void *start, u32 bytes)
 {
     if (!caller || caller != p)
         return;
-    const void *pointers[] = {(const void *)later, later_arg, dialog.title,
-                              dialog.dialog.detail};
+    const void *pointers[] = {(const void *)later, later_arg, offer_title, offer_detail};
     int inside = 0;
     for (u32 i = 0; i < sizeof pointers / sizeof pointers[0] && !inside; i++)
         inside = (uintptr_t)pointers[i] - (uintptr_t)start < bytes;

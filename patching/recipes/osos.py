@@ -4,7 +4,7 @@
 import struct
 from dataclasses import dataclass
 
-from .. import core_assets, declarations, rvx_runtime
+from .. import core_assets, declarations, rvx_runtime, rvx_texts
 from ..declarations import Kind
 from ..symbols import require
 from ..toolchain import compile_payload
@@ -79,11 +79,23 @@ def build_recipe(
         f'-DCFW_REVISION="{revision}"',
         f"-DCFW_BUILD_ID=0x{revision[:8]}u",
     )
+    texts = rvx_texts.catalog(source)
+    rvx_texts.write(directory, texts)
     trailer, spec = rvx_runtime.build_trailer(
         source, directory, symbols, prefix, jobs, defines
     )
-    # The runtime's bitmaps follow the image and its relocations, word-aligned.
-    trailer += bytes(-len(trailer) % 4) + core_assets.build(source / "rvx/assets")
+    # The runtime's bitmaps and text pools follow the image and its
+    # relocations, word-aligned.
+    pools = list(texts.entries())
+    trailer += bytes(-len(trailer) % 4) + core_assets.build(
+        source / "rvx/assets", pools
+    )
+    print(
+        "RVX text pools: "
+        + ", ".join(f"{name.split('/')[1]} {len(data):,}" for name, data in pools)
+        + " bytes",
+        flush=True,
+    )
     if capacity + len(trailer) > require(symbols, "__payload_capacity"):
         raise ValueError("RVX runtime exceeds the companion load limit")
     header = require(symbols, "rvx_trailer") - require(symbols, "__payload_start")

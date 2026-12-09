@@ -14,7 +14,7 @@ manifest.toml:
     repository = "https://github.com/who/what"
                                  # where to report problems, at most 167 characters;
                                  # the crash screen shows it when this extension crashes
-    api = "2.5"                  # the oldest core API major.minor the extension runs on
+    api = "2.12"                 # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
                                  # codecs, system or other; Extension Info lists a
@@ -161,7 +161,7 @@ LIBRARIES_KEYS = {"required", "optional"}
 # RVX_API_LAYOUT in payload/rvx/internal.h: the minor that last changed a struct
 # an extension fills in, and the oldest api a manifest packed with this SDK
 # names.
-OLDEST_API = 2 << 16 | 5
+OLDEST_API = 2 << 16 | 12
 EXPORT_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 LICENSES = {
     "GPL-3.0-only",

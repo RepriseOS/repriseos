@@ -64,6 +64,8 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
                 source / "patches",
                 "-I",
                 directory,
+                "-I",
+                source.parent / "rvx-sdk",
                 "-c",
                 path,
                 "-o",

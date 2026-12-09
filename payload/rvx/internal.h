@@ -22,10 +22,10 @@ struct rvx_setting {
     uint16_t key;
     uint8_t type, screen;
     int32_t fallback, minimum, maximum;
-    const char *label;
-    const char *const *labels;
+    uint16_t label, reserved;
+    const uint16_t *labels; /* text ids (text.c) */
     u32 label_count;
-    const char *const *captions;
+    const uint16_t *captions;
     int (*available)(const struct context *, u32);
     const char *(*label_text)(const struct context *, u32);
     const char *(*caption_text)(const struct context *, u32);
@@ -59,10 +59,10 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 11,
-    /* 2.5 adds the repository to the manifest: an image an older SDK packed
-     * has a version 4 manifest. */
-    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 5
+    RVX_API = (RVX_API_MAJOR << 16) | 12,
+    /* 2.12 makes every descriptor text a text id: an image an older SDK packed
+     * holds pointers there. */
+    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
 };
 
 enum {
@@ -132,6 +132,9 @@ struct rvx_package {
     u32 resource_base, resource_count;
     u32 live, peak; /* heap it holds now and the most it held */
     Pkg *holder;    /* the extension holding what a conflict lost, NULL for the core */
+    /* Its text pool in the iPod's language from its start, the newest first
+     * (text.c); NULL for a refused file. */
+    struct rvx_pool *pool;
     uint8_t failure, library; /* enum rvx_failure; the manifest's library it names */
     char id[33], path[];
 };
@@ -214,6 +217,11 @@ int rvx_asset_open(Pkg *, const char *, File **);
 void *rvx_asset_load(Pkg *, const char *, u32 *);
 int rvx_asset_read(Pkg *, const char *, u32, void *, u32, u32 *);
 int rvx_open_entry(Pkg *, const struct entry *, File **);
+/* reprise.bin open on its asset trailer (files.c), its entries in `catalog`
+ * with file offsets and their number in *count; NULL without a valid trailer.
+ * Close it with osos_file_close. */
+enum { RVX_CORE_ASSETS_MAX = 16 };
+void *rvx_core_assets(struct entry *catalog, u32 *count);
 int rvx_read_exact(Pkg *, File *, void *, u32);
 int32_t rvx_get_int(Pkg *, uint16_t);
 int rvx_set_int(Pkg *, uint16_t, int32_t);

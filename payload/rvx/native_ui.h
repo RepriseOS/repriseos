@@ -3,6 +3,7 @@
  */
 #pragma once
 #include "screen.h"
+#include "text.h"
 #include "osos.h"
 #include "../../rvx-sdk/rv_api.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
@@ -36,6 +37,42 @@ _Static_assert(offsetof(struct screen, settled) == offsetof(struct rv_screen, se
 _Static_assert(offsetof(struct screen, progress.cancel) ==
                    offsetof(struct rv_screen, progress.cancel),
                "RVX progress screen ABI");
+_Static_assert(offsetof(struct screen, title_text) == offsetof(struct rv_screen, title_text) &&
+                   offsetof(struct screen, text.line_text) ==
+                       offsetof(struct rv_screen, text.paragraph_text) &&
+                   offsetof(struct screen, dynamic.empty) ==
+                       offsetof(struct rv_screen, dynamic.empty) &&
+                   offsetof(struct screen, dialog.chosen) ==
+                       offsetof(struct rv_screen, dialog.chosen) &&
+                   offsetof(struct screen, progress.detail_text) ==
+                       offsetof(struct rv_screen, progress.detail_text) &&
+                   offsetof(struct screen, caption_text) ==
+                       offsetof(struct rv_screen, caption_text) &&
+                   sizeof(struct pane_extra) == sizeof(struct rv_pane_extra) &&
+                   offsetof(struct pane_extra, line_text) ==
+                       offsetof(struct rv_pane_extra, line_text),
+               "RVX text ABI");
+/* Text fields of one type side by side: a swap keeps every size. */
+#define RVX_SAME(a, b) (offsetof(struct screen, a) == offsetof(struct rv_screen, b))
+_Static_assert(RVX_SAME(title, title) && RVX_SAME(caption, caption) &&
+                   RVX_SAME(dialog.message, dialog.message) &&
+                   RVX_SAME(dialog.detail, dialog.detail) &&
+                   RVX_SAME(dialog.message_text, dialog.message_text) &&
+                   RVX_SAME(dialog.detail_text, dialog.detail_text) &&
+                   RVX_SAME(progress.message, progress.message) &&
+                   RVX_SAME(progress.detail, progress.detail) &&
+                   RVX_SAME(progress.message_text, progress.message_text) &&
+                   offsetof(struct pane_extra, line) == offsetof(struct rv_pane_extra, line) &&
+                   offsetof(struct pane_extra, number) == offsetof(struct rv_pane_extra, number) &&
+                   offsetof(struct pane_extra, number_text) ==
+                       offsetof(struct rv_pane_extra, number_text) &&
+                   offsetof(struct pane, label) == offsetof(struct rv_pane, caption) &&
+                   offsetof(struct row, label) == offsetof(struct rv_row, label) &&
+                   offsetof(struct row, key) == offsetof(struct rv_row, key) &&
+                   offsetof(struct rvx_setting, label) == offsetof(struct rv_setting, label) &&
+                   offsetof(struct rvx_setting, labels) == offsetof(struct rv_setting, labels),
+               "RVX text field ABI");
+#undef RVX_SAME
 _Static_assert(sizeof(struct rvx_setting) == sizeof(struct rv_setting) &&
                    offsetof(struct rvx_setting, captions) ==
                        offsetof(struct rv_setting, captions) &&
@@ -208,6 +245,9 @@ enum core_template {
     CORE_TEMPLATES
 };
 
+/* Whether a progress screen declares a detail line, as an id or a callback. */
+#define CORE_PROGRESS_DETAIL(d) ((d)->progress.detail || (d)->progress.detail_text)
+
 /* The canvas view type ('rvxc') and the controller class of the canvas
  * screen, both registered by screens.c. */
 #define CORE_VIEW_CANVAS 0x72767863
@@ -289,6 +329,9 @@ uint32_t core_lists_pane_layout(const struct core_screen *s, const struct screen
                                 int plain);
 int core_list_empty(struct core_screen *, uint32_t, uint32_t *, uint8_t *, uint32_t);
 uint32_t core_screen_menu_events(struct core_writer *, const struct core_screen *);
+/* Stores the labels of the long-press menu rows `d`, the declaration of list
+ * screen `s`, declares. */
+void core_screen_menu_labels(const struct core_screen *, const struct screen *d);
 int core_screen_menu_build(const struct core_screen *, uint8_t *, uint32_t);
 void core_screens_handler_name(char *, uint32_t);
 

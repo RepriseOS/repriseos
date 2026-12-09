@@ -205,7 +205,7 @@ static int present(struct frame *f, void *parent)
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
     int progress = f->screen->kind == RV_SCREEN_KIND_PROGRESS;
     if ((dialog && !rvx_dialog_valid(f->screen)) ||
-        (progress && !f->screen->progress.message)) {
+        (progress && !f->screen->progress.message && !f->screen->progress.message_text)) {
         osos_import_free(f);
         return BAD_ARGUMENT;
     }
@@ -547,7 +547,7 @@ static const char *value_text(Pkg *p, uint16_t key, int caption)
 {
     const struct rvx_setting *s = rvx_declaration(p, key);
     if (!s || !s->labels)
-        return rvx_get_int(p, key) ? "On" : "Off";
+        return rvx_text(NULL, rvx_get_int(p, key) ? CORE_TEXT(on) : CORE_TEXT(off));
     if (s->screen == RV_SCREEN_KIND_MULTI_CHOICE)
         return NULL;
     int32_t n = rvx_shown_value(p, key);
@@ -567,8 +567,8 @@ const char *rvx_value_text(Pkg *p, const struct rvx_setting *s, u32 value, int c
             return text;
     }
     if (caption && s->captions && s->captions[value])
-        return s->captions[value];
-    return s->labels[value];
+        return rvx_text(p, s->captions[value]);
+    return rvx_text(p, s->labels[value]);
 }
 
 const char *rvx_setting_label(Pkg *p, uint16_t key)
@@ -588,7 +588,7 @@ const char *rvx_pane_caption(const struct pane *pane, Pkg *p, const struct conte
     if (pane->text)
         return pane->text(ctx);
     if (pane->label)
-        return pane->label;
+        return rvx_text(p, pane->label);
     return pane->caption ? rvx_setting_caption(p, pane->caption) : NULL;
 }
 

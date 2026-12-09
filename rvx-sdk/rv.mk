@@ -39,6 +39,20 @@ sdk_library = $(wildcard $(SDK)/$(1).toml)
 library_manifest = $(or $(call sdk_library,$(1)),$(LIBRARY_PATH)/$(1)/manifest.toml)
 LIBRARIES := $(foreach l,$(MANIFEST_LIBRARIES),$(if $(call sdk_library,$(l)),,$(LIBRARY_PATH)/$(l)))
 ASSETS ?= $(MANIFEST_ASSETS)
+# translations/en.toml names the texts the descriptors show (docs/translations.md);
+# the other translations/<tag>.toml translate them. rv_format reads numbered
+# arguments (%2$u) in an extension that has a translation.
+TRANSLATIONS ?= $(wildcard translations/*.toml)
+TRANSLATED := $(filter-out translations/en.toml,$(TRANSLATIONS))
+# $(call remember,name,text) writes text to $(OUT)/name when it differs. A rule
+# that depends on the file runs when the text changes. The package depends on
+# the list of translation files, the text ids on en.toml being there, and
+# optional.h on another language being there.
+remember = $(shell mkdir -p $(OUT) && { printf '%s\n' '$(2)' | cmp -s - $(OUT)/$(1) || \
+    printf '%s\n' '$(2)' > $(OUT)/$(1); })
+$(call remember,translations.list,$(TRANSLATIONS))
+$(call remember,translations.english,$(wildcard translations/en.toml))
+$(call remember,translations.other,$(if $(TRANSLATED),yes))
 LIBRARY_MANIFESTS := $(foreach l,$(MANIFEST_LIBRARIES),$(call library_manifest,$(l)))
 OPTIONAL_MANIFESTS := $(foreach l,$(MANIFEST_OPTIONAL),$(call library_manifest,$(l)))
 # The core is the library every module imports its services from.
@@ -57,8 +71,19 @@ CFLAGS := -mcpu=arm926ej-s -mthumb -mthumb-interwork -mlong-calls -Os -std=c11 \
 # nothing.
 OPTIONAL_HEADER := $(OUT)/optional.h
 CFLAGS += -include $(OPTIONAL_HEADER)
-$(OPTIONAL_HEADER): manifest.toml $(CORE_MANIFEST) $(OPTIONAL_MANIFESTS) $(SDK)/manifest.py | $(OUT)
+$(OPTIONAL_HEADER): manifest.toml $(CORE_MANIFEST) $(OPTIONAL_MANIFESTS) $(SDK)/manifest.py \
+    $(OUT)/translations.other | $(OUT)
 	$(PYTHON) $(SDK)/manifest.py optional $< $(CORE_MANIFEST) $(OPTIONAL_MANIFESTS) > $@.new
+	$(if $(TRANSLATED),echo '#define RV_FORMAT_POSITIONAL' >> $@.new)
+	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
+# The text ids of translations/en.toml, RV_TEXT_<key>, the same way; every
+# object depends on it, so a changed key list rebuilds them. An extension
+# without en.toml gets the stock ids alone.
+TEXT_HEADER := $(OUT)/translations.h
+CFLAGS += -include $(TEXT_HEADER)
+$(TEXT_HEADER): $(wildcard translations/en.toml) $(OUT)/translations.english \
+    $(SDK)/translations.py | $(OUT)
+	$(PYTHON) $(SDK)/translations.py header translations/en.toml > $@.new
 	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
 ARM_CFLAGS := $(filter-out -mthumb,$(CFLAGS)) -marm -fno-optimize-sibling-calls
 LDFLAGS := -nostdlib -Wl,-T,$(SDK)/rvx.lds -Wl,--emit-relocs -Wl,--gc-sections \
@@ -81,10 +106,10 @@ $(1)_OBJECTS := $$(patsubst %,$(OUT)/$(1)/%.o,$$($(1)_SOURCES)) \
     $$(patsubst %,$(OUT)/$(1)-arm/%.o,$$($(1)_ARM_SOURCES))
 $(OUT)/$(1).elf: $$($(1)_OBJECTS) $(SDK_OBJECTS) $(SDK)/rvx.lds $(SCRIPTS) | $(OUT)
 	$(CC) $(CFLAGS) $$(filter %.o,$$^) $(LDFLAGS) -Wl,-Map,$$(@:.elf=.map) -o $$@
-$(OUT)/$(1)/%.o: % $(OPTIONAL_HEADER)
+$(OUT)/$(1)/%.o: % $(OPTIONAL_HEADER) $(TEXT_HEADER)
 	@mkdir -p $$(dir $$@)
 	$(CC) $$(CFLAGS) -MMD -MP -c $$< -o $$@
-$(OUT)/$(1)-arm/%.o: % $(OPTIONAL_HEADER)
+$(OUT)/$(1)-arm/%.o: % $(OPTIONAL_HEADER) $(TEXT_HEADER)
 	@mkdir -p $$(dir $$@)
 	$(CC) $$(ARM_CFLAGS) -MMD -MP -c $$< -o $$@
 -include $$($(1)_OBJECTS:.o=.d)
@@ -94,7 +119,7 @@ $(foreach module,$(MODULES),$(eval $(call module_rules,$(module))))
 # The SDK's own sources go into every module, each function and object in its
 # own section, so --gc-sections keeps only those used.
 define sdk_rules
-$(OUT)/$(1).o: $(SDK)/$(1).c $(OPTIONAL_HEADER) | $(OUT)
+$(OUT)/$(1).o: $(SDK)/$(1).c $(OPTIONAL_HEADER) $(TEXT_HEADER) | $(OUT)
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns \
 	    -MMD -MP -c $$< -o $$@
 -include $(OUT)/$(1).d
@@ -104,7 +129,8 @@ $(foreach source,$(SDK_SOURCES),$(eval $(call sdk_rules,$(basename $(source)))))
 all: $(OUT)/$(ID).rvx
 
 ELVES := $(addprefix $(OUT)/,$(addsuffix .elf,$(MODULES)))
-$(OUT)/$(ID).rvx: manifest.toml $(ELVES) $(ASSETS) $(CORE_MANIFEST) $(LIBRARY_MANIFESTS)
+$(OUT)/$(ID).rvx: manifest.toml $(ELVES) $(ASSETS) $(TRANSLATIONS) $(OUT)/translations.list \
+    $(CORE_MANIFEST) $(LIBRARY_MANIFESTS)
 	$(PYTHON) $(SDK)/rvx-pack $@ $< $(ELVES) --prefix $(CROSS_COMPILE) \
 	    --api $(RV_API) --firmware $(RV_FIRMWARE_ID) \
 	    $(addprefix --library ,$(CORE_MANIFEST) $(LIBRARY_MANIFESTS))

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "screen.h"
 #include "runtime.h"
+#include "text.h"
 #include "cfw.h"
 #include "osos.h"
 #include "store.h"
@@ -229,7 +230,9 @@ static int inspect(Pkg *p, void *f)
     p->catalog = (void *)((uint8_t *)m + cat);
     for (unsigned i = 0; i < h.entries; i++) {
         const struct entry *e = p->catalog + i;
-        if (e->kind > 2 || e->reserved || e->codec > 1 || e->preload > 2 ||
+        /* Text pools (kind 3) are raw and never preloaded. */
+        if (e->kind > 3 || e->reserved || e->codec > 1 || e->preload > 2 ||
+            (e->kind == 3 && (e->codec || e->preload != 2)) ||
             e->offset < sizeof h + metadata || (e->offset & 3) || e->offset > bytes ||
             e->stored > bytes - e->offset || (!e->codec && e->stored != e->size) ||
             (i < m->modules) != (e->kind == 0))
@@ -288,9 +291,12 @@ uint32_t reprise_extension_count(void)
     return count;
 }
 
-/* Manifest text `field`; "" when the manifest has none. */
+/* Manifest text `field`; "" when the manifest has none. The name (1) and the
+ * description (2) come from the pool in the iPod's language. */
 static const char *manifest_text(const Pkg *p, unsigned field)
 {
+    if (p->pool && (field == 1 || field == 2))
+        return rvx_text(p, (uint16_t)field);
     u32 offset = p->manifest ? p->manifest->text[field] : 0;
     return p->manifest && offset < p->manifest->strings ? p->strings + offset : "";
 }
@@ -548,7 +554,13 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
              !within(m, screens[i].list.rows, screens[i].list.count,
                      sizeof(struct row))) ||
             (screens[i].kind == RV_SCREEN_KIND_CANVAS &&
-             !valid_background(m, screens[i].canvas.background)))
+             !valid_background(m, screens[i].canvas.background)) ||
+            ((screens[i].kind == RV_SCREEN_KIND_CHOICE ||
+              screens[i].kind == RV_SCREEN_KIND_SLIDER ||
+              screens[i].kind == RV_SCREEN_KIND_MULTI_CHOICE) &&
+             !screens[i].choice.labels && screens[i].choice.count) ||
+            (screens[i].kind == RV_SCREEN_KIND_TEXT && !screens[i].text.lines &&
+             screens[i].text.count))
             return 0;
     if (!rvx_stock_rows_valid(p, screens, d->screen_count, index == 0))
         return 0;
@@ -652,6 +664,10 @@ static int start(Pkg *p)
     p->state = 1;
     p->failure = RVX_RUNNING;
     p->holder = NULL;
+    /* The pool stays when the start fails: Extension Info names the package
+     * from it. */
+    if (!rvx_text_load(p))
+        goto failed;
     const char *folder = p->strings + p->manifest->content;
     for (unsigned j = 0; j < p->manifest->content_count; j++) {
         for (Pkg *other = rvx_packages; other; other = other->next) {
@@ -758,12 +774,13 @@ static void load_extensions(void)
         start(p);
 }
 
-void cfw_rvx_boot(void)
+void cfw_rvx_boot(const void *preferences)
 {
     static int scanned;
     if (scanned)
         return;
     scanned = 1;
+    rvx_text_boot(preferences);
     rvx_memory_bind();
     rvx_artwork_bind();
     rvx_disk_bind();

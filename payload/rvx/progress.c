@@ -91,7 +91,7 @@ static PATCH_ARM u32 tick(void *self, const uint8_t *event)
     if (model)
         NATIVE_CALL(DiskModeModel_NotifySyncArrows)(model);
     const struct screen *d = f->screen;
-    if (d->progress.detail && d->progress.bar)
+    if (CORE_PROGRESS_DETAIL(d) && d->progress.bar)
         follow_bar(f);
     if (d->progress.bar)
         rvx_native_notify(CORE_SCREEN_ROWS(f->native) + 2);

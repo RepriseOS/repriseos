@@ -4,6 +4,35 @@
 #include "patch.h"
 
 static struct core_screen *layouts;
+/* A bit of `built`: the long-press menu's labels predate a language switch. */
+#define STALE_LABELS 4u
+
+/* Stores the long-press menu labels of built layout `s` again when a language
+ * switch left them stale; `d` is its declaration. */
+static void relabel(struct core_screen *s, const struct screen *d)
+{
+    if (!(s->built & STALE_LABELS))
+        return;
+    s->built &= ~STALE_LABELS;
+    if (!d->context_count || !core_lists_kind(d->kind))
+        return;
+    /* The menu's ids follow the declaration, as while building. */
+    s->declaration = d;
+    core_screen_menu_labels(s, d);
+    s->declaration = NULL;
+}
+
+/* The open screens follow at once; a closed one on its next push, since its
+ * declaration may be in a module that unloaded. */
+void rvx_screens_relabel(void)
+{
+    for (struct core_screen *s = layouts; s; s = s->next)
+        if (s->built)
+            s->built |= STALE_LABELS;
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        if (f->native)
+            relabel(f->native, f->screen);
+}
 
 static void notify(u32 id)
 {
@@ -96,6 +125,7 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
             return 0;
         s->built |= variant;
     }
+    relabel(s, d);
     f->native = s;
     /* The rows the list shows decide where its highlight starts. */
     struct context ctx = f->ctx;
@@ -180,7 +210,7 @@ static const char *choice_text(const struct frame *f, u32 index, int caption)
         f->ctx.self ? rvx_declaration(f->ctx.self, d->choice.key) : NULL;
     if (s && index < s->label_count)
         return rvx_value_text(f->ctx.self, s, index, caption);
-    return d->choice.labels[index];
+    return rvx_text(f->ctx.self, d->choice.labels[index]);
 }
 
 u32 rvx_row_count(struct frame *f)
@@ -204,21 +234,42 @@ u32 rvx_row_count(struct frame *f)
     }
 }
 
+/* A row's text: what `text` returns, else its label. */
 static const char *row_label(const struct row *row, struct frame *f)
 {
-    return row->text ? row->text(&f->ctx) : row->label;
+    const char *text = row->text ? row->text(&f->ctx) : NULL;
+    return text ? text : rvx_text(f->ctx.self, row->label);
+}
+
+/* A text of the screen as it shows now: `now`'s answer when it gives one, else
+ * the text of `id`. For a declaration's id and _text pair. */
+static const char *screen_text(struct frame *f, uint16_t id,
+                               const char *(*now)(const struct context *))
+{
+    const char *text = now ? now(&f->ctx) : NULL;
+    return text ? text : rvx_text(f->ctx.self, id);
 }
 
 /* A dialog's texts from its message source on (native_layout.c): the message,
  * the detail, then past the buttons' source one label per button. */
-static const char *dialog_text(const struct screen *d, u32 index)
+static const char *dialog_text(struct frame *f, u32 index)
 {
+    const struct screen *d = f->screen;
     if (index == 0)
-        return d->dialog.message;
+        return screen_text(f, d->dialog.message, d->dialog.message_text);
     if (index == 1)
-        return d->dialog.detail;
-    return index >= 3 && index - 3 < d->dialog.count ? d->dialog.buttons[index - 3]
-                                                     : NULL;
+        return screen_text(f, d->dialog.detail, d->dialog.detail_text);
+    return index >= 3 && index - 3 < d->dialog.count
+               ? rvx_text(f->ctx.self, d->dialog.buttons[index - 3])
+               : NULL;
+}
+
+/* A text page's paragraph `index`. */
+static const char *line_text(struct frame *f, u32 index)
+{
+    const struct screen *d = f->screen;
+    const char *text = d->text.line_text ? d->text.line_text(&f->ctx, index) : NULL;
+    return text ? text : rvx_text(f->ctx.self, d->text.lines[index]);
 }
 
 int rvx_native_property(u32 type, u32 id, uintptr_t *out)
@@ -231,13 +282,13 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
     u32 rows = CORE_SCREEN_ROWS(s), index = (id - rows) / 2;
     const char *text = "";
     if (id == s->id + 2 && type == Property_String)
-        text = d->title;
+        text = screen_text(f, d->title, d->title_text);
     else if (d->kind == RV_SCREEN_KIND_TEXT && type == Property_String &&
              id - rows < d->text.count)
-        text = d->text.lines[id - rows];
+        text = line_text(f, id - rows);
     else if (d->kind == RV_SCREEN_KIND_DIALOG && type == Property_String &&
              id - rows < 3u + d->dialog.count)
-        text = dialog_text(d, id - rows);
+        text = dialog_text(f, id - rows);
     else if (d->kind == RV_SCREEN_KIND_PROGRESS && id - rows < 3) {
         if (id == rows + 2 && type == Property_Control && d->progress.bar) {
             u32 value = 0, maximum = 0;
@@ -251,7 +302,8 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         }
         if (id == rows + 2 || type != Property_String)
             return 0;
-        text = id == rows ? d->progress.message : d->progress.detail;
+        text = id == rows ? screen_text(f, d->progress.message, d->progress.message_text)
+                          : screen_text(f, d->progress.detail, d->progress.detail_text);
     } else if (d->kind == RV_SCREEN_KIND_SLIDER && id - rows < 2) {
         u32 count = d->choice.count;
         u32 value = (u32)rvx_shown_value(f->ctx.self, d->choice.key);
@@ -324,19 +376,20 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         if (type != Property_String)
             return 0;
         if (field == 3)
-            text = p ? row_label(d->list.rows + selected, f) : d->title;
+            text = p ? row_label(d->list.rows + selected, f)
+                     : screen_text(f, d->title, d->title_text);
         else if (field == 0 && p)
             text = rvx_pane_caption(p, f->ctx.self, &f->ctx);
         else if (field == 0 && d->kind == RV_SCREEN_KIND_CHOICE &&
                  (choice = rvx_choice_of_row(f, f->selected)) < d->choice.count)
             text = choice_text(f, choice, 1);
         else if (field == 0)
-            text = d->caption;
+            text = screen_text(f, d->caption, d->caption_text);
         else
             return 0;
     } else if (type == Property_String && d->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
                id == s->id + 3)
-        text = rvx_row_count(f) ? "" : d->dynamic.empty;
+        text = rvx_row_count(f) ? "" : rvx_text(f->ctx.self, d->dynamic.empty);
     else
         return 0;
     *out = (uintptr_t)(text ? text : "");

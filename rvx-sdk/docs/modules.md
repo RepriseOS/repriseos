@@ -21,7 +21,7 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 `RV_API_MAJOR` and `RV_API_MINOR` in `rv_api.h` name the SDK. The manifest's `api` is the oldest core the extension runs on.
 
 - A core older than the manifest's `api` leaves the extension off.
-- `rvx-pack` refuses an `api` newer than the SDK, of another major, or below 2.5.
+- `rvx-pack` refuses an `api` newer than the SDK, of another major, or below 2.12.
 - Until the first release a minor may change a layout. The core refuses an image packed with an SDK older than the last such change.
 
 The core's services are exports of the library `core`. Every build imports from it without listing it. `core.toml` names each export with the API it appeared in. A module carries only the services it calls. An export newer than the manifest's `api` is an optional function: see [Optional functions](#optional-functions).
@@ -130,6 +130,7 @@ The Extension Info extension shows these in Settings > Extensions.
 | `EXTRA_CFLAGS := -DRV_LIBC_ARM` | `memcpy`, `memmove` and `memset` as ARM code that moves aligned runs four words at a time, about 440 bytes more; for a module that moves many bytes per second, such as an audio decoder |
 | `LIBRARY_PATH` | the directory holding the listed libraries' directories, each with its `manifest.toml` and header, except the libraries the SDK declares; `..` by default |
 | `ASSETS` | the asset files the package depends on; the manifest's by default |
+| `TRANSLATIONS` | `translations/*.toml`, see [Translations](translations.md); `rv_format` reads `%2$u` when there is a language besides English |
 
 Flags for some objects go after the include, as target-specific variables: `$(OUT)/main/vendor/%.o: CFLAGS += -w` for Thumb objects under `vendor/`, `$(OUT)/main-arm/vendor/%.o: ARM_CFLAGS += -w` for ARM ones. Opus, Vorbis and WavPack build Rockbox's decoders this way.
 

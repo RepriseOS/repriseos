@@ -3,7 +3,7 @@
 """rvx-pack: build an extension's one .rvx file from its manifest.toml, module
 ELFs and assets.
 
-    rvx-pack hello.rvx manifest.toml main.elf editor.elf --api 2.1 \
+    rvx-pack hello.rvx manifest.toml main.elf editor.elf --api 2.12 \
         --firmware 0x660eb6ff --library ../dsp/manifest.toml
 
 The ELFs come in the manifest's module order, main first. Each is linked at
@@ -16,8 +16,12 @@ passes the core's core.toml, then the manifest of each library the extension
 lists. A word that names one of their exports (linked as 0 from the imports
 script) becomes an import the core fills in with the export's address. A
 library's own exports come from its ELF symbol table. The file layout and the lz codec are in the
-core's loader/rvx.h. Ships in the SDK tarball with manifest.py and bitmap.py
-beside it.
+core's loader/rvx.h. Ships in the SDK tarball with manifest.py, bitmap.py and
+translations.py beside it.
+
+translations/en.toml beside manifest.toml names the texts the modules show by
+id (translations.py); translations/<tag>.toml translate them. The packer adds
+one text pool entry per language, English included.
 """
 
 import argparse
@@ -30,6 +34,7 @@ from pathlib import Path
 import bitmap
 import manifest
 import tomllib
+import translations
 
 MAGIC = 0x30585652  # RVX0
 FORMAT = 1
@@ -58,8 +63,8 @@ ENTRY_FIELDS = (
     "bytes",
 )
 MODULE_FIELDS = ("text", "data", "bss", "relocations", "entry", "imports", "exports")
-KIND_MODULE, KIND_DATA, KIND_BITMAP = 0, 1, 2
-KINDS = ("module", "data", "bitmap")
+KIND_MODULE, KIND_DATA, KIND_BITMAP, KIND_TRANSLATIONS = 0, 1, 2, 3
+KINDS = ("module", "data", "bitmap", "translations")
 PRELOAD = manifest.PRELOAD
 RAW, LZ = 0, 1
 WINDOW = 4096
@@ -523,8 +528,12 @@ def unpack(data):
         )
         if (entry["kind"] == KIND_MODULE) != (index < count) or entry[
             "kind"
-        ] > KIND_BITMAP:
+        ] > KIND_TRANSLATIONS:
             raise ValueError(f"entry {index} has the wrong kind")
+        if entry["kind"] == KIND_TRANSLATIONS and (
+            entry["preload"] != PRELOAD.index("never") or entry["codec"] != RAW
+        ):
+            raise ValueError(f"entry {index} holds a text pool that is not raw on disk")
         if (
             entry["codec"] > LZ
             or entry["codec"] == RAW
@@ -567,6 +576,35 @@ def payload(data, entry):
     """The decoded bytes of a catalog entry."""
     stored = data[entry["offset"] : entry["offset"] + entry["stored"]]
     return stored if entry["codec"] == RAW else lz_decode(stored, entry["bytes"])
+
+
+def check_text_count(prefix, elf, catalog):
+    """The module's __rv_text_count, from the translations.h it was compiled
+    with, must be the pool's size: a module built against another en.toml
+    would show the wrong texts."""
+    count = symbols(prefix, elf).get(translations.COUNT_SYMBOL)
+    if count is None:
+        raise ValueError(
+            f"{Path(elf).name} carries no {translations.COUNT_SYMBOL}; build it with the SDK's rv.mk"
+        )
+    if count != catalog.count:
+        raise ValueError(
+            f"{Path(elf).name} was built with {count} text ids, "
+            f"{translations.FOLDER}/en.toml has {catalog.count}; rebuild it"
+        )
+
+
+def stale_literals(payload, catalog, folders=()):
+    """The texts of en.toml a module's image holds as NUL-terminated literals:
+    a callback returning "Off" where it should return rv_text. The content
+    `folders` are names on disk and stay out."""
+    fields = dict(zip(MODULE_FIELDS, MODULE.unpack_from(payload)))
+    image = payload[MODULE.size : MODULE.size + fields["text"] + fields["data"]]
+    return sorted(
+        text
+        for text in set(catalog.english.values()) - set(folders)
+        if len(text) >= 3 and b"\0" + text.encode() + b"\0" in image
+    )
 
 
 def read_module(prefix, elf, scratch, imported=None, exports=()):
@@ -627,7 +665,10 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
             f"the manifest asks for API {document['api']}, the SDK is "
             f"{api >> 16}.{api & 0xFFFF}"
         )
-    for warning in warnings(toml, document):
+    catalog = translations.Catalog(
+        toml.parent / translations.FOLDER, document["name"], document["description"]
+    )
+    for warning in [*warnings(toml, document), *catalog.warnings]:
         print(f"warning: {warning}", file=sys.stderr)
     names = [module["name"] for module in document["module"]]
     if [Path(elf).stem for elf in elves] != names:
@@ -644,14 +685,32 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
         exports = ()
     imported = imported_names(document, library_documents)
     scratch = out.with_suffix(".bin")
-    modules = [
-        (name, read_module(prefix, elf, scratch, imported, exports))
-        for name, elf in zip(names, elves)
-    ]
+    modules = []
+    for name, elf in zip(names, elves):
+        check_text_count(prefix, elf, catalog)
+        modules.append((name, read_module(prefix, elf, scratch, imported, exports)))
+    folders = manifest.content_folders(document)
+    for name, payload in modules:
+        for text in stale_literals(payload, catalog, folders):
+            print(
+                f"warning: {name} holds the literal {text!r}, a text of "
+                f"{translations.FOLDER}/en.toml; show it through rv_text",
+                file=sys.stderr,
+            )
     assets = []
     for asset in checked_assets:
         kind, data = asset_payload(toml.parent / asset["file"], asset["kind"])
         assets.append({**asset, "kind": kind, "data": data})
+    for name, data in catalog.entries():
+        assets.append(
+            {
+                "name": name,
+                "kind": KIND_TRANSLATIONS,
+                "data": data,
+                "preload": "never",
+                "compress": False,
+            }
+        )
     packed, entries = pack_extension(compiled, modules, assets, api, firmware)
     checked_entries = unpack(packed)[1]
     classes = manifest_module_classes(compiled)
@@ -669,6 +728,12 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
                 )
             if checked["exports"]:
                 detail += f", {checked['exports']} exports"
+        elif checked["kind"] == KIND_TRANSLATIONS:
+            tag = entry["name"].split("/", 1)[1]
+            detail = f"text pool, {catalog.count} ids, {checked['bytes']} bytes of RAM"
+            if tag != translations.ENGLISH:
+                missing = len(catalog.missing(tag))
+                detail += f", {len(catalog.keys) - missing} of {len(catalog.keys)} keys translated"
         else:
             codec = "lz" if checked["codec"] == LZ else "raw"
             detail = f"{KINDS[checked['kind']]}, preload {PRELOAD[checked['preload']]}, {checked['stored']} bytes stored ({codec}), {checked['bytes']} decoded"

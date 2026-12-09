@@ -1,0 +1,56 @@
+# The runtime's text, one key per text (rvx-sdk/docs/translations.md). Ids
+# follow this order, after the [stock] words; a new key goes at the end.
+# Templates take their arguments as %s. Other languages list the [stock] words
+# as bare keys.
+
+# The music library reload
+reload_library_question = "Reload the music library?"
+reloading_media_library = "Reloading Media Library"
+
+# Settings > CFW Info; the version and build lines are made by the build
+cfw_info = "CFW Info"
+
+[info]
+about = "Custom firmware for iPod."
+project = "Project:\nhttps://github.com/lgreitis/osos-lab"
+issues = "Report issues:\nhttps://github.com/lgreitis/osos-lab/issues"
+back_up = "Back up your data before installing or updating."
+warranty = "Provided \"as is\", without warranty of any kind."
+credits = "Credits"
+contributors = "RepriseOS contributors:\nlgreitis\nalexballvideos-netizen\nRaduTek\nSwimming33\nbrilliant-alien\nkayboll"
+rockbox = "Rockbox contributors - bootloader, dual-boot installer, hardware drivers.\nhttps://github.com/Rockbox/rockbox"
+wind3x = "wInd3x by Serge \"q3k\" Bazanski - BootROM exploit and DFU tooling, including code ported from Go to Rust.\nhttps://github.com/freemyipod/wInd3x"
+giek = "giek2000 - iPod firmware research and inspiration for RepriseOS.\nhttps://github.com/giek2000/ipod-classic-firmware-research"
+
+# Words every extension may show from the core's pool, RV_TEXT_STOCK(key);
+# rvx-sdk/rv_text.h is generated from this table. A new word goes at the end.
+[stock]
+on = "On"
+off = "Off"
+auto = "Auto"
+cancel = "Cancel"
+later = "Later"
+reload = "Reload"
+none = "None"
+default = "Default"
+normal = "Normal"
+low = "Low"
+high = "High"
+reset = "Reset"
+done = "Done"
+custom = "Custom"
+mono = "Mono"
+stereo = "Stereo"
+mode = "Mode"
+state = "State"
+strength = "Strength"
+precut = "Precut"
+album = "Album"
+artist = "Artist"
+album_artist = "Album Artist"
+year = "Year"
+audiobooks = "Audiobooks"
+move_up = "Move Up"
+move_down = "Move Down"
+move_to_top = "Move to Top"
+move_to_bottom = "Move to Bottom"

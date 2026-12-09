@@ -14,15 +14,15 @@ To offer a Music item on the Main Menu too, declare both entries, as Apple does 
 
 ```c
 static const struct rv_menu_entry entries[] = {
-    RV_MENU_ENTRY(RV_MENU_MUSIC, RV_MUSIC_AUDIOBOOKS, RV_ROW_PUSH("Queue", "queue"),
+    RV_MENU_ENTRY(RV_MENU_MUSIC, RV_MUSIC_AUDIOBOOKS, RV_ROW_PUSH(RV_TEXT(queue), "queue"),
                   .shown_by = KEY_IN_MUSIC),
-    RV_MENU_ENTRY(RV_MENU_MAIN, RV_MAIN_AUDIOBOOKS, RV_ROW_PUSH("Queue", "queue"),
+    RV_MENU_ENTRY(RV_MENU_MAIN, RV_MAIN_AUDIOBOOKS, RV_ROW_PUSH(RV_TEXT(queue), "queue"),
                   .shown_by = KEY_IN_MAIN, .preview = RV_PREVIEW_MUSIC),
 };
 
 static const struct rv_setting settings[] = {
-    RV_SETTING_BOOL(KEY_IN_MUSIC, "Queue in Music", 1),
-    RV_SETTING_BOOL(KEY_IN_MAIN, "Queue in Main Menu", 0),
+    RV_SETTING_BOOL(KEY_IN_MUSIC, RV_TEXT(queue_in_music), 1),
+    RV_SETTING_BOOL(KEY_IN_MAIN, RV_TEXT(queue_in_main_menu), 0),
 };
 ```
 
@@ -108,15 +108,15 @@ An entry can put its row into another extension's list screen after one of that 
 
 ```c
 static const struct rv_row rows[] = {
-    RV_ROW_PUSH("Presets", "presets", .id = "presets"),
-    RV_ROW_SETTING("Limiter", KEY_LIMITER, .id = "limiter"),
+    RV_ROW_PUSH(RV_TEXT(presets), "presets", .id = "presets"),
+    RV_ROW_SETTING(RV_TEXT(limiter), KEY_LIMITER, .id = "limiter"),
 };
 ```
 
 The guest's entry:
 
 ```c
-RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_EQ, RV_ROW_SETTING("Crossfeed", KEY_MODE),
+RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_EQ, RV_ROW_SETTING(RV_TEXT(crossfeed), KEY_MODE),
               .pane = RV_PANE(.caption_text = caption, .bitmap = RV_BITMAP("icon")),
               .host = "equalizer", .host_screen = "equalizer", .host_after = "limiter"),
 ```

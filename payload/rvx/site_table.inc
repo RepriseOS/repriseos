@@ -45,6 +45,8 @@
     {0x77e6e334, 0x0805e180, 0xeb0837e6, CALL, 0, 0, 0x0}, /* System_PrepareDiskMode_FontCacheCloseAll_call */
     {0x6dd16ff8, 0x0805e188, 0xebffed32, CALL, 0, 0, 0x0}, /* System_PrepareDiskMode_ReleaseVolumes_call */
     {0x7185f122, 0x08212844, 0xebff3d88, CALL, 1, 1, 0x0}, /* SettingsModel_ResetAllSettings_call */
+    {0xddafbc2f, 0x081e22c0, 0xebfcc4ce, CALL, 1, 0, 0x0}, /* SettingsModel_SetLanguage_Stored_call */
+    {0x9bf3420f, 0x081e3928, 0xebfcbf34, CALL, 1, 0, 0x0}, /* SettingsModel_ApplyLanguage_Stored_call */
     {0x7322d7ce, 0x0805ddd4, 0xe0400001, CALL, 0, 3, 0x400}, /* BlockCache_ImportCost_word */
     {0x0839a075, 0x0805ddd8, 0xe240060e, WORD, 0, 0, 0x0}, /* BlockCache_ReserveNative_word */
     {0x5e28bb4a, 0x0805dddc, 0xe350060e, WORD, 0, 0, 0x0}, /* BlockCache_FloorTest_word */

@@ -1,0 +1,74 @@
+menu_test = "Menu Test"
+pickers = "Pickers"
+lists_and_rows = "Lists and Rows"
+text_page = "Text Page"
+drawing_canvas = "Drawing Canvas"
+stock_games = "Stock Games"
+games = "Games"
+split_choice = "Split Choice"
+full_choice = "Full Choice"
+multiple_choice = "Multiple choice"
+slider = "Slider"
+switch = "Switch"
+toggle_switch = "Toggle switch"
+switch_state = "Switch state"
+switch_on = "Switch is on"
+switch_off = "Switch is off"
+choice = "Choice"
+current_track = "Current track"
+read_text = "Read text"
+beside_detail = "Beside Detail"
+below_detail = "Below Detail"
+submenu_detail = "Submenu Detail"
+empty_list = "Empty List"
+no_tracks = "No tracks"
+track = "Track"
+dynamic_lists = "Dynamic lists"
+select_track = "Select a track"
+gallery = "RVX screen gallery"
+
+[choices]
+first = "First"
+second = "Second"
+third = "Third"
+
+[levels]
+minimum = "Minimum"
+low = "Low"
+medium = "Medium"
+high = "High"
+maximum = "Maximum"
+
+[panes]
+pickers = "Choices and sliders"
+lists = "Rows and details"
+text = "Wrapped paragraphs"
+games = "Stock game browser"
+dialog = "A question with buttons"
+progress = "A spinner and a bar"
+
+[paragraphs]
+short = "A short paragraph."
+long = "This longer paragraph wraps across several lines, so you can compare line spacing and margins with the short paragraph above."
+accents = "Punctuation and accents: café, déjà vu, 50%, (live)."
+more = "The remaining paragraphs extend past the bottom of the display. Turn the wheel to read them."
+album = "Morning gives way to afternoon. The light fades, and the last track on the album comes to an end."
+end = "End of the text page."
+
+[canvas]
+title = "Type and color"
+selection_bar = "Selection bar"
+help = "Turn the wheel to change the level. Press Select to toggle the switch."
+
+[dialog]
+label = "Dialog"
+question = "A question?"
+detail = "Select closes it on any button, Menu without choosing."
+yes = "Yes"
+maybe = "Maybe"
+no = "No"
+
+[progress]
+label = "Progress"
+message = "Working"
+detail = "Menu stops it."

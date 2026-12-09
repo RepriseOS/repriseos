@@ -9,15 +9,16 @@
 
 static rv_extension_handle self;
 
-static const char *const about[] = {"Hello from an extension."};
+/* Every text is a key of translations/en.toml. */
+static const rv_text_id about[] = {RV_TEXT(about)};
 
 static const struct rv_screen screens[] = {
-    RV_SCREEN_TEXT("about", "Hello", about),
+    RV_SCREEN_TEXT("about", RV_TEXT(hello), about),
 };
 
 static const struct rv_menu_entry entries[] = {
-    RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_LEGAL, RV_ROW_PUSH("Hello", "about"),
-                  .pane = RV_PANE(.caption = "Says Hello")),
+    RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_LEGAL, RV_ROW_PUSH(RV_TEXT(hello), "about"),
+                  .pane = RV_PANE(.caption = RV_TEXT(says_hello))),
 };
 
 static const struct rv_descriptor extension = {

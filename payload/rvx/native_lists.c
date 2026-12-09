@@ -272,7 +272,7 @@ static int clone_split(struct core_screen *s, uint32_t screen, uint32_t *next,
     uint32_t pane_id = (*next)++;
     uint32_t icon = pane_has_icon(d) ? caption + 1 : 0;
     uint32_t box = pane_has_icon(d) && !main_plain(d) ? caption + 2 : 0;
-    uint32_t line = d->caption || pane_follows(d) ? caption : 0;
+    uint32_t line = d->caption || d->caption_text || pane_follows(d) ? caption : 0;
     uint32_t stock_pane =
         core_panes_write(&w, CORE_LIST_PANE_TITLE(screen), line, icon, box);
     uint32_t template = core_pane_template();
@@ -776,18 +776,24 @@ uint32_t core_screen_menu_events(struct core_writer *w, const struct core_screen
     return 2 + (d->context_count < 16 ? d->context_count : 16);
 }
 
-int core_screen_menu_build(const struct core_screen *s, uint8_t *scratch,
-                           uint32_t bytes)
+void core_screen_menu_labels(const struct core_screen *s, const struct screen *d)
 {
-    const struct screen *d = s->declaration;
     uint32_t first = CORE_LIST_CONTEXT(s);
     for (uint32_t i = 0; i < d->context_count && i < 16; i++) {
-        const char *label = d->context_rows[i].row.label;
+        const char *label = rvx_text(s->owner, d->context_rows[i].row.label);
         uint32_t n = 0;
         while (label[n])
             n++;
         native_set(Resource_String, first + 1 + i, label, n + 1);
     }
+}
+
+int core_screen_menu_build(const struct core_screen *s, uint8_t *scratch,
+                           uint32_t bytes)
+{
+    const struct screen *d = s->declaration;
+    uint32_t first = CORE_LIST_CONTEXT(s);
+    core_screen_menu_labels(s, d);
     uint32_t screen = first + 1 + (d->context_count < 16 ? d->context_count : 16),
              layout = screen + 1, next = screen + 2;
     struct layout_clone clone = {RES_ContextMenu_Layout,

@@ -22,7 +22,8 @@ static struct frame *frame_of(void *controller)
 
 int rvx_dialog_valid(const struct screen *d)
 {
-    return d->dialog.message && d->dialog.buttons && d->dialog.count &&
+    return (d->dialog.message || d->dialog.message_text) && d->dialog.buttons &&
+           d->dialog.count &&
            d->dialog.count <= OptionBarView_MaxSegments &&
            d->dialog.initial < d->dialog.count;
 }
