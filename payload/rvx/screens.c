@@ -298,6 +298,12 @@ static int present(struct frame *f, void *parent)
     }
     f->ctx.controller = c;
     rvx_top = f;
+    /* Settings > Language makes every text view read its string again, also
+     * while its screen is closed. A closed screen answers with nothing. Its
+     * views then lay out at zero height and skip their draw. The views of a
+     * text page or a dialog read their strings again each time it opens. */
+    if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog)
+        rvx_native_refresh(f);
     if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial)
         f->selected = f->screen->dynamic.initial(&f->ctx);
     osos_controller_push(parent, c);
