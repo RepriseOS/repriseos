@@ -240,6 +240,29 @@ class TranslationsTests(unittest.TestCase):
             "const char *(rv_text)(rv_extension_handle self, rv_text_id id);", api
         )
 
+    def test_pseudo_keeps_tables_and_conversions(self):
+        directory, path = folder(
+            {"en.toml": 'off = "Off"\n\n[dialog]\nquestion = "%lu left"\n'}
+        )
+        with directory:
+            text = translations.pseudo(path / "en.toml")
+            (path / "xx.toml").write_text(text, encoding="utf-8")
+            c = translations.Catalog(path)
+        self.assertEqual(c.missing("xx"), [])
+        self.assertEqual(c.lookup("xx", "dialog_question", None), "%lu léft··")
+
+    def test_coverage_counts_region_and_language_files(self):
+        directory, path = folder(
+            {
+                "en.toml": ENGLISH,
+                "uk.toml": 'off = "Вимк."\n',
+                "uk_UA.toml": 'minutes = "%lu хв"\n',
+            }
+        )
+        with directory:
+            self.assertEqual(translations.coverage(path, "uk_UA"), (2, 3))
+            self.assertEqual(translations.coverage(path, "uk"), (1, 3))
+
 
 def firmware_catalog(root):
     return translations.Catalog(

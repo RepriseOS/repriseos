@@ -40,6 +40,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rvx.lds` | Module layout: linked at 0, text, rodata, data and bss in one segment |
 | `rv.mk` | Make include, `include $(SDK)/rv.mk` with `SDK` the root of the SDK |
 | `rvx-pack`, `rvx.py`, `manifest.py`, `bitmap.py`, `translations.py` | Pack `manifest.toml`, the module ELFs, the assets and the text pools into the `.rvx`; Python 3.11+ and the `arm-elf-eabi-` binutils |
+| `apple_strings.py` | Apple's strings in a new language for the Languages extension: reads Apple's English from your own `osos.bin`, starts, checks and packs `apple/<tag>.toml` files |
 | `assets.py`, `assets.json` | A built extension's bitmap assets as JSON records (id, asset, format, size) for themes to match; `assets.json` holds the core's own |
 | `docs/` | These pages, at the root of the SDK |
 
