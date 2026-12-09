@@ -565,6 +565,21 @@ uint32_t core_text_template(struct core_screen *s)
     return construct(id, 1) ? id : 0;
 }
 
+void core_text_template_home(const struct core_screen *s)
+{
+    uint32_t template = s ? s->text_template : 0;
+    void *root = NATIVE_CALL(UI_GetRootView)();
+    uint8_t *paragraph =
+        template && root ? NATIVE_CALL(View_FindViewById)(root, template + 1) : NULL;
+    uint8_t *page = paragraph ? RV_FIELD(paragraph, View_parent, uint8_t *) : NULL;
+    uint8_t *container = page ? RV_FIELD(page, View_parent, uint8_t *) : NULL;
+    int32_t dy = container ? RV_FIELD(container, View_bounds + Rect_top, int32_t) -
+                                 RV_FIELD(page, View_bounds + Rect_top, int32_t)
+                           : 0;
+    if (dy)
+        NATIVE_CALL(View_ScrollChildren)(container, 0, dy, 0, NULL);
+}
+
 static const struct {
     uint32_t stock, ids;
     template_writer write;
