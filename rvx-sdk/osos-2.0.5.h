@@ -826,6 +826,10 @@ void *BitSet_AddUtf8(void *set, const char *text);
 void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *text,
                                 uint32_t count);
 void SelectionModel_StartGlyphPreload(void *model, int deferred);
+int SelectionModel_GlyphsReady(void *model);
+int SelectionModel_ScrollView(void *model, uint32_t view_id, int delta);
+int SelectionModel_ScrollViewInLayout(void *model, void *layout, uint32_t view_id,
+                                      int delta);
 int GraphicsContext_GetFontAscent(void *context);
 int GraphicsContext_GetFontDescent(void *context);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba,
@@ -1384,6 +1388,31 @@ const void *ResourceBank_FirstResource(void *bank, uint32_t type, uint32_t *id,
 const void *ResourceBank_NextResource(void *bank, uint32_t *id, uint32_t *bytes);
 void ResourceBank_RemoveHeapResource(void *bank, uint32_t type, uint32_t id);
 void *ResourceBank_Destroy(void *bank);
+void *BankResourceService_Construct(void *service, void *parent);
+int BankResourceService_GetResource(void *service, uint32_t type, uint32_t id,
+                                    void **out);
+void BankResourceService_RegisterBank(void *service, uint32_t code, void *bank,
+                                      int select);
+void BankResourceService_SelectBank(void *service, uint32_t code);
+int BankResourceService_SetResource(void *service, uint32_t type, uint32_t id,
+                                    const void *data, uint32_t bytes);
+void KeyedArray_Add(void *array, uint32_t key, uint32_t value);
+void *KeyedArray_Construct(void *array);
+int KeyedArray_Find(void *array, uint32_t key, uint32_t *out);
+void KeyedArray_Get(void *array, uint32_t key, uint32_t *value);
+void KeyedArray_Remove(void *array, uint32_t key);
+void KeyedArray_Set(void *array, uint32_t key, uint32_t value);
+int LanguageBanks_Build(void *banks);
+void *LanguageBanks_Construct(void *banks);
+void *LanguageBanks_Create(void);
+void *LanguageBanks_Get(void);
+void LanguageBanks_Register(void *banks, void *service);
+void *LanguageResourceService_Construct(void *service, void *parent);
+int LanguageResourceService_GetResource(void *service, uint32_t type, uint32_t id,
+                                        void **out);
+void LanguageResourceService_SelectLanguage(void *service, uint32_t code);
+void LocaleDateTime_Load(void *service, const void *resource, void *out);
+void *ResourceBank_ConstructRom(void *bank, const void *image, uint32_t bytes);
 int ResourceOverrides_Find(void *map, uint32_t type, uint32_t id, uint32_t **entry);
 int ResourceOverrides_EraseEntry(void *map, uint32_t type, const uint32_t *entry);
 uint32_t *ResourceNames_FindOrInsertSlot(void *map, const void *name);
@@ -1534,6 +1563,7 @@ int Settings_SetEQPreset(void *browser, uint32_t menu_index);
 uint8_t Settings_GetEUVolumeLimit(void *browser);
 void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
 int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
+int Settings_HandleLanguage(void *controller);
 int EULimitConfirmation_Activate(void *controller);
 int EULimitConfirmation_HandleEvent(void *controller, void *event);
 int EULimitConfirmation_ApplyChoice(void *controller, void *event);
@@ -1550,6 +1580,8 @@ int SettingsBacklight_SelectCurrentRow(void *controller, uint32_t deferred);
 int SettingsMusicMenu_HandleAction(void *controller, const char *action,
                                    uint32_t argument);
 void SettingsModel_AdjustBrightness(void *model, int delta);
+char *SettingsModel_GetLanguageName(void *model, uint32_t index);
+int SettingsModel_GetPackedLanguageCode(void *model);
 void *CppString_Init(void *string, const char *text);
 void *CppString_InitBytes(void *string, const void *data, uint32_t bytes,
                           void *allocator);
@@ -1835,6 +1867,16 @@ void **UIntPointerMap_GetOrInsert(void *map, const uint32_t *key);
 void *View_FindViewById(void *view, uint32_t id);
 void *UI_FindTemplateView(void *owner, uint32_t template_id);
 void UI_DisplayPreparedLayout(void *manager, void *layout);
+int TemplateView_HandleInput(void *view, void *event);
+int TemplateView_HandleWheel(void *view, void *wheel_event);
+int TemplateView_ScrollParent(void *view, int delta);
+void View_Offset(void *view, int dx, int dy);
+void View_OffsetBounds(void *view, int dx, int dy, int adjust_offsets);
+void View_OffsetChildren(void *view, int dx, int dy);
+void View_Reload(void *view);
+void View_ReloadTree(void *view);
+void View_ScrollBy(void *view, int dx, int dy, int redraw, void *child);
+void View_ScrollChildren(void *view, int dx, int dy, int redraw, void *child);
 void *Navigator_Get(void);
 int NavigatorProperties_Has(void *properties, void *key);
 int NavigatorProperties_GetInteger(void *properties, void *key);
@@ -1918,6 +1960,7 @@ extern const char GameImport_EndOfListName[];
 extern const uint8_t GameSettings_Table[];
 extern const uint8_t GameSettings_TimeFormatTable[];
 extern const uint8_t GameSettings_LanguageTable[];
+extern const uint8_t Settings_LanguageTable[];
 extern uint8_t GameBacklight[];
 extern void *const GameList_vtable[];
 extern const uint8_t EGL_ProcedureTable[];
@@ -1985,6 +2028,10 @@ extern const uint32_t PowerController_Transitions[];
 extern const uint32_t PowerController_StateHandlers[];
 extern uint8_t ResourceNameMap[];
 extern const uint8_t ResourceRomImage[];
+extern void *const BankResourceService_vtable[];
+extern const uint8_t LanguageBankImages[];
+extern void *LanguageBanks_Instance;
+extern void *const LanguageResourceService_vtable[];
 extern void *FileVolumeTable_Instance;
 extern uint32_t ClickerRoute;
 extern const uint8_t TimeZones[];
@@ -2801,6 +2848,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_SelectionModel_StartGlyphPreload 0x0817d5f0
 #define ADDR_SelectionModel_GlyphPreloadStep 0x0817dc20
 #define ADDR_SelectionModel_GlyphsReady 0x0817da70
+#define ADDR_SelectionModel_ScrollView 0x0817cee8
+#define ADDR_SelectionModel_ScrollViewInLayout 0x0817d870
 #define ADDR_GraphicsContext_GetFontAscent 0x08298784
 #define ADDR_GraphicsContext_GetFontDescent 0x082987b8
 #define ADDR_Surface_FillRect 0x08069a5c
@@ -3350,6 +3399,27 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_ResourceBank_NextResource 0x08112000
 #define ADDR_ResourceBank_RemoveHeapResource 0x08111fbc
 #define ADDR_ResourceBank_Destroy 0x081124a4
+#define ADDR_BankResourceService_Construct 0x08193f74
+#define ADDR_BankResourceService_GetResource 0x08193ea4
+#define ADDR_BankResourceService_RegisterBank 0x08193e6c
+#define ADDR_BankResourceService_SelectBank 0x08193f34
+#define ADDR_BankResourceService_SetResource 0x08193edc
+#define ADDR_KeyedArray_Add 0x0810377c
+#define ADDR_KeyedArray_Construct 0x0810391c
+#define ADDR_KeyedArray_Find 0x081036dc
+#define ADDR_KeyedArray_Get 0x08103798
+#define ADDR_KeyedArray_Remove 0x08103880
+#define ADDR_KeyedArray_Set 0x081037c0
+#define ADDR_LanguageBanks_Build 0x08195e5c
+#define ADDR_LanguageBanks_Construct 0x081964d0
+#define ADDR_LanguageBanks_Create 0x08195e2c
+#define ADDR_LanguageBanks_Get 0x081957fc
+#define ADDR_LanguageBanks_Register 0x08195810
+#define ADDR_LanguageResourceService_Construct 0x08122e88
+#define ADDR_LanguageResourceService_GetResource 0x08122cfc
+#define ADDR_LanguageResourceService_SelectLanguage 0x08122df0
+#define ADDR_LocaleDateTime_Load 0x080c7a88
+#define ADDR_ResourceBank_ConstructRom 0x08112420
 #define ADDR_ResourceOverrides_Find 0x0812252c
 #define ADDR_ResourceOverrides_EraseEntry 0x08122574
 #define ADDR_ResourceNames_FindOrInsertSlot 0x083d242c
@@ -3509,6 +3579,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_Settings_GetEUVolumeLimit 0x0804b06c
 #define ADDR_Settings_SetEUVolumeLimit 0x0805ce10
 #define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
+#define ADDR_Settings_HandleLanguage 0x0821e360
 #define ADDR_EULimitConfirmation_Create 0x08223210
 #define ADDR_EULimitConfirmation_CreateForScreen 0x082232f8
 #define ADDR_EULimitConfirmation_Activate 0x0822322c
@@ -3525,6 +3596,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_SettingsBacklight_SelectCurrentRow 0x08100d88
 #define ADDR_SettingsMusicMenu_HandleAction 0x081dd60c
 #define ADDR_SettingsModel_AdjustBrightness 0x081e2ee8
+#define ADDR_SettingsModel_GetLanguageName 0x081e1ea8
+#define ADDR_SettingsModel_GetPackedLanguageCode 0x081e3b4c
 #define ADDR_CppString_Init 0x083cf82c
 #define ADDR_CppString_InitBytes 0x083cf87c
 #define ADDR_CppString_Destroy 0x083cf7d4
@@ -3798,6 +3871,16 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_UI_DisplayPreparedLayout 0x08174464
 #define ADDR_UI_ApplyInstanceResources 0x081781c0
 #define ADDR_View_ApplyPropertyBindings 0x08175b7c
+#define ADDR_TemplateView_HandleInput 0x08123ff0
+#define ADDR_TemplateView_HandleWheel 0x08123e8c
+#define ADDR_TemplateView_ScrollParent 0x08123db4
+#define ADDR_View_Offset 0x082656fc
+#define ADDR_View_OffsetBounds 0x08263eec
+#define ADDR_View_OffsetChildren 0x0814d208
+#define ADDR_View_Reload 0x08264f4c
+#define ADDR_View_ReloadTree 0x0814d8f4
+#define ADDR_View_ScrollBy 0x0814cd44
+#define ADDR_View_ScrollChildren 0x0814d40c
 #define ADDR_Navigator_Get 0x08104d00
 #define ADDR_NavigatorProperties_Has 0x080f70bc
 #define ADDR_NavigatorProperties_GetInteger 0x080f7348
@@ -3887,6 +3970,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_GameSettings_Table 0x089d29a0
 #define ADDR_GameSettings_TimeFormatTable 0x089d297c
 #define ADDR_GameSettings_LanguageTable 0x089d2d24
+#define ADDR_Settings_LanguageTable 0x089d4a24
 #define ADDR_GameBacklight 0x089d2970
 #define ADDR_GameList_vtable 0x08989c54
 #define ADDR_EGL_ProcedureTable 0x083e3ed0
@@ -3955,6 +4039,10 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_PowerController_StateHandlers 0x083ed3bc
 #define ADDR_ResourceNameMap 0x08ae02c4
 #define ADDR_ResourceRomImage 0x084020dc
+#define ADDR_BankResourceService_vtable 0x08992a88
+#define ADDR_LanguageBankImages 0x08833a00
+#define ADDR_LanguageBanks_Instance 0x089d87e0
+#define ADDR_LanguageResourceService_vtable 0x0898ba50
 #define ADDR_FileVolumeTable_Instance 0x089d3848
 #define ADDR_ClickerRoute 0x089d2bdc
 #define ADDR_TimeZones 0x083eb96c
@@ -4264,6 +4352,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_SettingsMusicMenu_SecondaryAction_slot 0x08997094
 #define SITE_Settings_Property_slot 0x08997b60
 #define SITE_Settings_IndexedProperty_slot 0x08997b7c
+#define SITE_Settings_HandleLanguage_SetLanguage_call 0x0821e380
 #define SITE_EQ_PreviewCount_word 0x081e0f74
 #define SITE_EQ_NameCount_word 0x081e0fc0
 #define SITE_EQ_ResourceCount_word 0x08295420
@@ -4276,6 +4365,11 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_SettingsModel_ResetMusicMenu_entry 0x081e1134
 #define SITE_SettingsModel_SetLanguage_Stored_call 0x081e22c0
 #define SITE_SettingsModel_ApplyLanguage_Stored_call 0x081e3928
+#define SITE_SettingsModel_GetLanguageName_call 0x081e32c8
+#define SITE_SettingsModel_GetPackedLanguageCode_entry 0x081e3b4c
+#define SITE_SettingsModel_LanguageCount_word 0x081e1d9c
+#define SITE_SettingsModel_SetLanguage_entry 0x081e226c
+#define SITE_LanguageResourceService_GetResource_slot 0x0898bab4
 #define SITE_SettingsModel_ResetAllSettings_call 0x08212844
 #define SITE_TrackCount_0803b2d8_word 0x0803b2d8
 #define SITE_TrackCount_0803bf9c_word 0x0803bf9c
@@ -4570,6 +4664,10 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define GameLanguage_preference 0x0
 #define GameLanguage_locale 0x4
 #define GameLanguage_bytes 0x8
+#define SettingsLanguage_name 0x0
+#define SettingsLanguage_code 0x4
+#define SettingsLanguage_preference 0x8
+#define SettingsLanguage_bytes 0xc
 #define GameSurface_color_mode 0x64
 #define GameSurface_pixels 0x68
 #define GameSurface_width 0x94
@@ -5315,6 +5413,32 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ResourceBank_kind 0x0
 #define ResourceBank_rom_index 0x4
 #define ResourceBank_overrides 0x18
+#define ResourceBank_bytes 0x1c
+#define BankResourceService_banks 0x18
+#define BankResourceService_selected_code 0x40
+#define BankResourceService_selected_bank 0x44
+#define BankResourceService_get_resource_method 0x64
+#define BankResourceService_set_resource_method 0x68
+#define BankResourceService_select_method 0x74
+#define BankResourceService_register_method 0x7c
+#define LanguageBanks_banks 0x10
+#define LanguageBanks_bytes 0x30
+#define LanguageResourceService_date_strings 0x48
+#define LocaleDateTime_month_names 0x0
+#define LocaleDateTime_short_month_names 0x180
+#define LocaleDateTime_weekday_names 0x1f8
+#define LocaleDateTime_short_weekday_names 0x2d8
+#define LocaleDateTime_am 0x31e
+#define LocaleDateTime_pm 0x326
+#define LocaleDateTime_ampm_width 0x32e
+#define LocaleDateTime_bytes 0x480
+#define LocaleDateTimeResource_month_names 0x0
+#define LocaleDateTimeResource_short_month_names 0x30
+#define LocaleDateTimeResource_weekday_names 0x60
+#define LocaleDateTimeResource_short_weekday_names 0x7c
+#define LocaleDateTimeResource_am 0x98
+#define LocaleDateTimeResource_pm 0x9c
+#define LocaleDateTimeResource_bytes 0x108
 #define ResourceOverride_length 0x0
 #define ResourceOverride_data 0x4
 #define ResourceOverride_bytes 0x8
@@ -5624,6 +5748,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SourceBinding_destination 0x8
 #define SelectionModel_current_index_method 0x168
 #define SelectionModel_find_view_method 0xf8
+#define SelectionModel_scroll_view_method 0x140
+#define SelectionModel_glyphs_ready 0x118
 #define ListInterface_select_method 0x174
 #define Notification_code 0x4
 #define ControlRange_value 0x0
@@ -5653,6 +5779,16 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define TemplateView_leave_styles 0x107
 #define TemplateView_shared_styles 0x112
 #define TemplateView_kind 0x11e
+#define TemplateView_scroll_step 0xe8
+#define TemplateView_scrollable 0xf0
+#define TemplateView_scrollable_method 0x160
+#define TemplateView_scroll_parent_method 0x164
+#define View_offset_method 0xd0
+#define View_reload_method 0xd8
+#define View_visible_property 0x98
+#define View_visible_model 0x9c
+#define View_scroll_by_method 0x144
+#define View_scroll_children_method 0x158
 #define TemplateOwner_context 0x38
 #define TemplateOwner_bounds 0x80
 #define TemplateOwner_templates 0xa8
@@ -6251,6 +6387,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ResourceBankKind_Heap 0x1
 #define ResourceBankKind_Rom 0x2
 #define ResourceRomImage_bytes 0x431924
+#define LanguageBankImages_bytes 0xcc8f0
 #define BMapPayloads_address 0x841b158
 #define BMapPayloads_bytes 0x314506
 #define Lock_bytes 0x8
