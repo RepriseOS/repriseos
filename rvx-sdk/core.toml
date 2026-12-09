@@ -22,6 +22,7 @@ exports = [
     # Memory and interrupts
     { name = "rv_alloc", since = "2.0" },
     { name = "rv_free", since = "2.0" },
+    { name = "rv_heap_free_bytes", since = "2.10" },
     { name = "rv_irq_save", since = "2.0" },
     { name = "rv_irq_restore", since = "2.0" },
     # Modules and services

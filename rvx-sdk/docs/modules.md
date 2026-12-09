@@ -62,7 +62,8 @@ A library is an extension whose functions other extensions call directly.
 - Its manifest says `library = true`, has no `category` and lists the functions in `exports`. Settings > Extensions lists it under Libraries.
 - Its manifest asks for API 2.6 or newer. A core before API 2.6 refuses it.
 - Each export name starts with the library's id and an underscore: `dsp_biquad` for `dsp`. A `-` in the id is written as `_`. The `rv_` prefix is the core's.
-- A library has one module, no sites and no content folders. Its entry may return NULL.
+- A library has one module, no raw sites and no content folders. Its entry returns NULL, or a descriptor with hooks and an unload callback.
+- A library's hooks stay bound while it is loaded.
 - A caller lists the library's id under `[libraries]`, as `required` or `optional`. It lists at most four ids in all.
 - `rv.mk` finds the library's directory under `LIBRARY_PATH` (`..` by default) and adds it to the include path.
 - The core starts the listed libraries before the extension.
@@ -126,8 +127,11 @@ The Extension Info extension shows these in Settings > Extensions.
 | `<module>_SOURCES` | C and assembly sources, built as Thumb |
 | `<module>_ARM_SOURCES` | sources built as ARM with `-marm -fno-optimize-sibling-calls` |
 | `EXTRA_CFLAGS` | more compiler flags; set before the include |
+| `EXTRA_CFLAGS := -DRV_LIBC_ARM` | `memcpy`, `memmove` and `memset` as ARM code that moves aligned runs four words at a time, about 440 bytes more; for a module that moves many bytes per second, such as an audio decoder |
 | `LIBRARY_PATH` | the directory holding the listed libraries' directories, each with its `manifest.toml` and header, except the libraries the SDK declares; `..` by default |
 | `ASSETS` | the asset files the package depends on; the manifest's by default |
+
+Flags for some objects go after the include, as target-specific variables: `$(OUT)/main/vendor/%.o: CFLAGS += -w` for Thumb objects under `vendor/`, `$(OUT)/main-arm/vendor/%.o: ARM_CFLAGS += -w` for ARM ones. Opus, Vorbis and WavPack build Rockbox's decoders this way.
 
 `make check` runs `tests/run.py` with the SDK when the extension has one.
 

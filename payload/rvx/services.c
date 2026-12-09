@@ -508,6 +508,11 @@ void rv_free(rv_extension_handle self, void *block)
     rvx_free(PKG, block);
 }
 
+uint32_t rv_heap_free_bytes(void)
+{
+    return RV_FIELD(*(void **)ADDR_MainHeap, MainHeap_free_bytes, uint32_t);
+}
+
 uint32_t rv_irq_save(void)
 {
     return cfw_rvx_lock();

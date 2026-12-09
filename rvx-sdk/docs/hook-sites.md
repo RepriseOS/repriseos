@@ -58,5 +58,5 @@ A manifest declares up to eight [raw sites](raw-sites.md). They are exclusive. [
 Propose a named site to the RepriseOS repository when other extensions could use it too:
 
 1. Name the function and the patch site in `rvx-sdk/osos-2.0.5.h` and `osos-2.0.5.ld`.
-2. Add the row to `payload/rvx/site_table.inc` with the FNV-1a id and the name in its comment. The table holds at most 224 sites.
+2. Add the row to `payload/rvx/site_table.inc` with the FNV-1a id and the name in its comment. The table holds at most 256 sites.
 3. Add `RV_SITE_<name>` with the same id to `rv_sites.h`.
