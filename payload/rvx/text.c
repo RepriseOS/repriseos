@@ -37,7 +37,9 @@ struct rvx_pool {
 };
 
 static struct rvx_pool *core_pool;
-static char locale[6] = "en_US";
+static char locale[8] = "en_US";
+/* rv_language_set: the package whose language replaces Apple's. */
+static const Pkg *language_owner;
 /* The pool entries to read, best first: the locale's, its language's, English. */
 static u32 names[3];
 
@@ -57,15 +59,9 @@ static u32 entry_name(const char *tag, u32 letters)
     return hash;
 }
 
-/* The locale of the language preference `language`, from Apple's table of
- * GameLanguage records; English for a preference it lacks. */
-static void set_locale(u32 language)
+/* The locale `found` and the pool entries it reads. */
+static void set_tag(const char *found)
 {
-    const uint8_t *record = (const uint8_t *)ADDR_GameSettings_LanguageTable;
-    const char *found = "en_US";
-    for (; RV_FIELD(record, GameLanguage_preference, u32); record += GameLanguage_bytes)
-        if (RV_FIELD(record, GameLanguage_preference, u32) == language)
-            found = RV_FIELD(record, GameLanguage_locale, const char *);
     u32 n = 0, under = 0;
     for (; n < sizeof locale - 1 && found[n]; n++) {
         locale[n] = found[n];
@@ -76,6 +72,18 @@ static void set_locale(u32 language)
     names[0] = entry_name(locale, n);
     names[1] = entry_name(locale, under ? under : n);
     names[2] = entry_name("en", 2);
+}
+
+/* The locale of the language preference `language`, from Apple's table of
+ * GameLanguage records; English for a preference it lacks. */
+static void set_locale(u32 language)
+{
+    const uint8_t *record = (const uint8_t *)ADDR_GameSettings_LanguageTable;
+    const char *found = "en_US";
+    for (; RV_FIELD(record, GameLanguage_preference, u32); record += GameLanguage_bytes)
+        if (RV_FIELD(record, GameLanguage_preference, u32) == language)
+            found = RV_FIELD(record, GameLanguage_locale, const char *);
+    set_tag(found);
 }
 
 const char *rvx_text_locale(void)
@@ -276,17 +284,11 @@ static u32 preload_built(u32 preloader, u32 kind, u32 incremental, const void *n
     return done;
 }
 
-/* A new language is stored, by Settings > Language or by the preferences
- * sync that applies the saved one after boot, and Apple's views rebuild
- * next: the pools and the runtime's copies of row labels follow first. A
- * package's file is the one it started from: the runtime holds its catalog. */
-static u32 language_set(const void *next)
+/* The pools of the new locale in front, the runtime's copies of row labels
+ * relabelled and, after the first pass, the characters built. A package's
+ * file is the one it started from: the runtime holds its catalog. */
+static void switch_pools(void)
 {
-    u32 before = names[0];
-    set_locale(NATIVE_CALL(Preferences_GetLanguage)());
-    /* At boot Apple applies the language the runtime read from the preferences. */
-    if (names[0] == before)
-        return rvx_next(next, 0, 0, 0, 0, 0, 0);
     refresh_core();
     struct entry e;
     for (Pkg *p = rvx_packages; p; p = p->next)
@@ -298,7 +300,45 @@ static u32 language_set(const void *next)
     /* Before the first pass, that pass builds. */
     if (fonts_built)
         build_glyphs();
+}
+
+/* A new language is stored, by Settings > Language or by the preferences
+ * sync that applies the saved one after boot, and Apple's views rebuild
+ * next: the pools and the runtime's copies of row labels follow first. A
+ * package's language keeps its locale while Apple stores the base. */
+static u32 language_set(const void *next)
+{
+    u32 before = names[0];
+    if (!language_owner)
+        set_locale(NATIVE_CALL(Preferences_GetLanguage)());
+    /* At boot Apple applies the language the runtime read from the preferences. */
+    if (names[0] != before)
+        switch_pools();
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
+}
+
+int rvx_text_language(const Pkg *owner, const char *tag)
+{
+    u32 n = 0;
+    while (tag && n < sizeof locale && tag[n])
+        n++;
+    if (tag && (n < 2 || n >= sizeof locale))
+        return BAD_ARGUMENT;
+    if (language_owner && language_owner != owner)
+        return CONFLICT;
+    language_owner = tag ? owner : NULL;
+    if (tag)
+        set_tag(tag);
+    else
+        set_locale(NATIVE_CALL(Preferences_GetLanguage)());
+    switch_pools();
+    return OK;
+}
+
+void rvx_text_release(const Pkg *p)
+{
+    if (p == language_owner)
+        language_owner = NULL;
 }
 
 static const struct rvx_hook text_hooks[] = {

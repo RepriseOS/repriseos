@@ -108,7 +108,8 @@ A callback gets the text of an id with `rv_text`:
 | Call | |
 |---|---|
 | `rv_text(self, id)` | the text of `id` in the iPod's language; `""` for 0 and for an id the pool lacks. `self` is the extension's handle, `ctx->self` in a callback. Any task |
-| `rv_text_locale()` | the iPod's locale, such as `"en_US"` or `"de_DE"` |
+| `rv_text_locale()` | the iPod's locale, such as `"en_US"` or `"de_DE"`, or the tag of a language Apple lacks |
+| `rv_language_set(self, tag)` | `tag`, such as `"uk_UA"`, replaces the iPod's locale for the core and every extension; `NULL` returns to Apple's. One extension at a time holds a tag. UI task |
 
 A template goes through `rv_format`:
 
@@ -119,6 +120,20 @@ rv_format(label, sizeof label, rv_text(self, RV_TEXT(minutes)), minutes);
 A pointer `rv_text` returns stays valid until the iPod restarts, across language switches. A switch leaves it on the old language. The next call gives the new one. Rows and panes read their ids on every draw and follow at once.
 
 The core adds every character of the pools in the iPod's language, its own and each extension's, to the fonts of menus, titles, dialogs and text pages. It does so at boot, after each music library load and on a language switch. A character outside every pool and outside Apple's own texts can be missing from the fonts.
+
+## New languages
+
+The Languages extension adds rows to Settings > Language for languages Apple lacks, such as `vi_VN`, and for regional variants, such as `de_CH`. Each package translates its own text into such a language:
+
+| Text | File |
+|---|---|
+| Apple's menus and screens | `apple/<tag>.toml` in the Languages extension, see its README |
+| the runtime's texts | `payload/rvx/translations/<tag>.toml` in the RepriseOS repository |
+| an extension's texts | `translations/<tag>.toml` beside its manifest |
+
+The language's locale then picks the files as above: `de_CH.toml`, then `de.toml`, then `en.toml`. `translations.py status <locale> --extensions <checkout>/extensions` counts the texts each package translates.
+
+`rv_language_set` replaces the locale with the tag, and the pools follow as on a language switch. While a tag holds, a language Apple stores leaves the locale alone. The Languages extension stores the language's base, one of Apple's languages. A `NULL` tag returns to Apple's language.
 
 ## Templates
 

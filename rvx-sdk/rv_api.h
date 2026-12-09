@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 15
+#define RV_API_MINOR 16
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -909,8 +909,17 @@ uint32_t (rv_format_size)(char *out, uint32_t capacity, uint32_t bytes);
  * while the extension is loaded, across language switches; a switch leaves it
  * on the old language and a new call gives the new one. Any task. */
 const char *(rv_text)(rv_extension_handle self, rv_text_id id);
-/* The iPod's locale as Apple names it, such as "en_US" or "de_DE". Any task. */
+/* The iPod's locale as Apple names it, such as "en_US" or "de_DE", or the
+ * tag of rv_language_set. Any task. */
 const char *(rv_text_locale)(void);
+/* A language Apple lacks: `tag`, such as "uk_UA" (2 to 7 characters),
+ * replaces the iPod's locale, so the core and every extension read the pools
+ * of that tag, then its language, then English. Apple's language preference
+ * stays as stored. A NULL tag returns to Apple's language. On a core that
+ * unloads extensions, the tag ends when the extension unloads. RV_CONFLICT
+ * while another extension holds a tag, RV_BAD_ARGUMENT for a bad tag. UI
+ * task. */
+int (rv_language_set)(rv_extension_handle self, const char *tag);
 
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's

@@ -666,6 +666,11 @@ const char *rv_text_locale(void)
     return rvx_text_locale();
 }
 
+int rv_language_set(rv_extension_handle self, const char *tag)
+{
+    return rvx_text_language(PKG, tag);
+}
+
 int rv_media_library_reload(rv_extension_handle self)
 {
     return rvx_library_reload(PKG);
