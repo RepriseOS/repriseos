@@ -35,5 +35,12 @@ int rvx_text_load(Pkg *p);
 /* Reads the saved language from the preferences Apple just loaded, the
  * runtime's pool, and binds the language switch. */
 void rvx_text_boot(const void *preferences);
-/* The iPod's locale, such as "en_US" or "de_DE". */
+/* rv_language_set: `owner` replaces the locale with `tag`; a NULL tag returns
+ * to Apple's language. The pools follow at once. */
+int rvx_text_language(const Pkg *owner, const char *tag);
+/* The start of `p` failed: a tag it set ends when Apple applies its language
+ * at the end of boot. */
+void rvx_text_release(const Pkg *p);
+/* The iPod's locale, such as "en_US" or "de_DE", or the tag of
+ * rv_language_set. */
 const char *rvx_text_locale(void);

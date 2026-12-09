@@ -48,6 +48,10 @@
     {0xddafbc2f, 0x081e22c0, 0xebfcc4ce, CALL, 1, 0, 0x0}, /* SettingsModel_SetLanguage_Stored_call */
     {0x9bf3420f, 0x081e3928, 0xebfcbf34, CALL, 1, 0, 0x0}, /* SettingsModel_ApplyLanguage_Stored_call */
     {0xcd373f67, 0x081af48c, 0xebffff6d, CALL, 1, 3, 0x0}, /* UI_PreloadScreenGlyphs_BuildNormal_call */
+    {0xd85ae16f, 0x081e226c, 0xe92d40f8, ENTRY, 0, 2, 0x0}, /* SettingsModel_SetLanguage_entry */
+    {0x613f80fc, 0x081e1d9c, 0xe3a00015, WORD, 0, 0, 0x0}, /* SettingsModel_LanguageCount_word */
+    {0xfaeeef6c, 0x081e32c8, 0xebfffaf6, CALL, 0, 2, 0x0}, /* SettingsModel_GetLanguageName_call */
+    {0xdc5edfe6, 0x0898bab4, 0x08122cfc, VTABLE, 1, 4, 0x0}, /* LanguageResourceService_GetResource_slot */
     {0x7322d7ce, 0x0805ddd4, 0xe0400001, CALL, 0, 3, 0x400}, /* BlockCache_ImportCost_word */
     {0x0839a075, 0x0805ddd8, 0xe240060e, WORD, 0, 0, 0x0}, /* BlockCache_ReserveNative_word */
     {0x5e28bb4a, 0x0805dddc, 0xe350060e, WORD, 0, 0, 0x0}, /* BlockCache_FloorTest_word */

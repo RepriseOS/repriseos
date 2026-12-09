@@ -68,6 +68,7 @@ exports = [
     { name = "rv_format_size", since = "2.0" },
     { name = "rv_text", since = "2.12" },
     { name = "rv_text_locale", since = "2.12" },
+    { name = "rv_language_set", since = "2.16" },
     # Media
     { name = "rv_media_library_reload", since = "2.0" },
     { name = "rv_media_library_reload_offer", since = "2.0" },

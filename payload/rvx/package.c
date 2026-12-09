@@ -718,6 +718,7 @@ failed:
     for (u32 i = p->manifest->modules; i; i--)
         release(p, p->modules + i - 1);
     rvx_cleanup(p);
+    rvx_text_release(p);
     p->state = 3;
     return 0;
 }
