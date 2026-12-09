@@ -4,20 +4,27 @@ Settings are declared in the descriptor. The core stores them under the extensio
 
 | Call | |
 |---|---|
-| `rv_setting_get_int(self, key)` | the value as the Settings rows show it, see [Labels](#labels) |
+| `rv_setting_get_int(self, key)` | the stored value, or the declared fallback when none is stored; for a value `.available` hides, see [Labels](#labels) |
 | `rv_setting_set_int(self, key, value)` | clamps to the declared range and stores; when the value changed, redraws the rows that show the setting and calls `setting_changed(key)` |
 | `rv_setting_read(self, key, out, capacity)` | copies at most `capacity` bytes and returns how many, 0 when absent |
-| `rv_setting_write(self, key, type, data, size)` | stores raw bytes, for strings and blobs; at most 255 |
+| `rv_setting_write(self, key, type, data, bytes)` | stores up to 255 bytes, for strings and blobs; more returns `RV_BAD_ARGUMENT` |
+| `rv_setting_flush()` | writes unsaved settings to disk now |
+
+`rv_setting_read` and `rv_setting_write` apply no fallback.
 
 ## Labels
 
 | Macro | Declares |
 |---|---|
+| `RV_SETTING_BOOL(key, label, fallback)` | an on/off setting |
+| `RV_SETTING_INT(key, label, fallback, minimum, maximum)` | an int setting |
 | `RV_SETTING_LABELLED(key, label, fallback, labels)` | an int setting with named values and no screen; its `RV_ROW_SETTING` row shows the chosen label and steps to the next one when chosen, after the last back to the first, as Settings > Shuffle does |
 | `RV_SETTING_CHOICE` | a labelled setting with a choice screen, which the row opens |
 | `RV_SETTING_SLIDER` | a labelled setting with a slider screen, which the row opens |
 | `RV_SETTING_MULTI` | a labelled setting with a multi-choice screen, which the row opens |
-| `RV_SETTING_LABELLED_SCREEN` | a labelled setting that takes the screen kind and the maximum itself |
+| `RV_SETTING_LABELLED_SCREEN(key, label, fallback, labels, screen, maximum)` | a labelled setting with screen kind `screen` (0 for none) and its own maximum |
+
+Keys are unique within the extension. Keys 0 and 0xffff belong to the core. A multi-choice value is a bit mask: bit n is label n, at most 32 labels, and the fallback is a mask too.
 
 A pane with `.caption_setting = key`, a menu entry's or a list row's, shows the value's label as its caption. With `.captions` it shows the value's caption (see below). For a bool or an unlabelled int it shows On or Off.
 
@@ -29,7 +36,7 @@ The generated screen shows the picture of the pane that opened it, the menu entr
 - The setting's choice screen shows the highlighted choice's caption in its pane.
 - Rows keep the labels.
 - A multi-choice shows no captions.
-- A NULL entry shows the label.
+- A 0 entry shows the label.
 
 `.available = fn` after a labelled setting's arguments hides values. `fn(ctx, value)` decides whether value `value` shows, with only `ctx->self` set. The core asks it whenever a row, pane or screen reads the setting.
 

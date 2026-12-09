@@ -19,7 +19,7 @@ static const struct rv_descriptor extension = {
 | `icon` | a `kind = "indicator"` asset, drawn after the text |
 | `available` | 0 hides the indicator; NULL shows it always |
 
-The core draws the text in the glyphs' font and both parts in the glyphs' ink. A theme and dark mode reach the indicators as they reach the glyphs. Indicators follow the extensions' load order, then their order in the list. Only the main module declares indicators.
+The core draws the text in bold Helvetica as tall as the glyphs. Text and icon take the shuffle glyph's colour. A theme and dark mode reach the indicators as they reach the glyphs. Indicators follow the extensions' load order, then their order in the list. Only the main module declares indicators.
 
 The core asks `available` and `text`, with only `ctx->self` set, on the UI task: whenever Now Playing asks for its glyphs, and on `rv_ui_refresh(self, NULL)`. Call that when the text or the availability changes, for example from a timer. `available` and `text` must not call `rv_ui_refresh`.
 

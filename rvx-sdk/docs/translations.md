@@ -1,6 +1,10 @@
 # Translations
 
-Every text an extension's descriptors show is a 16-bit id, `rv_text_id`, into the extension's text pool. `translations/en.toml` beside `manifest.toml` names the texts, one snake_case key per text:
+Every text an extension's descriptors show is a text id, `rv_text_id`, a 16-bit number. The extension writes its English texts in `translations/en.toml`, beside `manifest.toml`. The build turns each key of that file into an id. Other files in `translations/` translate the texts. The extension needs `api = "2.12"` or newer.
+
+## en.toml
+
+`en.toml` names each English text with a snake_case key:
 
 ```toml
 sleep_timer = "Sleep Timer"
@@ -8,7 +12,7 @@ off = "Off"
 minutes = "%lu Minutes"
 ```
 
-Tables group keys. A table's path and the key name the text in code, joined by commas in `RV_TEXT`:
+`RV_TEXT(key)` is the id of a key. Tables group keys. `RV_TEXT` takes the table path and the key, separated by commas:
 
 ```toml
 sleep_timer = "Sleep Timer"
@@ -25,7 +29,11 @@ RV_SCREEN_DIALOG("clear", RV_TEXT(up_next), RV_TEXT(dialog, question), RV_TEXT(d
                  buttons, chosen),
 ```
 
-`translations/de.toml` gives the same keys their German, and the manifest's `name` and `description` under `["@manifest"]`. Bare keys come first in a file: in TOML every key after a table header belongs to that table.
+`RV_TEXT(dialog, question)` expands to `RV_TEXT_dialog_question`. The build writes that macro from `en.toml`. A key that `en.toml` lacks fails to compile.
+
+## Other languages
+
+`translations/<tag>.toml` gives the same keys the text of one language. `de.toml` holds German. Its `["@manifest"]` table translates the manifest's `name` and `description`. Bare keys come first in a file: in TOML every key after a table header belongs to that table.
 
 ```toml
 sleep_timer = "Sleep-Timer"
@@ -36,40 +44,70 @@ name = "Sleep-Timer"
 description = "Stellt den Sleep-Timer im Kontextmenü von „Sie hören“ ein."
 ```
 
-The iPod shows the pool of its language. The extension needs `api = "2.12"` or newer.
-
-## Keys and ids
+`<tag>` is a language, `de`, or a language and region, `zh_TW`. Settings > Language offers the locales `en_US ja_JP cs_CZ da_DK de_DE es_ES fr_FR el_GR it_IT hu_HU nl_NL no_NO pt_PT ru_RU pl_PL fi_FI sv_SE tr_TR ko_KR zh_CN zh_TW`.
 
 | Rule | |
 |---|---|
-| Keys and tables are `[a-z][a-z0-9_]*` | the table path and the key join with `_` to one C name, `RV_TEXT(dialog, question)` is `RV_TEXT_dialog_question`; up to four levels; two paths that join to one name are an error |
-| Ids follow the order of `en.toml` | append new keys; a reordered file rebuilds every object |
-| A key and a table share a name | TOML forbids it; the key moves into the table as `label`: `RV_TEXT(accent, label)` is the setting's name, `RV_TEXT(accent, blue)` a value |
-| A top-level table named `@...` is the packer's | `["@manifest"]` holds the translated `name` and `description` in a language file; `en.toml` has none, the manifest is its English |
+| `en.toml` holds the keys | every other file is keyed by them; English is `en.toml` alone |
+| A file named after the language serves every region of it | `de.toml` serves `de_DE` |
+| Chinese is `zh_CN` or `zh_TW` | the iPod offers both; each needs its own script |
+| A key missing from a file comes from the language file, then from English | a `de_DE` pool takes it from `de_DE.toml`, then `de.toml`, then `en.toml` |
+| A language file without `["@manifest"]` shows the manifest's English name and description | `en.toml` has no `["@manifest"]`; the manifest is its English |
+
+## Text pools
+
+rvx-pack packs one text pool per language into the `.rvx`, English included. A pool holds every text of the extension in one language, indexed by id. An extension without a `translations` folder gets an English pool with its name and description.
+
+The iPod's language setting picks the pool. When the extension starts, the core reads the pool of the iPod's locale, such as `de_DE`. Without one, it reads the pool of the language, `de`, then the English pool.
+
+Id 0 is no text. Ids 1 and 2 are the manifest's name and description, `RV_TEXT_MANIFEST_NAME` and `RV_TEXT_MANIFEST_DESCRIPTION`. The keys follow from 3, in the order of `en.toml`. Each build numbers them again, so keys may be added or reordered anywhere in the file.
+
+Settings > Extensions names an extension from ids 1 and 2 of its pool, also when it failed to start.
+
+## Keys
+
+| Rule | |
+|---|---|
+| Keys and tables are `[a-z][a-z0-9_]*` | the table path and the key join with `_` into one C name: `RV_TEXT(dialog, question)` is `RV_TEXT_dialog_question` |
+| Up to four levels | `RV_TEXT` takes up to four names |
+| Two paths that join to one name are an error | `dialog_question` beside `[dialog] question` |
+| A key named like a table goes into the table | TOML forbids both. By convention the key is `label`: `RV_TEXT(accent, label)` is the setting's name, `RV_TEXT(accent, blue)` a value |
+| A top-level table named `@...` belongs to rvx-pack | `["@manifest"]` is the only one, in a language file |
 | A changed meaning gets a new key | a translation of the old key would stay |
 | Plurals are keys by convention | `minutes_one = "%lu Minute"` and `minutes = "%lu Minutes"`, chosen in code |
 
-Id 0 is no text. Ids 1 and 2 are the manifest's name and description, `RV_TEXT_MANIFEST_NAME` and `RV_TEXT_MANIFEST_DESCRIPTION`. The keys follow from 3.
-
-Screen ids, row ids, `host`, `host_screen`, `host_after`, asset names, extension ids and paths stay strings.
+Screen ids, row ids, `host`, `host_screen`, `host_after`, asset names, extension ids, paths and file names, such as a theme's `.rvt` names, stay strings.
 
 ## Stock words
 
-The core's pool holds words many extensions show. `RV_TEXT_STOCK(key)` names one, at no cost to the extension's pool, and the core translates it:
+The core has a pool of its own. It holds words many extensions show. `RV_TEXT_STOCK(key)` is the id of one. A stock word takes no space in the extension's pool.
 
 ```c
 static const rv_text_id labels[] = {RV_TEXT_STOCK(off), RV_TEXT_STOCK(on), RV_TEXT_STOCK(auto)};
 ```
 
-`rv_text.h` lists them: `on`, `off`, `auto`, `cancel`, `later`, `reload`, `none`, `default`, `normal`, `low`, `high`, `reset`, `done`, `custom`, `mono`, `stereo`, `mode`, `state`, `strength`, `precut`, `album`, `artist`, `album_artist`, `year`, `audiobooks`, `move_up`, `move_down`, `move_to_top`, `move_to_bottom`. A word that several extensions show is a candidate; the table grows at its end.
+`rv_text.h` lists every stock word with its English.
+
+A stock word's id is compiled into the extension. The core adds new stock words at the end of its list. A stock word keeps its id. On a core that lacks the word, it shows as empty text.
 
 ## Text at run time
 
-Callbacks return `const char *`: a row's `.text`, a setting's `.label_text` and `.caption_text`, a pane's `.caption_text`, `.line_text` and `.number_text`, a dynamic list's `row`, an indicator's `text`, and a screen's `.title_text`, `.caption_text`, `.dialog.message_text`, `.dialog.detail_text`, `.progress.message_text`, `.progress.detail_text` and `.text.paragraph_text`. They get the text of an id with `rv_text`:
+These callbacks return a `const char *`:
+
+| Descriptor | Callbacks |
+|---|---|
+| row | `.text` |
+| setting | `.label_text`, `.caption_text` |
+| pane, `RV_PANE` | `.caption_text` |
+| menu entry's `.extra`, `RV_PANE_EXTRA` | `.line_text`, `.number_text` |
+| indicator | `.text` |
+| screen | `.title_text`, `.caption_text`, `.dynamic.row`, `.dialog.message_text`, `.dialog.detail_text`, `.progress.message_text`, `.progress.detail_text`, `.text.paragraph_text` |
+
+A callback gets the text of an id with `rv_text`:
 
 | Call | |
 |---|---|
-| `rv_text(self, id)` | the text of `id` in the iPod's language; `""` for 0 |
+| `rv_text(self, id)` | the text of `id` in the iPod's language; `""` for 0 and for an id the pool lacks. `self` is the extension's handle, `ctx->self` in a callback. Any task |
 | `rv_text_locale()` | the iPod's locale, such as `"en_US"` or `"de_DE"` |
 
 A template goes through `rv_format`:
@@ -78,39 +116,40 @@ A template goes through `rv_format`:
 rv_format(label, sizeof label, rv_text(self, RV_TEXT(minutes)), minutes);
 ```
 
-The core builds the characters of the pools in use into the menu, title, dialog and text page fonts at boot, after each music library load and on a language switch.
+A pointer `rv_text` returns stays valid until the iPod restarts, across language switches. A switch leaves it on the old language. The next call gives the new one. Rows and panes read their ids on every draw and follow at once.
 
-A pointer `rv_text` returns stays valid until the iPod restarts, across language switches. A switch leaves it on the old language; the next call gives the new one. Rows and panes read their ids on every draw and follow at once.
-
-## Languages
-
-`<tag>` is a language, `de`, or a language and region, `zh_TW`. The core reads the iPod's locale, such as `de_DE`. It takes `de_DE.toml` when the extension ships one, then `de.toml`, then `en.toml`.
-
-| Rule | Why |
-|---|---|
-| `en.toml` holds the keys | every other file is keyed by them |
-| Chinese is `zh_CN` or `zh_TW` | the iPod offers both; each needs its own script |
-| A key missing from a file shows in English | every file may cover part of the text |
-
-Settings > Language offers the locales `en_US ja_JP cs_CZ da_DK de_DE es_ES fr_FR el_GR it_IT hu_HU nl_NL no_NO pt_PT ru_RU pl_PL fi_FI sv_SE tr_TR ko_KR zh_CN zh_TW`.
+The core adds every character of the pools in the iPod's language, its own and each extension's, to the fonts of menus, titles, dialogs and text pages. It does so at boot, after each music library load and on a language switch. A character outside every pool and outside Apple's own texts can be missing from the fonts.
 
 ## Templates
 
-In an extension with a translation `rv_format` reads `%2$u` as the second argument, so a translation can reorder arguments. English templates number no conversion. A template that numbers one conversion numbers all of them and uses no `*`. rvx-pack checks that each translation reads the same arguments as its English key.
+An extension with a language file besides `en.toml` gets an `rv_format` that reads numbered arguments: `%2$u` is the second argument. A translation reorders arguments with them. English templates number no conversion. A template that numbers one conversion numbers all of them and uses no `*`. A translation reads the same argument numbers as its English key, each with the same kind of conversion: `%d` or `%i`; `%u`, `%x` or `%X`; `%c`; `%s`.
 
 ## Memory
 
-Each extension holds one pool from its start: 4 bytes, 2 per id and the texts of its language. English and German differ only in the text bytes. A switch to a language the extension holds no pool for reads that pool and keeps the old one until the iPod restarts. A switch to a language whose pool it holds reads nothing. rvx-pack prints each pool's size. Settings > Extensions names an extension from ids 1 and 2 of its pool, also when it failed to start.
+An extension holds the pool of the iPod's language from its start. The pool stays when the start fails. The pool takes a 4-byte count, 2 bytes per id, and its texts. Pools of different languages differ only in the text bytes. A switch to a language the extension holds no pool for reads that pool. The old pool stays until the iPod restarts. A switch to a language whose pool it holds reads nothing. rvx-pack prints each pool's size.
 
 ## Checks
 
-rvx-pack rejects a `translations` folder without `en.toml`, any file in it other than a `.toml`, bad key names, keys deeper than four levels, empty English text, a character beyond U+FFFF, a numbered English template, two paths joining to one name, an `@` table in `en.toml` or an unknown one elsewhere, bad tags, a translation that reads other arguments than its key, more than 32,764 keys and a pool over 64 KB. It refuses a module built against an `en.toml` with another number of keys, and a module built without the SDK's `rv.mk`. It warns about a key a language lacks, a key a language file has that `en.toml` lacks, and a module whose image holds a literal equal to an English text, such as a callback returning `"Off"`. That check skips the folder names in the manifest's `content`.
+rvx-pack stops on:
 
-Themes name their `.rvt` files; those names are not translated.
+- a `translations` folder without `en.toml`, or with a file other than `.toml`
+- a bad key name, a key deeper than four levels, two paths that join to one name
+- an empty English text, a numbered English template, a character beyond U+FFFF
+- an `@` table in `en.toml`, or one other than `["@manifest"]` in a language file
+- a tag other than `<language>` or `<language>_<REGION>`, `zh` without a region, or English in any file but `en.toml`
+- a translation that reads other arguments than its English key
+- more than 32,764 keys, or a pool over 64 KB
+- a module built against an `en.toml` with another number of keys, or built without the SDK's `rv.mk`
+
+It warns about:
+
+- a key a language file lacks, and an empty translation; both show in English
+- a key a language file has that `en.toml` lacks
+- a module that holds a literal equal to an English text of 3 or more characters, such as a callback returning `"Off"`; the folder names in the manifest's `content` are left out
 
 ## The runtime's texts
 
-`payload/rvx/translations/en.toml` in the RepriseOS repository names the runtime's own texts, with the `[stock]` words first; `de.toml` translates them. The other languages' files list the stock words as bare keys, outside a table. The firmware build appends one pool per language to the asset trailer of `reprise.bin`, after the bitmaps, and writes `rv_text.h` from the `[stock]` table. The runtime reads its pool at boot, in the language the preferences file holds, and on a switch to a language it holds no pool for.
+`payload/rvx/translations/en.toml` in the RepriseOS repository names the runtime's own texts. The words of its `[stock]` table take the first ids. The language files beside it translate them. They list the stock words as bare keys, outside a table. The firmware build appends one pool per language to the asset trailer of `reprise.bin`, after the bitmaps. It writes `rv_text.h` from the `[stock]` table. The runtime reads its pool at boot, in the language the preferences file holds. It reads it again on a switch to a language it holds no pool for.
 
 ## Credits
 

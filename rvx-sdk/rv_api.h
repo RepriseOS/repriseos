@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 12
+#define RV_API_MINOR 15
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -706,8 +706,8 @@ struct rv_descriptor {
  * reads nothing of the hook after the call. */
 int (rv_hook_bind)(rv_extension_handle self, const struct rv_hook *hook);
 int (rv_hook_unbind)(rv_extension_handle self, const struct rv_hook *hook);
-/* Continue a filter chain; unused trailing arguments are 0. Any task. `next`
- * is valid during the handler call only. */
+/* Continue a filter chain; pass 0 for the arguments the site lacks. Any
+ * task. `next` is valid during the handler call only. */
 uint32_t (rv_hook_next)(const void *next, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
                         uint32_t e, uint32_t f);
 

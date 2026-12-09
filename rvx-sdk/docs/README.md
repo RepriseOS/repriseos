@@ -83,7 +83,7 @@ name = "main"
 trigger = "always"
 ```
 
-An installed extension is off until the listener turns it on in Settings > Extensions.
+The core starts every extension in `/Reprise/Extensions/` at boot. The Extension Info extension lists them in Settings > Extensions.
 
 `Makefile` names each module's sources and includes `rv.mk`, which takes the rest from the manifest:
 

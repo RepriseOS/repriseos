@@ -1,6 +1,6 @@
 # Audio effects
 
-An audio effect filters the output PCM at `RV_SITE_AudioOutputQueue_Get_call`, after Apple's EQ, for everything the iPod plays. Bind with `RV_HOOK_FILTER_AT` at the effect's stage priority from `rv_audio.h`. The priority fixes the order of the effects.
+An audio effect filters the output PCM at `RV_SITE_AudioOutputQueue_Get_call`, after Apple's EQ, for everything the iPod plays. Bind with `RV_HOOK_FILTER_AT` at the effect's stage priority from `rv_audio.h`. The priority fixes the order of the effects. Filters run lowest priority first. An effect that belongs between two stages binds at a value between them. The filter runs on the pump task, the task that sends the PCM to the output.
 
 | Stage | Priority |
 |---|---|
@@ -20,11 +20,11 @@ static const struct rv_hook hooks[] = {
 };
 ```
 
-The stream is 16-bit stereo at the output sample rate, 8 to 48 kHz. An effect set to Off should pass the buffer through without per-sample work. Build per-sample loops as ARM; see [ARM](modules.md#arm).
+When `rv_audio_stereo16` returns 1, the buffer holds interleaved 16-bit stereo at the output sample rate. The effect processes it in place. Pass any other buffer on unchanged. An effect set to Off should pass the buffer through without per-sample work. Build per-sample loops as ARM; see [ARM](modules.md#arm).
 
 ## Shared helpers
 
-`rv_audio.h` holds the shared helpers as inline functions. The `dsp` library extension holds the limiter, the fade behind it, the filter designs and the double-precision maths. An effect lists `dsp` under `[libraries] required` and includes `dsp.h`. See [Libraries](modules.md#libraries).
+`rv_audio.h` holds the shared helpers as inline functions. The `dsp` library of the extensions repository holds the limiter, the fade behind it, the filter designs and the double-precision maths. An effect lists `dsp` under `[libraries] required` and includes `dsp.h`. See [Libraries](modules.md#libraries).
 
 | Call | |
 |---|---|
@@ -34,7 +34,7 @@ The stream is 16-bit stereo at the output sample rate, 8 to 48 kHz. An effect se
 | `struct rv_handoff`, `rv_handoff_publish(&handoff, &next, set, bytes)`, `rv_handoff_pending(&handoff)`, `rv_handoff_take(&handoff, &playing, &next, bytes)` | a set of values passed from the UI task to the pump task; call `publish` on the UI task; on the pump task, call `take` when `pending` is 1; `take` copies one whole set, even when a publish lands during the copy |
 | `struct rv_fade`, `rv_fade_start(&fade, lead)`, `rv_fade_run(&fade, run, &playing, &fading, samples, frames)` | a fade from the old state to the new; `run` processes one state over a buffer in place; `rv_fade_run` runs `playing` and, during a fade, `fading` on a copy, and mixes the two |
 | `rv_fade_switching(&fade)` | 1 while a fade between a pass-through state and a running one lasts, see below |
-| `struct rv_effect`, `rv_effect_publish(&effect, &next, set, bytes)`, `rv_effect_pending(&effect, rate)`, `rv_effect_taken(&effect, rate, lead)` | what an effect keeps beside its two states: the handoff, the fade and the rate that plays; `pending` is 1 when a set waits and no on/off fade lasts, or the rate changed; `taken`, after a take, starts the fade with `lead` frames at the rate that played and ends it on a new rate |
+| `struct rv_effect`, `rv_effect_publish(&effect, &next, set, bytes)`, `rv_effect_pending(&effect, rate)`, `rv_effect_taken(&effect, rate, lead)` | what an effect keeps beside its two states: the handoff, the fade and the rate that plays; `pending` is 1 when a set waits and no on/off fade lasts, or the rate changed; `taken` runs after a take. At an unchanged rate it starts the fade with `lead` frames. At a new rate it ends the fade |
 
 For a handoff of its own, an extension masks interrupts with `rv_irq_save` and `rv_irq_restore` for a few instructions.
 
@@ -52,11 +52,11 @@ static uint32_t on_output(uint32_t samples, uint32_t frames, uint32_t context, c
 
 Switching sets at a buffer edge clicks. Keep the old state as a second instance.
 
-1. On take, copy `playing` into `fading`.
-2. Install the new set in `playing`.
-3. Call `rv_fade_start`.
+1. Copy `playing` into `fading`.
+2. Take the new set into `playing` with `rv_handoff_take`.
+3. Call `rv_effect_taken`. Without a `struct rv_effect`, call `rv_fade_start`.
 
-`rv_fade_run` then blends old into new over `RV_FADE_FRAMES` (128, about 3 ms at 44.1 kHz), in chunks of `RV_FADE_CHUNK_FRAMES`.
+`rv_fade_run` then blends old into new over `RV_FADE_FRAMES` (128, about 3 ms at 44.1 kHz), in chunks of `RV_FADE_CHUNK_FRAMES`. It takes `run` as an `rv_fade_run_fn`, `void (*)(void *state, int16_t *samples, uint32_t frames)`, which processes one state, a set plus its history, in place.
 
 A new state that must fill first, such as a look-ahead delay line, passes its length as `lead`. For those frames only the old state is heard. A set published during a fade restarts it from the current output.
 
@@ -126,17 +126,19 @@ A format extension plays files Apple's player cannot play. The `codec` library o
 
 `RV_SITE_SysInfo_WAVMaximumSampleRate_call`, `RV_SITE_SysInfo_WAVMaximumBitDepth_call` and their AIFF twins carry (writer, key, value, indent) for the limits Apple writes for WAV and AIFF.
 
-The parser reports one track as `MediaTrackCodec_WAV` with the rate the decoder delivers and the file's own bitrate, so Apple reserves blocks for the compressed file and the cache holds whole tracks. Each block carries the file's bytes and one `MediaChunkDescriptor` per chunk, as `MP3Parser_ReadSamples` writes them; the first block of a track and the first after a seek hold about a second of audio. The decoder fetches chunks with `StreamController_FetchFrame`, and commits up to the parser's frames per read of 16-bit PCM per block through `Audio_AcquirePCMWriteBuffer`. The decode task runs below the UI task while the output ring is above half of its highest fill. Below that it runs at Apple's priority 7, above the UI task, until the ring is back above three quarters of its highest fill. Sources above 48 kHz are halved once. Sources above 96 kHz are refused. Sources over 16 bits are dithered.
+The library reports each file to Apple's player as one WAV track at the rate the decoder delivers. Apple's stream cache holds the compressed file, cut into chunks. The decoder hands Apple 16-bit PCM. The decode task runs below the UI task while the output ring is above half of its highest fill. Below that it runs at Apple's priority 7, above the UI task, until the ring is back above three quarters of its highest fill. Sources above 48 kHz are halved once. Sources above 96 kHz are refused. Sources over 16 bits are dithered.
 
-A format extension lists `codec` under `[libraries] required` and hands the library a `struct codec` with `codec_bind` in its entry and `codec_unbind` in its unload. The codec names its `AudioCodecs` entry and its limits and claims paths by extension. Its two halves run on two tasks:
+A format extension lists `codec` under `[libraries] required` and hands the library a `struct codec` with `codec_bind` in its entry and `codec_unbind` in its unload. When a stream of the codec is open, `codec_unbind` stops playback. It waits up to 2 s for Apple to close the stream, then closes any framer left. The codec names its `AudioCodecs` entry and its limits and claims paths by extension. Its two halves run on two tasks:
 
 | Half | Task | Calls |
 |---|---|---|
-| framer | where Apple opens the stream for `open`, the stream cache task for `next` and `seek` | `open` reads the header with `codec_read` and answers one of the results below; `next` finds the first chunk in the bytes it is given, or how many to drop, or that it needs more; `seek` names the file offset to read from so that the first chunk starts at or before a frame |
-| decoder | Audio_StartStream for `start`, the decode task for `decode` and `reset` | `start` reads nothing from the disk and builds its state from what the framer's `open` read; `decode` turns one chunk into planar int32 samples; `reset` runs before the first chunk after a seek, with the stream frame that chunk's output starts at, 0 at the stream's beginning |
+| framer | where Apple opens the stream for `open`, the stream cache task for `next` and `seek` | `open` reads the header with `codec_read` and answers one of the results below; `next` finds the first chunk in the bytes it is given, or how many to drop, or that it needs more; `seek` names the file offset to read from so that the first chunk starts at or before a frame; `close` frees the framer's state, on whichever task drops the stream |
+| decoder | Audio_StartStream for `start`, the decode task for `decode` and `reset` | `start` reads nothing from the disk and builds its state from what the framer's `open` read; `decode` turns one chunk into planar int32 samples; `reset` runs before the first chunk after a seek, with the stream frame that chunk's output starts at, 0 at the stream's beginning; `stop` frees the decoder's state |
 
 | Result of `open` | Meaning |
 |---|---|
 | `CODEC_OPEN_APPLE` | the next codec, then Apple's parser, takes the file |
 | `CODEC_OPEN_REFUSED` | the codec's file, unplayable: the player passes over it |
 | `CODEC_OPEN_STARTED` | the codec plays it |
+
+A codec's `open` that runs out of memory answers `CODEC_OPEN_APPLE`. Apple's parser then plays the file if it can.
