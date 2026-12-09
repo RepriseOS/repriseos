@@ -87,6 +87,14 @@ void AudioMixer_SetSoundCheckGain(void *mixer, int16_t gain_db);
 void *AudioOutputDevice_Get(void);
 int AudioOutputDevice_SetSoundCheckGain(void *device, uint16_t gain_db);
 int Audio_RepositionDecoder(void *stream, uint32_t position);
+int Audio_AcquirePCMWriteBuffer(void *manager, uint32_t queue, int16_t **out_pcm,
+                                int preserve_pointer);
+void Audio_CommitPCMWriteBuffer(void *manager, uint32_t queue, uint32_t unused,
+                                int16_t *pcm, uint32_t frames, uint32_t unused2,
+                                uint32_t start_ms, uint32_t flags, uint32_t stream_id);
+void *Audio_GetPCMBufferManager(void);
+extern uint32_t Audio_CurrentStreamId;
+extern int16_t Audio_PCMBuffer0[0x2000];
 int AudioOutputQueue_Rebuild(void *queue, int keep_position, uint32_t position);
 void *AudioOutputQueue_Get(void);
 int AudioOutputQueue_Write(void *queue, uint32_t unused, const int16_t *pcm,
@@ -1945,6 +1953,7 @@ extern const uint8_t UIKeyNames_Mikey[];
 extern const char *const InputEventNameWords[14];
 extern void *NowPlayingModel_Instance;
 extern void *const MediaPlayer_vtable[];
+void MediaPlayer_PostPlaybackEvent(uint32_t event);
 extern uint8_t BrowserRegistry[];
 extern uint8_t MediaGroupAccumulator[];
 extern void *const LibraryBrowser_vtable[];
@@ -1958,6 +1967,7 @@ extern void *const ATA_DriverTable[13];
 extern void *const *Disk_Driver;
 extern void *Disk_Handle;
 extern void *const MediaStream_vtable[];
+int MediaStream_Open(void *stream, const char *path, const void *params);
 extern void *const MP4Parser_vtable[];
 extern void *LoadProgress_Instance;
 extern volatile uint32_t I2C0Controller[];
@@ -2022,6 +2032,41 @@ extern uint8_t SelectionGradient_Bitmap[];
 extern void *MediaArtworkProvider;
 extern const int32_t MediaArtworkShowcaseAlbumsPerBlock[4];
 extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
+int AudioDecoder_SelectForCodec(void **slot, const uint8_t *format);
+uint32_t Kernel_GetCurrentTask(void);
+void Kernel_SetPriority(uint32_t task, uint32_t priority);
+int MP3Parser_FrameFits(void *parser, const uint8_t *frame, uint32_t bytes,
+                        uint32_t consumed, uint32_t read_bytes, uint32_t at_end);
+int MP3Parser_IndexFrames(void *parser, uint8_t *data, uint32_t bytes,
+                          uint32_t *out_count, uint32_t at_end);
+int MediaFile_Close(void *file);
+void *MediaFile_Construct(void *file, const char *path, uint32_t buffer_bytes,
+                          uint32_t flag);
+void *MediaFile_Destroy(void *file);
+uint32_t MediaFile_GetSize(void *file);
+int MediaFile_Open(void *file);
+uint32_t MediaFile_Read(void *file, void *buffer, uint32_t bytes, uint32_t mode);
+int MediaFile_Seek(void *file, uint32_t unused, int64_t offset, uint32_t whence);
+void *PCMDecoder_Get(void);
+void PCMDecoder_ScheduleNext(void *decoder);
+int PCMDecoder_WaitForWork(void *decoder);
+void PlistWriter_CloseDict(void *writer, uint32_t indent);
+void PlistWriter_OpenDict(void *writer, const char *key, uint32_t indent);
+void PlistWriter_WriteBool(void *writer, const char *key, uint32_t value,
+                           uint32_t indent);
+void PlistWriter_WriteInteger(void *writer, const char *key, int32_t value,
+                              uint32_t indent);
+void Semaphore_Post(void *semaphore);
+int StreamController_FetchFrame(void *controller, uint32_t stream_id, int track,
+                                uint32_t unused, uint32_t *out_bytes, void **out_data,
+                                uint32_t *out_start_ms, uint32_t *out_flags);
+void *StreamController_Get(void);
+int StreamController_ReleaseFrame(void *controller, uint32_t stream_id, int track);
+uint32_t WAVParser_BytesToMs(void *parser, uint32_t bytes);
+int WAVParser_GetInfo(void *parser, void *out_info);
+extern uint8_t MeCCAPlayer_state[];
+extern void *MeCCA_DecoderSlotRef;
+extern void *MeCCA_EndOfStreamSemaphore;
 #endif
 
 #define ADDR_ArtworkDatabase_Import 0x08059000
@@ -2080,6 +2125,11 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_AudioOutputDevice_Get 0x0818d000
 #define ADDR_AudioOutputDevice_SetSoundCheckGain 0x081ea6f0
 #define ADDR_Audio_RepositionDecoder 0x220054c8
+#define ADDR_Audio_AcquirePCMWriteBuffer 0x0820250c
+#define ADDR_Audio_CommitPCMWriteBuffer 0x08202564
+#define ADDR_Audio_GetPCMBufferManager 0x08202454
+#define ADDR_Audio_CurrentStreamId 0x08a12380
+#define ADDR_Audio_PCMBuffer0 0x08ae4e00
 #define ADDR_AudioOutputQueue_Rebuild 0x220072ec
 #define ADDR_AudioOutputQueue_Read 0x22006b84
 #define ADDR_AudioOutputQueue_Get 0x22006ea8
@@ -3870,6 +3920,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_InputEventNameWords 0x089d2e48
 #define ADDR_NowPlayingModel_Instance 0x089d48e0
 #define ADDR_MediaPlayer_vtable 0x08990da4
+#define ADDR_MediaPlayer_PostPlaybackEvent 0x0809bd20
 #define ADDR_BrowserRegistry 0x08a1a6dc
 #define ADDR_MediaGroupAccumulator 0x089d2bcc
 #define ADDR_LibraryBrowser_vtable 0x0898ca84
@@ -3883,6 +3934,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_Disk_Driver 0x089d3134
 #define ADDR_Disk_Handle 0x089d3138
 #define ADDR_MediaStream_vtable 0x08996bdc
+#define ADDR_MediaStream_CountFileBlocks 0x081d9120
+#define ADDR_MediaStream_Open 0x081d9048
 #define ADDR_MP4Parser_vtable 0x08994a58
 #define ADDR_LoadProgress_Instance 0x089d2c14
 #define ADDR_I2C0Controller 0x3c600000
@@ -3947,6 +4000,38 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ADDR_MediaArtworkProvider 0x089d4c74
 #define ADDR_MediaArtworkShowcaseAlbumsPerBlock 0x083ecfb0
 #define ADDR_MediaArtworkShowcaseAlbumLimit 0x083ecfc0
+#define ADDR_AudioDecoder_SelectForCodec 0x22005d80
+#define ADDR_Kernel_GetCurrentTask 0x22003ed0
+#define ADDR_Kernel_SetPriority 0x22003bec
+#define ADDR_MP3Parser_FrameFits 0x08278074
+#define ADDR_MP3Parser_IndexFrames 0x082780bc
+#define ADDR_MeCCATrackLoader_PlayIndex 0x0822c950
+#define ADDR_MediaFile_Close 0x081eb2e8
+#define ADDR_MediaFile_Construct 0x081eb37c
+#define ADDR_MediaFile_Destroy 0x081eb3c8
+#define ADDR_MediaFile_GetSize 0x081eb094
+#define ADDR_MediaFile_Open 0x081eb150
+#define ADDR_MediaFile_Read 0x081eb1e4
+#define ADDR_MediaFile_Seek 0x081eb2ac
+#define ADDR_MediaParserFactory_Create 0x08200064
+#define ADDR_PCMDecoder_Get 0x081a51c4
+#define ADDR_PCMDecoder_ScheduleNext 0x081a56a4
+#define ADDR_PCMDecoder_WaitForWork 0x081a56c8
+#define ADDR_PlistWriter_CloseDict 0x08118cf0
+#define ADDR_PlistWriter_OpenDict 0x08118a14
+#define ADDR_PlistWriter_WriteBool 0x08118c78
+#define ADDR_PlistWriter_WriteInteger 0x0811891c
+#define ADDR_Semaphore_Post 0x0804b8fc
+#define ADDR_StreamController_FetchFrame 0x08212508
+#define ADDR_StreamController_Get 0x08200124
+#define ADDR_StreamController_ReleaseFrame 0x08212480
+#define ADDR_StreamEngine_OpenStream 0x081be33c
+#define ADDR_TrackLoader_StartStream 0x081f7774
+#define ADDR_WAVParser_BytesToMs 0x0828c2e8
+#define ADDR_WAVParser_GetInfo 0x0828bbac
+#define ADDR_MeCCAPlayer_state 0x089d3888
+#define ADDR_MeCCA_DecoderSlotRef 0x22008d64
+#define ADDR_MeCCA_EndOfStreamSemaphore 0x22008d70
 
 #define SITE_ArtworkDatabase_Import_call 0x0804d458
 #define SITE_ArtworkDatabase_ReadImageThumbs_call 0x08074f34
@@ -4122,6 +4207,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define SITE_EAppBlocks_Acquire_call 0x0819d6d0
 #define SITE_EAppBlocks_Release_call 0x0819d6d8
 #define SITE_MediaStream_Seek_slot 0x08996c00
+#define SITE_MediaStream_Open_CreateParser_call 0x081d9074
+#define SITE_MediaStream_ReserveBlocks_CountFileBlocks_call 0x081da748
 #define SITE_MP4Parser_SeekToTime_slot 0x08994a68
 #define SITE_MP4Parser_SeekAudioTrack_entry 0x081bb188
 #define SITE_MP4Parser_SeekEditEndTest_word 0x081bb5e8
@@ -4343,6 +4430,15 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define SITE_USB_GetControlWriteBuffer_call 0x0828a434
 #define SITE_ATA_Open_WaitNotBusy_call 0x08362e00
 #define SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x08130c0c
+#define SITE_AudioDecoder_SelectForCodec_entry 0x22005d80
+#define SITE_MeCCATrackLoader_PlayIndex_slot 0x089aa490
+#define SITE_MeCCATrackLoader_StartStream_slot 0x089aa4f0
+#define SITE_SysInfo_AIFFMaximumBitDepth_call 0x08145a48
+#define SITE_SysInfo_AIFFMaximumSampleRate_call 0x08145a34
+#define SITE_SysInfo_AudioCodecs_CloseDict_call 0x08145cfc
+#define SITE_SysInfo_WAVMaximumBitDepth_call 0x08145b34
+#define SITE_SysInfo_WAVMaximumSampleRate_call 0x08145b20
+#define SITE_TrackLoader_OpenUpcoming_OpenStream_call 0x081f7a28
 
 #define ATADrive_registers 0x3c
 #define ATADrive_open 0x44
@@ -4370,6 +4466,9 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define ArtworkThumb_bytes 0x24
 #define AudioOutputQueue_underruns_since_reset 0x28
 #define AudioOutputQueue_underruns 0x2c
+#define AudioOutputQueue_read 0x8
+#define AudioOutputQueue_committed_write 0x10
+#define AudioOutputQueue_ring_bytes 0x24
 #define ThreeBandEQ_enable_method 0x8
 #define ThreeBandEQ_is_enabled_method 0xc
 #define ThreeBandEQ_reset_method 0x10
@@ -5101,7 +5200,22 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define MediaStream_parser 0x107c
 #define MediaStream_duration_ms 0x108c
 #define MediaParser_seek_to_time_method 0x10
+#define MediaParser_seek_index_method 0x38
 #define MediaParser_read_samples_method 0x14
+#define MediaParser_destroy_method 0x0
+#define MediaParser_delete_method 0x4
+#define MediaParser_open_method 0x8
+#define MediaParser_get_info_method 0x18
+#define MediaParser_set_options_method 0x1c
+#define MediaParser_query_method 0x20
+#define MediaParser_close_method 0x24
+#define MediaParser_read_mode_block_method 0x28
+#define MediaParser_find_index_method 0x2c
+#define MediaParser_mode_position_method 0x30
+#define MediaParser_set_mode_method 0x34
+#define MediaParser_get_value_method 0x3c
+#define MediaParser_index_value_method 0x40
+#define MediaParser_vtable_bytes 0x44
 #define MP4Parser_file 0x8
 #define MP4Parser_duration_ms 0x58
 #define MP4Parser_movie_timescale 0x64
@@ -6026,6 +6140,7 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define MediaField_DisplayArtist 0x8000000
 #define MediaField_Compilation 0x80000000
 #define MediaRecordFlags8F_PlaceholderAlbum 0x80
+#define MediaRecordFlags8F_Unplayable 0x40
 #define AlbumGroupFlags_Compilation 0x1
 #define AlbumGroupFlags_PlaceholderAlbum 0x2
 #define LibraryBrowserOwnership_Main 0x0
@@ -6054,6 +6169,8 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define FixedPoolChunk_AllocationBytes 0x24
 #define HeapBuffer_Magic 0x4d656d48
 #define MediaStream_SeekEndMarginMs 0x1388
+#define MediaStream_BlockBytes 0x80000
+#define MediaStream_StopRequested 0x1
 #define MP4_SampleSizeWindow 0x8000
 #define MP4_SampleToChunkWindow 0x8000
 #define MP4_ChunkOffsetWindow 0x4000
@@ -6775,3 +6892,59 @@ extern const int32_t MediaArtworkShowcaseAlbumLimit[4];
 #define RES_MediaLists_Albums_Screen 0x0dad07ed
 #define RES_NowPlaying_Screen 0x0dad096c
 #define RES_ExtrasMenu_Items 0x00000002
+#define AudioDecodeFormat_frames_per_read 0x28
+#define AudioDecoder_pause_method 0x8
+#define AudioDecoder_resume_method 0xc
+#define AudioDecoder_configure_method 0x10
+#define AudioDecoder_close_method 0x14
+#define AudioDecoder_defer_wake_method 0x18
+#define AudioDecoder_wait_method 0x1c
+#define AudioDecoder_decode_method 0x20
+#define AudioDecoder_slot_2c_method 0x2c
+#define AudioDecoder_halt_method 0x30
+#define AudioDecoder_slot_34_method 0x34
+#define AudioDecoder_schedule_method 0x38
+#define AudioDecoder_unhalt_method 0x3c
+#define AudioDecoderSlot_decoder 0x0
+#define AudioDecoderSlot_selected 0x4
+#define MeCCAPlayerState_track_loader 0x4
+#define MediaChunkDescriptor_data 0x0
+#define MediaChunkDescriptor_data_bytes 0x4
+#define MediaChunkDescriptor_start_ms 0x8
+#define MediaChunkDescriptor_bytes 0xc
+#define MediaFile_bytes 0x114
+#define MediaPlaybackSource_item 0x8
+#define MediaStreamInfo_track_count 0x0
+#define MediaStreamInfo_duration_ms 0x4
+#define MediaStreamInfo_tracks 0x8
+#define MediaTrackInfo_kind 0x0
+#define MediaTrackInfo_codec 0x1
+#define MediaTrackInfo_bitrate 0x4
+#define MediaTrackInfo_bits 0x8
+#define MediaTrackInfo_channels 0x24
+#define MediaTrackInfo_sample_rate 0x28
+#define MediaTrackInfo_frames_per_read 0x2c
+#define MediaTrackInfo_crypto_slot 0x30
+#define TrackLoader_source 0x18
+#define TrackLoader_current 0x40
+#define AudioPCMFlags_End 0x2
+#define AudioPCMFlags_First 0x1
+#define MP3Parser_FirstBlockBytes 0x10000
+#define MediaBlockTrailer_ChunkCount 0x8
+#define MediaBlockTrailer_FirstDescriptor 0x1c
+#define MediaBlockTrailer_LengthMs 0x10
+#define MediaBlockTrailer_StartMs 0xc
+#define MediaBlockTrailer_ZeroWord 0x4
+#define MediaFileRead_Raw 0x2
+#define MediaParserResult_Ended 0x1
+#define MediaParserResult_Failed 0x3
+#define MediaParserResult_Ok 0x0
+#define MediaParserResult_Stopped 0x2
+#define MediaPlaybackEvent_StreamFailed 0x2
+#define MediaStreamOpen_Failed 0x1
+#define MediaTrackCodec_WAV 0x2
+#define MediaTrackKind_Audio 0x0
+#define StreamFrameFlags_AfterSeek 0x2
+#define TrackLoader_StreamStarted 0x1
+#define WAVParser_FileBufferBytes 0x400
+#define WAVParser_ReadGroupBytes 0x10000

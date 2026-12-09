@@ -9,6 +9,8 @@
 #   EXTRA_CFLAGS := -I../shared  # optional, set before the include
 #   LIBRARY_PATH := ..           # optional: where the listed libraries' directories are
 #   include $(or $(SDK),$(error set SDK to an unpacked RVX SDK))/rv.mk
+#   $(OUT)/main-arm/vendor/%.o: ARM_CFLAGS += -w  # optional, after the include: flags
+#                                                  # for some objects (CFLAGS for Thumb)
 #
 # `make check` runs tests/run.py with the SDK when the extension has one.
 
@@ -81,10 +83,10 @@ $(OUT)/$(1).elf: $$($(1)_OBJECTS) $(SDK_OBJECTS) $(SDK)/rvx.lds $(SCRIPTS) | $(O
 	$(CC) $(CFLAGS) $$(filter %.o,$$^) $(LDFLAGS) -Wl,-Map,$$(@:.elf=.map) -o $$@
 $(OUT)/$(1)/%.o: % $(OPTIONAL_HEADER)
 	@mkdir -p $$(dir $$@)
-	$(CC) $(CFLAGS) -MMD -MP -c $$< -o $$@
+	$(CC) $$(CFLAGS) -MMD -MP -c $$< -o $$@
 $(OUT)/$(1)-arm/%.o: % $(OPTIONAL_HEADER)
 	@mkdir -p $$(dir $$@)
-	$(CC) $(ARM_CFLAGS) -MMD -MP -c $$< -o $$@
+	$(CC) $$(ARM_CFLAGS) -MMD -MP -c $$< -o $$@
 -include $$($(1)_OBJECTS:.o=.d)
 endef
 $(foreach module,$(MODULES),$(eval $(call module_rules,$(module))))

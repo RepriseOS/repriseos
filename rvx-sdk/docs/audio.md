@@ -110,3 +110,33 @@ dsp_fade_run_limited(&effect.fade, &limiter, run, &playing, &fading, samples, fr
 | Biquad designs | `dsp_biquad`, `dsp_bishelf`, `dsp_attenuate`, `dsp_response`, `dsp_peak` | UI task (double precision) |
 | Cascade, with headroom between stages | `struct dsp_stage`, `dsp_stage_set`, `dsp_cascade_run`, `dsp_cascade_rest` | `dsp_cascade_run` on the pump task |
 | Maths for designs and editor curves | `dsp_exp`, `dsp_log`, `dsp_sin_cos`, `dsp_sqrt`, `dsp_decibels` | UI task (double precision) |
+
+## Audio formats
+
+A format extension plays files Apple's player cannot play. The `codec` library of the extensions repository binds the player's sites for every format. It supplies its own media parser and its own decoder, and Apple's player plays the file the way it plays MP3 and AAC: the parser cuts the file into chunks, one frame or packet each, as the stream cache reads it, and the decoder turns one chunk at a time into PCM on the decode task.
+
+| Site | Arguments | The library's use |
+|---|---|---|
+| `RV_SITE_MediaStream_Open_CreateParser_call` | (factory, path, out_parser) | hands over the parser the library opened for the path at `TrackLoader_OpenUpcoming_OpenStream_call` |
+| `RV_SITE_TrackLoader_OpenUpcoming_OpenStream_call` | (engine, path, out_id, params) | opens the codec for a claimed path and records the stream id; marks a refused file unplayable and queues 1 ms of silence in its place |
+| `RV_SITE_MediaStream_ReserveBlocks_CountFileBlocks_call` | (stream, out_blocks) | gives the 1 ms placeholder one block. The look-ahead reaches past a run of refused files to the next playable track |
+| `RV_SITE_MeCCATrackLoader_StartStream_slot` | (loader, start, end) | a selected track that fails to start moves on to the next playable track |
+| `RV_SITE_AudioDecoder_SelectForCodec_entry` | (slot, format) | installs the library's decoder for a stream of its parsers; the stream id is in `Audio_CurrentStreamId` |
+| `RV_SITE_SysInfo_AudioCodecs_CloseDict_call` | (writer, indent) | adds each bound format to `AudioCodecs` in SysInfoExtended |
+
+`RV_SITE_SysInfo_WAVMaximumSampleRate_call`, `RV_SITE_SysInfo_WAVMaximumBitDepth_call` and their AIFF twins carry (writer, key, value, indent) for the limits Apple writes for WAV and AIFF.
+
+The parser reports one track as `MediaTrackCodec_WAV` with the rate the decoder delivers and the file's own bitrate, so Apple reserves blocks for the compressed file and the cache holds whole tracks. Each block carries the file's bytes and one `MediaChunkDescriptor` per chunk, as `MP3Parser_ReadSamples` writes them; the first block of a track and the first after a seek hold about a second of audio. The decoder fetches chunks with `StreamController_FetchFrame`, and commits up to the parser's frames per read of 16-bit PCM per block through `Audio_AcquirePCMWriteBuffer`. The decode task runs below the UI task while the output ring is above half of its highest fill. Below that it runs at Apple's priority 7, above the UI task, until the ring is back above three quarters of its highest fill. Sources above 48 kHz are halved once. Sources above 96 kHz are refused. Sources over 16 bits are dithered.
+
+A format extension lists `codec` under `[libraries] required` and hands the library a `struct codec` with `codec_bind` in its entry and `codec_unbind` in its unload. The codec names its `AudioCodecs` entry and its limits and claims paths by extension. Its two halves run on two tasks:
+
+| Half | Task | Calls |
+|---|---|---|
+| framer | where Apple opens the stream for `open`, the stream cache task for `next` and `seek` | `open` reads the header with `codec_read` and answers one of the results below; `next` finds the first chunk in the bytes it is given, or how many to drop, or that it needs more; `seek` names the file offset to read from so that the first chunk starts at or before a frame |
+| decoder | Audio_StartStream for `start`, the decode task for `decode` and `reset` | `start` reads nothing from the disk and builds its state from what the framer's `open` read; `decode` turns one chunk into planar int32 samples; `reset` runs before the first chunk after a seek, with the stream frame that chunk's output starts at, 0 at the stream's beginning |
+
+| Result of `open` | Meaning |
+|---|---|
+| `CODEC_OPEN_APPLE` | the next codec, then Apple's parser, takes the file |
+| `CODEC_OPEN_REFUSED` | the codec's file, unplayable: the player passes over it |
+| `CODEC_OPEN_STARTED` | the codec plays it |

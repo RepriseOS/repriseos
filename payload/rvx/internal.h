@@ -59,7 +59,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 7,
+    RVX_API = (RVX_API_MAJOR << 16) | 11,
     /* 2.5 adds the repository to the manifest: an image an older SDK packed
      * has a version 4 manifest. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 5

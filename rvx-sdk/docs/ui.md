@@ -200,7 +200,7 @@ Input is wheel and key events. `RV_INPUT_LONG_PRESS` arrives after a key is held
 
 ## Resource ids
 
-Screens and entries are limited by the heap and by 4,096 resource ids per extension. A load that runs out shows No memory in Settings > Extensions. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions.
+Screens and entries are limited by the heap and by 4,096 resource ids per extension. A load that runs out shows No memory in Settings > Extensions. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions. `rv_heap_free_bytes()` returns the bytes free on the Apple heap across all its free blocks. The largest single block may be smaller.
 
 | Declaration | Ids |
 |---|---|

@@ -19,7 +19,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 7
+#define RV_API_MINOR 11
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -718,6 +718,9 @@ void (rv_setting_flush)(void);
  * it may point there by then. */
 void *(rv_alloc)(rv_extension_handle self, uint32_t bytes);
 void (rv_free)(rv_extension_handle self, void *block);
+/* Bytes free on the Apple heap at the call, across all its free blocks.
+ * The largest single block may be smaller. Any task. */
+uint32_t (rv_heap_free_bytes)(void);
 
 /* Masks IRQ and FIQ and returns the state before; rv_irq_restore puts that
  * state back. For a handoff to an interrupt or audio handler that must not

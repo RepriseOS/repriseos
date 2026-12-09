@@ -1,41 +1,104 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Built with -fno-tree-loop-distribute-patterns: GCC would otherwise turn the
- * loops of memset and memcpy into calls to themselves. */
+ * loops of memset and memcpy into calls to themselves.
+ *
+ * A module that moves many bytes per second (an audio decoder) defines
+ * RV_LIBC_ARM in its EXTRA_CFLAGS: memcpy, memmove and memset then build as
+ * ARM code and move aligned runs four words at a time with ldm and stm, and
+ * halfword-aligned runs by halfwords, where the Thumb code moves one word or
+ * one byte per step. */
 
 #include "rv_libc.h"
 
 typedef uint32_t __attribute__((may_alias)) word;
+typedef uint16_t __attribute__((may_alias)) half;
 
-void *memcpy(void *to, const void *from, size_t bytes)
+#ifdef RV_LIBC_ARM
+#define LIBC_ARM __attribute__((target("arm")))
+/* Four words forward, then back, through r4 to r7; `at` moves by 16. */
+#define COPY16_UP(d, s)                                                                       \
+    do {                                                                                       \
+        register word a __asm__("r4"), b __asm__("r5"), c __asm__("r6"), e __asm__("r7");      \
+        __asm__ volatile("ldmia %0!, {r4, r5, r6, r7}\n\tstmia %1!, {r4, r5, r6, r7}"           \
+                         : "+r"(s), "+r"(d), "=r"(a), "=r"(b), "=r"(c), "=r"(e)                \
+                         :                                                                     \
+                         : "memory");                                                          \
+    } while (0)
+#define COPY16_DOWN(d, s)                                                                     \
+    do {                                                                                       \
+        register word a __asm__("r4"), b __asm__("r5"), c __asm__("r6"), e __asm__("r7");      \
+        __asm__ volatile("ldmdb %0!, {r4, r5, r6, r7}\n\tstmdb %1!, {r4, r5, r6, r7}"           \
+                         : "+r"(s), "+r"(d), "=r"(a), "=r"(b), "=r"(c), "=r"(e)                \
+                         :                                                                     \
+                         : "memory");                                                          \
+    } while (0)
+#define FILL16(d, fill)                                                                       \
+    do {                                                                                       \
+        register word a __asm__("r4") = (fill), b __asm__("r5") = (fill), c __asm__("r6") = (fill),\
+                      e __asm__("r7") = (fill);                                                    \
+        __asm__ volatile("stmia %0!, {r4, r5, r6, r7}"                                         \
+                         : "+r"(d)                                                             \
+                         : "r"(a), "r"(b), "r"(c), "r"(e)                                      \
+                         : "memory");                                                          \
+    } while (0)
+#else
+#define LIBC_ARM
+#endif
+
+LIBC_ARM void *memcpy(void *to, const void *from, size_t bytes)
 {
     uint8_t *d = to;
     const uint8_t *s = from;
     if ((((uintptr_t)d | (uintptr_t)s) & 3) == 0) {
+#ifdef COPY16_UP
+        for (; bytes >= 16; bytes -= 16)
+            COPY16_UP(d, s);
+#endif
         for (; bytes >= 4; bytes -= 4, d += 4, s += 4)
             *(word *)d = *(const word *)s;
     }
+#ifdef COPY16_UP
+    else if ((((uintptr_t)d | (uintptr_t)s) & 1) == 0) {
+        for (; bytes >= 2; bytes -= 2, d += 2, s += 2)
+            *(half *)d = *(const half *)s;
+    }
+#endif
     while (bytes--)
         *d++ = *s++;
     return to;
 }
 
-void *memmove(void *to, const void *from, size_t bytes)
+LIBC_ARM void *memmove(void *to, const void *from, size_t bytes)
 {
     uint8_t *d = to;
     const uint8_t *s = from;
     if (d <= s || d >= s + bytes)
         return memcpy(to, from, bytes);
+    d += bytes;
+    s += bytes;
+#ifdef COPY16_DOWN
+    if ((((uintptr_t)d | (uintptr_t)s) & 3) == 0) {
+        for (; bytes >= 16; bytes -= 16)
+            COPY16_DOWN(d, s);
+        for (; bytes >= 4; bytes -= 4)
+            *(word *)(d -= 4) = *(const word *)(s -= 4);
+    }
+#endif
     while (bytes--)
-        d[bytes] = s[bytes];
+        *--d = *--s;
     return to;
 }
 
-void *memset(void *to, int value, size_t bytes)
+LIBC_ARM void *memset(void *to, int value, size_t bytes)
 {
     uint8_t *d = to;
     if (((uintptr_t)d & 3) == 0) {
         word fill = (uint8_t)value * 0x01010101u;
+#ifdef FILL16
+        for (; bytes >= 16; bytes -= 16)
+            FILL16(d, fill);
+#endif
         for (; bytes >= 4; bytes -= 4, d += 4)
             *(word *)d = fill;
     }

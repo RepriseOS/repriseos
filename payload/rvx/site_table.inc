@@ -113,11 +113,22 @@
     {0xb1c8ecf7, 0x08170d00, 0xebfb782a, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderFlag_call */
     {0x825f91cf, 0x08170d3c, 0xebfb781b, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderFlagSingle_call */
     {0x0c6e6d65, 0x0816f3c8, 0xebfb7e78, CALL, 1, 1, 0x0}, /* MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderFlag_call */
+    {0xffdeaedb, 0x081d9074, 0xeb009bfa, CALL, 1, 3, 0x0}, /* MediaStream_Open_CreateParser_call */
+    {0xa45d2b1c, 0x081f7a28, 0xebff1a43, CALL, 1, 4, 0x0}, /* TrackLoader_OpenUpcoming_OpenStream_call */
+    {0x5d66fbfc, 0x089aa4f0, 0x081f7774, VTABLE, 1, 3, 0x0}, /* MeCCATrackLoader_StartStream_slot */
+    {0x62658d86, 0x089aa490, 0x0822c950, VTABLE, 1, 4, 0x0}, /* MeCCATrackLoader_PlayIndex_slot */
+    {0x6af4e183, 0x081da748, 0xebfffa74, CALL, 1, 2, 0x0}, /* MediaStream_ReserveBlocks_CountFileBlocks_call */
+    {0x9ab823e8, 0x22005d80, 0xe92d4070, ENTRY, 1, 2, 0x0}, /* AudioDecoder_SelectForCodec_entry */
     {0xd877e731, 0x080493f0, 0xeb00c918, CALL, 1, 1, 0x0}, /* MediaBrowser_CountSongs_BuildSongs_call */
     {0x150c05ae, 0x0804a060, 0xeb00c5fc, CALL, 1, 1, 0x0}, /* MediaBrowser_FindSongRowByDbid_BuildSongs_call */
     {0x7c680c41, 0x0810960c, 0xebfd360a, CALL, 1, 2, 0x0}, /* OnTheGo_AddBrowserSelection_AddToOnTheGo_call */
     {0x0e5fc0ba, 0x0807c7dc, 0xebff39d9, CALL, 1, 1, 0x0}, /* OnTheGo_AddSelection_GetOrderMode_call */
     {0x8c5a2e2c, 0x08132dc0, 0xebfc5611, CALL, 1, 3, 0x0}, /* LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call */
+    {0x77711070, 0x08145cfc, 0xebff4bfb, CALL, 1, 2, 0x0}, /* SysInfo_AudioCodecs_CloseDict_call */
+    {0x87e76ad4, 0x08145b20, 0xebff4b7d, CALL, 1, 4, 0x0}, /* SysInfo_WAVMaximumSampleRate_call */
+    {0x0a8e4960, 0x08145b34, 0xebff4b78, CALL, 1, 4, 0x0}, /* SysInfo_WAVMaximumBitDepth_call */
+    {0x2101ced6, 0x08145a34, 0xebff4bb8, CALL, 1, 4, 0x0}, /* SysInfo_AIFFMaximumSampleRate_call */
+    {0x14b5a926, 0x08145a48, 0xebff4bb3, CALL, 1, 4, 0x0}, /* SysInfo_AIFFMaximumBitDepth_call */
     {0x18ea1c99, 0x0828a820, 0xebfffe95, CALL, 1, 2, 0x0}, /* USB_HandleVendorDeviceRead_call */
     {0xe33b3715, 0x0828a458, 0xeb0000c8, CALL, 1, 1, 0x0}, /* USB_DispatchNoDataRequest_call */
     {0x0321740a, 0x08996ba0, 0x081d8258, VTABLE, 0, 1, 0x0}, /* DiskClient_Yield_slot */

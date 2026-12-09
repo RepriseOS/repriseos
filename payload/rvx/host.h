@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
-#define RVX_HOOK_SLOTS 224
+#define RVX_HOOK_SLOTS 256
 
 #ifndef __ASSEMBLER__
 #include "recovery.h"
