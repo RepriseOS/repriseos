@@ -144,6 +144,14 @@
     {0x3b916f07, 0x22008150, 0xe92d4010, ENTRY, 1, 1, 0x0}, /* IRQ_Dispatch_entry */
     {0x52587f80, 0x082883f8, 0xe92d40f0, ENTRY, 1, 3, 0x0}, /* TextView_DrawString_entry */
     {0xa08204f0, 0x081a8f0c, 0xeb02c305, CALL, 1, 3, 0x400}, /* MarqueeTextView_DrawColor_call */
+    {0x689ced50, 0x081af3c0, 0xeb0000f4, CALL, 1, 2, 0x0}, /* UI_PreloadScreenGlyphs_AddScreenDefinition_call */
+    {0x25309b2c, 0x081a8ac8, 0xeb03cbfc, CALL, 1, 1, 0x0}, /* MarqueeTextView_PrepareLine_GetUtf8_call */
+    {0x38596291, 0x0899361c, 0x081a8dc8, VTABLE, 1, 3, 0x0}, /* MarqueeTextView_Draw_slot */
+    {0xe1498f15, 0x081a8f38, 0xeb02c18a, CALL, 1, 36, 0x0}, /* MarqueeTextView_Draw_CopyVisibleRect_call */
+    {0x39dc1b54, 0x081a8f98, 0xeb02c172, CALL, 1, 36, 0x0}, /* MarqueeTextView_Draw_CopyWrappedRect_call */
+    {0xf3a7554b, 0x0898baf4, 0x08291190, VTABLE, 1, 2, 0x0}, /* ScalableFont_GetGlyphIndex_slot */
+    {0xc044fda0, 0x0898baf8, 0x08291520, VTABLE, 1, 3, 0x0}, /* ScalableFont_GetGlyphMetrics_slot */
+    {0xd1dab873, 0x0898bb28, 0x082913cc, WORD, 0, 0, 0x0}, /* ScalableFont_RenderGlyph_slot */
     {0x9aa6f322, 0x082872a8, 0xebff4a1e, CALL, 1, 3, 0x600}, /* TextView_DrawColor_call */
     {0xc9847d18, 0x0825ae9c, 0xebf83aee, CALL, 1, 20, 0x0}, /* GraphicsContext_FillRect_call */
     {0xc70b8041, 0x082636b4, 0xebffddde, CALL, 1, 3, 0x500}, /* View_BackgroundFill_call */
