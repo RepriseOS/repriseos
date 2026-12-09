@@ -207,6 +207,17 @@ void rvx_end_draw(void);
 /* Paints the background rvx_drawing's screen declares over the view bound by
  * rvx_begin_draw, whose top lies `screen_y` px below the screen's. */
 void rvx_paint_background(int screen_y);
+/* The text pages' font draws only the characters built into its strikes.
+ * Apple's preload builds the characters of the stock strings and the text
+ * pools. rvx_text_glyphs returns the font's set of wanted characters, or NULL
+ * when the font draws every character. A page's texts go into it with
+ * BitSet_AddUtf8. rvx_build_text_glyphs then builds the characters no strike
+ * holds yet as one more strike, and FontCache_BuildAllGlyphs builds those the
+ * font sends to its fallback fonts. The build deletes the set, so get it again
+ * before adding. Apple's next normal build frees the added strikes once the
+ * font holds ten or more. */
+void *rvx_text_glyphs(void);
+void rvx_build_text_glyphs(void);
 int rvx_prepare_native(struct frame *, u32 *screen, u32 *layout);
 int rvx_native_property(u32, u32, uintptr_t *);
 /* The open or closing frame whose screen owns resource `id`, else NULL. */
@@ -219,6 +230,9 @@ void rvx_progress_attach(struct frame *);
 int rvx_open_core(const struct screen *, void *arg, void *controller);
 int rvx_native_action(void *, const char *, u32);
 void rvx_native_refresh(struct frame *);
+/* Builds the characters of text page `f`'s paragraphs into the text font
+ * (rvx_text_glyphs), before the page draws them. */
+void rvx_native_build_glyphs(struct frame *f);
 /* Tells the views bound to Settings model property `id` to read it again. */
 void rvx_native_notify(u32 id);
 u32 rvx_row_count(struct frame *);

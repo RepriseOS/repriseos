@@ -88,7 +88,7 @@ static void fill(const struct rect *r, u32 c)
 /* Helvetica in the firmware's size units: RV_FONT_TITLE is the title bar's
  * RES_Font_BoldSmall, RV_FONT_TEXT the Legal page's RES_Font_RegularSmall,
  * RV_FONT_LARGE the preview caption's RES_Font_Bold. */
-static void font(unsigned index)
+static const u32 *font_handle(unsigned index)
 {
     static const uint8_t sizes[3] = {0x3a, 0x3a, 0x4d}, bold[3] = {1, 0, 1};
     if (index > 2)
@@ -98,7 +98,42 @@ static void font(unsigned index)
             osos_font_construct(fonts[i], "Helvetica", sizes[i], bold[i]);
         fonts_built = 1;
     }
-    osos_graphics_set_font(gc, fonts[index]);
+    return fonts[index];
+}
+
+static void font(unsigned index)
+{
+    osos_graphics_set_font(gc, font_handle(index));
+}
+
+/* The text font's object: the handle's first word without its style bit. */
+static void *text_font(void)
+{
+    return (void *)(font_handle(RV_FONT_TEXT)[0] & ~1u);
+}
+
+static uintptr_t font_method(void *object, u32 offset)
+{
+    return RV_FIELD(RV_FIELD(object, 0, void *), offset, uintptr_t);
+}
+
+void *rvx_text_glyphs(void)
+{
+    void *f = text_font();
+    if (!f || !((int (*)(void *))font_method(f, Font_uses_glyph_set_method))(f))
+        return NULL;
+    /* A closed scalable font maps only its permanent characters. */
+    ((void (*)(void *))font_method(f, Font_open_method))(f);
+    return ((void *(*)(void *))font_method(f, Font_glyph_set_method))(f);
+}
+
+void rvx_build_text_glyphs(void)
+{
+    void *f = text_font();
+    u32 count = 0;
+    ((int (*)(void *, u32, u32 *))font_method(f, Font_build_glyphs_method))(
+        f, GlyphStrikeKind_Append, &count);
+    NATIVE_CALL(FontCache_BuildAllGlyphs)(GlyphStrikeKind_Append);
 }
 
 static int measure(uint8_t i, const char *s)
