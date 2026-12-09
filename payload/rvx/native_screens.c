@@ -454,6 +454,9 @@ void rvx_native_refresh(struct frame *f)
     if (f->screen->kind == RV_SCREEN_KIND_LIST)
         for (u32 i = 0; i < 2 * f->screen->list.count; i++)
             notify(first + i);
+    else if (f->screen->kind == RV_SCREEN_KIND_TEXT)
+        for (u32 i = 0; i < f->screen->text.count; i++)
+            notify(first + i);
     else {
         notify(first);
         notify(first + 1);
