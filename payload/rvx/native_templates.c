@@ -306,7 +306,14 @@ static uint32_t build(uint32_t stock_template, uint32_t ids, template_writer wri
 /* Text page: the stock Legal template's second block is a paragraph, its last
  * the bottom margin; each paragraph hangs below the one before. View offsets
  * count from the template's top edge under the title bar, so the first
- * paragraph keeps the stock page's 15 px top margin. */
+ * paragraph keeps the stock page's 15 px top margin.
+ *
+ * The template sits under the status bar's (below_status_bar), where the stock
+ * Legal template sits. The window keeps one dirty rect, the union of every
+ * invalidation since its last frame. A status bar update during a scroll
+ * stretches that rect up into the bar. Scrolled paragraphs then draw up to the
+ * rect's top edge, above their container. The bar draws after them and covers
+ * them. */
 #define TEXT_TOP 15
 #define PARAGRAPH_GAP 12
 
@@ -555,7 +562,7 @@ uint32_t core_text_template(struct core_screen *s)
     if (!tmlt)
         return 0;
     set(Resource_TMLT, id, tmlt, size);
-    return construct(id, 0) ? id : 0;
+    return construct(id, 1) ? id : 0;
 }
 
 static const struct {
