@@ -78,6 +78,8 @@ A template goes through `rv_format`:
 rv_format(label, sizeof label, rv_text(self, RV_TEXT(minutes)), minutes);
 ```
 
+The core builds the characters of the pools in use into the menu, title, dialog and text page fonts at boot, after each music library load and on a language switch.
+
 A pointer `rv_text` returns stays valid until the iPod restarts, across language switches. A switch leaves it on the old language; the next call gives the new one. Rows and panes read their ids on every draw and follow at once.
 
 ## Languages
@@ -102,7 +104,7 @@ Each extension holds one pool from its start: 4 bytes, 2 per id and the texts of
 
 ## Checks
 
-rvx-pack rejects a `translations` folder without `en.toml`, any file in it other than a `.toml`, bad key names, keys deeper than four levels, empty English text, a numbered English template, two paths joining to one name, an `@` table in `en.toml` or an unknown one elsewhere, bad tags, a translation that reads other arguments than its key, more than 32,764 keys and a pool over 64 KB. It refuses a module built against an `en.toml` with another number of keys, and a module built without the SDK's `rv.mk`. It warns about a key a language lacks, a key a language file has that `en.toml` lacks, and a module whose image holds a literal equal to an English text, such as a callback returning `"Off"`. That check skips the folder names in the manifest's `content`.
+rvx-pack rejects a `translations` folder without `en.toml`, any file in it other than a `.toml`, bad key names, keys deeper than four levels, empty English text, a character beyond U+FFFF, a numbered English template, two paths joining to one name, an `@` table in `en.toml` or an unknown one elsewhere, bad tags, a translation that reads other arguments than its key, more than 32,764 keys and a pool over 64 KB. It refuses a module built against an `en.toml` with another number of keys, and a module built without the SDK's `rv.mk`. It warns about a key a language lacks, a key a language file has that `en.toml` lacks, and a module whose image holds a literal equal to an English text, such as a callback returning `"Off"`. That check skips the folder names in the manifest's `content`.
 
 Themes name their `.rvt` files; those names are not translated.
 

@@ -108,6 +108,7 @@ class TranslationsTests(unittest.TestCase):
             'Off = "Off"\n',
             '["@manifest"]\nname = "Mine"\n',
             'off = "O\\u0000ff"\n',
+            'off = "Off \\U0001F600"\n',
             'dialog_yes = "Yes"\n[dialog]\nyes = "Yes"\n',
             'pair = "%2$u of %1$u"\n',
             'pair = "%1$u of %u"\n',
@@ -118,6 +119,8 @@ class TranslationsTests(unittest.TestCase):
                 self.catalog({"en.toml": text})
         with self.assertRaisesRegex(ValueError, "en.toml names the keys"):
             self.catalog({"de.toml": 'off = "Aus"\n'})
+        with self.assertRaisesRegex(ValueError, "beyond U"):
+            self.catalog({"en.toml": ENGLISH}, name="Naps \U0001f600")
 
     def test_tables_group_keys(self):
         english = 'up_next = "Up Next"\n[dialog]\nquestion = "Clear?"\n[dialog.detail]\nitems = "Gone."\n'
@@ -148,6 +151,7 @@ class TranslationsTests(unittest.TestCase):
             '["@manifest"]\ntitle = "x"\n',
             '["@manifest"]\nname = ""\n',
             '["@manifest"]\nname = "A\\u0000B"\n',
+            '["@manifest"]\nname = "A \\U0001F600"\n',
             '"@manifest" = "x"\n',
             '["@other"]\nx = "y"\n',
             '[a.b.c.d]\ne = "Five levels"\n',
