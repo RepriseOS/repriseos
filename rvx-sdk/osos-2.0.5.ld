@@ -1577,6 +1577,7 @@ View_CenterInParent = 0x08263334;
 View_RequestLayout = 0x082644c4;
 View_SetWidth = 0x08264074;
 View_SetHeight = 0x08264208;
+View_ScrollChildren = 0x0814d40c;
 View_WidthFollowsContent = 0x08298f2c;
 View_HeightFollowsContent = 0x08298f6c;
 View_Construct = 0x08265bf8;

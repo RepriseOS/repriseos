@@ -1706,6 +1706,7 @@ void View_CenterInParent(void *view);
 void View_RequestLayout(void *view);
 void View_SetWidth(void *view, int width);
 void View_SetHeight(void *view, int height);
+void View_ScrollChildren(void *view, int dx, int dy, int redraw, void *child);
 int View_WidthFollowsContent(void *view);
 int View_HeightFollowsContent(void *view);
 void *View_Construct(void *view, void *unused, void *parent, void *event_target,
@@ -3695,6 +3696,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_View_RequestLayout 0x082644c4
 #define ADDR_View_SetWidth 0x08264074
 #define ADDR_View_SetHeight 0x08264208
+#define ADDR_View_ScrollChildren 0x0814d40c
 #define ADDR_View_WidthFollowsContent 0x08298f2c
 #define ADDR_View_HeightFollowsContent 0x08298f6c
 #define ADDR_View_Construct 0x08265bf8

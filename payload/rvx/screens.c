@@ -306,8 +306,11 @@ static int present(struct frame *f, void *parent)
         rvx_native_refresh(f);
     if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial)
         f->selected = f->screen->dynamic.initial(&f->ctx);
-    if (f->screen->kind == RV_SCREEN_KIND_TEXT)
+    if (f->screen->kind == RV_SCREEN_KIND_TEXT) {
         rvx_native_build_glyphs(f);
+        /* The page opens at its top. */
+        core_text_template_home(f->native);
+    }
     osos_controller_push(parent, c);
     if (lookup(c) != f || f->leaving)
         return OK;

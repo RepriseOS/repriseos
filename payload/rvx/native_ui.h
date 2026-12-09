@@ -260,6 +260,10 @@ uint32_t core_pane_template(void);
  * pane's image view in its box. Stays for the session. 0 on failure. */
 uint32_t core_templates_copy(uint32_t stock, uint32_t second, int replaced);
 uint32_t core_text_template(struct core_screen *s);
+/* Scrolls text screen `s`'s template back to its top, without a redraw. The
+ * wheel moves the template's page within its container. The template keeps
+ * that offset when the screen opens again. A NULL `s` does nothing. */
+void core_text_template_home(const struct core_screen *s);
 uint32_t core_resource_take(uint32_t count);
 uint32_t core_clone_ids(const struct screen *d);
 uint32_t core_lists_screen_id(const struct core_screen *s, int split);
