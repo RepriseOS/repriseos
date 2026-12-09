@@ -4,16 +4,31 @@
  * this header, then struct rvx_texts as stored. The front pool of a holder
  * answers lookups; the others stay chained behind it, since rows and panes
  * may point into them. A switch to a language whose pool is in the chain
- * moves that pool to the front. */
+ * moves that pool to the front.
+ *
+ * The scalable fonts draw only the characters built into their glyph strikes,
+ * the blocks of characters a font renders ahead of drawing.
+ * Apple's preload builds the characters of its own strings. Every character
+ * of the pools in front goes into the wanted set of each scalable font up to
+ * MAX_TEXT_SIZE. Each font builds the ones no strike holds yet as an append
+ * strike. An append strike leaves the transient strike of Now Playing in
+ * place. Disk mode closes the fonts and frees every strike but the permanent
+ * ones. A preload pass frees them too once a font holds ten strikes. The
+ * runtime builds after each of Apple's preload passes and after a language
+ * switch. */
 
 #include "text.h"
 #include "native_ui.h"
 #include "osos.h"
+#include "../../rvx-sdk/rv_sites.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
 
 #define PREFIX "translations/"
 #define MAX_POOL (64u << 10)
 #define KIND_TRANSLATIONS 3
+/* The largest font size the menus, titles, dialogs and text pages use. The
+ * clock and the large Now Playing faces above it draw no pool text. */
+#define MAX_TEXT_SIZE 80
 
 struct rvx_pool {
     struct rvx_pool *older;
@@ -92,14 +107,24 @@ static int best(const struct entry *catalog, u32 count, struct entry *out)
     return found != 0;
 }
 
+/* Offsets inside the texts, a NUL last, and no NUL among the bytes the
+ * firmware's decoder takes after a lead byte (1 after 0xc0..0xdf, 2 after
+ * 0xe0 and up), so the glyph build never reads past the pool. */
 static int valid(const struct rvx_texts *t, u32 bytes)
 {
-    if (bytes < sizeof *t || t->count > 0x7fff || sizeof *t + 2 * t->count > bytes ||
-        ((const char *)t)[bytes - 1])
+    const uint8_t *b = (const uint8_t *)t;
+    if (bytes < sizeof *t || t->count > 0x7fff)
+        return 0;
+    u32 text = sizeof *t + 2 * t->count;
+    if (text > bytes || b[bytes - 1])
         return 0;
     for (u32 i = 0; i < t->count; i++)
-        if (t->offsets[i] >= bytes)
+        if (t->offsets[i] < text || t->offsets[i] >= bytes)
             return 0;
+    for (u32 i = text; i < bytes; i++)
+        for (u32 k = b[i] >= 0xe0 ? 2 : b[i] >= 0xc0; k; k--)
+            if (i + k >= bytes || !b[i + k])
+                return 0;
     return 1;
 }
 
@@ -194,6 +219,63 @@ static void refresh_core(void)
     osos_file_close(file);
 }
 
+/* The vtable method at `offset` of a C++ object. */
+static uintptr_t method(void *object, u32 offset)
+{
+    return RV_FIELD(RV_FIELD(object, 0, void *), offset, uintptr_t);
+}
+
+static void add_pool(void *set, const struct rvx_pool *pool)
+{
+    if (!pool)
+        return;
+    const struct rvx_texts *t = texts_of(pool);
+    for (u32 id = 1; id < t->count; id++)
+        NATIVE_CALL(BitSet_AddUtf8)(set, (const char *)t + t->offsets[id]);
+}
+
+/* Every scaled font entry's font, from the list at FontCache_Instance + 8. */
+static void build_glyphs(void)
+{
+    void *list = (void *)((uint32_t *)ADDR_FontCache_Instance)[2];
+    if (!list)
+        return;
+    u32 count = RV_FIELD(list, Array_count, u32);
+    for (u32 i = 0; i < count; i++) {
+        void *entry = NULL;
+        if (!((int (*)(void *, int, void *))method(list, Array_get_method))(list, (int)i,
+                                                                          &entry) ||
+            !entry || RV_FIELD(entry, ScaledFontEntry_size, int16_t) > MAX_TEXT_SIZE)
+            continue;
+        void *font = RV_FIELD(entry, ScaledFontEntry_font, void *);
+        if (!font || !((int (*)(void *))method(font, Font_uses_glyph_set_method))(font))
+            continue;
+        ((void (*)(void *))method(font, Font_open_method))(font);
+        void *set = ((void *(*)(void *))method(font, Font_glyph_set_method))(font);
+        add_pool(set, core_pool);
+        for (Pkg *p = rvx_packages; p; p = p->next)
+            add_pool(set, p->pool);
+        u32 built = 0;
+        ((int (*)(void *, u32, u32 *))method(font, Font_build_glyphs_method))(
+            font, GlyphStrikeKind_Append, &built);
+    }
+    NATIVE_CALL(FontCache_BuildAllGlyphs)(GlyphStrikeKind_Append);
+}
+
+/* Whether Apple's first preload pass has built the fonts. */
+static int fonts_built;
+
+/* UI_PreloadScreenGlyphs_BuildNormal_call: 1 once the pass built every font. */
+static u32 preload_built(u32 preloader, u32 kind, u32 incremental, const void *next)
+{
+    u32 done = rvx_next(next, preloader, kind, incremental, 0, 0, 0);
+    if (done) {
+        fonts_built = 1;
+        build_glyphs();
+    }
+    return done;
+}
+
 /* A new language is stored, by Settings > Language or by the preferences
  * sync that applies the saved one after boot, and Apple's views rebuild
  * next: the pools and the runtime's copies of row labels follow first. A
@@ -213,12 +295,19 @@ static u32 language_set(const void *next)
             refresh(p, NULL, &e, &p->pool);
     rvx_menus_relabel();
     rvx_screens_relabel();
+    /* Before the first pass, that pass builds. */
+    if (fonts_built)
+        build_glyphs();
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 
-static const struct rvx_hook language_hooks[] = {
-    {0xddafbc2f /* SettingsModel_SetLanguage_Stored_call */, (u32)language_set, 0, 0, 0},
-    {0x9bf3420f /* SettingsModel_ApplyLanguage_Stored_call */, (u32)language_set, 0, 0, 0},
+static const struct rvx_hook text_hooks[] = {
+    {RV_SITE_SettingsModel_SetLanguage_Stored_call, (u32)language_set, 0, RV_HOOK_MODE_FILTER,
+     0},
+    {RV_SITE_SettingsModel_ApplyLanguage_Stored_call, (u32)language_set, 0, RV_HOOK_MODE_FILTER,
+     0},
+    {RV_SITE_UI_PreloadScreenGlyphs_BuildNormal_call, (u32)preload_built, 0, RV_HOOK_MODE_FILTER,
+     0},
 };
 
 void rvx_text_boot(const void *preferences)
@@ -226,6 +315,6 @@ void rvx_text_boot(const void *preferences)
     int32_t index = RV_FIELD(preferences, PreferencesFile_language_index, int32_t);
     set_locale(Preference_LanguageFirst + (u32)index);
     refresh_core();
-    for (u32 i = 0; i < sizeof language_hooks / sizeof *language_hooks; i++)
-        rvx_bind_core(language_hooks + i);
+    for (u32 i = 0; i < sizeof text_hooks / sizeof *text_hooks; i++)
+        rvx_bind_core(text_hooks + i);
 }

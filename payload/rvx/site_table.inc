@@ -47,6 +47,7 @@
     {0x7185f122, 0x08212844, 0xebff3d88, CALL, 1, 1, 0x0}, /* SettingsModel_ResetAllSettings_call */
     {0xddafbc2f, 0x081e22c0, 0xebfcc4ce, CALL, 1, 0, 0x0}, /* SettingsModel_SetLanguage_Stored_call */
     {0x9bf3420f, 0x081e3928, 0xebfcbf34, CALL, 1, 0, 0x0}, /* SettingsModel_ApplyLanguage_Stored_call */
+    {0xcd373f67, 0x081af48c, 0xebffff6d, CALL, 1, 3, 0x0}, /* UI_PreloadScreenGlyphs_BuildNormal_call */
     {0x7322d7ce, 0x0805ddd4, 0xe0400001, CALL, 0, 3, 0x400}, /* BlockCache_ImportCost_word */
     {0x0839a075, 0x0805ddd8, 0xe240060e, WORD, 0, 0, 0x0}, /* BlockCache_ReserveNative_word */
     {0x5e28bb4a, 0x0805dddc, 0xe350060e, WORD, 0, 0, 0x0}, /* BlockCache_FloorTest_word */

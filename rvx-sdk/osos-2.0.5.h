@@ -5280,6 +5280,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define App_in_disk_mode 0x4d3
 #define App_disk_mode_flag 0x8c8
 #define App_disk_mode_state 0x8c9
+#define Array_count 0x4
+#define Array_get_method 0x3c
 #define PowerController_awake 0x6a
 #define PowerController_backlight_timer 0x6c
 #define PowerController_idle_timer 0x98
@@ -5333,6 +5335,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define RomResourceIndex_data 0x8
 #define RomResourceIndex_type_count 0xc
 #define RomResourceIndex_types 0x10
+#define ScaledFontEntry_size 0x88
+#define ScaledFontEntry_font 0x98
 #define Preferences_object 0x378
 #define Preferences_get_method 0xdc
 #define Preferences_set_method 0xd4

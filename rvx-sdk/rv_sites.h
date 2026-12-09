@@ -50,6 +50,7 @@
 #define RV_SITE_SettingsModel_ResetAllSettings_call 0x7185f122
 #define RV_SITE_SettingsModel_SetLanguage_Stored_call 0xddafbc2f
 #define RV_SITE_SettingsModel_ApplyLanguage_Stored_call 0x9bf3420f
+#define RV_SITE_UI_PreloadScreenGlyphs_BuildNormal_call 0xcd373f67
 #define RV_SITE_BlockCache_ImportCost_word 0x7322d7ce
 #define RV_SITE_BlockCache_ReserveNative_word 0x0839a075
 #define RV_SITE_BlockCache_FloorTest_word 0x5e28bb4a

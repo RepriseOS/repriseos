@@ -95,6 +95,12 @@ def arguments(text):
     return found
 
 
+def beyond_bmp(text):
+    """Whether text holds a character the iPod's fonts cannot draw: they reach
+    U+FFFF, and the firmware's decoder ends a string at a longer sequence."""
+    return any(ord(c) > 0xFFFF for c in text)
+
+
 def flatten(table, where, path=()):
     """[(joined name, text)] of a TOML table in document order: a table's path
     and its key join with `_`, up to MAX_DEPTH levels. Every value is text
@@ -117,6 +123,10 @@ def flatten(table, where, path=()):
             raise ValueError(f"{where}: {'.'.join(path + (key,))!r} is not text")
         if "\0" in value:
             raise ValueError(f"{where}: {'.'.join(path + (key,))!r} holds a NUL")
+        if beyond_bmp(value):
+            raise ValueError(
+                f"{where}: {'.'.join(path + (key,))!r} holds a character beyond U+FFFF"
+            )
         items.append(("_".join(path + (key,)), value))
     return items
 
@@ -185,6 +195,10 @@ class Catalog:
         self.manifest = {}  # tag -> the ["@manifest"] texts
         self.warnings = []
         self.name, self.description = name, description
+        if any(beyond_bmp(text) for text in (name, description) if text):
+            raise ValueError(
+                "manifest.toml: a name or description holds a character beyond U+FFFF"
+            )
         self.stock = 0  # how many of the keys are the core's stock words
         if not folder.is_dir():
             return
@@ -229,6 +243,7 @@ class Catalog:
                 or not isinstance(value, str)
                 or not value
                 or "\0" in value
+                or beyond_bmp(value)
             ):
                 raise ValueError(
                     f'{where}: ["{MANIFEST_TABLE}"] holds name and description, each a text'
