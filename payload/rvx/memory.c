@@ -207,7 +207,9 @@ static const struct rvx_hook game_end_hook = {
  * cache, and a screen with its own artwork client waits for a block forever (Genius
  * Mixes hangs the UI). After Apple's split the budgets shrink to what the cache can
  * spare, and each shrunk window to what its budget holds; a showcase pages through
- * all its albums, a smaller window at a time. */
+ * all its albums, a smaller window at a time.
+ *
+ * morgenman found the Genius Mixes hang on a 47,000-track flash library (#110). */
 static u32 load_showcases(u32 provider, const void *next)
 {
     u32 result = rvx_next(next, provider, 0, 0, 0, 0, 0);
