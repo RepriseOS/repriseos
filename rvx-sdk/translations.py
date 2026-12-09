@@ -24,10 +24,15 @@ name, 2 the description, then the keys in en.toml order from 3.
 
     translations.py header translations/en.toml > build/translations.h
     translations.py stock payload/rvx/translations/en.toml > rvx-sdk/rv_text.h
+    translations.py status uk_UA --extensions <extensions checkout>/extensions
+    translations.py pseudo translations/en.toml > build/xx.toml
 
 `header` writes the RV_TEXT_<key> ids of one en.toml for -include. `stock`
 writes the SDK's rv_text.h from the core's [stock] table, the words every
-extension may show from the core's pool at no cost of its own.
+extension may show from the core's pool at no cost of its own. `status`
+counts the keys one locale shows in its own language: the runtime's, each
+extension's and Apple's strings in the Languages extension. `pseudo` writes
+an accented copy of an en.toml for testing a language.
 """
 
 import re
@@ -403,6 +408,85 @@ def stock_header(core):
     return "".join(line + "\n" for line in lines)
 
 
+CORE = Path(__file__).resolve().parents[1] / "payload" / "rvx" / FOLDER
+ACCENTS = dict(zip("aceinousyACEINOUSY", "àçéîñöüšýÀÇÉÎÑÖÜŠÝ"))
+
+
+def pseudo_text(text):
+    """Accented English a third longer, its conversions kept."""
+    out, i = [], 0
+    for match in CONVERSION.finditer(text):
+        out.append("".join(ACCENTS.get(c, c) for c in text[i : match.start()]))
+        out.append(match[0])
+        i = match.end()
+    out.append("".join(ACCENTS.get(c, c) for c in text[i:]))
+    return "".join(out) + "·" * (len(text) // 3)
+
+
+def pseudo(english):
+    """A language file of the en.toml at `english` in pseudo text, its tables kept."""
+    lines = []
+
+    def emit(table, path):
+        keys = [(k, v) for k, v in table.items() if not isinstance(v, dict)]
+        if path and keys:
+            lines.append("")
+            lines.append(f"[{'.'.join(path)}]")
+        for key, value in keys:
+            lines.append(f"{key} = {quote(pseudo_text(value))}")
+        for key, value in table.items():
+            if isinstance(value, dict):
+                emit(value, path + (key,))
+
+    emit(load(english), ())
+    return "".join(line + "\n" for line in lines)
+
+
+def quote(text):
+    text = text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")
+    return '"' + text + '"'
+
+
+def coverage(folder, locale, core=False):
+    """(keys `locale` shows in its own language, all keys) of a translations folder."""
+    catalog = Catalog(folder, core=core)
+    return len(catalog.keys) - len(catalog.missing(locale)), len(catalog.keys)
+
+
+def status(locale, extensions):
+    """A line per package: how many of its texts `locale` shows in its own language."""
+    lines = []
+    if CORE.is_dir():  # the repriseos checkout; the SDK ships no runtime texts
+        done, total = coverage(CORE, locale, core=True)
+        lines.append(f"runtime: {done} of {total} keys")
+    if extensions:
+        for manifest in sorted(Path(extensions).glob("*/manifest.toml")):
+            folder = manifest.parent / FOLDER
+            if not folder.is_dir():
+                continue
+            done, total = coverage(folder, locale)
+            if total:
+                lines.append(f"{manifest.parent.name}: {done} of {total} keys")
+        apple = Path(extensions) / "languages" / "apple"
+        files = {
+            p: tomllib.loads(p.read_text(encoding="utf-8"))
+            for p in sorted(apple.glob("*.toml"))
+        }
+        found = [
+            p
+            for p, data in files.items()
+            if data.get("language", {}).get("locale") == locale
+        ]
+        if found:
+            strings = files[found[0]].get("strings", {})
+            lines.append(
+                f"languages/apple/{found[0].name}: {len(strings)} Apple strings"
+            )
+        else:
+            lines.append(f"languages/apple: no file with locale {locale}")
+    return "".join(line + "\n" for line in lines)
+
+
 def main():
     import argparse
 
@@ -414,10 +498,21 @@ def main():
         "stock", help="print rvx-sdk/rv_text.h from the core's en.toml"
     )
     stock.add_argument("english", type=Path, metavar="payload/rvx/translations/en.toml")
+    state = commands.add_parser("status", help="count the texts one locale translates")
+    state.add_argument("locale", metavar="uk_UA")
+    state.add_argument(
+        "--extensions", type=Path, help="the extensions folder of a checkout"
+    )
+    fake = commands.add_parser("pseudo", help="print an accented copy of an en.toml")
+    fake.add_argument("english", type=Path, metavar="translations/en.toml")
     args = parser.parse_args()
     try:
         if args.command == "header":
             sys.stdout.write(Catalog(args.english.parent).header())
+        elif args.command == "status":
+            sys.stdout.write(status(args.locale, args.extensions))
+        elif args.command == "pseudo":
+            sys.stdout.write(pseudo(args.english))
         else:
             sys.stdout.write(stock_header(Catalog(args.english.parent, core=True)))
     except ValueError as error:
