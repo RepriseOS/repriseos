@@ -10,10 +10,12 @@ struct context {
     void *list;
 };
 
+/* Texts are ids into the owner's pool (text.c); the _text callbacks beside
+ * them give the text as it is now. */
 struct row {
-    const char *label;
+    uint16_t label;
     uint8_t kind, reserved;
-    uint16_t key;
+    uint16_t key, reserved2;
 
     union {
         const char *screen;
@@ -32,7 +34,7 @@ struct context_row {
 struct bitmap;
 
 struct pane {
-    const char *label;
+    uint16_t label, reserved;
     const struct bitmap *bitmap;
     const char *(*text)(const struct context *);
     const struct bitmap *(*image)(const struct context *);
@@ -41,9 +43,8 @@ struct pane {
 };
 
 struct pane_extra {
-    const char *line;
+    uint16_t line, number;
     const char *(*line_text)(const struct context *);
-    const char *number;
     const char *(*number_text)(const struct context *);
     const struct bitmap *badge;
     const struct bitmap *(*image)(const struct context *);
@@ -79,8 +80,10 @@ struct background {
 };
 
 struct screen {
-    const char *id, *title;
-    uint8_t kind, layout, transition, reserved;
+    const char *id;
+    uint16_t title;
+    uint8_t kind, layout, transition, reserved[3];
+    const char *(*title_text)(const struct context *);
 
     union {
         struct {
@@ -92,13 +95,14 @@ struct screen {
 
         struct {
             uint16_t key, reserved;
-            const char *const *labels;
+            const uint16_t *labels;
             u32 count;
         } choice;
 
         struct {
-            const char *const *lines;
+            const uint16_t *lines;
             u32 count;
+            const char *(*line_text)(const struct context *, u32);
         } text;
 
         struct {
@@ -114,7 +118,7 @@ struct screen {
             u32 (*initial)(const struct context *);
             uint8_t detail;
             int (*status)(const struct context *, u32);
-            const char *empty;
+            uint16_t empty;
         } dynamic;
 
         struct {
@@ -122,20 +126,25 @@ struct screen {
         } stock;
 
         struct {
-            const char *message, *detail;
-            const char *const *buttons;
-            uint8_t count, initial;
+            uint16_t message, detail;
+            const uint16_t *buttons;
+            uint8_t count, initial, reserved[2];
+            const char *(*message_text)(const struct context *);
+            const char *(*detail_text)(const struct context *);
             int (*chosen)(const struct context *, u32);
         } dialog;
 
         struct {
-            const char *message, *detail;
+            uint16_t message, detail;
+            const char *(*message_text)(const struct context *);
+            const char *(*detail_text)(const struct context *);
             void (*bar)(const struct context *, u32 *, u32 *);
             int (*cancel)(const struct context *);
         } progress;
     };
 
-    const char *caption;
+    uint16_t caption, reserved2;
+    const char *(*caption_text)(const struct context *);
     const struct bitmap *bitmap;
     void (*opened)(const struct context *), (*closed)(const struct context *);
     void (*settled)(const struct context *);
@@ -256,5 +265,9 @@ extern const struct context *rvx_origin;
 const struct rvx_setting *rvx_declaration(Pkg *, uint16_t);
 
 void rvx_refresh_pane(Pkg *);
+/* After a language switch: the row labels the runtime copied into resources
+ * (menus.c), and the labels of every built long-press menu (native_screens.c). */
+void rvx_menus_relabel(void);
+void rvx_screens_relabel(void);
 void rvx_clear_bitmaps(struct frame *);
 void rvx_theme_changed(void);

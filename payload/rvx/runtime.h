@@ -2,7 +2,9 @@
 #pragma once
 #include <stdint.h>
 
-void cfw_rvx_boot(void);
+/* Loads the runtime and starts the extensions; `preferences` is what
+ * Preferences_LoadFile just filled. */
+void cfw_rvx_boot(const void *preferences);
 void cfw_rvx_flush(void);
 void cfw_rvx_register_ui(void *bank);
 void cfw_rvx_menu_row(void *list, uint32_t table, uint32_t item, const void *row,

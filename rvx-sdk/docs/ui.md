@@ -1,6 +1,6 @@
 # User interface
 
-An extension declares its UI in the descriptor and the core draws it as stock screens. Each setting, screen and entry is one `rv_ui.h` macro, named after the kind it builds: `RV_ROW_PUSH` builds an `RV_ROW_KIND_PUSH` row, `RV_SCREEN_LIST` an `RV_SCREEN_KIND_LIST` screen.
+An extension declares its UI in the descriptor and the core draws it as stock screens. Each setting, screen and entry is one `rv_ui.h` macro, named after the kind it builds: `RV_ROW_PUSH` builds an `RV_ROW_KIND_PUSH` row, `RV_SCREEN_LIST` an `RV_SCREEN_KIND_LIST` screen. Every label, title, caption, paragraph, message and button is a text id, `RV_TEXT(key)` from the extension's `translations/en.toml` or a stock word of the core's; see [Translations](translations.md). The `_text` callbacks beside them give text made at run time.
 
 ## Rows
 
@@ -37,7 +37,7 @@ Every row macro takes `.id = "name"` after its arguments. Other extensions ancho
 
 Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while its row is highlighted.
 
-- `.caption` and `.bitmap` are static.
+- `.caption` (an id) and `.bitmap` are static.
 - `.caption_text` and `.bitmap_for` compute them.
 - `.caption_setting = key` shows the setting's caption or label, as on a menu pane.
 - The icon stands on the system's box.
@@ -59,7 +59,8 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `rv_ui_refresh`; a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
 | `.transition` | how a slider or canvas opens; see the table below |
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_BACKGROUND` |
-| `.caption`, `.bitmap` | the line of text and the icon beside a list in the split layout |
+| `.caption`, `.caption_text`, `.bitmap` | the line of text and the icon beside a list in the split layout; the callback gives the line as it is now |
+| `.title_text` | the title as it is now, for a screen whose title is made at run time; `.title` may then be 0 |
 | `.opened` | runs after the screen was pushed |
 | `.closed` | runs after the screen closed for good; on a canvas, after the last call of its draw callback, so free drawing resources there |
 | `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms |
@@ -71,9 +72,9 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `RV_TRANSITION_FROM_PANE` | from a split list, as Extras > Stopwatch; from anywhere else as `RV_TRANSITION_SLIDE`; closes as Settings > About |
 | `RV_TRANSITION_REVEAL` | over the Main, Music and Videos menus, as Music > Cover Flow; over any other screen as `RV_TRANSITION_SLIDE` |
 
-A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes.
+A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes. It returns `const char *`: the text of an id comes from `rv_text(self, id)`.
 
-Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. `rv_ui_pop` closes the extension's own top screen. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time.
+Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. `rv_ui_pop` closes the extension's own top screen. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time. A text page's `.text.paragraph_text(ctx, index)` gives paragraph `index` as it is now, NULL for the declared one.
 
 ## Entries
 
@@ -106,7 +107,7 @@ Every UI callback receives a `struct rv_context`.
 |---|---|
 | `.dynamic.initial` | the row the list opens on |
 | `.dynamic.status(ctx, index)` | `RV_ROW_STATUS_NONE` or `RV_ROW_STATUS_PLAYING`; the core supplies the stock speaker icons |
-| `.dynamic.empty` | a centred message when the row count is zero |
+| `.dynamic.empty` | a centred message (an id) when the row count is zero |
 | `rv_ui_refresh(self, id)` | re-reads the rows and the empty message |
 | `rv_ui_select(self, id, row)` | highlights a row, clamped to the count, immediately or when a covered screen becomes active again |
 
@@ -128,7 +129,7 @@ An empty list has no selection.
 
 ## Dialogs
 
-`RV_SCREEN_DIALOG` shows `message` in bold and `detail` under it (NULL for none). The labels of the `buttons` array go in the option bar.
+`RV_SCREEN_DIALOG` shows `message` in bold and `detail` under it (0 for none). The labels of the `buttons` array, text ids, go in the option bar. `.dialog.message_text` and `.dialog.detail_text` give either as it is now.
 
 | | |
 |---|---|
@@ -140,7 +141,7 @@ The core's own Reload/Later dialog for the music library is `rv_media_library_re
 
 ## Progress screens
 
-`RV_SCREEN_PROGRESS` shows Apple's sync spinner and `message` in the large font. Under it goes `detail` or, with a `bar` callback, a progress bar.
+`RV_SCREEN_PROGRESS` shows Apple's sync spinner and `message` in the large font. Under it goes `detail` or, with a `bar` callback, a progress bar. `.progress.message_text` and `.progress.detail_text` give either as it is now.
 
 - With both, `detail` shows while `bar` reports a maximum of 0.
 - The bar replaces `detail` once the maximum is above 0.

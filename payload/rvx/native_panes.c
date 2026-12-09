@@ -492,10 +492,15 @@ static const char *line_of(const struct shown *s, uint32_t role)
     const char *text = NULL;
     if ((role == CAPTION || role == CAPTION_ONLY) && pane)
         text = rvx_pane_caption(pane, s->pkg, &ctx);
-    else if (role == LINE && extra)
-        text = extra->line_text ? extra->line_text(&ctx) : extra->line;
-    else if (role == NUMBER && extra)
-        text = extra->number_text ? extra->number_text(&ctx) : extra->number;
+    else if (role == LINE && extra) {
+        text = extra->line_text ? extra->line_text(&ctx) : NULL;
+        if (!text)
+            text = rvx_text(s->pkg, extra->line);
+    } else if (role == NUMBER && extra) {
+        text = extra->number_text ? extra->number_text(&ctx) : NULL;
+        if (!text)
+            text = rvx_text(s->pkg, extra->number);
+    }
     if (!text && (role == CAPTION || role == LABEL))
         text = rvx_entry_label(e, s->pkg);
     return text ? text : "";

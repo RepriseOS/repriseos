@@ -28,11 +28,14 @@ int memcmp(const void *a, const void *b, size_t bytes);
 RV_MODULE_CALL size_t strlen(const char *text);
 RV_MODULE_CALL int strcmp(const char *a, const char *b);
 
-/* printf into `out`, NUL-terminated within `capacity`, cut to fit; the length
- * written. Conversions: %d %i %u %x %X %c %s %%, with the flags - and 0, a
- * width and, for %s, a precision (either may be *). int and long are both 32
- * bits; uint32_t is unsigned long here, so it takes %lu or %lx. Anything else
- * is copied as written. */
+/* printf into `out`, NUL-terminated within `capacity`, cut to fit at a
+ * character boundary; the length written. Conversions: %d %i %u %x %X %c %s
+ * %%, with the flags - and 0, a width and, for %s, a precision in bytes that
+ * also ends at a character boundary (either may be *). int and long are both 32
+ * bits; uint32_t is unsigned long here, so it takes %lu or %lx. In an
+ * extension with a translation, %2$u reads the second argument; a template
+ * that numbers one conversion numbers all and uses no *. Anything else is
+ * copied as written. */
 RV_MODULE_CALL uint32_t rv_format(char *out, uint32_t capacity, const char *format, ...)
     __attribute__((format(printf, 3, 4)));
 RV_MODULE_CALL uint32_t rv_vformat(char *out, uint32_t capacity, const char *format,

@@ -47,7 +47,7 @@ uint32_t core_clone_ids(const struct screen *d)
         /* screen, layout, title, 4 for layout clones, the VLyt, the message's,
          * detail's and bar's sources; the bar's layout, its clones and VLyt
          * beside a detail */
-        return d->progress.detail && d->progress.bar ? 17 : 11;
+        return CORE_PROGRESS_DETAIL(d) && d->progress.bar ? 17 : 11;
     case RV_SCREEN_KIND_CHOICE:
     case RV_SCREEN_KIND_MULTI_CHOICE:
     case RV_SCREEN_KIND_DYNAMIC_LIST:
@@ -794,11 +794,11 @@ int core_clone_progress(struct core_screen *s)
     for (uint32_t i = 0; i < 3; i++)
         core_set_source(rows + i, rows + i, 1);
     int built = progress_layout(s, vlyt, s->id + 1, s->id + 3, s->id + 7,
-                                d->progress.bar && !d->progress.detail, scratch);
+                                d->progress.bar && !CORE_PROGRESS_DETAIL(d), scratch);
     /* The screen lists the bar's layout too, or switching to it aborts. */
     struct core_layout_entry bar = {RES_DiskMode_ScreenLayout_Loading,
                                     s->id + CORE_PROGRESS_BAR_LAYOUT};
-    uint32_t switches = d->progress.detail && d->progress.bar;
+    uint32_t switches = CORE_PROGRESS_DETAIL(d) && d->progress.bar;
     if (built && switches)
         built = progress_layout(s, vlyt, bar.clone, bar.clone + 1, bar.clone + 5, 1,
                                 scratch);

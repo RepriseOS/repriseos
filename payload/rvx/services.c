@@ -656,6 +656,16 @@ int rv_firmware_open(rv_extension_handle self, struct rv_file **file)
     return rvx_firmware_open(PKG, (File **)file);
 }
 
+const char *rv_text(rv_extension_handle self, rv_text_id id)
+{
+    return rvx_text(PKG, id);
+}
+
+const char *rv_text_locale(void)
+{
+    return rvx_text_locale();
+}
+
 int rv_media_library_reload(rv_extension_handle self)
 {
     return rvx_library_reload(PKG);

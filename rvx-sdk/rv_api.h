@@ -15,11 +15,12 @@
 
 #ifndef RV_API_H
 #define RV_API_H
+#include "rv_text.h"
 #include <stddef.h>
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 11
+#define RV_API_MINOR 12
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -121,7 +122,8 @@ enum rv_setting_type {
  * `caption_setting` shows the caption of the value in place of its label,
  * and a choice screen's pane the caption of the highlighted choice.
  * `label_text` and `caption_text` replace a value's label or caption at run
- * time. */
+ * time. Texts are ids (rv_text.h, docs/translations.md); a 0 caption
+ * shows the label. */
 struct rv_setting {
     uint16_t key;
     uint8_t type;
@@ -129,10 +131,11 @@ struct rv_setting {
     int32_t fallback;
     int32_t minimum;
     int32_t maximum;
-    const char *label;
-    const char *const *labels; /* one per value; at most 32 for a multi-choice */
+    rv_text_id label;
+    uint16_t reserved;
+    const rv_text_id *labels; /* one per value; at most 32 for a multi-choice */
     uint32_t label_count;
-    const char *const *captions; /* one per label, or NULL; a NULL entry shows the label */
+    const rv_text_id *captions; /* one per label, or NULL; a 0 entry shows the label */
     /* Whether value `value` of a labelled setting shows, asked with only
      * ctx->self set; NULL shows every value. A hidden value has no row on the
      * choice or multi-choice screen and a stepping row skips it. Outside a
@@ -157,7 +160,7 @@ enum rv_row_kind {
     RV_ROW_KIND_INFO,    /* shows `label` or `text`; does nothing when chosen */
     RV_ROW_KIND_STOCK,   /* a stock Settings row `stock` moved into a list screen of the main
                             module while the extension runs, with Apple's title, behaviour
-                            and pane. `label` NULL */
+                            and pane. `label` 0 */
 };
 
 /* What every UI callback receives: where it runs. `controller` is the Apple
@@ -185,10 +188,11 @@ struct rv_context {
  * label each time the row is drawn, for a value that changes; `label` still
  * names the row and is what a context menu shows. */
 struct rv_row {
-    const char *label;
+    rv_text_id label;
     uint8_t kind;
     uint8_t reserved;
     uint16_t key;
+    uint16_t reserved2;
     union {
         const char *screen;
         uint32_t stock; /* an RV_SETTINGS_* anchor of rv_menus.h */
@@ -421,7 +425,8 @@ enum rv_row_status {
  * pane beside it, a caption line and an icon on the system's box, or without
  * the box for a row without a bitmap or with `plain_icon`. */
 struct rv_pane {
-    const char *caption;
+    rv_text_id caption;
+    uint16_t reserved;
     const struct rv_bitmap *bitmap;
     const char *(*caption_text)(const struct rv_context *ctx);
     const struct rv_bitmap *(*bitmap_for)(const struct rv_context *ctx);
@@ -435,11 +440,12 @@ struct rv_pane {
 /* The parts of a menu pane only some shapes have, each static or computed:
  * the line over the 130 x 128 picture, the number in large digits under it,
  * and the 20 x 16 badge (`kind = "badge"`) before the 146 x 110 pane's
- * caption. */
+ * caption. A NULL result of line_text or number_text shows `line` or
+ * `number`. */
 struct rv_pane_extra {
-    const char *line;
+    rv_text_id line;
+    rv_text_id number;
     const char *(*line_text)(const struct rv_context *ctx);
-    const char *number;
     const char *(*number_text)(const struct rv_context *ctx);
     const struct rv_bitmap *badge;
     const struct rv_bitmap *(*badge_for)(const struct rv_context *ctx);
@@ -447,15 +453,17 @@ struct rv_pane_extra {
 
 /* A screen the core registers for the extension. `id` is what RV_ROW_PUSH,
  * rv_ui_push and a module's manifest trigger call it, local to the extension.
- * Labels and text are read from the module while the screen is open; nothing
- * is copied. */
+ * Texts are ids into the extension's pool (rv_text.h); the `_text` callbacks
+ * beside them give a text as it is now, read whenever the screen draws it,
+ * and NULL or a NULL result falls back to the id. Nothing is copied. */
 struct rv_screen {
     const char *id;
-    const char *title;
+    rv_text_id title;
     uint8_t kind;
     uint8_t layout;     /* rv_layout, list kinds only */
     uint8_t transition; /* rv_transition, slider and canvas only */
-    uint8_t reserved[1];
+    uint8_t reserved[3];
+    const char *(*title_text)(const struct rv_context *ctx);
     union {
         struct {
             const struct rv_row *rows;
@@ -470,12 +478,14 @@ struct rv_screen {
         struct {
             uint16_t key;
             uint16_t reserved;
-            const char *const *labels;
+            const rv_text_id *labels;
             uint32_t count;
         } choice;
         struct {
-            const char *const *paragraphs;
+            const rv_text_id *paragraphs;
             uint32_t count;
+            /* Paragraph `index` as it is now, for one made at run time. */
+            const char *(*paragraph_text)(const struct rv_context *ctx, uint32_t index);
         } text;
         struct {
             /* Draws the canvas, `width` by `height` pixels, over the background
@@ -498,27 +508,32 @@ struct rv_screen {
             uint8_t detail;                /* rv_detail: where the detail goes */
             /* NULL shows no status; normal and selected artwork follows the row. */
             enum rv_row_status (*status)(const struct rv_context *ctx, uint32_t index);
-            const char *empty; /* centered text while count is zero, NULL for none */
+            rv_text_id empty; /* centered text while count is zero, 0 for none */
         } dynamic;
         struct {
             uint8_t screen; /* rv_stock_screen */
         } stock;
         struct {
-            const char *message; /* the question, in bold */
-            const char *detail;  /* the text under it, NULL for none */
-            const char *const *buttons;
+            rv_text_id message; /* the question, in bold */
+            rv_text_id detail;  /* the text under it, 0 for none */
+            const rv_text_id *buttons;
             uint8_t count;   /* buttons, 1 to 3 */
             uint8_t initial; /* the button highlighted when the dialog opens */
+            uint8_t reserved[2];
+            const char *(*message_text)(const struct rv_context *ctx);
+            const char *(*detail_text)(const struct rv_context *ctx);
             /* Select on button `index`. 1 pops the dialog; 0 leaves it up until
              * something pops it. May be NULL: Select pops. Menu pops it without
              * calling chosen. */
             int (*chosen)(const struct rv_context *ctx, uint32_t index);
         } dialog;
         struct {
-            const char *message; /* the large line */
-            const char *detail;  /* the small line under it, NULL for none; it
-                                    gives way to the bar once that reports a
-                                    maximum, and returns when it reports 0 */
+            rv_text_id message; /* the large line */
+            rv_text_id detail;  /* the small line under it, 0 for none; it
+                                   gives way to the bar once that reports a
+                                   maximum, and returns when it reports 0 */
+            const char *(*message_text)(const struct rv_context *ctx);
+            const char *(*detail_text)(const struct rv_context *ctx);
             /* Asked every 250 ms while the screen shows and on rv_ui_refresh: the
              * bar shows *value of *maximum. NULL shows no bar. It must not
              * push or pop a screen. */
@@ -530,10 +545,12 @@ struct rv_screen {
         } progress;
     };
     /* A list in the split layout shows these in the preview pane beside the
-     * title: a line of text and an icon on the system's box; NULL shows
-     * nothing. A choice screen's line names the highlighted choice instead,
-     * as Settings > EQ does. */
-    const char *caption;
+     * title: a line of text and an icon on the system's box; 0 and NULL show
+     * nothing. A choice screen's line names the highlighted choice, as
+     * Settings > EQ does. */
+    rv_text_id caption;
+    uint16_t reserved2;
+    const char *(*caption_text)(const struct rv_context *ctx);
     const struct rv_bitmap *bitmap;
     /* After the screen was pushed, and after it closed for good: for a canvas
      * after the last call of its draw callback, so what it draws with can be
@@ -886,6 +903,14 @@ int (rv_firmware_open)(rv_extension_handle self, struct rv_file **file);
  * ("6.0 KB"). Any task. */
 uint32_t (rv_format_number)(char *out, uint32_t capacity, uint32_t value);
 uint32_t (rv_format_size)(char *out, uint32_t capacity, uint32_t bytes);
+/* The text of `id` in the iPod's language (rv_text.h, docs/translations.md):
+ * a key of the extension's translations/en.toml, or a stock word of the
+ * core's. "" for 0 and for an id the pool lacks. The pointer stays valid
+ * while the extension is loaded, across language switches; a switch leaves it
+ * on the old language and a new call gives the new one. Any task. */
+const char *(rv_text)(rv_extension_handle self, rv_text_id id);
+/* The iPod's locale as Apple names it, such as "en_US" or "de_DE". Any task. */
+const char *(rv_text_locale)(void);
 
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's

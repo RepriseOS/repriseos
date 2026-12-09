@@ -71,12 +71,29 @@ const char *rvx_entry_label(const struct menu_entry *e, Pkg *p)
 {
     struct context ctx = {p, NULL, NULL, NULL, -1, NULL};
     const char *text = e->row.text ? e->row.text(&ctx) : NULL;
-    return text ? text : e->row.label ? e->row.label : "";
+    return text ? text : rvx_text(p, e->row.label);
 }
 
 static int value_row(const struct menu_entry *e)
 {
     return e->row.kind == RV_ROW_KIND_SETTING || e->row.kind == RV_ROW_KIND_INFO;
+}
+
+/* The String resource that keeps the row's label for context menus and
+ * toggles. */
+static void set_label(Pkg *p, const struct menu_entry *e, u32 id)
+{
+    const char *label = rvx_text(p, e->row.label);
+    unsigned len = 0;
+    while (label[len])
+        len++;
+    osos_resource_set(rvx_bank, 0x53747220, id + 2, label, len + 1);
+}
+
+void rvx_menus_relabel(void)
+{
+    for (struct installed *i = installed; i; i = i->next)
+        set_label(i->pkg, i->entry, i->item);
 }
 
 static void install(Pkg *p, const struct menu_entry *e, u32 id)
@@ -105,11 +122,7 @@ static void install(Pkg *p, const struct menu_entry *e, u32 id)
                     SourceDestination_InlineValue};
     if ((e->host || (e->menus & MENU_SETTINGS)) && value_row(e))
         source[0] = 2;
-    const char *label = e->row.label ? e->row.label : "";
-    unsigned len = 0;
-    while (label[len])
-        len++;
-    osos_resource_set(rvx_bank, 0x53747220, id + 2, label, len + 1);
+    set_label(p, e, id);
     osos_resource_set(rvx_bank, 0x534f5243, i->source_id, source,
                       (1 + 5 * source[0]) * sizeof(u32));
     i->action[0] = 'R';

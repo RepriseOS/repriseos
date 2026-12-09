@@ -5,7 +5,7 @@
 | Key | |
 |---|---|
 | `id` | `[a-z][a-z0-9_-]{0,31}`, the file name before `.rvx` and the settings owner |
-| `name`, `description` | what Settings > Extensions shows; the description is one plain sentence |
+| `name`, `description` | what Settings > Extensions shows; the description is one plain sentence. A [language file](translations.md) translates both under `["@manifest"]` |
 | `version`, `author`, `license` | shown on the extension's page; the licence is GPL-3.0 compatible |
 | `repository` | an `https://` URL of at most 167 characters where listeners report problems; the crash screen shows it when the extension crashes |
 | `api` | the oldest core API major.minor the extension runs on, see [Versions](modules.md#versions) |
@@ -30,7 +30,7 @@ version = "0.1.0"
 author = "RepriseOS contributors"
 license = "GPL-3.0-only"
 repository = "https://github.com/RepriseOS/extensions"
-api = "2.5"
+api = "2.12"
 category = "effects"
 
 [[module]]

@@ -4,12 +4,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import tomllib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rvx-sdk"))
 import manifest
 import rvx
+import translations
 
 MANIFEST = """id = "probe"
 name = "Probe"
@@ -38,15 +40,42 @@ class PackTests(unittest.TestCase):
             )
 
     def test_refuses_a_manifest_below_the_layout_floor(self):
-        with self.assertRaisesRegex(ValueError, 'set api = "2.5" or newer'):
-            self.pack("1.101")
+        for api in ("1.101", "2.11"):
+            with (
+                self.subTest(api),
+                self.assertRaisesRegex(ValueError, 'set api = "2.12" or newer'),
+            ):
+                self.pack(api)
 
     def test_accepts_a_manifest_at_the_layout_floor(self):
         # Past the API checks the packer wants an ELF per module.
         with self.assertRaisesRegex(
             ValueError, "the manifest's modules are main, in that order"
         ):
-            self.pack("2.5")
+            self.pack("2.12")
+
+    def test_stale_literals_name_english_texts_but_not_content_folders(self):
+        class Catalog:
+            english = {"apps": "Apps", "off": "Off", "on": "On"}
+
+        image = b"\0Apps\0Off\0On\0Offset\0"
+        payload = rvx.MODULE.pack(len(image), 0, 0, 0, 0, 0, 0) + image
+        self.assertEqual(rvx.stale_literals(payload, Catalog), ["Apps", "Off"])
+        self.assertEqual(rvx.stale_literals(payload, Catalog, ["Apps"]), ["Off"])
+
+    def test_text_count_must_match_the_pool(self):
+        class Catalog:
+            count = 5
+
+        def check(found):
+            with patch.object(rvx, "symbols", return_value=found):
+                rvx.check_text_count("", "main.elf", Catalog)
+
+        check({translations.COUNT_SYMBOL: 5})
+        with self.assertRaisesRegex(ValueError, "built with 4 text ids.*has 5"):
+            check({translations.COUNT_SYMBOL: 4})
+        with self.assertRaisesRegex(ValueError, "carries no"):
+            check({})
 
 
 class RepositoryTests(unittest.TestCase):

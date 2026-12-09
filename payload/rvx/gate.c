@@ -71,7 +71,7 @@ failed:
 
 static void *resource_bank;
 
-void cfw_rvx_boot(void)
+void cfw_rvx_boot(const void *preferences)
 {
     static int started;
     if (started)
@@ -87,7 +87,7 @@ void cfw_rvx_boot(void)
     if (host) {
         if (resource_bank)
             host->register_ui(resource_bank);
-        host->boot();
+        host->boot(preferences);
     }
 }
 

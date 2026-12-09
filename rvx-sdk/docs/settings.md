@@ -41,10 +41,10 @@ The generated screen shows the picture of the pane that opened it, the menu entr
 `.label_text = fn` and `.caption_text = fn` after a labelled setting's arguments replace a value's label or caption at run time. `fn(ctx, value)` returns the text of value `value`, or NULL for the declared one, with only `ctx->self` set. The core asks it whenever a row, pane or screen shows the value. Rows and a slider ask for the label. A pane with `.caption_setting` and a choice screen's pane ask for the caption.
 
 ```c
-static const char *const order_labels[] = {"Name", "Year"};
-static const char *const order_captions[] = {"Albums A to Z", "Oldest Albums First"};
+static const rv_text_id order_labels[] = {RV_TEXT(name), RV_TEXT(year)};
+static const rv_text_id order_captions[] = {RV_TEXT(albums_a_to_z), RV_TEXT(oldest_albums_first)};
 static const struct rv_setting settings[] = {
-    RV_SETTING_CHOICE(KEY_ORDER, "Order", 0, order_labels, .captions = order_captions),
+    RV_SETTING_CHOICE(KEY_ORDER, RV_TEXT(order), 0, order_labels, .captions = order_captions),
 };
 ```
 

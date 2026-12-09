@@ -5,8 +5,8 @@
  * after what it builds (RV_ROW_PUSH builds a row of kind RV_ROW_KIND_PUSH).
  * `rows`, `labels` and `paragraphs` must be arrays, not pointers, because
  * RV_COUNT measures them. Macros with `...` take trailing designated overrides,
- * for example RV_SCREEN_LIST("planets", "Planets", rows, .layout = RV_LAYOUT_SPLIT)
- * or RV_SCREEN_CANVAS("clock", "Clock", draw, input,
+ * for example RV_SCREEN_LIST("planets", RV_TEXT(planets), rows, .layout = RV_LAYOUT_SPLIT)
+ * or RV_SCREEN_CANVAS("clock", RV_TEXT(clock), draw, input,
  * .transition = RV_TRANSITION_FROM_PANE). */
 
 #ifndef RV_UI_H
@@ -86,7 +86,7 @@
      .dynamic.count = (count_), .dynamic.row = (row_) __VA_OPT__(, ) __VA_ARGS__}
 
 /* An entry's pane and its extra parts:
- * `.pane = RV_PANE(.caption = "Classic", .bitmap = RV_BITMAP("theme"))`. */
+ * `.pane = RV_PANE(.caption = RV_TEXT(classic), .bitmap = RV_BITMAP("theme"))`. */
 #define RV_PANE(...) (&(const struct rv_pane){__VA_ARGS__})
 #define RV_PANE_EXTRA(...) (&(const struct rv_pane_extra){__VA_ARGS__})
 

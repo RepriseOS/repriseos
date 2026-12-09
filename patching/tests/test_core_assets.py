@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+import unittest
+from pathlib import Path
+
+from patching import core_assets, rvx_texts
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "payload"
+
+
+class CoreAssetsTests(unittest.TestCase):
+    def test_trailer_holds_the_icons_then_the_text_pools(self):
+        pools = list(rvx_texts.catalog(SOURCE).entries())
+        trailer = core_assets.build(SOURCE / "rvx/assets", pools)
+        magic, count, size, reserved = core_assets.HEADER.unpack_from(trailer)
+        self.assertEqual((magic, size, reserved), (core_assets.MAGIC, len(trailer), 0))
+        pngs = sorted((SOURCE / "rvx/assets").glob("*.png"))
+        self.assertEqual(count, len(pngs) + len(pools))
+        self.assertEqual(
+            [name for name, _ in pools], ["translations/en", "translations/de"]
+        )
+        for index, (name, data) in enumerate(pools):
+            entry = core_assets.rvx.ENTRY.unpack_from(
+                trailer,
+                core_assets.HEADER.size
+                + (len(pngs) + index) * core_assets.rvx.ENTRY.size,
+            )
+            hashed, kind, codec, preload, _, offset, stored, size = entry
+            self.assertEqual(hashed, core_assets.rvx.fnv1a(name.encode()))
+            self.assertEqual(
+                (kind, codec, preload),
+                (core_assets.rvx.KIND_TRANSLATIONS, core_assets.rvx.RAW, 2),
+            )
+            self.assertEqual((offset % 4, stored, size), (0, len(data), len(data)))
+            self.assertEqual(trailer[offset : offset + stored], data)
+
+    def test_refuses_more_entries_than_the_runtime_reads(self):
+        pools = [
+            (f"translations/x{i}", b"\0\0\0\0") for i in range(core_assets.MAX_COUNT)
+        ]
+        with self.assertRaisesRegex(ValueError, "at most"):
+            core_assets.build(SOURCE / "rvx/assets", pools)
+
+
+if __name__ == "__main__":
+    unittest.main()
