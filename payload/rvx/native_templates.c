@@ -316,30 +316,47 @@ static uint32_t build(uint32_t stock_template, uint32_t ids, template_writer wri
  * them. */
 #define TEXT_TOP 15
 #define PARAGRAPH_GAP 12
+#define HEADING_GAP 2
+#define RULE_GAP 4
+
+static int text_heading(uint16_t label)
+{
+    return label == CORE_TEXT(info, issues_title) || label == CORE_TEXT(info, credits) ||
+           label == CORE_TEXT(info, contributors) ||
+           label == CORE_TEXT(info, installer_contributors_title);
+}
 
 static int write_text(struct core_writer *w, uint32_t t, const void *views,
-                      uint32_t rows, uint32_t count)
+                      const struct core_screen *s)
 {
+    uint32_t count = s->declaration->text.count, rows = CORE_SCREEN_ROWS(s);
     struct core_block paragraph, margin;
     if (!core_block_at(views, 1, &paragraph) ||
         !core_block_at(views, core_blocks_count(views) - 1, &margin))
         return 0;
     core_write_word(w, count + 1);
     uint32_t previous = 0;
+    uint16_t prior = 0;
+    const uint16_t *labels = s->owner ? NULL : s->declaration->text.lines;
     for (uint32_t i = 0; i < count; i++) {
         uint32_t id = t + 1 + i;
-        uint32_t words[10] = {ViewDescriptor_top_offset,
-                              previous ? PARAGRAPH_GAP : TEXT_TOP,
-                              ViewDescriptor_top_reference_view,
-                              previous,
-                              ViewDescriptor_top_anchor_mode,
-                              previous ? AnchorMode_Bottom : 0,
-                              ViewDescriptor_id,
-                              id,
-                              TextViewDescriptor_source,
-                              rows + i};
+        uint16_t label = labels ? labels[i] : 0;
+        uint32_t gap = TEXT_TOP;
+        if (i) {
+            int by_rule = label == CORE_TEXT(info, section_rule) ||
+                          prior == CORE_TEXT(info, section_rule);
+            gap = text_heading(prior) ? HEADING_GAP : by_rule ? RULE_GAP : PARAGRAPH_GAP;
+        }
+        uint32_t font = text_heading(label) ? RES_Font_BoldSmall
+                                            : core_word_at(paragraph.data, TextViewDescriptor_font);
+        prior = label;
+        uint32_t words[] = {ViewDescriptor_top_offset, gap,
+                            ViewDescriptor_top_reference_view, previous,
+                            ViewDescriptor_top_anchor_mode, previous ? AnchorMode_Bottom : 0,
+                            ViewDescriptor_id, id, TextViewDescriptor_source, rows + i,
+                            TextViewDescriptor_font, font};
         uint32_t begin = core_write_block_begin(w, paragraph.kind);
-        core_write_copy(w, paragraph.data, paragraph.bytes, words, 5);
+        core_write_copy(w, paragraph.data, paragraph.bytes, words, 6);
         core_write_block_end(w, begin);
         previous = id;
     }
@@ -548,14 +565,13 @@ uint32_t core_text_template(struct core_screen *s)
     if (!views)
         return 0;
     struct core_writer w = {0};
-    uint32_t rows = CORE_SCREEN_ROWS(s);
-    if (!write_text(&w, 0, views, rows, count))
+    if (!write_text(&w, 0, views, s))
         return 0;
     uint32_t id = core_resource_take(count + 2);
     if (!id || !(w.out = osos_import_alloc(w.at)))
         return 0;
     w.at = 0;
-    write_text(&w, id, views, rows, count);
+    write_text(&w, id, views, s);
     set(Resource_View, id, w.out, w.at);
     osos_import_free(w.out);
     const void *tmlt = stock(Resource_TMLT, RES_Settings_Legal_Template, &size);

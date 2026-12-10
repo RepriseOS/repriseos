@@ -10,13 +10,13 @@ SOURCE = ROOT / "payload"
 
 
 class CoreAssetsTests(unittest.TestCase):
-    def test_trailer_holds_the_icons_then_the_text_pools(self):
+    def test_trailer_holds_the_icons_the_text_pools_then_the_licence(self):
         pools = list(rvx_texts.catalog(SOURCE).entries())
         trailer = core_assets.build(SOURCE / "rvx/assets", pools)
         magic, count, size, reserved = core_assets.HEADER.unpack_from(trailer)
         self.assertEqual((magic, size, reserved), (core_assets.MAGIC, len(trailer), 0))
         pngs = sorted((SOURCE / "rvx/assets").glob("*.png"))
-        self.assertEqual(count, len(pngs) + len(pools))
+        self.assertEqual(count, len(pngs) + len(pools) + 1)
         tags = sorted(p.stem for p in (SOURCE / "rvx/translations").glob("*.toml"))
         self.assertEqual(
             [name for name, _ in pools],
@@ -36,6 +36,31 @@ class CoreAssetsTests(unittest.TestCase):
             )
             self.assertEqual((offset % 4, stored, size), (0, len(data), len(data)))
             self.assertEqual(trailer[offset : offset + stored], data)
+        entry = core_assets.rvx.ENTRY.unpack_from(
+            trailer, core_assets.HEADER.size + (count - 1) * core_assets.rvx.ENTRY.size
+        )
+        hashed, kind, codec, preload, _, offset, stored, size = entry
+        self.assertEqual(
+            (hashed, kind, codec, preload),
+            (
+                core_assets.rvx.fnv1a(b"license"),
+                core_assets.rvx.KIND_DATA,
+                core_assets.rvx.LZ,
+                2,
+            ),
+        )
+        licence = core_assets.rvx.lz_decode(trailer[offset : offset + stored], size)
+        self.assertTrue(
+            licence.startswith(
+                b"GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nRepriseOS\n"
+                b"Copyright (C) RepriseOS contributors\n"
+            )
+        )
+        self.assertIn(
+            b"The MIT License (MIT)\n\nCupertino Icons\n\n"
+            b"Copyright (c) 2016 Vladimir Kharlampidi\n",
+            licence,
+        )
 
     def test_refuses_more_entries_than_the_runtime_reads(self):
         pools = [
