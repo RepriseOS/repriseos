@@ -3,7 +3,13 @@ Copyright (C) lgreitis, RepriseOS contributors and RevolaOS contributors.
 The contributors are recorded in this repository's git history.
 
 The headers, runtime/ and examples/ are MIT (LICENSE-MIT). eapp.mk,
-eapp_package.py, tests/ and firmware/ are GPL-3.0-only (COPYING).
+eapp-pack, eapp_package.py, credits.py, tests/ and firmware/ are
+GPL-3.0-only (COPYING). credits.py and licences/ are byte copies of
+rvx-sdk/credits.py and rvx-sdk/licences/. licences/ holds the licence texts
+credits.py bundles: the GNU licences from gnu.org, MPL-2.0 from
+mozilla.org, Apache-2.0 from apache.org, the Creative Commons licences from
+creativecommons.org, and MIT, BSD-2-Clause, BSD-3-Clause, 0BSD and Zlib from
+the SPDX License List, each reflowed to one line per paragraph.
 
 The runtime, its headers, the host tests and the packager are adapted from
 the RepriseOS game SDK (game-sdk/ and doom/artwork.py at 8fc840d) by

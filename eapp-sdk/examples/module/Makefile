@@ -2,8 +2,7 @@
 ID := module
 NAME := Module
 VERSION := 1.0
-AUTHOR := RepriseOS contributors
-LICENSE := MIT
+AUTHOR := Your Name
 REPOSITORY := https://github.com/RepriseOS/repriseos
 KIND ?= game
 SOURCES := main.c
