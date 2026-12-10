@@ -5,12 +5,15 @@
 
     eapp-pack --kind game --id hello --name Hello --image build/hello.eapp \\
         --icon icon.png --symbols firmware/osos-2.0.5.h --heap-kib 5120 \\
-        --version 1.0 --author 'Your Name' --license MIT \\
+        --version 1.0 --author 'Your Name' --credits credits.toml \\
         --repository https://github.com/you/games --out build [FILE ...]
 
 writes build/hello/ with Manifest.plist, hello.eapp, hello.raw.lcd5 (the 55 x 55
-RGB565 icon from the PNG), every FILE under its relative path, which is the
-name the app reads it by (sounds/beep.wav stays sounds/beep.wav), and every
+RGB565 icon from the PNG), NOTICE and COPYING (the Notice and Licence pages
+credits.py writes from --credits, with the runtime added as a part), a
+COPYING.<name> file for each licence text moved off the Licence page, every
+FILE under its relative path, which is the name the app reads it by
+(sounds/beep.wav stays sounds/beep.wav), and every
 --picture FORMAT PNG as an image file (art/tiles.png becomes art/tiles.eimg),
 every --pack NAME FORMAT PNG ... as one NAME.epak holding those pictures;
 --images-header writes a C header with their names, indexes and sizes. The
@@ -41,14 +44,23 @@ import zipfile
 import zlib
 from pathlib import Path
 
+import credits
+
 ROOTS = {"game": "Reprise/Games", "app": "Reprise/Apps"}
 ICON_SIDE = 55
+# The longest package folder name and the longest name, in UTF-8 bytes, that
+# a package list shows whole.
+MAX_ID = 32
+MAX_NAME = 47
 ICON_STRIDE = ICON_SIDE * 2 + 2
 # What Manifest.plist says about the package besides its name and version:
 # the plist key and the pattern its value matches.
 METADATA = {
     "author": ("Author", None),
-    "license": ("License", re.compile(r"[A-Za-z0-9.+-]{1,31}")),
+    "license": (
+        "License",
+        re.compile(r"[A-Za-z0-9.+-]{1,63}(?: WITH [A-Za-z0-9.+-]{1,63})?"),
+    ),
     "repository": ("Repository", re.compile(r"https://[!-~]{1,159}")),
 }
 VERSION_PATTERN = re.compile(r"[ -~]{1,31}")
@@ -149,21 +161,29 @@ def validate_imports(image, base, imports, marker):
     raise ValueError("the import list does not end")
 
 
+def check_name(name, what="the name"):
+    """Raises ValueError for an empty name or one over MAX_NAME UTF-8 bytes."""
+    if not isinstance(name, str) or not name.strip() or "\0" in name:
+        raise ValueError(f"{what} must be a non-empty string")
+    if len(name.encode()) > MAX_NAME:
+        raise ValueError(f"{what} must be at most {MAX_NAME} UTF-8 bytes")
+
+
 def check_names(names):
-    """Raises ValueError for a locale the host does not know or an empty name."""
+    """Raises ValueError for a locale the host does not know or a name
+    check_name refuses."""
     for locale, name in names.items():
         if locale not in LOCALES:
             raise ValueError(f"{locale} is not a locale of Settings > Language")
-        if not isinstance(name, str) or not name.strip() or "\0" in name:
-            raise ValueError(f"the name for {locale} must be a non-empty string")
+        check_name(name, f"the name for {locale}")
 
 
 def check_metadata(version, metadata):
     """Raises ValueError for a version or metadata the package cannot carry:
     the version is 1 to 31 printable ASCII characters, and metadata has every
     key of METADATA. The author is at most 63 UTF-8 bytes without control
-    characters, the licence an SPDX id, the repository an https:// URL of at
-    most 167 characters."""
+    characters, the licence an SPDX id (credits.py checks it against
+    credits.toml), the repository an https:// URL of at most 167 characters."""
     if not isinstance(version, str) or not VERSION_PATTERN.fullmatch(version):
         raise ValueError("the version must be 1 to 31 printable ASCII characters")
     for key in METADATA:
@@ -714,6 +734,44 @@ def nm_names(prefix, files, flag):
     return names
 
 
+def taken(contents, entry):
+    """Whether `entry` names Manifest.plist or a file of `contents`, ignoring
+    case as FAT does."""
+    name = entry.lower()
+    return name == "manifest.plist" or any(name == other.lower() for other in contents)
+
+
+# The runtime every package links, MIT (LICENSE-MIT). The packer adds it to
+# the credits as a part with LICENSE-MIT's copyright line; it shares the
+# bundled MIT text with an MIT package.
+RUNTIME_PART = {
+    "name": "eApp SDK runtime",
+    "by": "RepriseOS contributors",
+    "source": "github.com/RepriseOS/repriseos, eapp-sdk/runtime/",
+    "used_for": "the runtime every eApp links",
+    "license": "MIT",
+    "copyright": ["2026 RepriseOS contributors"],
+}
+
+
+def text_files(credits_file, kind, name, repository=None, warn=None):
+    """The package's licence id from credits.toml at `credits_file`, and its
+    texts by file name: NOTICE (the Notice page), COPYING (the Licence page)
+    and a COPYING.<name> file for each licence text moved off the Licence
+    page (credits.py). `warn` hears each move. Raises credits.CreditsError, a
+    ValueError."""
+    checked = credits.load(
+        credits_file, kind=kind, name=name, extra_parts=[RUNTIME_PART]
+    )
+    notice = credits.notice_page(
+        checked, kind=kind, name=name, project="RepriseOS", repository=repository
+    )
+    licence, moved = credits.license_page(
+        checked, name=name, move_texts=True, warn=warn
+    )
+    return checked.package.license, {"NOTICE": notice, "COPYING": licence, **moved}
+
+
 def package(
     kind,
     package_id,
@@ -729,40 +787,56 @@ def package(
     pictures=(),
     packs=(),
     modules=(),
+    credits_file=None,
+    warn=None,
 ):
-    """The package's files by name, Manifest.plist included. A data file keeps
-    its relative path as its name; a picture of `pictures` (from
-    convert_pictures) its path with .eimg; a pack of `packs` (from read_packs)
-    is <name>.epak; a module of `modules`, (name, .emod bytes) pairs, is
-    <name>.emod."""
+    """The package's files by name, Manifest.plist included. NOTICE, COPYING
+    and the moved licence texts come from text_files with `credits_file`, the
+    path of credits.toml; Manifest.plist's License is its [package] license.
+    `metadata` holds the other keys of METADATA. A data file keeps its
+    relative path as its name; a picture of
+    `pictures` (from convert_pictures) its path with .eimg; a pack of `packs`
+    (from read_packs) is <name>.epak; a module of `modules`, (name, .emod
+    bytes) pairs, is <name>.emod."""
     if kind not in ROOTS:
         raise ValueError("kind must be game or app")
+    if not 0 < len(package_id.encode()) <= MAX_ID:
+        raise ValueError(f"the id must be 1 to {MAX_ID} bytes")
+    check_name(name)
     check_names(localized_names or {})
     validate_image(image, symbols)
     executable = f"{package_id}.eapp"
     artwork_name = f"{package_id}.raw.lcd5"
     contents = {executable: image, artwork_name: artwork(icon)}
+    if credits_file is None:
+        raise ValueError("credits.toml is missing")
+    license, texts = text_files(
+        credits_file, kind, name, metadata.get("repository"), warn
+    )
+    metadata = {**metadata, "license": license}
+    check_metadata(version, metadata)
+    contents.update(texts)
     for path in files:
         path = Path(path)
         entry = path.as_posix()
         if path.is_absolute() or ".." in path.parts:
             raise ValueError(f"{path} must be a plain relative path")
-        if entry in contents or entry == "Manifest.plist":
+        if taken(contents, entry):
             raise ValueError(f"{entry} is taken")
         contents[entry] = path.read_bytes()
     for path, data, _, _ in pictures:
         entry = image_name(path)
-        if entry in contents:
+        if taken(contents, entry):
             raise ValueError(f"{entry} is taken")
         contents[entry] = data
     for pack_name, entries in packs:
         entry = f"{pack_name}.epak"
-        if entry in contents:
+        if taken(contents, entry):
             raise ValueError(f"{entry} is taken")
         contents[entry] = pack_file(entries, entry)
     for module_name, data in modules:
         entry = f"{module_name}.emod"
-        if entry in contents:
+        if taken(contents, entry):
             raise ValueError(f"{entry} is taken")
         image_bytes, bss_bytes = MODULE_HEADER.unpack_from(data)[3:5]
         if image_bytes + bss_bytes > heap_kib * 1024:
@@ -801,7 +875,11 @@ def main():
     parser.add_argument("--heap-kib", type=int)
     parser.add_argument("--version", help="the package's Version")
     parser.add_argument("--author", help="who made the package")
-    parser.add_argument("--license", help="the package's SPDX licence id")
+    parser.add_argument(
+        "--credits",
+        type=Path,
+        help="credits.toml: the package's licence, copyright lines and parts",
+    )
     parser.add_argument(
         "--repository", help="an https:// URL where people report problems"
     )
@@ -888,7 +966,7 @@ def main():
                 ("--heap-kib", args.heap_kib),
                 ("--version", args.version),
                 ("--author", args.author),
-                ("--license", args.license),
+                ("--credits", args.credits),
                 ("--repository", args.repository),
             )
             if value is None
@@ -922,11 +1000,13 @@ def main():
             args.files,
             args.symbols,
             args.version,
-            {key: getattr(args, key) for key in METADATA if getattr(args, key)},
+            {key: getattr(args, key) for key in METADATA if getattr(args, key, None)},
             names,
             pictures,
             packs,
             modules,
+            args.credits,
+            lambda message: print(f"eapp-pack: {message}", file=sys.stderr),
         )
     except (ValueError, OSError, subprocess.CalledProcessError) as error:
         print(f"eapp-pack: {error}", file=sys.stderr)
