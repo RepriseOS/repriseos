@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "glyph_lock.h"
 #include "ui_visibility.h"
 #include "osos.h"
 #include "patch.h"
@@ -12,6 +13,7 @@ static void *native_preferences;
  * migrated store is written now instead of waiting for sleep. */
 void cfw_settings_boot(void *preferences)
 {
+    cfw_glyph_lock_init();
     native_preferences = preferences;
     cfw_store_load();
     cfw_recovery_prepare();

@@ -18,6 +18,7 @@
  * switch. */
 
 #include "text.h"
+#include "glyph_lock.h"
 #include "native_ui.h"
 #include "osos.h"
 #include "../../rvx-sdk/rv_sites.h"
@@ -248,6 +249,7 @@ static void build_glyphs(void)
     void *list = (void *)((uint32_t *)ADDR_FontCache_Instance)[2];
     if (!list)
         return;
+    cfw_glyph_lock();
     u32 count = RV_FIELD(list, Array_count, u32);
     for (u32 i = 0; i < count; i++) {
         void *entry = NULL;
@@ -268,6 +270,7 @@ static void build_glyphs(void)
             font, GlyphStrikeKind_Append, &built);
     }
     NATIVE_CALL(FontCache_BuildAllGlyphs)(GlyphStrikeKind_Append);
+    cfw_glyph_unlock();
 }
 
 /* Whether Apple's first preload pass has built the fonts. */

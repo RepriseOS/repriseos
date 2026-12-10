@@ -87,6 +87,8 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "__aeabi_uidivmod",
         "cfw_store_get",
         "cfw_recovery_release",
+        "cfw_glyph_lock",
+        "cfw_glyph_unlock",
         "cfw_rvx_lock",
         "cfw_rvx_unlock",
         "cfw_rvx_sync",
