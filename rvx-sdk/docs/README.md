@@ -5,6 +5,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | Page | Contents |
 |---|---|
 | [Manifest](manifest.md) | Every key of `manifest.toml` |
+| [Credits](credits.md) | `credits.toml`: the copyright holders, the outside works and the Notice and Licence pages |
 | [Modules](modules.md) | Entry point, descriptor, versions, module triggers, services, libraries, optional functions, build rules, when to use ARM, hooks |
 | [User interface](ui.md) | Declaring screens, rows, settings and entries; canvases; resource limits |
 | [Menu placement](menus.md) | Putting a row into a stock menu |
@@ -39,8 +40,9 @@ An extension is a set of modules built for a firmware target and packed into one
 | `osos-2.0.5.h`, `osos-2.0.5.ld` | Apple functions, data, constants and struct offsets by name; modules call Apple directly |
 | `rvx.lds` | Module layout: linked at 0, text, rodata, data and bss in one segment |
 | `rv.mk` | Make include, `include $(SDK)/rv.mk` with `SDK` the root of the SDK |
-| `rvx-pack`, `rvx.py`, `manifest.py`, `bitmap.py`, `translations.py` | Pack `manifest.toml`, the module ELFs, the assets and the text pools into the `.rvx`; Python 3.11+ and the `arm-elf-eabi-` binutils |
+| `rvx-pack`, `rvx.py`, `manifest.py`, `bitmap.py`, `translations.py`, `credits.py` | Pack `manifest.toml`, the module ELFs, the assets, the text pools and the Notice and Licence pages of `credits.toml` into the `.rvx`; Python 3.11+ and the `arm-elf-eabi-` binutils |
 | `apple_strings.py` | Apple's strings in a new language for the Languages extension: reads Apple's English from your own `osos.bin`, starts, checks and packs `apple/<tag>.toml` files |
+| `licences/` | The licence texts `credits.py` bundles, one file per licence. The -only and -or-later ids share a file |
 | `assets.py`, `assets.json` | A built extension's bitmap assets as JSON records (id, asset, format, size) for themes to match; `assets.json` holds the core's own |
 | `docs/` | These pages, at the root of the SDK |
 
@@ -73,7 +75,7 @@ id = "hello"
 name = "Hello"
 description = "Adds a Hello page to Settings."
 version = "0.1.0"
-author = "You"
+author = "Your Name"
 license = "GPL-3.0-only"
 repository = "https://github.com/you/hello"
 api = "2.12"                 # the oldest core API major.minor the extension runs on
@@ -85,6 +87,13 @@ trigger = "always"
 ```
 
 The core starts every extension in `/Reprise/Extensions/` at boot. The Extension Info extension lists them in Settings > Extensions.
+
+`credits.toml` names who holds the extension's work. [Credits](credits.md) shows how to credit the outside works an extension contains.
+
+```toml
+[package]
+copyright = ["2026 Your Name"]
+```
 
 `Makefile` names each module's sources and includes `rv.mk`, which takes the rest from the manifest:
 
