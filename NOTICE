@@ -1,9 +1,9 @@
 RepriseOS
-Copyright (C) lgreitis and RepriseOS contributors. GPL-3.0-only.
+Copyright (C) RepriseOS contributors. GPL-3.0-only.
 The contributors are recorded in this repository's git history.
 
 The RVX runtime in payload/rvx/, the RVX SDK in rvx-sdk/ and the eApp SDK in
-eapp-sdk/ are by the RepriseOS and RevolaOS authors. rvx-sdk/NOTICE and
+eapp-sdk/ are by RepriseOS contributors. rvx-sdk/NOTICE and
 eapp-sdk/NOTICE describe the SDKs.
 
 Files that carry an "Adapted from" or copyright header keep that header.
