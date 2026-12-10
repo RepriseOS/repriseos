@@ -1,9 +1,9 @@
 RepriseOS
-Copyright (C) lgreitis and RepriseOS contributors. GPL-3.0-only.
+Copyright (C) RepriseOS contributors. GPL-3.0-only.
 The contributors are recorded in this repository's git history.
 
 The RVX runtime in payload/rvx/, the RVX SDK in rvx-sdk/ and the eApp SDK in
-eapp-sdk/ are by the RepriseOS and RevolaOS authors. rvx-sdk/NOTICE and
+eapp-sdk/ are by RepriseOS contributors. rvx-sdk/NOTICE and
 eapp-sdk/NOTICE describe the SDKs.
 
 Files that carry an "Adapted from" or copyright header keep that header.
@@ -24,7 +24,8 @@ Third-party work included or built upon:
   - The disk wake's ready wait and retries follow
     firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c ata_wait_for_rdy and
     ata_reset, Copyright (C) 2007 Dave Chapman.
-- wInd3x (https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski: the
+- wInd3x (https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski and
+  contributors, Copyright (C) 2022 Serge "q3k" Bazanski, GPL-2.0-or-later: the
   BootROM exploit, DFU protocol and payload assembler code ported from Go to
   Rust in host/crates/reprise-device.
 - giek2000 (https://github.com/giek2000/ipod-classic-firmware-research): iPod

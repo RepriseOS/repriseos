@@ -1,5 +1,5 @@
 RepriseOS eApp SDK
-Copyright (C) lgreitis, RepriseOS contributors and RevolaOS contributors.
+Copyright (C) RepriseOS contributors.
 The contributors are recorded in this repository's git history.
 
 The headers, runtime/ and examples/ are MIT (LICENSE-MIT). eapp.mk,
