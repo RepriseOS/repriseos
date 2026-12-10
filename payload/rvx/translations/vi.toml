@@ -10,3 +10,6 @@ artist = "Nghệ sĩ"
 album_artist = "Nghệ sĩ chính"
 year = "Năm"
 audiobooks = "Sách nói"
+
+[packages]
+firmware_preview = "Ghi công và giấy phép"

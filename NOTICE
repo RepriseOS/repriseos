@@ -35,7 +35,14 @@ Third-party work included or built upon:
   Apache-2.0.
 - Lucide Icons (https://github.com/lucide-icons/lucide): the NES gamepad icon.
   ISC, see nes/assets/COPYING.LUCIDE.
+- Cupertino Icons (https://github.com/flutter/packages): the Extensions,
+  Themes, Games and Apps icons of RepriseOS Info in payload/rvx/assets/. MIT,
+  see payload/rvx/assets/LICENSE.cupertino-icons.
 - nes/setup.py fetches InfoNES at build time with its licence.
+
+Each extension, theme, game and app carries its own notice and licence text.
+Settings > RepriseOS Info shows them. It also shows the licence text of
+reprise.bin.
 
 No Apple firmware ships in this repository or its builds. Building reads the
 firmware from an IPSW the user supplies.

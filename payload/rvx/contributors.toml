@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Written by tools/contributors.py from the public repositories.
+
+firmware = [
+    "lgreitis",
+    "paviro",
+    "alexballvideos-netizen",
+    "Mer-ctrl-S",
+    "brilliant-alien",
+    "kayboll",
+    "RaduTek",
+    "jbearfield1",
+    "MeowIce",
+    "Swimming33",
+]
+
+installer = [
+    "lgreitis",
+    "paviro",
+    "Mer-ctrl-S",
+]
+
+extensions = [
+    "paviro",
+    "lgreitis",
+    "kayboll",
+    "DrRetroMod",
+    "MeowIce",
+    "zandercodes",
+]
+
+homebrew = [
+    "lgreitis",
+    "paviro",
+]
+
+[maintainers]
+firmware = ["lgreitis", "paviro"]
+installer = ["lgreitis", "paviro"]
+extensions = ["paviro", "lgreitis"]
+homebrew = ["lgreitis", "paviro"]
