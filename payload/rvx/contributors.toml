@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Written by tools/contributors.py from the public repositories.
+# The contributors of each repository.
 
 firmware = [
     "lgreitis",
@@ -9,9 +9,13 @@ firmware = [
     "brilliant-alien",
     "kayboll",
     "RaduTek",
+    "j-rve",
     "jbearfield1",
+    "justyuya",
     "MeowIce",
+    "smspiegel",
     "Swimming33",
+    "zandercodes",
 ]
 
 installer = [
@@ -24,8 +28,13 @@ extensions = [
     "paviro",
     "lgreitis",
     "kayboll",
+    "5pz2sbz8zy-crypto",
     "DrRetroMod",
+    "justyuya",
+    "matteosandrin",
     "MeowIce",
+    "Philomat3001",
+    "smspiegel",
     "zandercodes",
 ]
 
