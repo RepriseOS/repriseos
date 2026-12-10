@@ -6,7 +6,7 @@
 |---|---|
 | `id` | `[a-z][a-z0-9_-]{0,31}`; the file name before `.rvx`; the core stores the extension's settings under it. `reprise`, `core`, `rv` and ids starting with `rv-` or `rv_` are reserved |
 | `name`, `description` | what Settings > Extensions shows; the description is one plain sentence. A [language file](translations.md) translates both under `["@manifest"]` |
-| `version`, `author`, `license` | shown on the extension's page; `license` is one of `GPL-3.0-only`, `GPL-3.0-or-later`, `GPL-2.0-or-later`, `LGPL-2.1-or-later`, `LGPL-3.0-only`, `LGPL-3.0-or-later`, `MIT`, `BSD-2-Clause`, `BSD-3-Clause`, `Apache-2.0`, `MPL-2.0`, `0BSD` or `Zlib` |
+| `version`, `author`, `license` | shown on the extension's page; `license` is `GPL-3.0-only`, see [Credits](#credits) |
 | `repository` | an `https://` URL of at most 167 characters where listeners report problems; the crash screen shows it when the extension crashes |
 | `api` | the oldest core API major.minor the extension runs on, see [Versions](modules.md#versions) |
 | `category` | where Settings > Extensions lists it: `effects`, `media`, `codecs`, `system` or `other`; not for a library |
@@ -27,7 +27,7 @@ id = "balance"
 name = "Balance"
 description = "Shift the sound towards the left or right ear in decibel steps, or play one ear only."
 version = "0.1.0"
-author = "RepriseOS contributors"
+author = "Your Name"
 license = "GPL-3.0-only"
 repository = "https://github.com/RepriseOS/extensions"
 api = "2.12"
@@ -47,3 +47,7 @@ name = "settings-balance"
 file = "assets/settings-balance.png"
 kind = "icon"
 ```
+
+## Credits
+
+`credits.toml` beside the manifest names the extension's copyright holders and the outside works it contains. The packer writes the Notice and Licence pages from it; see [Credits](credits.md). An extension is GPL-3.0-only. Every module links the SDK's `rv_libc.c` and `rv_canvas.c`. Every module runs as part of the core. Both files and the core are GPL-3.0-only.

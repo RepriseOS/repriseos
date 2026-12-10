@@ -16,12 +16,16 @@ passes the core's core.toml, then the manifest of each library the extension
 lists. A word that names one of their exports (linked as 0 from the imports
 script) becomes an import the core fills in with the export's address. A
 library's own exports come from its ELF symbol table. The file layout and the lz codec are in the
-core's loader/rvx.h. Ships in the SDK tarball with manifest.py, bitmap.py and
-translations.py beside it.
+core's loader/rvx.h. Ships in the SDK tarball with manifest.py, bitmap.py,
+translations.py, credits.py and licences/ beside it.
 
 translations/en.toml beside manifest.toml names the texts the modules show by
 id (translations.py); translations/<tag>.toml translate them. The packer adds
 one text pool entry per language, English included.
+
+credits.toml beside manifest.toml gives the Notice page as entry `notice` and
+the Licence page as entry `license` (credits.py). Both are data, never
+preloaded, and compressed when that makes them smaller.
 """
 
 import argparse
@@ -32,6 +36,7 @@ import sys
 from pathlib import Path
 
 import bitmap
+import credits
 import manifest
 import tomllib
 import translations
@@ -649,6 +654,57 @@ def warnings(toml, document):
         )
 
 
+# What a project calls itself on a Notice page.
+PROJECT = "RepriseOS"
+
+# The SDK code every extension links. The packer adds it to the credits as a
+# part, after the listed ones.
+SDK_PART = {
+    "name": "RVX SDK",
+    "by": "RepriseOS contributors",
+    "source": "github.com/RepriseOS/repriseos, rvx-sdk/",
+    "used_for": "the runtime and helpers every extension links",
+    "license": manifest.LICENSE,
+    "copyright": ["2026 RepriseOS contributors"],
+    "notice": (
+        "bitmap.py, rv_canvas.c, rv_canvas.h, rv_audio.h and parts of rv_libc.c"
+        " are adapted from the RepriseOS core by lgreitis."
+    ),
+}
+
+
+def text_assets(document, folder):
+    """The Notice and Licence pages of credits.toml in `folder` as
+    never-preloaded data assets."""
+    path = Path(folder) / manifest.CREDITS
+    if not path.is_file():
+        raise ValueError(
+            f"{path}: missing; every extension credits its work there (docs/credits.md)"
+        )
+    notice, licence, _ = credits.render(
+        path,
+        kind="extension",
+        name=document["name"],
+        project=PROJECT,
+        repository=document["repository"],
+        fixed_license=manifest.LICENSE,
+        extra_parts=[SDK_PART],
+    )
+    return [
+        {
+            "name": name,
+            "kind": KIND_DATA,
+            "data": data,
+            "preload": "never",
+            "compress": True,
+        }
+        for name, data in (
+            (manifest.NOTICE_ENTRY, notice),
+            (manifest.LICENSE_ENTRY, licence),
+        )
+    ]
+
+
 def pack(prefix, out, toml, elves, api, firmware, libraries=()):
     document = tomllib.loads(toml.read_text())
     compiled = manifest.compile_manifest(document)
@@ -676,6 +732,7 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
             f"the manifest's modules are {', '.join(names)}, in that order; got "
             + ", ".join(Path(elf).name for elf in elves)
         )
+    texts = text_assets(document, toml.parent)
     library_documents = [tomllib.loads(path.read_text()) for path in libraries]
     if manifest.is_library(document):
         if any(d.get("id") != manifest.CORE_LIBRARY_ID for d in library_documents):
@@ -711,6 +768,7 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
                 "compress": False,
             }
         )
+    assets += texts
     packed, entries = pack_extension(compiled, modules, assets, api, firmware)
     checked_entries = unpack(packed)[1]
     classes = manifest_module_classes(compiled)

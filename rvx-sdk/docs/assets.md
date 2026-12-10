@@ -4,7 +4,7 @@
 
 | Key | Meaning |
 |---|---|
-| `name` | how the extension refers to it, `[a-z0-9_-]{1,31}` |
+| `name` | how the extension refers to it, `[a-z0-9_-]{1,31}`; the `.rvx` also holds the [text pools](translations.md) under names of their own, and the entries `notice` and `license` ([Credits](credits.md)); no asset takes these names |
 | `file` | the source file |
 | `preload` | when the asset is read into RAM with the main module: `always`, for what a hook needs without disk access; `optional` (the default) and `never`, read on request. `never` is the default with `compress = false`, and the only value it allows |
 | `kind` | what the bitmap is drawn as; see the table below. Without `kind`, a PNG becomes a colour bitmap of any size |
