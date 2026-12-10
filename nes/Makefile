@@ -20,3 +20,11 @@ $(OUT)/app/%.o: EAPP_CFLAGS += -Isrc -I$(ENGINE) -fsigned-char
 $(OUT)/app/vendor/%.o: EAPP_CFLAGS += -x c -O2 -Wno-error \
     -Wno-unused-parameter -Wno-unused-variable -Wno-sign-compare
 $(OUT)/app/src/mappers.c.o: EAPP_CFLAGS += -Wno-unused-parameter -Wno-unused-function
+
+# NOTICE, LICENSE and COPYING.* are generated from credits.toml.
+# `make credits` writes them; `make check-credits` fails when one differs.
+.PHONY: credits check-credits
+credits:
+	python3 "$(SDK)/credits.py" write --kind game --name "$(NAME)" --repository "$(REPOSITORY)" credits.toml
+check-credits:
+	python3 "$(SDK)/credits.py" write --kind game --name "$(NAME)" --repository "$(REPOSITORY)" credits.toml --check

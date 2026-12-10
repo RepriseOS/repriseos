@@ -1,5 +1,6 @@
 [package]
 copyright = ["RepriseOS contributors"]
+contributors = ["lgreitis (Maintainer)", "paviro (Maintainer)"]
 license = "GPL-3.0-only"
 
 [[part]]

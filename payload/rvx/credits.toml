@@ -2,6 +2,7 @@
 # (rvx-sdk/docs/credits.md).
 [package]
 copyright = ["RepriseOS contributors"]
+contributors = ["lgreitis (Maintainer)", "paviro (Maintainer)", "alexballvideos-netizen", "Mer-ctrl-S", "brilliant-alien", "kayboll", "RaduTek", "jbearfield1", "MeowIce", "Swimming33"]
 license = "GPL-3.0-only"
 
 [[part]]

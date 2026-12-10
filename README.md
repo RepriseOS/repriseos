@@ -144,6 +144,9 @@ annotation directory. Logs are in `.build/ghidra-*.log`; all tools expose `--hel
   the BootROM exploit, DFU protocol, and payload assembler code ported from Go
   to Rust in `reprise-device`, including `payload.rs` and `dfu.rs`.
 
+The contributor lists on the Notice pages come from the commit history. A
+workflow updates them after each merge.
+
 ## Support
 
 ♥ [Support on Ko-fi](https://ko-fi.com/lgreitis). Help fund my questionable iPod purchases.
