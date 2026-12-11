@@ -1,9 +1,9 @@
 RepriseOS
-Copyright (C) lgreitis and RepriseOS contributors. GPL-3.0-only.
+Copyright (C) RepriseOS contributors. GPL-3.0-only.
 The contributors are recorded in this repository's git history.
 
 The RVX runtime in payload/rvx/, the RVX SDK in rvx-sdk/ and the eApp SDK in
-eapp-sdk/ are by the RepriseOS and RevolaOS authors. rvx-sdk/NOTICE and
+eapp-sdk/ are by RepriseOS contributors. rvx-sdk/NOTICE and
 eapp-sdk/NOTICE describe the SDKs.
 
 Files that carry an "Adapted from" or copyright header keep that header.
@@ -35,7 +35,14 @@ Third-party work included or built upon:
   Apache-2.0.
 - Lucide Icons (https://github.com/lucide-icons/lucide): the NES gamepad icon.
   ISC, see nes/assets/COPYING.LUCIDE.
+- Cupertino Icons (https://github.com/flutter/packages): the Extensions,
+  Themes, Games and Apps icons of RepriseOS Info in payload/rvx/assets/. MIT,
+  see payload/rvx/assets/LICENSE.cupertino-icons.
 - nes/setup.py fetches InfoNES at build time with its licence.
+
+Each extension, theme, game and app carries its own notice and licence text.
+Settings > RepriseOS Info shows them. It also shows the licence text of
+reprise.bin.
 
 No Apple firmware ships in this repository or its builds. Building reads the
 firmware from an IPSW the user supplies.

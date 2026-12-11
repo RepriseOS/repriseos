@@ -5,6 +5,10 @@ Settings previews should match Apple's shaded grayscale symbols. Use
 extension's icon is built the same way with the shared `settings_icon.py` in
 the extensions repository.
 
+The Extensions, Themes, Games and Apps icons of RepriseOS Info are Cupertino
+Icons glyphs. Their MIT licence is in
+`payload/rvx/assets/LICENSE.cupertino-icons`. They have no SVG.
+
 - Use a **78 × 121 px** canvas. Center the symbol horizontally, with its main
   silhouette approximately between y=12 and y=64. Leave room below for reflection.
 - Keep the shape simple and readable at actual size. Use a dark beveled rim,
@@ -20,7 +24,7 @@ the extensions repository.
 
 Keep an editable SVG beside the PNG. Draw only the white silhouette on black
 in a `viewBox="0 0 78 121"`; omit shading and reflection from the SVG.
-Set `data-finish="stock-rim"` on the SVG root for the two-pixel outer rim used by CFW Info.
+Set `data-finish="stock-rim"` on the SVG root for the two-pixel outer rim used by RepriseOS Info.
 With ImageMagick installed, run from the repository root:
 
 ```sh

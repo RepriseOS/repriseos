@@ -7,20 +7,26 @@
 reload_library_question = "Reload the music library?"
 reloading_media_library = "Reloading Media Library"
 
-# Settings > CFW Info; the version and build lines are made by the build
-cfw_info = "CFW Info"
+# Settings > RepriseOS Info; the version and build lines are made by the build
+repriseos_info = "RepriseOS Info"
 
 [info]
-about = "Custom firmware for iPod."
-project = "Project:\nhttps://github.com/lgreitis/osos-lab"
-issues = "Report issues:\nhttps://github.com/lgreitis/osos-lab/issues"
+section_rule = "–––––––––––––––––––––––––––––––––––––––––––"
+about = "Apple’s original iPod classic firmware, modified."
+project = "Project:\nhttps://github.com/RepriseOS/repriseos"
+issues_title = "Report issues"
+issues = "Firmware:\nhttps://github.com/RepriseOS/repriseos/issues\n\nBundled extensions:\nhttps://github.com/RepriseOS/extensions/issues\n\nBundled Homebrew games and apps:\nhttps://github.com/RepriseOS/homebrew/issues\n\nThird-party packages: use the author’s repository listed in the package Notice."
 back_up = "Back up your data before installing or updating."
 warranty = "Provided \"as is\", without warranty of any kind."
 credits = "Credits"
-contributors = "RepriseOS contributors:\nlgreitis\nalexballvideos-netizen\nRaduTek\nSwimming33\nbrilliant-alien\nkayboll"
+contributors = "RepriseOS contributors:"
 rockbox = "Rockbox contributors - bootloader, dual-boot installer, hardware drivers.\nhttps://github.com/Rockbox/rockbox"
-wind3x = "wInd3x by Serge \"q3k\" Bazanski - BootROM exploit and DFU tooling, including code ported from Go to Rust.\nhttps://github.com/freemyipod/wInd3x"
 giek = "giek2000 - iPod firmware research and inspiration for RepriseOS.\nhttps://github.com/giek2000/ipod-classic-firmware-research"
+icons = "Cupertino Icons (Framework7 Icons) by Vladimir Kharlampidi - the Extensions, Themes, Games and Apps icons. MIT License."
+licence = "GPL-3.0-only. Licence, NOTICE and source:\nhttps://github.com/RepriseOS/repriseos"
+# The installer's credits and its contributors close the page.
+install = "Installing RepriseOS uses the BootROM exploit and DFU code of wInd3x by Serge \"q3k\" Bazanski. They are ported from Go to Rust. The RepriseOS installer's USB helper is built on Rockbox.\nhttps://github.com/freemyipod/wInd3x"
+installer_contributors_title = "RepriseOS installer contributors"
 
 # Words every extension may show from the core's pool, RV_TEXT_STOCK(key);
 # rvx-sdk/rv_text.h is generated from this table. A new word goes at the end.
@@ -54,3 +60,21 @@ move_up = "Move Up"
 move_down = "Move Down"
 move_to_top = "Move to Top"
 move_to_bottom = "Move to Bottom"
+apps = "Apps"
+games = "Games"
+
+# Settings > RepriseOS Info: the package rows and pages
+[packages]
+firmware_preview = "Notice and Licence"
+extensions = "Extensions"
+themes = "Themes"
+notice = "Notice"
+licence = "Licence"
+# The pane caption of RepriseOS's Notice and Licence list
+core_licence = "GPL-3.0-only"
+# A kind's pane caption: the number of its packages
+installed = "%s Installed"
+# A package's Notice page: the version and the author
+version = "Version %s"
+version_by = "Version %s by %s"
+unknown = "unknown"

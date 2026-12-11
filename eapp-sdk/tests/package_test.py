@@ -3,11 +3,13 @@
 """Check eapp-pack's module packing against readelf and nm output in the
 cross tools' format: which relocations it keeps, refuses and leaves alone, the
 .emod it writes, the alignment and build id it reads, the extern script and
-the manifest's version, author, licence and repository:
+the manifest's version, author, licence and repository, and the Notice and
+Licence pages from credits.toml:
 python3 tests/package_test.py."""
 
 import struct
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -176,4 +178,142 @@ assert [plist[key] for key in ("Author", "License", "Repository")] == list(
 for key in metadata:
     missing = {k: v for k, v in metadata.items() if k != key}
     raises(f"the {key} is missing", pack.manifest, *files, "1.0", missing)
+pack.check_name("é" * 23)
+raises("at most 47 UTF-8 bytes", pack.check_name, "é" * 24)
+raises("must be a non-empty string", pack.check_name, " ")
+raises("the name for de_DE must be at most", pack.check_names, {"de_DE": "a" * 48})
+raises(
+    "the id must be 1 to 32",
+    pack.package,
+    "app",
+    "é" * 17,
+    "Hi",
+    b"",
+    b"",
+    1,
+    (),
+    "",
+    "1",
+    metadata,
+)
+raises(
+    "the id must be 1 to 32",
+    pack.package,
+    "app",
+    "",
+    "Hi",
+    b"",
+    b"",
+    1,
+    (),
+    "",
+    "1",
+    metadata,
+)
+raises(
+    "the name must be at most",
+    pack.package,
+    "app",
+    "hi",
+    "a" * 48,
+    b"",
+    b"",
+    1,
+    (),
+    "",
+    "1",
+    metadata,
+)
+assert pack.taken({"COPYING": b""}, "copying")
+assert pack.taken({}, "manifest.PLIST")
+assert not pack.taken({"COPYING": b""}, "NOTICE")
+
+
+def credits_file(folder, text):
+    path = Path(folder) / "credits.toml"
+    path.write_text(text)
+    return path
+
+
+with tempfile.TemporaryDirectory() as folder:
+    path = credits_file(
+        folder,
+        """[package]
+copyright = ["2026 Someone"]
+license = "GPL-3.0-only"
+
+[[part]]
+name = "Rockbox 2048"
+by = "Franklin Wei"
+license = "GPL-2.0-or-later"
+copyright = ["2014 Franklin Wei"]
+""",
+    )
+    license, texts = pack.text_files(path, "game", "Hello", "https://example.com/hello")
+    assert license == "GPL-3.0-only"
+    assert list(texts) == ["NOTICE", "COPYING"]
+    notice = texts["NOTICE"].decode()
+    assert notice.startswith(
+        "Copyright (C) 2026 Someone\n\nGPL-3.0-only. "
+        "Provided as is, without warranty of any kind.\n\nSource: example.com/hello\n\n"
+    )
+    assert (
+        "\n\nRockbox 2048 by Franklin Wei. GPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
+        "eApp SDK runtime by RepriseOS contributors. "
+        "Source: github.com/RepriseOS/repriseos, eapp-sdk/runtime/. "
+        "Used for the runtime every eApp links. MIT.\n\n"
+    ) in notice
+    licence = texts["COPYING"].decode()
+    assert licence.startswith(
+        "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nHello\n"
+    )
+    assert (
+        "\n\n" + pack.credits.RULE_LINE + "\nMIT License\n\neApp SDK runtime\n"
+        "Copyright (C) 2026 RepriseOS contributors\n\n"
+        "Permission is hereby granted"
+    ) in licence
+    assert licence.count("RepriseOS contributors") == 1
+    assert licence.count("MIT License") == 1
+    assert "\n\nRockbox 2048\nCopyright (C) 2014 Franklin Wei\n\n" in licence
+    # An MIT package and the runtime share one MIT section.
+    credits_file(folder, '[package]\ncopyright = ["2026 Someone"]\nlicense = "MIT"\n')
+    license, texts = pack.text_files(path, "app", "Hello")
+    licence = texts["COPYING"].decode()
+    assert licence.startswith(
+        "MIT License\n\nHello\nCopyright (C) 2026 Someone\n\n"
+        "eApp SDK runtime\nCopyright (C) 2026 RepriseOS contributors\n\n"
+        "Permission is hereby granted"
+    )
+    assert licence.count("MIT License") == 1
+    assert pack.credits.RULE_LINE not in licence
+    credits_file(
+        folder,
+        """[package]
+copyright = ["2026 Someone"]
+license = "MIT"
+
+[[part]]
+name = "eApp SDK runtime"
+license = "MIT"
+copyright = ["2026 Someone"]
+""",
+    )
+    raises("the packer adds this part", pack.text_files, path, "app", "Hello")
+    credits_file(folder, '[package]\ncopyright = ["2026 Someone"]\n')
+    raises("add license", pack.text_files, path, "app", "Hello")
+    credits_file(folder, '[package]\ncopyright = ["2026 Someone"]\nlicense = "WTFPL"\n')
+    raises("WTFPL", pack.text_files, path, "app", "Hello")
+# The runtime part carries LICENSE-MIT's copyright line.
+mit = (Path(pack.__file__).parent / "LICENSE-MIT").read_text().split("\n")
+assert "Copyright (c) " + pack.RUNTIME_PART["copyright"][0] in mit
+# credits.py and licences/ are the RVX SDK's, byte for byte.
+sdk = Path(__file__).resolve().parents[2] / "rvx-sdk"
+ours = Path(__file__).resolve().parents[1]
+assert (ours / "credits.py").read_bytes() == (sdk / "credits.py").read_bytes()
+names = sorted(p.name for p in (sdk / "licences").glob("*.txt"))
+assert sorted(p.name for p in (ours / "licences").glob("*.txt")) == names
+for name in names:
+    assert (ours / "licences" / name).read_bytes() == (
+        sdk / "licences" / name
+    ).read_bytes(), name
 print("package_test passed")

@@ -7,6 +7,8 @@ extension builds against, and one pool per language for the asset trailer."""
 import sys
 from pathlib import Path
 
+import tomllib
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "rvx-sdk"))
 import translations
 
@@ -16,8 +18,23 @@ NAME = "RepriseOS"  # id 1 of the runtime's pools
 
 def catalog(source):
     """The runtime's texts under `source`, the payload folder."""
-    return translations.Catalog(
-        source / "rvx" / translations.FOLDER, NAME, "", core=True
+    folder = source / "rvx"
+    texts = translations.Catalog(folder / translations.FOLDER, NAME, "", core=True)
+    roster = tomllib.loads((folder / "contributors.toml").read_text(encoding="utf-8"))
+    firmware = contributor_lines(roster, "firmware")
+    installer = contributor_lines(roster, "installer")
+    texts.keys.extend(("info_firmware_contributors", "info_installer_contributors"))
+    for table in (texts.english, *texts.languages.values()):
+        table["info_firmware_contributors"] = firmware
+        table["info_installer_contributors"] = installer
+    return texts
+
+
+def contributor_lines(roster, group):
+    maintainers = {name.casefold() for name in roster["maintainers"][group]}
+    return "\n".join(
+        f"{name} (Maintainer)" if name.casefold() in maintainers else name
+        for name in roster[group]
     )
 
 

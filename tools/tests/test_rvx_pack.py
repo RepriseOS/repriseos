@@ -139,5 +139,56 @@ class CategoryTests(unittest.TestCase):
                 self.header(api="2.5", **change)
 
 
+class ManifestCreditsTests(unittest.TestCase):
+    DOCUMENT = tomllib.loads(MANIFEST.format(api="2.12"))
+
+    def test_license_is_the_sdks(self):
+        for spdx in ("MIT", "GPL-3.0-or-later", "Apache-2.0"):
+            with (
+                self.subTest(spdx),
+                self.assertRaisesRegex(ValueError, "includes the GPL-3.0-only SDK"),
+            ):
+                manifest.compile_manifest({**self.DOCUMENT, "license": spdx})
+
+    def test_credits_files(self):
+        self.assertIn(
+            "MANIFEST_CREDITS := \n", manifest.makefile(self.DOCUMENT, "/nonexistent")
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "credits.toml").write_text(
+                '[package]\ncopyright = ["2026 Me"]\nnotice_file = "NOTES"\n'
+                '[[part]]\nname = "x"\nlicense = "OFL-1.1"\n'
+                'license_file = "licences/OFL.txt"\nnotice_file = "NOTES"\n'
+            )
+            self.assertIn(
+                "MANIFEST_CREDITS := credits.toml NOTES licences/OFL.txt\n",
+                manifest.makefile(self.DOCUMENT, folder),
+            )
+            (Path(folder) / "credits.toml").write_text(
+                '[package]\ncopyright = ["2026 Me"]\nnotice_file = "my notes"\n'
+            )
+            with self.assertRaisesRegex(ValueError, "credits.toml my notes: no spaces"):
+                manifest.makefile(self.DOCUMENT, folder)
+
+    def test_the_credits_keys_are_not_manifest_keys(self):
+        for key, value in (
+            ("notice", "NOTICE"),
+            ("copyright", ["2026 Me"]),
+            ("license_files", ["LICENSE"]),
+        ):
+            with self.subTest(key), self.assertRaisesRegex(ValueError, key):
+                manifest.compile_manifest({**self.DOCUMENT, key: value})
+
+    def test_assets_take_no_entry_name_of_the_packer(self):
+        for name in (manifest.NOTICE_ENTRY, manifest.LICENSE_ENTRY):
+            with (
+                self.subTest(name),
+                self.assertRaisesRegex(ValueError, "the packer's name"),
+            ):
+                manifest.assets(
+                    {**self.DOCUMENT, "asset": [{"name": name, "file": "NOTICE"}]}
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

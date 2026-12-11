@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Adapted from RepriseOS game-sdk/runtime.mk and nes/Makefile (8fc840d) by lgreitis.
 # Builds the eApp runtime for one app and packs the app into a package folder
-# OUT/<ID>/ that goes to /Reprise/Games/<ID>/ or /Reprise/Apps/<ID>/.
+# OUT/<ID>/ that goes to /Reprise/Games/<ID>/ or /Reprise/Apps/<ID>/, with the
+# Notice and Licence pages of credits.toml beside the Makefile.
 #
 #   ID := hello                  # the package id, its folder name
 #   NAME := Hello                # what Extras lists
@@ -11,8 +12,9 @@
 #   HEAP_KIB := 5120             # the heap the host gives the app
 #   VERSION := 1.0               # the package's version in its manifest
 #   AUTHOR := Someone            # who made it, in its manifest
-#   LICENSE := MIT               # its SPDX licence id, in its manifest
 #   REPOSITORY := https://github.com/someone/games  # where to report problems
+#   CREDITS := credits.toml      # the licence, copyright lines and outside parts,
+#                                # packed as NOTICE and COPYING (credits.py)
 #   FILES := sounds/beep.wav     # data files packed under their relative paths
 #   IMAGES := art/tiles.png      # PNGs packed as RGB565 pictures with a colour
 #                                # key for transparent pixels; images.h names them
@@ -45,9 +47,10 @@ CROSS_COMPILE ?= arm-elf-eabi-
 OUT ?= build
 KIND ?= game
 HEAP_KIB ?= 5120
+CREDITS ?= credits.toml
 # The package's fields come from the Makefile or the command line, never from
 # the shell's environment.
-$(foreach v,VERSION AUTHOR LICENSE REPOSITORY,\
+$(foreach v,VERSION AUTHOR REPOSITORY,\
     $(if $(filter environment%,$(origin $(v))),$(eval $(v) :=)))
 EAPP_WERROR ?= -Werror
 # --<option> '<value>', single-quoted for the shell.
@@ -64,8 +67,23 @@ $(if $(NAME),,$(error NAME is what Extras lists))
 $(if $(ICON),,$(error ICON names a 55 x 55 PNG))
 $(if $(VERSION),,$(error VERSION is the package's version, such as 1.0))
 $(if $(AUTHOR),,$(error AUTHOR is who made the package))
-$(if $(LICENSE),,$(error LICENSE is the package's SPDX licence id))
 $(if $(REPOSITORY),,$(error REPOSITORY is an https:// URL where people report problems))
+# The licence and copyright lines live in credits.toml only; a Makefile or
+# command line that still sets one of these variables stops.
+$(foreach v,LICENSE COPYRIGHT NOTICE LICENSE_FILES,\
+    $(if $(filter file command% override,$(origin $(v))),\
+        $(error $(v) is set: credits.toml replaces it (docs/build.md#credits))))
+
+# credits.toml and the files it names, for the package to depend on; not read
+# for `make clean`.
+ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
+$(if $(wildcard $(CREDITS)),,$(error $(CREDITS) is missing: it names the package's licence, \
+    copyright lines and outside parts (docs/build.md)))
+# A named file that is missing is left to eapp-pack, which reports its line.
+EAPP_CREDITS_FILES := $(CREDITS) $(wildcard $(addprefix $(dir $(CREDITS)),$(shell python3 -c \
+    'import sys; sys.path.insert(0, sys.argv[1]); import credits; \
+    print(" ".join(credits.files(sys.argv[2])))' '$(SDK)' '$(CREDITS)')))
+endif
 
 CC := $(CROSS_COMPILE)gcc
 AR := $(CROSS_COMPILE)ar
@@ -200,12 +218,13 @@ $(OUT)/$(ID).eapp: $(OUT)/$(ID).elf
 
 all: $(OUT)/$(ID)/Manifest.plist
 
-$(OUT)/$(ID)/Manifest.plist: $(OUT)/$(ID).eapp $(ICON) $(FILES) $(NAMES) $(EAPP_PICTURE_FILES) \
+$(OUT)/$(ID)/Manifest.plist: $(OUT)/$(ID).eapp $(ICON) $(FILES) $(NAMES) $(EAPP_CREDITS_FILES) \
+		$(EAPP_PICTURE_FILES) $(SDK)/eapp_package.py $(SDK)/credits.py \
 		$(EAPP_MODULE_ELFS) $(firstword $(MAKEFILE_LIST))
 	python3 $(SDK)/eapp-pack --kind $(KIND) --id $(ID) --name "$(NAME)" \
 	    $(if $(NAMES),--names $(NAMES)) $(call eapp_field,version,VERSION) \
-	    $(call eapp_field,author,AUTHOR) $(call eapp_field,license,LICENSE) \
-	    $(call eapp_field,repository,REPOSITORY) \
+	    $(call eapp_field,author,AUTHOR) $(call eapp_field,repository,REPOSITORY) \
+	    --credits $(CREDITS) \
 	    --image $< --icon $(ICON) --symbols $(EAPP_SYMBOLS) \
 	    --heap-kib $(HEAP_KIB) --out $(OUT) $(EAPP_PICTURES) \
 	    $(if $(strip $(MODULES)),--elf $(OUT)/$(ID).elf --prefix $(CROSS_COMPILE) \

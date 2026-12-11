@@ -10,7 +10,7 @@ manifest.toml:
     description = "What it does" # shown to listeners on its page: one plain sentence
     version = "0.1.0"
     author = "Who"
-    license = "GPL-3.0-only"     # GPL-3.0 compatible
+    license = "GPL-3.0-only"     # the only value: every module links the GPL-3.0-only SDK
     repository = "https://github.com/who/what"
                                  # where to report problems, at most 167 characters;
                                  # the crash screen shows it when this extension crashes
@@ -72,6 +72,10 @@ manifest.toml:
 Raw sites are for code no core site covers yet; first-party extensions use core
 sites only.
 
+credits.toml beside manifest.toml names the extension's copyright holders and
+the outside works it contains (credits.py). rvx-pack writes the Notice and
+Licence pages from it.
+
     python3 manifest.py imports LIB/manifest.toml ...
     python3 manifest.py exports manifest.toml
     python3 manifest.py optional manifest.toml CORE/core.toml LIB/manifest.toml ...
@@ -87,16 +91,19 @@ extension compiles with. That header covers every export of the optional
 libraries and every core export newer than the manifest's api. Each is weak:
 a test against NULL survives the compiler. A bare call to one is a compile
 error. Every call goes through RV_OPTIONAL or a test. `makefile` prints the
-id, modules, libraries and asset files as the Make variables rv.mk reads.
+id, modules, libraries, asset files and credits files as the Make variables
+rv.mk reads.
 
-Ships in the SDK tarball with bitmap.py beside it and depends on nothing else.
+Ships in the SDK tarball with bitmap.py and credits.py beside it.
 """
 
 import re
 import struct
 import sys
+from pathlib import Path
 
 import bitmap
+import credits
 
 MAGIC = 0x464D5652  # RVMF
 VERSION = 5
@@ -147,6 +154,11 @@ CORE_LIBRARIES = frozenset({CORE_ID})
 MODULE_PATTERN = re.compile(r"[a-z0-9_-]+")
 ASSET_PATTERN = re.compile(r"[a-z0-9_-]{1,31}")
 ASSET_KEYS = {"name", "file", "preload", "compress", "kind"}
+# The entries the packer adds: the Notice and Licence pages of credits.toml
+# (credits.py); no asset takes their names.
+NOTICE_ENTRY = "notice"
+LICENSE_ENTRY = "license"
+CREDITS = "credits.toml"
 PRELOAD = ("always", "optional", "never")
 # What a path in a generated makefile cannot hold.
 FILE_UNSAFE = re.compile(r"[\s$#:%;\\|*?\[\]()]")
@@ -163,21 +175,10 @@ LIBRARIES_KEYS = {"required", "optional"}
 # names.
 OLDEST_API = 2 << 16 | 12
 EXPORT_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-LICENSES = {
-    "GPL-3.0-only",
-    "GPL-3.0-or-later",
-    "GPL-2.0-or-later",
-    "LGPL-2.1-or-later",
-    "LGPL-3.0-only",
-    "LGPL-3.0-or-later",
-    "MIT",
-    "BSD-2-Clause",
-    "BSD-3-Clause",
-    "Apache-2.0",
-    "MPL-2.0",
-    "0BSD",
-    "Zlib",
-}
+# The package's licence. Every module links the SDK's GPL-3.0-only rv_libc.c
+# and rv_canvas.c. Every module runs as a plugin of the GPL-3.0-only core. The
+# package is GPL-3.0-only whatever its author's files are under.
+LICENSE = "GPL-3.0-only"
 MAX_MODULES = 15  # main and at most 14 more
 MAX_BYTES = 1024  # CORE_MANIFEST_MAX
 MANIFEST_KEYS = {
@@ -280,8 +281,11 @@ def compile_manifest(document):
         or document["id"].startswith(("rv-", "rv_"))
     ):
         raise ValueError(f"bad id {document['id']!r}")
-    if document["license"] not in LICENSES:
-        raise ValueError(f"license {document['license']!r} is not GPL-3.0 compatible")
+    if document["license"] != LICENSE:
+        raise ValueError(
+            f"license is {LICENSE}. Every extension includes the {LICENSE} SDK."
+            " Credit files under other licences as parts in credits.toml."
+        )
     modules = document.get("module", [])
     if not modules or len(modules) > MAX_MODULES:
         raise ValueError(f"1 to {MAX_MODULES} modules")
@@ -581,6 +585,8 @@ def assets(document):
             raise ValueError(f"bad asset name {name!r}")
         if name in (a["name"] for a in checked):
             raise ValueError(f"repeated asset name {name!r}")
+        if name in (NOTICE_ENTRY, LICENSE_ENTRY):
+            raise ValueError(f"asset {name}: the packer's name for the {name}")
         if set(asset) - ASSET_KEYS:
             raise ValueError(
                 f"asset {name}: unknown keys {sorted(set(asset) - ASSET_KEYS)}"
@@ -627,10 +633,25 @@ def assets(document):
     return checked
 
 
-def makefile(document):
+def credits_files(folder):
+    """credits.toml in `folder` and the files it names, relative to `folder`,
+    for the package to depend on; [] without credits.toml."""
+    path = Path(folder) / CREDITS
+    if not path.is_file():
+        return []
+    named = [CREDITS] + [str(Path(name)) for name in credits.files(path)]
+    for name in named:
+        if FILE_UNSAFE.search(name):
+            raise ValueError(
+                f"{CREDITS} {name}: no spaces or $ # : % ; \\ | * ? [ ] ( ) in a file path"
+            )
+    return named
+
+
+def makefile(document, folder="."):
     """The Make variables rv.mk takes from a checked manifest: the id, the
-    modules in their order, every library, the optional ones and the asset
-    files."""
+    modules in their order, every library, the optional ones, the asset
+    files, and credits.toml in `folder` with the files it names."""
     compile_manifest(document)
     required, optional = libraries(document)
     return (
@@ -639,6 +660,7 @@ def makefile(document):
         f"MANIFEST_LIBRARIES := {' '.join(required + optional)}\n"
         f"MANIFEST_OPTIONAL := {' '.join(optional)}\n"
         f"MANIFEST_ASSETS := {' '.join(a['file'] for a in assets(document))}\n"
+        f"MANIFEST_CREDITS := {' '.join(credits_files(folder))}\n"
     )
 
 
@@ -677,7 +699,9 @@ def main():
         elif args.command == "exports":
             sys.stdout.write(exports_script(tomllib.loads(args.manifest.read_text())))
         else:
-            sys.stdout.write(makefile(tomllib.loads(args.manifest.read_text())))
+            sys.stdout.write(
+                makefile(tomllib.loads(args.manifest.read_text()), args.manifest.parent)
+            )
     except ValueError as error:
         sys.exit(f"manifest: {error}")
 

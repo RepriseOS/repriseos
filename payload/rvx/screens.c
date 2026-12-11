@@ -304,15 +304,22 @@ static int present(struct frame *f, void *parent)
      * text page or a dialog read their strings again each time it opens. */
     if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog)
         rvx_native_refresh(f);
-    if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial)
+    if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial) {
         f->selected = f->screen->dynamic.initial(&f->ctx);
+        if (f->selected < rvx_row_count(f))
+            NATIVE_CALL(UI_SetScreenState)(NATIVE_CALL(UI_GetLayoutManager)(),
+                                          core_lists_screen_id(f->native, f->split),
+                                          0, 0, f->selected, UINT32_MAX);
+    }
+    if (f->screen->kind == RV_SCREEN_KIND_TEXT) {
+        rvx_native_build_glyphs(f);
+        /* The page opens at its top. */
+        core_text_template_home(f->native);
+    }
     osos_controller_push(parent, c);
     if (lookup(c) != f || f->leaving)
         return OK;
-    if ((f->screen->kind == RV_SCREEN_KIND_CHOICE ||
-         (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
-          f->screen->dynamic.initial)) &&
-        f->selected < rvx_row_count(f))
+    if (f->screen->kind == RV_SCREEN_KIND_CHOICE && f->selected < rvx_row_count(f))
         osos_ui_list_select(f->selected);
     int track_push = f->push_wait & PUSH_OPENED;
     if (f->screen->opened)

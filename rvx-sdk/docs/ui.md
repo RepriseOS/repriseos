@@ -73,7 +73,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes. It returns `const char *`: the text of an id comes from `rv_text(self, id)`.
 
-Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. `rv_ui_pop` closes the extension's own top screen. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time. A text page's `.text.paragraph_text(ctx, index)` gives paragraph `index` as it is now, NULL for the declared one.
+Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. `rv_ui_pop` closes the extension's own top screen. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time. A text page's `.text.paragraph_text(ctx, index)` gives paragraph `index` as it is now, NULL for the declared one. The core builds the characters of a text page's paragraphs when the page opens. A paragraph may use any character of the text font. Characters a paragraph gains after the page opened may not draw. A line break inside a paragraph starts a new line.
 
 ## Entries
 

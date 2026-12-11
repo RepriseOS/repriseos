@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Builds one extension into OUT/<id>.rvx from its manifest.toml: every module in
-# the manifest's order (main first), the core and the libraries it lists, and
-# its assets.
+# the manifest's order (main first), the core and the libraries it lists, its
+# assets, and the Notice and Licence pages of its credits.toml.
 # A Makefile names each module's sources and includes this file:
 #
 #   main_SOURCES := main.c       # C and assembly sources of module `main`, as Thumb
@@ -24,7 +24,7 @@ SDK_OBJECTS := $(patsubst %.c,$(OUT)/%.o,$(SDK_SOURCES))
 
 # The id, modules, libraries and assets, as the manifest says; not
 # read for `make clean`, which must work whatever the manifest holds.
-$(OUT)/manifest.mk: manifest.toml $(SDK)/manifest.py | $(OUT)
+$(OUT)/manifest.mk: manifest.toml $(wildcard credits.toml) $(SDK)/manifest.py $(SDK)/credits.py | $(OUT)
 	$(PYTHON) $(SDK)/manifest.py makefile $< > $@
 ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
 include $(OUT)/manifest.mk
@@ -39,6 +39,9 @@ sdk_library = $(wildcard $(SDK)/$(1).toml)
 library_manifest = $(or $(call sdk_library,$(1)),$(LIBRARY_PATH)/$(1)/manifest.toml)
 LIBRARIES := $(foreach l,$(MANIFEST_LIBRARIES),$(if $(call sdk_library,$(l)),,$(LIBRARY_PATH)/$(l)))
 ASSETS ?= $(MANIFEST_ASSETS)
+# credits.toml and the files it names, packed as the entries notice and
+# license (docs/credits.md); rvx-pack reports a missing one.
+CREDITS_FILES := $(wildcard $(MANIFEST_CREDITS))
 # translations/en.toml names the texts the descriptors show (docs/translations.md);
 # the other translations/<tag>.toml translate them. rv_format reads numbered
 # arguments (%2$u) in an extension that has a translation.
@@ -129,7 +132,7 @@ $(foreach source,$(SDK_SOURCES),$(eval $(call sdk_rules,$(basename $(source)))))
 all: $(OUT)/$(ID).rvx
 
 ELVES := $(addprefix $(OUT)/,$(addsuffix .elf,$(MODULES)))
-$(OUT)/$(ID).rvx: manifest.toml $(ELVES) $(ASSETS) $(TRANSLATIONS) $(OUT)/translations.list \
+$(OUT)/$(ID).rvx: manifest.toml $(ELVES) $(ASSETS) $(CREDITS_FILES) $(TRANSLATIONS) $(OUT)/translations.list \
     $(CORE_MANIFEST) $(LIBRARY_MANIFESTS)
 	$(PYTHON) $(SDK)/rvx-pack $@ $< $(ELVES) --prefix $(CROSS_COMPILE) \
 	    --api $(RV_API) --firmware $(RV_FIRMWARE_ID) \

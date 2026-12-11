@@ -1,10 +1,10 @@
 # eApp SDK
 
-The SDK for games and apps that run on an iPod Classic under RepriseOS. An app is a flat image. Its code, data and bss fit in 1 MiB. The host calls its `frame` callback once per frame. A package is that image, a `Manifest.plist` and a 55 x 55 icon in one folder. The Homebrew extension lists packages from `/Reprise/Games/<id>/` and `/Reprise/Apps/<id>/` under Extras.
+The SDK for games and apps that run on an iPod Classic under RepriseOS. An app is a flat image. Its code, data and bss fit in 1 MiB. The host calls its `frame` callback once per frame. A package is that image, a `Manifest.plist`, a 55 x 55 icon, `NOTICE` and `COPYING` in one folder. `NOTICE` and `COPYING` are the Notice and Licence pages Settings > RepriseOS Info shows. The Homebrew extension lists packages from `/Reprise/Games/<id>/` and `/Reprise/Apps/<id>/` under Extras.
 
 | Page | Contents |
 |---|---|
-| [Build](build.md) | Makefile variables, the package, limits, using a C library |
+| [Build](build.md) | Makefile variables, credits, the package, limits, using a C library |
 | [Input](input.md) | Callbacks, buttons, the wheel, menus, screens, the file picker |
 | [Drawing](drawing.md) | The framebuffer, shapes, bitmaps and packs, text |
 | [OpenGL ES](opengl.md) | The host's software renderer |
@@ -51,12 +51,19 @@ ID := hello
 NAME := Hello
 VERSION := 1.0
 AUTHOR := Your Name
-LICENSE := MIT
 REPOSITORY := https://github.com/you/games
-KIND := game          # game or app: the root that eapp-pack --zip uses
+KIND := game          # game or app: the --zip root
 SOURCES := main.c
 ICON := icon.png
 include $(SDK)/eapp.mk
+```
+
+`credits.toml` beside it names the package's copyright holders and licence ([Build](build.md#credits)):
+
+```toml
+[package]
+copyright = ["2026 Your Name"]
+license = "MIT"
 ```
 
 ```sh

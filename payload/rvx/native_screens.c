@@ -272,6 +272,19 @@ static const char *line_text(struct frame *f, u32 index)
     return text ? text : rvx_text(f->ctx.self, d->text.lines[index]);
 }
 
+void rvx_native_build_glyphs(struct frame *f)
+{
+    void *set = rvx_text_glyphs();
+    if (!set)
+        return;
+    for (u32 i = 0; i < f->screen->text.count; i++) {
+        const char *text = line_text(f, i);
+        if (text)
+            NATIVE_CALL(BitSet_AddUtf8)(set, text);
+    }
+    rvx_build_text_glyphs();
+}
+
 int rvx_native_property(u32 type, u32 id, uintptr_t *out)
 {
     struct frame *f = rvx_owner_of(id);
