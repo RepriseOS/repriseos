@@ -1,7 +1,4 @@
-# The runtime's text, one key per text (rvx-sdk/docs/translations.md). Ids
-# follow this order, after the [stock] words; a new key goes at the end.
-# Templates take their arguments as %s. Other languages list the [stock] words
-# as bare keys.
+# Japanese. Keys follow en.toml; a missing key shows in English.
 
 # The music library reload
 reload_library_question = "ミュージックライブラリを再読み込みしますか？"
@@ -51,7 +48,3 @@ contributors = "RepriseOS コントリビューター:\nlgreitis\nalexballvideos
 rockbox = "Rockbox コントリビューター - ブートローダー、デュアルブートインストーラー、ハードウェアドライバー。\nhttps://github.com/Rockbox/rockbox"
 wind3x = "wInd3x by Serge \"q3k\" Bazanski - BootROM exploitおよびDFUツール（GoからRustへ移植したコードを含む）。\nhttps://github.com/freemyipod/wInd3x"
 giek = "giek2000 - iPodファームウェア解析およびRepriseOSのインスピレーション元。\nhttps://github.com/giek2000/ipod-classic-firmware-research"
-
-# Words every extension may show from the core's pool, RV_TEXT_STOCK(key);
-# rvx-sdk/rv_text.h is generated from this table. A new word goes at the end.
-
