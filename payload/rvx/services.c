@@ -237,6 +237,7 @@ void rvx_cleanup(Pkg *p)
     rvx_stop_timers(p, NULL);
     while (p->files)
         rvx_file_close(p, p->files);
+    p->resource_texts = NULL;
     while (p->heap)
         rvx_free(p, p->heap + 1);
 }
@@ -408,16 +409,58 @@ static u32 store_taken(Pkg *p, u32 type, u32 id, const void *data, u32 bytes)
     return 0;
 }
 
+static u32 string_bytes(const char *s)
+{
+    u32 bytes = 0;
+    while (s[bytes])
+        bytes++;
+    return bytes + 1;
+}
+
 uint32_t rv_resource_string(rv_extension_handle self, const char *s)
 {
     Pkg *p = (Pkg *)self;
-    u32 bytes = 0;
-    while (s && s[bytes])
-        bytes++;
-    if (!s || bytes > 65534)
+    u32 bytes = s ? string_bytes(s) : 0;
+    if (!bytes || bytes > 65535)
         return 0;
     u32 id = take_id(p);
-    return id ? store_taken(p, Resource_String, id, s, bytes + 1) : 0;
+    return id ? store_taken(p, Resource_String, id, s, bytes) : 0;
+}
+
+/* Only translated resources need a record. The package owns the record
+ * and its block is freed with the rest of the package heap. */
+struct rvx_resource_text {
+    struct rvx_resource_text *next;
+    uint16_t offset, text;
+};
+
+uint32_t rv_resource_text(rv_extension_handle self, rv_text_id id)
+{
+    Pkg *p = (Pkg *)self;
+    const char *text = rvx_text(p, id);
+    if (!p || !*text)
+        return 0;
+    struct rvx_resource_text *r = rvx_alloc(p, sizeof *r);
+    if (!r)
+        return 0;
+    u32 resource = rv_resource_string(self, text);
+    if (!resource) {
+        rvx_free(p, r);
+        return 0;
+    }
+    r->offset = resource - p->resource_base;
+    r->text = id;
+    r->next = p->resource_texts;
+    p->resource_texts = r;
+    return resource;
+}
+
+void rvx_resources_relabel(Pkg *p)
+{
+    for (struct rvx_resource_text *r = p->resource_texts; r; r = r->next) {
+        const char *s = rvx_text(p, r->text);
+        store(Resource_String, p->resource_base + r->offset, s, string_bytes(s));
+    }
 }
 
 static u32 bmap_bytes(const void *bmap)

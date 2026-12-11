@@ -291,10 +291,12 @@ static void switch_pools(void)
 {
     refresh_core();
     struct entry e;
-    for (Pkg *p = rvx_packages; p; p = p->next)
+    for (Pkg *p = rvx_packages; p; p = p->next) {
         if (p->pool && best(p->catalog + p->manifest->modules,
                             p->entries - p->manifest->modules, &e))
             refresh(p, NULL, &e, &p->pool);
+        rvx_resources_relabel(p);
+    }
     rvx_menus_relabel();
     rvx_screens_relabel();
     /* Before the first pass, that pass builds. */

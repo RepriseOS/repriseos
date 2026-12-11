@@ -205,4 +205,4 @@ Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_WHEEL`,
 
 ## Resource ids
 
-Screens and entries are limited by the heap. `rv_resource_string` and `rv_resource_bmap` each take one of the extension's 4,096 resource ids. They return 0 once those run out. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions. `rv_heap_free_bytes()` returns the bytes free on the Apple heap across all its free blocks. The largest single block may be smaller.
+Screens and entries are limited by the heap. `rv_resource_string`, `rv_resource_text` and `rv_resource_bmap` each take one of the extension's 4,096 resource ids. They return 0 once those run out. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions. `rv_heap_free_bytes()` returns the bytes free on the Apple heap across all its free blocks. The largest single block may be smaller.
