@@ -149,6 +149,7 @@
     {0xc70b8041, 0x082636b4, 0xebffddde, CALL, 1, 3, 0x500}, /* View_BackgroundFill_call */
     {0x4e734b32, 0x08138304, 0xeb063d45, CALL, 1, 4, 0x0}, /* CoverFlow_ClearColor_call */
     {0x46d2f687, 0x08164230, 0xeb058d7a, CALL, 1, 4, 0x0}, /* AlbumArt_ClearColor_call */
+    {0xff356e7a, 0x0898e590, 0x08144818, VTABLE, 1, 2, 0x0}, /* DisplayPipe_SetBackgroundColor_slot */
     {0xb27e6e1b, 0x0826a890, 0xeb000044, CALL, 1, 3, 0x0}, /* ArtworkReflection_Blend_call */
     {0x01dfd8d4, 0x0825adb4, 0xebf83b28, CALL, 1, 20, 0x0}, /* GraphicsContext_ClearRect_call */
     {0x3ea14f1a, 0x0810020c, 0xeb056645, CALL, 1, 3, 0x400}, /* BitmapView_DrawColor_call */

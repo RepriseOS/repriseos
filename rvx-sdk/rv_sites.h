@@ -154,6 +154,7 @@
 #define RV_SITE_View_BackgroundFill_call 0xc70b8041
 #define RV_SITE_CoverFlow_ClearColor_call 0x4e734b32
 #define RV_SITE_AlbumArt_ClearColor_call 0x46d2f687
+#define RV_SITE_DisplayPipe_SetBackgroundColor_slot 0xff356e7a
 #define RV_SITE_ArtworkReflection_Blend_call 0xb27e6e1b
 #define RV_SITE_GraphicsContext_ClearRect_call 0x01dfd8d4
 #define RV_SITE_BitmapView_DrawColor_call 0x3ea14f1a
