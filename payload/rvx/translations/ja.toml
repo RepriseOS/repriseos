@@ -5,7 +5,7 @@
 
 # The music library reload
 reload_library_question = "ミュージックライブラリを再読み込みしますか？"
-reloading_media_library = "メディアライブラリを再読み込みしています。"
+reloading_media_library = "メディアライブラリを再読み込み中"
 
 # Settings > CFW Info; the version and build lines are made by the build
 cfw_info = "CFW情報"
