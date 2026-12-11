@@ -824,6 +824,7 @@ void *BitSet_Init(void *set, uint32_t capacity, uint32_t tag);
 void BitSet_Clear(void *set);
 void BitSet_Set(void *set, uint32_t bit, int value);
 void *BitSet_AddUtf8(void *set, const char *text);
+void *ImportGlyphFields_Get(void);
 void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *text,
                                 uint32_t count);
 void SelectionModel_StartGlyphPreload(void *model, int deferred);
@@ -4472,6 +4473,14 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_TextView_DrawColor_call 0x082872a8
 #define SITE_View_BackgroundFill_call 0x082636b4
 #define SITE_MarqueeTextView_DrawColor_call 0x081a8f0c
+#define SITE_UI_PreloadScreenGlyphs_AddScreenDefinition_call 0x081af3c0
+#define SITE_MarqueeTextView_PrepareLine_GetUtf8_call 0x081a8ac8
+#define SITE_MarqueeTextView_Draw_slot 0x0899361c
+#define SITE_MarqueeTextView_Draw_CopyVisibleRect_call 0x081a8f38
+#define SITE_MarqueeTextView_Draw_CopyWrappedRect_call 0x081a8f98
+#define SITE_ScalableFont_GetGlyphIndex_slot 0x0898baf4
+#define SITE_ScalableFont_GetGlyphMetrics_slot 0x0898baf8
+#define SITE_ScalableFont_RenderGlyph_slot 0x0898bb28
 #define SITE_UI_DisplayPreparedLayout_call 0x08175208
 #define SITE_ContextMenuModel_Property_slot 0x08997648
 #define SITE_ContextMenuModel_IndexedProperty_slot 0x08997664
