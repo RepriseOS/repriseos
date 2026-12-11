@@ -162,6 +162,7 @@
 #define RV_SITE_View_BackgroundFill_call 0xc70b8041
 #define RV_SITE_CoverFlow_ClearColor_call 0x4e734b32
 #define RV_SITE_AlbumArt_ClearColor_call 0x46d2f687
+#define RV_SITE_DisplayPipe_SetBackgroundColor_slot 0xff356e7a
 #define RV_SITE_ArtworkReflection_Blend_call 0xb27e6e1b
 #define RV_SITE_GraphicsContext_ClearRect_call 0x01dfd8d4
 #define RV_SITE_BitmapView_DrawColor_call 0x3ea14f1a
@@ -245,3 +246,6 @@
 #define RV_SITE_ArtworkReflection_Background_word 0x7aba078c
 #define RV_SITE_ATA_Open_WaitNotBusy_call 0xdf6c36b1
 #define RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x837335d3
+#define RV_SITE_MeCCA_LoadInit_ALACImage_call 0xe83902d3
+#define RV_SITE_MeCCA_LoadDecoder_ALACImage_call 0x3f0c95bf
+#define RV_SITE_IRAM_StreamController_Get_target 0x7a5f1da2

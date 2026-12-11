@@ -83,6 +83,7 @@ DisplayPipe_SetWindowSource = 0x081445cc;
 DisplayPipe_SetWindowEnable = 0x081440b8;
 DisplayPipe_SetWindowBlendMode = 0x0814472c;
 DisplayPipe_SetWindowAlpha = 0x08144410;
+DisplayPipe_SetBackgroundColor = 0x08144818;
 DisplayPipe_SetOrder = 0x0814482c;
 DisplayPipe_SetGammaTables = 0x08088abc;
 DisplayPipe_Init = 0x08144158;

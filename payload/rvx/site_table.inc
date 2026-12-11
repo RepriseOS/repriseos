@@ -125,6 +125,9 @@
     {0x5d66fbfc, 0x089aa4f0, 0x081f7774, VTABLE, 1, 3, 0x0}, /* MeCCATrackLoader_StartStream_slot */
     {0x62658d86, 0x089aa490, 0x0822c950, VTABLE, 1, 4, 0x0}, /* MeCCATrackLoader_PlayIndex_slot */
     {0x6af4e183, 0x081da748, 0xebfffa74, CALL, 1, 2, 0x0}, /* MediaStream_ReserveBlocks_CountFileBlocks_call */
+    {0xe83902d3, 0x0809ad70, 0xeb005f12, CALL, 1, 0, 0x0}, /* MeCCA_LoadInit_ALACImage_call */
+    {0x3f0c95bf, 0x0809aed8, 0xeb005eb8, CALL, 1, 0, 0x0}, /* MeCCA_LoadDecoder_ALACImage_call */
+    {0x7a5f1da2, 0x2200379c, 0x08200124, VTABLE, 1, 0, 0xd0000}, /* IRAM_StreamController_Get_target: original caller LR */
     {0x9ab823e8, 0x22005d80, 0xe92d4070, ENTRY, 1, 2, 0x0}, /* AudioDecoder_SelectForCodec_entry */
     {0xd877e731, 0x080493f0, 0xeb00c918, CALL, 1, 1, 0x0}, /* MediaBrowser_CountSongs_BuildSongs_call */
     {0x150c05ae, 0x0804a060, 0xeb00c5fc, CALL, 1, 1, 0x0}, /* MediaBrowser_FindSongRowByDbid_BuildSongs_call */
@@ -157,6 +160,7 @@
     {0xc70b8041, 0x082636b4, 0xebffddde, CALL, 1, 3, 0x500}, /* View_BackgroundFill_call */
     {0x4e734b32, 0x08138304, 0xeb063d45, CALL, 1, 4, 0x0}, /* CoverFlow_ClearColor_call */
     {0x46d2f687, 0x08164230, 0xeb058d7a, CALL, 1, 4, 0x0}, /* AlbumArt_ClearColor_call */
+    {0xff356e7a, 0x0898e590, 0x08144818, VTABLE, 1, 2, 0x0}, /* DisplayPipe_SetBackgroundColor_slot */
     {0xb27e6e1b, 0x0826a890, 0xeb000044, CALL, 1, 3, 0x0}, /* ArtworkReflection_Blend_call */
     {0x01dfd8d4, 0x0825adb4, 0xebf83b28, CALL, 1, 20, 0x0}, /* GraphicsContext_ClearRect_call */
     {0x3ea14f1a, 0x0810020c, 0xeb056645, CALL, 1, 3, 0x400}, /* BitmapView_DrawColor_call */

@@ -45,6 +45,7 @@ exports = [
     { name = "rv_ui_stock_view", since = "2.0" },
     # Resource ids
     { name = "rv_resource_string", since = "2.0" },
+    { name = "rv_resource_text", since = "2.19" },
     { name = "rv_resource_bmap", since = "2.0" },
     { name = "rv_resource_bmap_update", since = "2.0" },
     # Assets

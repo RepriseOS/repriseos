@@ -59,7 +59,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 17,
+    RVX_API = (RVX_API_MAJOR << 16) | 20,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -130,6 +130,7 @@ struct rvx_package {
     struct rvx_value *settings;
     void **preloaded;
     u32 resource_base, resource_count;
+    struct rvx_resource_text *resource_texts;
     u32 live, peak; /* heap it holds now and the most it held */
     Pkg *holder;    /* the extension holding what a conflict lost, NULL for the core */
     /* Its text pool in the iPod's language from its start, the newest first
@@ -203,6 +204,7 @@ const void *rvx_extension_service(const char *);
 void *rvx_alloc(Pkg *, u32);
 void rvx_free(Pkg *, void *);
 void rvx_cleanup(Pkg *);
+void rvx_resources_relabel(Pkg *);
 int rvx_file_open(Pkg *, const char *, int, File **);
 int rvx_file_read(Pkg *, File *, void *, u32, u32 *);
 int rvx_file_write(Pkg *, File *, const void *, u32);

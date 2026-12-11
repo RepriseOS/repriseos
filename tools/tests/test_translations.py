@@ -239,6 +239,9 @@ class TranslationsTests(unittest.TestCase):
         self.assertIn(
             "const char *(rv_text)(rv_extension_handle self, rv_text_id id);", api
         )
+        self.assertIn(
+            "uint32_t (rv_resource_text)(rv_extension_handle self, rv_text_id id);", api
+        )
 
     def test_pseudo_keeps_tables_and_conversions(self):
         directory, path = folder(

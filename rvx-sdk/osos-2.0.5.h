@@ -108,6 +108,7 @@ void MediaTrack_ApplyPlaybackSettings(struct MediaTrack *track);
 void MediaTrack_ApplyVolumeAdjustment(struct MediaTrack *track);
 void *Volume_Get(void);
 void Volume_Apply(void *volume, uint32_t level, int notify);
+int DisplayPipe_SetBackgroundColor(void *display, uint32_t color);
 int DisplayPipe_SetGammaTables(const uint32_t *red, const uint32_t *green,
                                const uint32_t *blue);
 int DisplayPipe_Init(void *display);
@@ -2202,6 +2203,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_DisplayPipe_SetWindowEnable 0x081440b8
 #define ADDR_DisplayPipe_SetWindowBlendMode 0x0814472c
 #define ADDR_DisplayPipe_SetWindowAlpha 0x08144410
+#define ADDR_DisplayPipe_SetBackgroundColor 0x08144818
 #define ADDR_DisplayPipe_SetOrder 0x0814482c
 #define ADDR_DisplayPipe_SetGammaTables 0x08088abc
 #define ADDR_DisplayPipe_Init 0x08144158
@@ -4156,6 +4158,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_Volume_StartupClampTest_word 0x08058a30
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_MediaPlayer_PostVolumeExposureLimitEvent_word 0x080cfe74
+#define SITE_DisplayPipe_SetBackgroundColor_slot 0x0898e590
 #define SITE_DisplayPipe_Init_SetGammaTables_call 0x081441bc
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
 #define SITE_GameManifest_InitReader_call 0x080f9418
@@ -4627,6 +4630,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define MediaTrack_record 0xc
 #define MediaTrack_playback_settings 0x20
 #define DisplayPipe_control 0x8
+#define DisplayPipe_background_color 0x24
 #define DisplayPipe_video_mode 0x28
 #define DisplayPipe_video_strides 0x2c
 #define DisplayPipe_video_source_start 0x30

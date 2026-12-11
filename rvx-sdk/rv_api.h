@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 17
+#define RV_API_MINOR 20
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -819,6 +819,10 @@ uint32_t (rv_ui_stock_view)(uint32_t view);
  * hook extends. One of the extension's 4,096 ids; the copy is freed with
  * the extension. 0 when the ids or the heap run out. */
 uint32_t (rv_resource_string)(rv_extension_handle self, const char *text);
+/* Like rv_resource_string, but the same resource id follows the language
+ * of a stock or extension text. 0 for missing or empty text or when the
+ * ids or the heap run out. */
+uint32_t (rv_resource_text)(rv_extension_handle self, rv_text_id id);
 /* A bitmap resource id that resolves to a copy of the BMap `bmap`, for a
  * place in Apple's UI that names its bitmap by resource id, such as a
  * bitmap view's property. One of the extension's 4,096 ids; the copy is
