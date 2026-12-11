@@ -1,0 +1,57 @@
+# The runtime's text, one key per text (rvx-sdk/docs/translations.md). Ids
+# follow this order, after the [stock] words; a new key goes at the end.
+# Templates take their arguments as %s. Other languages list the [stock] words
+# as bare keys.
+
+# The music library reload
+reload_library_question = "ミュージックライブラリを再読み込みしますか？"
+reloading_media_library = "メディアライブラリを再読み込みしています。"
+
+# Settings > CFW Info; the version and build lines are made by the build
+cfw_info = "CFW情報"
+
+on = "オン"
+off = "オフ"
+auto = "オート"
+cancel = "キャンセル"
+later = "あとで"
+reload = "再読み込み"
+none = "なし"
+default = "デフォルト"
+normal = "ノーマル"
+low = "低"
+high = "高"
+reset = "リセット"
+done = "完了"
+custom = "カスタム"
+mono = "モノラル"
+stereo = "ステレオ"
+mode = "モード"
+state = "状態"
+strength = "強さ"
+precut = "プリカット"
+album = "アルバム"
+artist = "アーティスト"
+album_artist = "アルバムアーティスト"
+year = "年"
+audiobooks = "オーディオブック"
+move_up = "上へ移動"
+move_down = "下へ移動"
+move_to_top = "一番上へ移動"
+move_to_bottom = "一番下へ移動"
+
+[info]
+about = "iPod向けのカスタムファームウェア。"
+project = "プロジェクト:\nhttps://github.com/lgreitis/osos-lab"
+issues = "問題の報告:\nhttps://github.com/lgreitis/osos-lab/issues"
+back_up = "インストールやアップデートの前には必ずデータのバックアップを取ってください。"
+warranty = "一切の保証はありません。自己責任でご使用ください。"
+credits = "クレジット"
+contributors = "RepriseOS コントリビューター:\nlgreitis\nalexballvideos-netizen\nRaduTek\nSwimming33\nbrilliant-alien\nkayboll"
+rockbox = "Rockbox コントリビューター - ブートローダー、デュアルブートインストーラー、ハードウェアドライバー。\nhttps://github.com/Rockbox/rockbox"
+wind3x = "wInd3x by Serge \"q3k\" Bazanski - BootROM exploitおよびDFUツール（GoからRustへ移植したコードを含む）。\nhttps://github.com/freemyipod/wInd3x"
+giek = "giek2000 - iPodファームウェア解析およびRepriseOSのインスピレーション元。\nhttps://github.com/giek2000/ipod-classic-firmware-research"
+
+# Words every extension may show from the core's pool, RV_TEXT_STOCK(key);
+# rvx-sdk/rv_text.h is generated from this table. A new word goes at the end.
+
