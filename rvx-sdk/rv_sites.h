@@ -238,3 +238,6 @@
 #define RV_SITE_ArtworkReflection_Background_word 0x7aba078c
 #define RV_SITE_ATA_Open_WaitNotBusy_call 0xdf6c36b1
 #define RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x837335d3
+#define RV_SITE_MeCCA_LoadInit_ALACImage_call 0xe83902d3
+#define RV_SITE_MeCCA_LoadDecoder_ALACImage_call 0x3f0c95bf
+#define RV_SITE_IRAM_StreamController_Get_target 0x7a5f1da2
