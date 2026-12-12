@@ -256,10 +256,12 @@ static void build_glyphs(void)
             !entry || RV_FIELD(entry, ScaledFontEntry_size, int16_t) > MAX_TEXT_SIZE)
             continue;
         void *font = RV_FIELD(entry, ScaledFontEntry_font, void *);
-        if (!font || !((int (*)(void *))method(font, Font_uses_glyph_set_method))(font))
+        if (!font || !((int (*)(void *))method(font, Font_uses_glyph_set_method))(font) ||
+            !((int (*)(void *))method(font, Font_open_method))(font))
             continue;
-        ((void (*)(void *))method(font, Font_open_method))(font);
         void *set = ((void *(*)(void *))method(font, Font_glyph_set_method))(font);
+        if (!set)
+            continue;
         add_pool(set, core_pool);
         for (Pkg *p = rvx_packages; p; p = p->next)
             add_pool(set, p->pool);
@@ -299,9 +301,12 @@ static void switch_pools(void)
     }
     rvx_menus_relabel();
     rvx_screens_relabel();
-    /* Before the first pass, that pass builds. */
-    if (fonts_built)
-        build_glyphs();
+    /* An active preload will append the new pools when its last tick finishes. */
+    if (fonts_built) {
+        void *model = NATIVE_CALL(UI_GetSelectionModel)();
+        if (model && NATIVE_CALL(SelectionModel_GlyphsReady)(model))
+            build_glyphs();
+    }
 }
 
 /* A new language is stored, by Settings > Language or by the preferences
