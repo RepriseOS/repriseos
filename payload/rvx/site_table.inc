@@ -237,3 +237,6 @@
     {0x7aba078c, 0x0826a9a4, 0x0000ffff, WORD, 0, 0, 0}, /* ArtworkReflection_Background_word */
     {0xdf6c36b1, 0x08362e00, 0xebf5a7d0, CALL, 0, 2, 0x0}, /* ATA_Open_WaitNotBusy_call */
     {0x837335d3, 0x08130c0c, 0xea060aa7, BRANCH, 0, 2, 0x0}, /* ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch */
+    {0x526b288d, 0x08992994, 0x0814da34, VTABLE, 1, 3, 0x0}, /* PowerStatusView_Draw_slot */
+    {0xb74ba8bf, 0x089929a8, 0x0814d634, VTABLE, 1, 1, 0x0}, /* PowerStatusView_FitChildren_slot */
+    {0xde5b8d97, 0x089929f8, 0x08193be4, VTABLE, 1, 1, 0x0}, /* PowerStatusView_OnNotify_slot */

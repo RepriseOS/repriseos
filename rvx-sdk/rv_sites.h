@@ -241,3 +241,6 @@
 #define RV_SITE_MeCCA_LoadInit_ALACImage_call 0xe83902d3
 #define RV_SITE_MeCCA_LoadDecoder_ALACImage_call 0x3f0c95bf
 #define RV_SITE_IRAM_StreamController_Get_target 0x7a5f1da2
+#define RV_SITE_PowerStatusView_Draw_slot 0x526b288d
+#define RV_SITE_PowerStatusView_FitChildren_slot 0xb74ba8bf
+#define RV_SITE_PowerStatusView_OnNotify_slot 0xde5b8d97

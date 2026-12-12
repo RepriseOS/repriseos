@@ -1317,8 +1317,16 @@ void PMU_SetBacklightEnabled(int enabled);
 int PMU_ReadMemory(uint32_t offset, uint32_t count, void *buffer);
 int PMU_WriteMemory(uint32_t offset, uint32_t count, const void *buffer);
 uint32_t Power_EnterLightSleep(int mode);
+void Power_RequestTimedPerformance(uint32_t hold);
+void Power_ApplyClockProfile(void);
+extern volatile uint32_t Power_CurrentState;
+extern volatile uint32_t Power_ActivityFlags;
+extern volatile uint32_t Power_AudioLimit;
 void *PowerController_Get(void);
 uint32_t Battery_GetChargeFraction(void);
+int Battery_ReadRawAdc(uint32_t *out_raw);
+int Battery_IsHighLoadActive(void);
+uint32_t Power_GetChargeUiState(void);
 uint32_t BatteryGauge_GetLevel(void *gauge, int allow_drop);
 void PowerController_PostEvent(void *controller, uint32_t event);
 void PowerController_NotifyGameStarted(void *controller);
@@ -1709,6 +1717,10 @@ void View_SetWidth(void *view, int width);
 void View_SetHeight(void *view, int height);
 int View_WidthFollowsContent(void *view);
 int View_HeightFollowsContent(void *view);
+int View_IsVisible(void *view);
+void CompositeView_FitChildren(void *view);
+void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
+void PowerStatusView_OnNotify(void *view);
 void *View_Construct(void *view, void *unused, void *parent, void *event_target,
                      const void *options);
 void View_BindGraphicsContext(void *view, void *context);
@@ -2076,6 +2088,10 @@ extern void *const MenuList_vtable[];
 extern void *const TextMenuRow_vtable[];
 extern void *const MenuListModel_vtable[];
 extern void *const GLAlbumArtView_vtable[];
+extern void *const PowerStatusView_vtable[];
+extern uint8_t PowerStatusView_Instances[];
+extern uint8_t BatteryGauge_State[];
+extern uint8_t BatteryGauge_LowOverride;
 extern uint8_t SelectionBar_RamGradientStart[4];
 extern uint8_t SelectionBar_RamGradientEnd[4];
 extern uint8_t SelectionGradient_Bitmap[];
@@ -3324,10 +3340,18 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_PMU_ReadMemory 0x082dc2e8
 #define ADDR_PMU_WriteMemory 0x082dc5e4
 #define ADDR_Power_EnterLightSleep 0x0805d0c0
+#define ADDR_Power_RequestTimedPerformance 0x2200443c
+#define ADDR_Power_ApplyClockProfile 0x220029ac
+#define ADDR_Power_CurrentState 0x2200add4
+#define ADDR_Power_ActivityFlags 0x2200af7c
+#define ADDR_Power_AudioLimit 0x2200af8c
 #define ADDR_PowerController_HandleIdleSleep 0x0819b28c
 #define ADDR_PowerController_HandleRequestedSleep 0x0819bb18
 #define ADDR_PowerController_Get 0x0819aeec
 #define ADDR_Battery_GetChargeFraction 0x08046624
+#define ADDR_Battery_ReadRawAdc 0x082b33c0
+#define ADDR_Battery_IsHighLoadActive 0x08047480
+#define ADDR_Power_GetChargeUiState 0x080498b8
 #define ADDR_BatteryGauge_GetLevel 0x081dc03c
 #define ADDR_PowerController_PostEvent 0x081d41a0
 #define ADDR_PowerController_NotifyGameStarted 0x0819ae98
@@ -3699,6 +3723,14 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_View_SetHeight 0x08264208
 #define ADDR_View_WidthFollowsContent 0x08298f2c
 #define ADDR_View_HeightFollowsContent 0x08298f6c
+#define ADDR_View_IsVisible 0x082990d8
+#define ADDR_CompositeView_FitChildren 0x0814d634
+#define ADDR_CompositeView_DrawClipped 0x0814da34
+#define ADDR_PowerStatusView_OnNotify 0x08193be4
+#define ADDR_PowerStatusView_vtable 0x08992924
+#define ADDR_PowerStatusView_Instances 0x08aeda7c
+#define ADDR_BatteryGauge_State 0x089d8470
+#define ADDR_BatteryGauge_LowOverride 0x089d35b7
 #define ADDR_View_Construct 0x08265bf8
 #define ADDR_View_BindGraphicsContext 0x08264bdc
 #define ADDR_View_GetLocalContentRect 0x08299014
@@ -4159,6 +4191,9 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_MediaPlayer_PostVolumeExposureLimitEvent_word 0x080cfe74
 #define SITE_DisplayPipe_SetBackgroundColor_slot 0x0898e590
 #define SITE_DisplayPipe_Init_SetGammaTables_call 0x081441bc
+#define SITE_PowerStatusView_Draw_slot 0x08992994
+#define SITE_PowerStatusView_FitChildren_slot 0x089929a8
+#define SITE_PowerStatusView_OnNotify_slot 0x089929f8
 #define SITE_GameInput_ReadWheel_entry 0x082bda94
 #define SITE_GameManifest_InitReader_call 0x080f9418
 #define SITE_GamesService_BuildList_entry 0x080f543c
@@ -5632,6 +5667,10 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define View_child_items 0xb0
 #define View_constraints 0x50
 #define View_set_bounds_method 0x68
+#define View_fit_children_method 0x84
+#define PtrArray_count 0x4
+#define PtrArray_items 0x8
+#define BatteryGauge_level 0x8
 #define Window_bounds 0x20
 #define Window_bitmap 0x54
 #define Window_parent 0x78
@@ -6846,9 +6885,13 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define RES_Notes_List_Screen_Alt_Default 0x0dad09fb
 #define RES_Settings_Legal_Template 0x0dad0041
 #define RES_StatusBarWhite_Template 0x0dad01a1
+#define RES_StatusBarWhite_Battery_View 0x0dad01a3
 #define RES_StatusBarWhite_Text 0x0dad01a6
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e
+#define RES_GeniusMixes_Battery_View 0x0dad075b
+#define RES_NowPlaying_StatusBar_Image 0x0dad0863
+#define RES_StatusBar_Battery_View 0x0dad08d3
 #define RES_FullScreenImage_Template 0x0dad06b4
 #define RES_About_Top_Template 0x0dad0b24
 #define RES_About_Band_Image 0x0dad0ae0
