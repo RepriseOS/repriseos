@@ -67,6 +67,7 @@ MOCK = r"""
 #define IF_MV(...)
 #define IF_MD(...)
 #define CACHEALIGN_ATTR
+#define USEC_TIMER 123u
 typedef uint64_t sector_t;
 #define DIRENT dirent
 #define ATTR_DIRECTORY 0x10
@@ -122,18 +123,32 @@ HARNESS = (
 uint8_t test_buffer[65536] __attribute__((aligned(32)));
 struct upload_result test_result;
 struct storage_result test_storage;
-static int fault, mounts, sleeps, opens;
+static int fault, mounts, sleeps, opens, flushes, unmounts;
 static bool corrupt, renamed;
 void filesystem_init(void) {}
-int disk_mount_all(void) { mounts++; return fault==11 ? 0 : 1; }
-int disk_unmount_all(void) { return fault==6 ? 0 : 1; }
+void upload_ata_error(uint64_t, int);
+int disk_mount_all(void) {
+    assert(!sleeps && flushes==mounts);
+    mounts++;
+    if (fault==22 && mounts==2) {
+        upload_ata_error(0x100000007ULL, -43);
+        upload_ata_error(8, -44);
+        return 0;
+    }
+    return fault==11 ? 0 : 1;
+}
+int disk_unmount_all(void) { unmounts++; return fault==6 ? 0 : 1; }
 bool disk_partinfo(int n, struct partinfo *p) { (void)n; *p=(struct partinfo){394224,1000995848,0x0c}; if(fault==10)p->size++; return true; }
 unsigned fat_get_bytes_per_sector(void) {return fault==9 ? 512 : 4096;}
 static int sizes;
 bool fat_size(sector_t *s, sector_t *f) {(void)s; sizes++; *f=fault==8 || (fault==15 && sizes>1) ? 0 : 1000000; return true;}
 unsigned fat_get_cluster_size(void) {return 16384;}
 void ata_sleepnow(void) {sleeps++;}
-int ata_flush(void) {return 0;}
+int ata_flush(void) {
+    assert(unmounts==mounts && !sleeps);
+    flushes++;
+    return fault==23 ? -1 : 0;
+}
 int hfs_upload_mount(uint64_t s, uint64_t *a, uint64_t *b, uint64_t *f) {(void)s;(void)a;(void)b;(void)f;abort();}
 int hfs_upload_list(const char *p,hfs_list_file c,void *a){(void)p;(void)c;(void)a;abort();}
 int hfs_upload_fork_read(const uint8_t *f,uint32_t p,void *d,unsigned n){(void)f;(void)p;(void)d;(void)n;abort();}
@@ -210,10 +225,10 @@ static void original(void) {int fd=open("os.bin",O_RDONLY);assert(fd>=0);char b[
 static void pattern(uint32_t off,unsigned n) {for(unsigned i=0;i<n;i++)test_buffer[i]=(off+i)*37+(off+i)/11;}
 static void close_repeatedly(void) {
     upload_close();
-    int before=sleeps;
+    assert(sleeps==1);
     upload_close();
     upload_close();
-    assert(sleeps==before);
+    assert(sleeps==1);
 }
 int main(int argc,char **argv)
 {
@@ -260,9 +275,17 @@ int main(int argc,char **argv)
         unsigned n=MIN(size-off,65536);pattern(off,n);test_result.received+=n;upload_write(n);off+=n;
         if(exists)original();
     }
+    if(fault==24){
+        assert(test_result.state==3 && !sleeps);
+        upload_fail(-416);
+        close_repeatedly();
+        assert(test_result.rc==-416 && unmounts==2);
+        original();
+        return 0;
+    }
     while(test_result.state==3){if(exists)original();upload_verify_step();}
     if(second){
-        assert(test_result.state==4&&!test_result.rc&&mounts==2&&sleeps==1);
+        assert(test_result.state==4&&!test_result.rc&&mounts==2&&flushes==1&&!sleeps);
         unsigned size2=size/2+1;
         struct upload_config next;memset(&next,0,sizeof next);memset(next.tag,7,16);next.size=size2;next.overwrite=1;strcpy(next.path,second);
         struct sha256 h2;sha256_init(&h2);
@@ -272,24 +295,24 @@ int main(int argc,char **argv)
             if(fault==14){next.overwrite=0;int f=open(second+1,O_WRONLY|O_CREAT,0600);assert(f>=0);close(f);}
             upload_next(&next);assert(test_result.state==4&&test_result.rc==(fault==14 ? -304 : -322));
             assert(!strcmp(test_result.path,second)&&test_result.size==size2);
-            close_repeatedly();assert(sleeps==2);return 0;
+            close_repeatedly();return 0;
         }
         if(fault==13){ /* storage inspection and a second attempt after a failure are refused */
             next.overwrite=2;upload_next(&next);assert(test_result.state==4&&test_result.rc==-302);
             next.overwrite=1;upload_next(&next);assert(test_result.state==4&&test_result.rc==-302);
-            close_repeatedly();assert(sleeps==2);return 0;
+            close_repeatedly();return 0;
         }
         upload_next(&next);
-        assert(test_result.state==1&&!test_result.rc&&mounts==2&&sleeps==1);
+        assert(test_result.state==1&&!test_result.rc&&mounts==2&&flushes==1&&!sleeps);
         assert(!test_result.received&&!test_result.written&&!test_result.verified&&!test_result.rejected);
         assert(!strcmp(test_result.path,second)&&test_result.size==size2);
         test_result.state=2;upload_start();
         upload_next(&next);assert(test_result.state==2&&!test_result.rc);
         for(unsigned off=0;off<size2&&test_result.state==2;){unsigned n=MIN(size2-off,65536);pattern(off+5,n);test_result.received+=n;upload_write(n);off+=n;}
         while(test_result.state==3)upload_verify_step();
-        assert(test_result.state==4&&!test_result.rc&&mounts==3&&sleeps==2);
+        assert(test_result.state==4&&!test_result.rc&&mounts==3&&flushes==2&&!sleeps);
         assert(!memcmp(test_result.source_sha256,next.sha256,32)&&!memcmp(test_result.disk_sha256,next.sha256,32));
-        close_repeatedly();assert(sleeps==3);
+        close_repeatedly();assert(unmounts==3);
         uint8_t readback[65536];
         int f=open(target+1,O_RDONLY);assert(f>=0);assert(filesize(f)==size);
         for(unsigned off=0;off<size;){unsigned n=MIN(size-off,65536);assert(read(f,readback,n)==n);pattern(off,n);assert(!memcmp(test_buffer,readback,n));off+=n;}
@@ -299,6 +322,13 @@ int main(int argc,char **argv)
         close(f);
         return 0;
     }
+    if(fault==22){
+        assert(test_result.rc==-308 && !renamed && !sleeps);
+        assert(test_result.remount.tag==0x524d5431 && test_result.remount.mounts==0);
+        assert(test_result.remount.ata_rc==-43);
+        assert(test_result.remount.lba_low==7 && test_result.remount.lba_high==1);
+    }
+    if(fault==23)assert(test_result.rc==-306 && mounts==1 && !renamed && !sleeps);
     if(fault==20){assert(test_result.rc==-317);assert(present("os.bin"));close_repeatedly();return 0;}
     close_repeatedly();
     assert(test_result.state==4);
@@ -307,7 +337,7 @@ int main(int argc,char **argv)
     assert(test_result.received==size && test_result.written==size && test_result.verified==size);
     assert(!memcmp(test_result.source_sha256,upload_config.sha256,32));
     assert(!memcmp(test_result.disk_sha256,upload_config.sha256,32));
-    assert(mounts==2 && sleeps==2);
+    assert(mounts==2 && flushes==1 && unmounts==2);
     int f=open(target+1,O_RDONLY);assert(f>=0);assert(filesize(f)==size);
     uint8_t readback[65536];
     for(unsigned off=0;off<size;){unsigned n=MIN(size-off,65536);assert(read(f,readback,n)==n);pattern(off,n);assert(!memcmp(test_buffer,readback,n));off+=n;}
@@ -509,6 +539,11 @@ extern struct storage_result test_storage;
             for overwrite, exists in [(False, False), (True, True)]:
                 with self.subTest(size=size, overwrite=overwrite, exists=exists):
                     self.run_file(size, overwrite, exists, 0)
+
+    def test_remount_flush_failure_and_cancel_preserve_original(self):
+        for fault in [22, 23, 24]:
+            with self.subTest(fault=fault):
+                self.run_file(65537, True, True, fault)
 
     def test_next_file_reuses_the_mounted_volume(self):
         for size in [0, 65537, 13 * 1024 * 1024 + 17]:

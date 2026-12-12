@@ -74,6 +74,17 @@ void upload_fail(int rc)
     UPLOAD_RESULT->state = 4;
 }
 
+static void unmount_volume(void)
+{
+    if (mounted) {
+        int result = disk_unmount_all();
+        mounted = false;
+        if (result != 1)
+            upload_fail(-321);
+    }
+    writes_enabled = false;
+}
+
 void upload_close(void)
 {
     if (closed)
@@ -87,13 +98,7 @@ void upload_close(void)
         if (result)
             upload_fail(-320);
     }
-    if (mounted) {
-        int result = disk_unmount_all();
-        mounted = false;
-        if (result != 1)
-            upload_fail(-321);
-    }
-    writes_enabled = false;
+    unmount_volume();
     ata_sleepnow();
 }
 
@@ -625,6 +630,18 @@ void upload_next(const struct upload_config *next)
     prepare_file();
 }
 
+/* disk_mount_all() only returns a volume count. Keep the first failed ATA read. */
+static int ata_error;
+static uint64_t ata_lba;
+
+void upload_ata_error(uint64_t sector, int rc)
+{
+    if (!ata_error) {
+        ata_error = rc;
+        ata_lba = sector;
+    }
+}
+
 static void begin_readback(void)
 {
     sha256_final(&hash, UPLOAD_RESULT->source_sha256);
@@ -652,13 +669,26 @@ static void begin_readback(void)
         upload_fail(-307);
         return;
     }
-    upload_close();
+    /* Discard filesystem caches for readback, but keep the disk powered. */
+    unmount_volume();
     if (UPLOAD_RESULT->rc)
         return;
-    closed = false;
+    if (ata_flush()) {
+        upload_fail(-306);
+        return;
+    }
+    ata_error = 0;
+    ata_lba = 0;
+    uint32_t started = USEC_TIMER;
     int mounts = disk_mount_all();
     mounted = mounts > 0;
     if (mounts != 1) {
+        UPLOAD_RESULT->remount.tag = 0x524d5431; /* RMT1 */
+        UPLOAD_RESULT->remount.mounts = mounts;
+        UPLOAD_RESULT->remount.elapsed_us = (uint32_t)USEC_TIMER - started;
+        UPLOAD_RESULT->remount.ata_rc = ata_error;
+        UPLOAD_RESULT->remount.lba_low = (uint32_t)ata_lba;
+        UPLOAD_RESULT->remount.lba_high = ata_lba >> 32;
         upload_fail(-308);
         return;
     }

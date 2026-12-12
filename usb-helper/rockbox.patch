@@ -55,17 +55,39 @@
      if(usb_no_host) {
 --- a/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c
 +++ b/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c
-@@ -910,6 +910,9 @@
+@@ -910,8 +910,17 @@
 
  static int ata_transfer_sectors(uint64_t sector, int count, void* buffer, int write)
  {
+-    if (!ata_powered)
+-        ata_power_up();
 +    extern int upload_write_allowed(uint64_t, int);
++    extern void upload_ata_error(uint64_t, int);
 +    if (write && !upload_write_allowed(sector, count)) return -1;
 +
-     if (!ata_powered)
-         ata_power_up();
++    if (!ata_powered) {
++        int rc = ata_power_up();
++        if (rc) {
++            upload_ata_error(sector, rc);
++            return rc;
++        }
++    }
      if (sector + count > total_sectors)
-@@ -1246,3 +1249,9 @@
+         RET_ERR(0);
+     ata_set_active();
+@@ -945,8 +954,10 @@
+                     if (rc && ata_error_srst)
+                         ata_reset();
+                 }
+-                if (rc)
++                if (rc) {
++                    upload_ata_error(sect, rc);
+                     break;
++                }
+                 buf += log_sector_size;
+             }
+         }
+@@ -1246,3 +1257,9 @@
 +void upload_ata_state(uint32_t *flags, uint32_t *pio_time)
 +{
 +    *flags = ceata | (ata_dma << 1) | (ata_lba48 << 2);

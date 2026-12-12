@@ -77,6 +77,29 @@ fn status_at(size: u32, state: u32, sha: &[u8; 32], path: &str) -> Status {
     raw[128..128 + path.len()].copy_from_slice(path.as_bytes());
     Status { raw }
 }
+
+#[test]
+fn remount_failure_decodes_only_tagged_diagnostics() {
+    let mut failed = status(512, COMPLETE, &[0; 32]);
+    put(&mut failed.raw, 28, (-308i32) as u32);
+    put(&mut failed.raw, 44, 0);
+    let message = |s: &Status| s.complete(&[0; 32], &options()).unwrap_err().to_string();
+    let legacy = message(&failed);
+    assert!(legacy.contains("remount") && !legacy.contains("mounted volumes"));
+
+    put(&mut failed.raw, 96, 0x524d5431);
+    put(&mut failed.raw, 104, 12000);
+    assert!(message(&failed).contains("mounted volumes=0, remount=12000 us"));
+    assert!(!message(&failed).contains("ATA rc"));
+
+    put(&mut failed.raw, 108, 0x80000043);
+    put(&mut failed.raw, 112, 7);
+    put(&mut failed.raw, 116, 1);
+    assert!(message(&failed).contains("ATA rc=0x80000043, LBA=4294967303"));
+    put(&mut failed.raw, 28, (-314i32) as u32);
+    assert!(!message(&failed).contains("ATA rc"));
+}
+
 struct Fake {
     size: u32,
     sent: u32,

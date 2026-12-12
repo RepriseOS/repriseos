@@ -129,6 +129,18 @@ impl Status {
                 &path[..path.iter().position(|c| *c == 0).unwrap_or(path.len())],
             );
             let error = helper_error(self.rc(), self.error_no());
+            // Before readback, newer helpers can use the empty disk digest for RMT1.
+            if self.rc() == -308 && word(b, 96) == 0x524d5431 {
+                let mounts = word(b, 100) as i32;
+                let elapsed = word(b, 104);
+                let rc = word(b, 108);
+                let mut detail = format!("{error} (mounted volumes={mounts}, remount={elapsed} us");
+                if rc != 0 {
+                    let lba = u64::from(word(b, 112)) | (u64::from(word(b, 116)) << 32);
+                    detail.push_str(&format!(", ATA rc={rc:#010x}, LBA={lba}"));
+                }
+                return Err(invalid(format!("{detail})")));
+            }
             if path != options.destination {
                 return Err(invalid(format!("{error} ({path})")));
             }
@@ -198,7 +210,8 @@ pub(super) fn helper_error(rc: i32, errno: u32) -> Error {
         -305 => "Uploaded content differs from the input hash",
         -306 => "Failed to flush the temporary file",
         -307 | -315 | -320 => "Failed to close the file",
-        -308 | -321 => "Failed to mount or unmount the data partition",
+        -308 => "Failed to remount the data partition for readback",
+        -321 => "Failed to unmount the data partition",
         -309 => "Temporary file could not be reopened with the expected size",
         -310 => "Temporary file could not be created",
         -311 | -312 => "Failed to write the temporary file",

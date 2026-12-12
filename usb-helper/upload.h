@@ -29,7 +29,18 @@ struct upload_result {
     int32_t rc;
     uint32_t size, received, written, verified, endpoint, high_speed, error_no,
         rejected;
-    uint8_t source_sha256[32], disk_sha256[32];
+    uint8_t source_sha256[32];
+    union {
+        uint8_t disk_sha256[32];
+        /* No disk digest exists on -308. Keep the v2 status size and path offset. */
+        struct {
+            uint32_t tag;
+            int32_t mounts;
+            uint32_t elapsed_us;
+            int32_t ata_rc;
+            uint32_t lba_low, lba_high;
+        } remount;
+    };
     char path[192];
 };
 
