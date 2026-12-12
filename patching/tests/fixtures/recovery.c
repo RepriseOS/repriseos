@@ -11,7 +11,11 @@
 #include "../../../payload/store.h"
 
 static struct cfw_crash_record retained;
-static uint32_t wheel[8], wheel_buttons;
+static uint32_t wheel[8], wheel_buttons, wheel_pins;
+static int hold_locked;
+static unsigned hold_reads;
+static uint32_t wheel_time;
+static int wheel_timer_running;
 static unsigned committed_syncs, writes;
 static int fail_write, fail_read, fail_open, fail_directory, short_write;
 static uint32_t partial_write;
@@ -112,7 +116,17 @@ static int fake_directory(const char *path, uint32_t volume)
 
 static uint32_t fake_clock(void)
 {
+    if (wheel_timer_running) {
+        assert(!(wheel[0] & 0x200000));
+        return wheel_time++;
+    }
     return 12345;
+}
+
+int cfw_panic_hold_locked(void)
+{
+    hold_reads++;
+    return hold_locked;
 }
 
 static char *fake_warm_boot(uint32_t mode)
@@ -158,6 +172,8 @@ void cfw_rvx_sync(const void *start, const void *end)
 #define OSOS_WHEEL_STATE_BUTTONS ((uintptr_t)&wheel_buttons)
 #undef OSOS_WHEEL_CONTROLLER
 #define OSOS_WHEEL_CONTROLLER ((uintptr_t)wheel)
+#undef OSOS_GPIO_PCON14
+#define OSOS_GPIO_PCON14 ((uintptr_t)&wheel_pins)
 #include "../../../payload/recovery.c"
 
 static struct file *report_file(void)
@@ -299,9 +315,50 @@ static void retry_failed_write(uint32_t partial)
     assert(!cfw_recovery_valid());
 }
 
+static void hold_recovery(void)
+{
+    uint32_t center = WHEEL_PACKET_VALUE | (WHEEL_CENTER << 8);
+    wheel_pins = 0xab2e2ecdu;
+    wheel_buttons = WHEEL_CENTER;
+    wheel[0] = 0x300000;
+    wheel[3] = WHEEL_READY;
+    wheel[6] = WHEEL_PACKET_VALUE;
+    wheel_time = UINT32_MAX - 500;
+    wheel_timer_running = 1;
+    unsigned released = prepare_wheel();
+    wheel_timer_running = 0;
+    assert(wheel_time == 500);
+    assert(!released && wheel_pins == 0xab2222cdu);
+    assert(wheel[0] == 0x300000 && wheel[5] == WHEEL_ACK);
+    assert(wheel[7] == 0xc000011d && (wheel[1] & 1));
+
+    hold_locked = 1;
+    assert(!restart_requested(&released, WHEEL_BUTTONS_VALUE | (1 << 16)));
+    assert(!restart_requested(&released, WHEEL_PACKET_VALUE) && released);
+    assert(!restart_requested(&released, center) && !released);
+    hold_locked = 0;
+    assert(!restart_requested(&released, center));
+    assert(!restart_requested(&released, WHEEL_PACKET_VALUE));
+    assert(restart_requested(&released, center) && hold_reads == 2);
+
+    /* A crash between the two pin writes can leave just E4 parked. */
+    wheel_pins = 0xab2e22cdu;
+    assert(!prepare_wheel() && wheel_pins == 0xab2222cdu);
+    assert(!restart_requested(&released, WHEEL_BUTTONS_VALUE) && released);
+    assert(restart_requested(&released, center));
+
+    memset(wheel, 0, sizeof wheel);
+    wheel_buttons = 0;
+    assert(prepare_wheel() && !wheel[1] && !wheel[7]);
+    wheel[3] = WHEEL_READY;
+    wheel[6] = center;
+    assert(!prepare_wheel() && wheel[5] == WHEEL_ACK);
+}
+
 int main(void)
 {
     capture();
+    hold_recovery();
     uint32_t backlight[4] = {1, 0x10, 0x90, 0x184};
     cfw_recovery_backlight(backlight);
     assert(cfw_recovery_valid());

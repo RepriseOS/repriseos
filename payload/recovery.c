@@ -5,9 +5,18 @@
 #include <stddef.h>
 
 #define REG32(address) (*(volatile uint32_t *)(address))
+#define WHEEL_PINS REG32(OSOS_GPIO_PCON14)
+#define WHEEL_PIN_MASK 0x000f0f00u
+#define WHEEL_PIN_ACTIVE 0x00020200u
+#define WHEEL_PIN_PARKED 0x000e0e00u
+#define WHEEL_PIN_E4_PARKED 0x000e0200u
+#define WHEEL_CONTROL REG32(OSOS_WHEEL_CONTROLLER)
+#define WHEEL_GO REG32(OSOS_WHEEL_CONTROLLER + 0x04)
 #define WHEEL_STATUS REG32(OSOS_WHEEL_CONTROLLER + 0x0c)
 #define WHEEL_ACKNOWLEDGE REG32(OSOS_WHEEL_CONTROLLER + 0x14)
 #define WHEEL_PACKET REG32(OSOS_WHEEL_CONTROLLER + 0x18)
+#define WHEEL_TX REG32(OSOS_WHEEL_CONTROLLER + 0x1c)
+#define WHEEL_ENABLE 0x200000u
 #define WHEEL_READY 0x1u
 #define WHEEL_ACK 0x7u
 #define WHEEL_PACKET_MASK 0xbc0000ffu
@@ -20,6 +29,8 @@
 #define REPORT_BYTES 1280u
 
 enum { FILE_NOT_FOUND = -43, FILE_EOF = -39 };
+
+typedef uint32_t (*clock_fn)(void);
 
 _Static_assert(sizeof(struct cfw_crash_record) <= CFW_RECOVERY_BYTES,
                "Crash reservation");
@@ -301,7 +312,6 @@ void cfw_recovery_release(uint32_t hash)
 void cfw_recovery_prepare(void)
 {
     typedef int (*directory_fn)(const char *, uint32_t);
-    typedef uint32_t (*clock_fn)(void);
     int directory =
         !((directory_fn)OSOS_DIRECTORY_CREATE_WITH_PARENTS)("/Reprise/Crashes", 0);
     if (cfw_recovery_valid() && CFW_CRASH_RECORD->report_id) {
@@ -358,10 +368,37 @@ static int center_pressed(unsigned *released, uint32_t packet)
     return *released && buttons == WHEEL_CENTER;
 }
 
-/* Polls the wheel controller with interrupts masked; Center, pressed after every
- * button was let go, restarts. */
-void cfw_recovery_wait(void)
+/* Apple pulses enable low for 1 ms and shifts the command right one bit.
+ * Bound the delay in case the microsecond timer has stopped. */
+static void query_buttons(void)
 {
+    clock_fn microseconds = (clock_fn)OSOS_CLOCK_GET_MICROSECONDS;
+    WHEEL_CONTROL &= ~WHEEL_ENABLE;
+    uint32_t start = microseconds();
+    for (unsigned n = 0; n < 100000; n++)
+        if (microseconds() - start >= 1000)
+            break;
+    WHEEL_CONTROL |= WHEEL_ENABLE;
+    WHEEL_TX = 0x80000000u | (WHEEL_BUTTONS_VALUE >> 1);
+    WHEEL_GO |= 1;
+}
+
+static unsigned prepare_wheel(void)
+{
+    /* Hold parks E4 then E2. With interrupts masked the normal unlock handler
+     * cannot restore them, and the cached button state can be stale. */
+    uint32_t pins = WHEEL_PINS;
+    uint32_t lines = pins & WHEEL_PIN_MASK;
+    if (lines == WHEEL_PIN_PARKED || lines == WHEEL_PIN_E4_PARKED) {
+        WHEEL_PINS = (pins & ~WHEEL_PIN_MASK) | WHEEL_PIN_ACTIVE;
+        if (WHEEL_STATUS & WHEEL_READY)
+            (void)WHEEL_PACKET;
+        WHEEL_ACKNOWLEDGE = WHEEL_ACK;
+
+        query_buttons();
+        return 0;
+    }
+
     unsigned released = !*(volatile uint32_t *)OSOS_WHEEL_STATE_BUTTONS;
     /* A packet already waiting at the crash is dropped and counts as held. */
     if (WHEEL_STATUS & WHEEL_READY) {
@@ -370,12 +407,26 @@ void cfw_recovery_wait(void)
         released = 0;
         center_pressed(&released, pending);
     }
+    return released;
+}
+
+static int restart_requested(unsigned *released, uint32_t packet)
+{
+    if (!center_pressed(released, packet))
+        return 0;
+    *released = 0;
+    return !cfw_panic_hold_locked();
+}
+
+void cfw_recovery_wait(void)
+{
+    unsigned released = prepare_wheel();
     for (;;) {
         if (!(WHEEL_STATUS & WHEEL_READY))
             continue;
         uint32_t value = WHEEL_PACKET;
         WHEEL_ACKNOWLEDGE = WHEEL_ACK;
-        if (center_pressed(&released, value)) {
+        if (restart_requested(&released, value)) {
             ((char *(*)(uint32_t))OSOS_SET_WARM_BOOT_MODE_TAG)(WARM_BOOT_NONE);
             ((void (*)(void))OSOS_RESET_SOC_AND_WAIT)();
         }

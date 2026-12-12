@@ -23,6 +23,7 @@
 #define I2C_CONTROL_INTERRUPTS 0x3f00u
 #define I2C_CONTROL_CONTINUE 0x10u
 #define I2C_STATUS_MASTER_TRANSMIT 0xc0u
+#define I2C_STATUS_MASTER_RECEIVE 0x80u
 #define I2C_STATUS_START 0x30u
 #define I2C_STATUS_BUSY 0x20u
 #define I2C_STATUS_NACK 0x1u
@@ -31,6 +32,8 @@
 #define PMU_WRITE_ADDRESS 0xe6u
 #define PMU_BACKLIGHT_ENABLE 0x29u
 #define PMU_BACKLIGHT_ON 0x1u
+#define PMU_GPIO_STATUS 0x87u
+#define PMU_HOLD_UNLOCKED 0x02u
 
 #define POLL_LIMIT 100000u
 
@@ -84,54 +87,92 @@ static unsigned send_byte(uint8_t value)
     return (I2C_STATUS & I2C_STATUS_NACK) ? 5 : 1;
 }
 
+static int stop_transfer(void)
+{
+    if (!ready())
+        return 0;
+    I2C_STATUS &= ~I2C_STATUS_BUSY;
+    if (!ready())
+        return 0;
+    I2C_CONTROL = I2C_CONTROL_CONTINUE;
+    return completed();
+}
+
+/* Only a successful START leaves a transfer for the caller to stop. */
+static unsigned start_transfer(unsigned mode)
+{
+    if (!ready())
+        return 3;
+    if (I2C_STATUS & I2C_STATUS_BUSY)
+        return 2;
+    /* Apple's driver consumes byte completion but can leave STOP pending. */
+    I2C_TRANSFER_STATUS |= I2C_TRANSFER_DONE;
+    if (!ready())
+        return 3;
+    I2C_CONTROL = (I2C_CONTROL & ~I2C_CONTROL_INTERRUPTS) | I2C_CONTROL_ACK;
+    if (!ready())
+        return 3;
+    I2C_STATUS = mode;
+    if (!ready())
+        return 3;
+    I2C_DATA = PMU_WRITE_ADDRESS | (mode == I2C_STATUS_MASTER_RECEIVE);
+    if (!ready())
+        return 3;
+    I2C_STATUS = mode | I2C_STATUS_START;
+    int done = completed();
+    if (done && !(I2C_STATUS & I2C_STATUS_NACK))
+        return 1;
+    if (!stop_transfer())
+        return 7;
+    unsigned error = done ? 5 : 4;
+    return error | (1u << 8);
+}
+
 void cfw_panic_backlight(uint32_t result[4])
 {
     result[0] = 3;
     result[1] = CLOCK_GATES;
     result[2] = result[3] = 0;
-    /* Rockbox gates the I2C clock around transfers. IRQ/FIQ are masked here;
-     * leave this controller clock running until reset, without changing any
-     * other clock gate. Never take over an interrupted PMU transaction. */
+    /* Leave I2C0 clocked for the Hold check. Never take over an interrupted
+     * PMU transaction while IRQ/FIQ are masked. */
     CLOCK_GATES &= ~CLOCK_GATE_I2C0;
     if (!ready())
         return;
     result[2] = I2C_STATUS;
     result[3] = I2C_CONTROL;
-    if (I2C_STATUS & I2C_STATUS_BUSY) {
-        result[0] = 2;
+    unsigned status = start_transfer(I2C_STATUS_MASTER_TRANSMIT);
+    if (status != 1) {
+        result[0] = status;
         return;
     }
-    /* Apple's driver consumes byte completion but can leave STOP pending. */
-    I2C_TRANSFER_STATUS |= I2C_TRANSFER_DONE;
-    if (!ready())
-        return;
-    I2C_CONTROL = (I2C_CONTROL & ~I2C_CONTROL_INTERRUPTS) | I2C_CONTROL_ACK;
-    if (!ready())
-        return;
-    I2C_STATUS = I2C_STATUS_MASTER_TRANSMIT;
-    if (!ready())
-        return;
-    I2C_DATA = PMU_WRITE_ADDRESS;
-    if (!ready())
-        return;
-    I2C_STATUS = I2C_STATUS_MASTER_TRANSMIT | I2C_STATUS_START;
-    unsigned status = !completed() ? 4 : (I2C_STATUS & I2C_STATUS_NACK) ? 5 : 1;
-    unsigned stage = 1;
-    if (status == 1) {
-        stage = 2;
-        status = send_byte(PMU_BACKLIGHT_ENABLE);
-    }
+    unsigned stage = 2;
+    status = send_byte(PMU_BACKLIGHT_ENABLE);
     if (status == 1) {
         stage = 3;
         status = send_byte(PMU_BACKLIGHT_ON);
     }
     result[0] = status == 1 ? 1 : status | stage << 8;
-    if (!ready())
-        return;
-    I2C_STATUS &= ~I2C_STATUS_BUSY;
-    if (!ready())
-        return;
-    I2C_CONTROL = I2C_CONTROL_CONTINUE;
-    if (!completed())
+    if (!stop_transfer())
         result[0] = 7;
+}
+
+/* A failed PMU read must not disable the only warm restart path. */
+int cfw_panic_hold_locked(void)
+{
+    if (start_transfer(I2C_STATUS_MASTER_TRANSMIT) != 1)
+        return 0;
+    unsigned status = send_byte(PMU_GPIO_STATUS);
+    if (!stop_transfer() || status != 1)
+        return 0;
+
+    if (start_transfer(I2C_STATUS_MASTER_RECEIVE) != 1)
+        return 0;
+    int locked = 0;
+    if (ready()) {
+        I2C_CONTROL &= ~I2C_CONTROL_ACK;
+        if (completed() && ready())
+            locked = !(I2C_DATA & PMU_HOLD_UNLOCKED);
+    }
+    stop_transfer();
+    return locked;
 }
