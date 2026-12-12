@@ -462,11 +462,27 @@ impl Debugger {
     /// Unsupported sites are absent from the returned records. Registration
     /// stops at the first unacknowledged request because the device has one slot.
     pub fn time_sites(&mut self, sites: &[u32], duration: Duration) -> Result<Vec<SiteTiming>> {
+        self.time_sites_with_press(sites, duration, None)
+    }
+
+    /// Optionally trigger the action after all timing hooks are armed.
+    pub fn time_sites_with_press(
+        &mut self,
+        sites: &[u32],
+        duration: Duration,
+        press: Option<Button>,
+    ) -> Result<Vec<SiteTiming>> {
         let result = (|| {
             for site in sites {
                 if !self.time_site(Some(*site))? {
+                    if press.is_some() {
+                        return Err(invalid("Timing site unavailable, button not pressed"));
+                    }
                     break;
                 }
+            }
+            if let Some(button) = press {
+                self.press(button)?;
             }
             sleep(duration);
             self.timings()

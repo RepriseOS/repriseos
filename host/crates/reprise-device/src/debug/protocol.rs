@@ -424,6 +424,32 @@ pub mod event_kind {
     pub const DECODE_END: u32 = 9;
     pub const DISK_POWER: u32 = 0x100;
     pub const UNDERRUN: u32 = 0x101;
+    pub const SELECT_STREAM: u32 = 0x110;
+    pub const SELECT_UNDERRUNS: u32 = 0x111;
+    pub const FIRST_FETCH: u32 = 0x112;
+    pub const FIRST_PCM_PACKET: u32 = 0x113;
+    pub const FIRST_NATIVE_PACKET: u32 = 0x114;
+    pub const FIRST_OUTPUT: u32 = 0x115;
+    pub const OUTPUT_UNDERRUNS: u32 = 0x116;
+    pub const RECOVERY: u32 = 0x117;
+    pub const QUEUE_100MS: u32 = 0x118;
+    pub const SOURCE_FORMAT: u32 = 0x119;
+    pub const PREPARE_FRAMES: u32 = 0x11a;
+    pub const PREPARE_US: u32 = 0x11b;
+    pub const MAX_PREPARE_US: u32 = 0x11c;
+    pub const FETCH_US: u32 = 0x11d;
+    pub const START_BOOST: u32 = 0x11e;
+    pub const AUDIO_LIMIT: u32 = 0x11f;
+    pub const QUEUE_WINDOW: u32 = 0x120;
+    pub const OPEN_BEGIN: u32 = 0x121;
+    pub const OPEN_END: u32 = 0x122;
+    pub const STREAM_START: u32 = 0x123;
+    pub const READ_BEGIN: u32 = 0x124;
+    pub const READ_END: u32 = 0x125;
+    pub const READ_OFFSET: u32 = 0x126;
+    pub const STOPPED_US: u32 = 0x127;
+    pub const REFILL_US: u32 = 0x128;
+    pub const SLOW_FILL_US: u32 = 0x129;
 
     pub fn name(kind: u32) -> &'static str {
         match kind {
@@ -438,6 +464,32 @@ pub mod event_kind {
             DECODE_END => "lz decode ends",
             DISK_POWER => "disk controller power",
             UNDERRUN => "audio underruns",
+            SELECT_STREAM => "audio select stream",
+            SELECT_UNDERRUNS => "underruns at select",
+            FIRST_FETCH => "first source bytes",
+            FIRST_PCM_PACKET => "first PCM packet frames",
+            FIRST_NATIVE_PACKET => "first SM1 compressed packet frames",
+            FIRST_OUTPUT => "queued frames at first PCM",
+            OUTPUT_UNDERRUNS => "underruns at first PCM",
+            RECOVERY => "audio recovery ramp at underrun",
+            QUEUE_100MS => "queued frames at 100ms of PCM",
+            SOURCE_FORMAT => "source bits << 24 | Hz (zero for Apple)",
+            PREPARE_FRAMES => "packet timing output frames",
+            PREPARE_US => "packet preparation excluding fetch (us)",
+            MAX_PREPARE_US => "longest packet preparation excluding fetch (us)",
+            FETCH_US => "source fetch total (us)",
+            START_BOOST => "clock state before startup boost",
+            AUDIO_LIMIT => "audio clock limit << 20 | queued frames",
+            QUEUE_WINDOW => "clock state mask << 24 | limit << 20 | minimum sampled frames",
+            OPEN_BEGIN => "codec open begins",
+            OPEN_END => "codec open ends (stream ID or UINT32_MAX)",
+            STREAM_START => "track loader starts index",
+            READ_BEGIN => "first block read begins (stream ID)",
+            READ_END => "first block read ends (stream ID)",
+            READ_OFFSET => "first block file offset",
+            STOPPED_US => "interrupted block fill (us)",
+            REFILL_US => "startup refill (us)",
+            SLOW_FILL_US => "regular block fill >= 100 ms (us)",
             _ => "unknown event",
         }
     }

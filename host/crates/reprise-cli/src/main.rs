@@ -76,8 +76,9 @@ Usage:
     fault undefined|abort|data
     reset
     flush [--reset-after MICROSECONDS]
-    time-site SITE... [--seconds N]
-    events [--seconds N] [--entries N]
+    time-site SITE... [--seconds N] [--press BUTTON]
+    events [--seconds N] [--entries N] [--press BUTTON] [--poll-ms N]
+    events arm [--entries N] | events drain
     hold on|off|release
     disk-mode on|off
     extensions
@@ -134,8 +135,12 @@ that long after the flush began (0: when it returns), waits for the iPod, and
 reports which value survived, the new or the previous one; it exits 2 when neither did.
 time-site times up to 8 hook sites, named as in rv_sites.h or by id, for
 --seconds (default 10) while you use the iPod; it exits 2 when a site could not be timed.
+Pass --press to trigger one button once the timing hooks are ready.
 events logs disk controller power, audio underruns and the settings writes,
 module loads and asset loads of extensions for --seconds (default 10).
+--press injects one button press as the recording starts.
+--poll-ms sets the read interval (default 250). Use the capture duration in ms for one final drain.
+events arm leaves recording active on battery. After reconnecting, events drain reads and stops it.
 hold forces the hold switch on or off for buttons and the lock icon; release returns it.
 disk-mode sets Disk Mode in Settings > USB Debug. While it is on, a connected computer
 mounts the iPod. The iPod answers only while Debugging is on in the same menu.

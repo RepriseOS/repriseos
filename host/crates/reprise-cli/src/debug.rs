@@ -5,7 +5,8 @@ use super::{
 };
 use reprise_device::{
     event_kind, png, site_id, BootTimes, Button, Debugger, DeviceSelector, Fault, HeapReport, Hold,
-    Sample, Screen, SAMPLES_HEADER, SAMPLE_BYTES, SCREEN_HEIGHT, SCREEN_WIDTH,
+    Sample, Screen, EVENT_BYTES, EVENT_HEADER, SAMPLES_HEADER, SAMPLE_BYTES, SCREEN_HEIGHT,
+    SCREEN_WIDTH,
 };
 use serde::Serialize;
 use std::{
@@ -88,11 +89,16 @@ enum Action {
         /// Site names from rv_sites.h or numeric ids.
         sites: Vec<String>,
         seconds: u32,
+        press: Option<Button>,
     },
     Events {
         seconds: u32,
         entries: u16,
+        press: Option<Button>,
+        poll_ms: u32,
     },
+    ArmEvents(u16),
+    DrainEvents,
     Hold(Hold),
     DiskMode(bool),
     Extensions,
@@ -148,8 +154,9 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         "wait" => &["--until", "--timeout"],
         "heap-watch" => &["--period", "--seconds"],
         "flush" => &["--reset-after"],
-        "time-site" => &["--seconds"],
-        "events" => &["--seconds", "--entries"],
+        "time-site" => &["--seconds", "--press"],
+        "events" if positional == ["arm"] => &["--entries"],
+        "events" if positional.is_empty() => &["--seconds", "--entries", "--press", "--poll-ms"],
         _ => &[],
     };
     if let Some(option) = options
@@ -215,11 +222,18 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         ("time-site", sites) if !sites.is_empty() && sites.len() <= TIMED_SITES => {
             Action::TimeSite {
                 sites: sites.iter().map(|s| s.to_string()).collect(),
+                press: options.get("--press").map(|v| v.parse()).transpose()?,
                 seconds: positive("--seconds", 10)?,
             }
         }
+        ("events", ["arm"]) => Action::ArmEvents(
+            u16::try_from(positive("--entries", 512)?).map_err(|_| "--entries is at most 65535")?,
+        ),
+        ("events", ["drain"]) => Action::DrainEvents,
         ("events", []) => Action::Events {
             seconds: positive("--seconds", 10)?,
+            poll_ms: positive("--poll-ms", 250)?,
+            press: options.get("--press").map(|v| v.parse()).transpose()?,
             entries: u16::try_from(positive("--entries", 256)?)
                 .map_err(|_| "--entries is at most 65535")?,
         },
@@ -825,14 +839,19 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 return Ok(2);
             }
         }
-        Action::TimeSite { sites, seconds } => {
+        Action::TimeSite {
+            sites,
+            seconds,
+            press,
+        } => {
             let ids: Vec<(String, u32)> = sites
                 .iter()
                 .map(|s| (s.clone(), number(s).unwrap_or_else(|_| site_id(s))))
                 .collect();
-            let timings = debugger.time_sites(
+            let timings = debugger.time_sites_with_press(
                 &ids.iter().map(|(_, id)| *id).collect::<Vec<_>>(),
                 Duration::from_secs(seconds.into()),
+                press,
             )?;
             let rows: Vec<_> = ids
                 .iter()
@@ -867,28 +886,50 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 return Ok(2);
             }
         }
-        Action::Events { seconds, entries } => {
+        Action::ArmEvents(entries) => {
             debugger.events(entries)?;
+            sleep(Duration::from_millis(150));
             let start = debugger.clock()?;
+            if json {
+                print_json(&serde_json::json!({"entries": entries, "start": start}))?;
+            } else {
+                writeln!(
+                    out,
+                    "Recording {entries} events. Run debug events drain after reconnecting."
+                )?;
+            }
+        }
+        Action::Events {
+            seconds,
+            entries,
+            press,
+            poll_ms,
+        } => {
             let hz = debugger.info().clock_hz;
-            let deadline = Instant::now() + Duration::from_secs(seconds.into());
             let mut dropped = 0u32;
             let mut all = Vec::new();
-            let result = loop {
-                sleep(Duration::from_millis(250));
-                match debugger.event_log() {
-                    Ok((events, lost)) => {
-                        dropped = dropped.saturating_add(lost);
-                        all.extend(events);
+            debugger.events(entries)?;
+            let capture = (|| -> CliResult<_> {
+                if press.is_some() {
+                    // EVENTS allocates the ring asynchronously on the UI timer.
+                    sleep(Duration::from_millis(150));
+                }
+                let start = debugger.clock()?;
+                let deadline = Instant::now() + Duration::from_secs(seconds.into());
+                if let Some(button) = press {
+                    debugger.press(button)?;
+                }
+                loop {
+                    let remaining = deadline.saturating_duration_since(Instant::now());
+                    sleep(remaining.min(Duration::from_millis(poll_ms.into())));
+                    drain_events(&mut debugger, entries, &mut all, &mut dropped)?;
+                    if Instant::now() >= deadline {
+                        return Ok(start);
                     }
-                    Err(e) => break Err(e),
                 }
-                if Instant::now() > deadline {
-                    break Ok(());
-                }
-            };
+            })();
             let stopped = debugger.events(0);
-            result?;
+            let start = capture?;
             stopped?;
             if json {
                 print_json(
@@ -905,6 +946,30 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                     )?;
                 }
                 writeln!(out, "{} events, {dropped} dropped", all.len())?;
+            }
+        }
+        Action::DrainEvents => {
+            let mut events = Vec::new();
+            let mut dropped = 0;
+            let result = drain_events(&mut debugger, u16::MAX, &mut events, &mut dropped);
+            let stopped = debugger.events(0);
+            result?;
+            stopped?;
+            if json {
+                print_json(&serde_json::json!({
+                    "hz": debugger.info().clock_hz, "dropped": dropped, "events": events
+                }))?;
+            } else {
+                for e in &events {
+                    writeln!(
+                        out,
+                        "{} {} {:#x}",
+                        e.time,
+                        event_kind::name(e.kind),
+                        e.argument
+                    )?;
+                }
+                writeln!(out, "{} events, {dropped} dropped", events.len())?;
             }
         }
         Action::Hold(hold) => {
@@ -951,6 +1016,27 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
         }
     }
     Ok(0)
+}
+
+// A recording without USB polling can fill more than one reply.
+fn drain_events(
+    debugger: &mut Debugger,
+    entries: u16,
+    all: &mut Vec<reprise_device::DebugEvent>,
+    dropped: &mut u32,
+) -> CliResult<()> {
+    let mut budget = usize::from(entries);
+    let per_reply = (debugger.info().max_transfer as usize - EVENT_HEADER) / EVENT_BYTES;
+    loop {
+        let (events, lost) = debugger.event_log()?;
+        let count = events.len();
+        *dropped = dropped.saturating_add(lost);
+        all.extend(events);
+        budget = budget.saturating_sub(count);
+        if budget == 0 || count < per_reply {
+            return Ok(());
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1031,12 +1117,13 @@ mod tests {
             Action::Fault(Fault::SoftwareAbort)
         );
         assert_eq!(
-            parse_line("time-site TextView_DrawString_entry 0x7986a911 --seconds 3")
+            parse_line("time-site TextView_DrawString_entry 0x7986a911 --seconds 3 --press next")
                 .unwrap()
                 .action,
             Action::TimeSite {
                 sites: vec!["TextView_DrawString_entry".into(), "0x7986a911".into()],
-                seconds: 3
+                seconds: 3,
+                press: Some(Button::Next),
             }
         );
         assert_eq!(
@@ -1051,11 +1138,36 @@ mod tests {
             parse_line("events --entries 64").unwrap().action,
             Action::Events {
                 seconds: 10,
-                entries: 64
+                entries: 64,
+                press: None,
+                poll_ms: 250,
             }
+        );
+        assert_eq!(
+            parse_line("events --seconds 3 --press select --poll-ms 3000")
+                .unwrap()
+                .action,
+            Action::Events {
+                seconds: 3,
+                entries: 256,
+                press: Some(Button::Center),
+                poll_ms: 3000,
+            }
+        );
+        assert_eq!(
+            parse_line("events arm --entries 800").unwrap().action,
+            Action::ArmEvents(800)
+        );
+        assert_eq!(
+            parse_line("events drain").unwrap().action,
+            Action::DrainEvents
         );
         for line in [
             "",
+            "events --press shuffle",
+            "events drain --press next",
+            "events arm --seconds 10",
+            "events --poll-ms 0",
             "info extra",
             "time-site",
             "time-site a b c d e f g h i",

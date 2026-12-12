@@ -651,6 +651,28 @@ fn timing_session_stops_after_registration_and_collection_failures() {
 }
 
 #[test]
+fn timing_session_only_presses_after_registration_and_cleans_up_on_input_error() {
+    for failed in [2, 3] {
+        let fake = Fake::new(encode::info(512));
+        let mut debugger = fake.debugger();
+        fake.0.borrow_mut().fail_requests = vec![failed];
+        if failed == 3 {
+            let mut timing = vec![0; 24];
+            put32(&mut timing, 0, 1);
+            put32(&mut timing, 4, 17);
+            fake.reply(TIMINGS, timing);
+        }
+        fake.reply(TIMINGS, vec![0; 4]);
+        let error = debugger
+            .time_sites_with_press(&[17], Duration::ZERO, Some(Button::Next))
+            .unwrap_err();
+        assert!(error.to_string().contains("injected"));
+        assert_eq!(fake.requests(INPUT).len(), failed - 2);
+        assert_eq!(fake.requests(TIME_SITE).last().unwrap().2, 0);
+    }
+}
+
+#[test]
 fn timing_session_reports_both_collection_and_cleanup_errors() {
     let fake = Fake::new(encode::info(512));
     let mut debugger = fake.debugger();
@@ -698,7 +720,13 @@ fn timing_session_returns_results_after_cleanup() {
     fake.reply(TIMINGS, timing.clone());
     fake.reply(TIMINGS, timing);
     fake.reply(TIMINGS, vec![0; 4]);
-    let result = debugger.time_sites(&[17], Duration::ZERO).unwrap();
+    let result = debugger
+        .time_sites_with_press(&[17], Duration::ZERO, Some(Button::Next))
+        .unwrap();
+    let inputs = fake.requests(INPUT);
+    assert_eq!(inputs.len(), 2);
+    assert_eq!(inputs[0].3, Button::Next as u16);
+    assert_eq!(inputs[1].3, 0);
     assert_eq!(result[0].site, 17);
     assert_eq!(fake.requests(TIME_SITE).last().unwrap().2, 0);
 }
