@@ -123,6 +123,15 @@
 /* File handles. */
 #define OSOS_FILE_SIZE 0x0829be28
 #define OSOS_FILE_SEEK 0x0826f1b0
+#define OSOS_BUFFERED_FILE_POSITION 0x08037f98
+
+/* iTunesDB import and song locations. */
+#define OSOS_ITUNESDB_IMPORT_LIBRARY 0x08058afc
+#define OSOS_ITUNESDB_IMPORT_LOCATION 0x080da060
+#define OSOS_SONG_STORE_LOCATION 0x080dc4c8
+#define OSOS_SONG_LOCATION_PATH 0x0806066c
+/* Counted UTF-16 (16-bit count, then units) to a NUL-terminated native string. */
+#define OSOS_UTF16_TO_NATIVE 0x0803be14
 
 /* Crash recovery. */
 #define OSOS_CLOCK_GET_MICROSECONDS 0x0804b7ac

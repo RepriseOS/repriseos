@@ -9,6 +9,7 @@ not establish device behavior for new changes.
 - [NOR bootloader](nor.md): firmware volume, drivers and image loading.
 - [OSOS runtime](osos.md): relocation, memory, storage and audio.
 - [Memory](memory.md): the memory rules the runtime applies at boot and the 32-bit track count.
+- [Song locations outside iPod_Control](music-locations.md): the location field and the hooks that play `:Music:` tracks (2.0.5).
 - [iAP accessory authentication bypass](iap-auth.md): the auth gate and the call sites the extension binds (2.0.5).
 - [Custom Settings icons](settings-icons.md): artwork style and rendering command.
 
