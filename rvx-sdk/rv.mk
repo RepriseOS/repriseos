@@ -86,8 +86,10 @@ $(TEXT_HEADER): $(wildcard translations/en.toml) $(OUT)/translations.english \
 	$(PYTHON) $(SDK)/translations.py header translations/en.toml > $@.new
 	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
 ARM_CFLAGS := $(filter-out -mthumb,$(CFLAGS)) -marm -fno-optimize-sibling-calls
+# ld emits no relocation for the target in an ARM-to-Thumb veneer.
+# Keep it PC-relative so the call still works after RVX moves the module.
 LDFLAGS := -nostdlib -Wl,-T,$(SDK)/rvx.lds -Wl,--emit-relocs -Wl,--gc-sections \
-    -Wl,--just-symbols=$(SDK)/$(RV_FIRMWARE_LD) -lgcc
+    -Wl,--pic-veneer -Wl,--just-symbols=$(SDK)/$(RV_FIRMWARE_LD) -lgcc
 
 # A library's own exports stay through --gc-sections; the exports of the core
 # and of the listed libraries link as 0, and rvx-pack turns the words that
@@ -104,7 +106,7 @@ LDFLAGS += $(addprefix -Wl$(comma)-T$(comma),$(SCRIPTS))
 define module_rules
 $(1)_OBJECTS := $$(patsubst %,$(OUT)/$(1)/%.o,$$($(1)_SOURCES)) \
     $$(patsubst %,$(OUT)/$(1)-arm/%.o,$$($(1)_ARM_SOURCES))
-$(OUT)/$(1).elf: $$($(1)_OBJECTS) $(SDK_OBJECTS) $(SDK)/rvx.lds $(SCRIPTS) | $(OUT)
+$(OUT)/$(1).elf: $$($(1)_OBJECTS) $(SDK_OBJECTS) $(SDK)/rvx.lds $(SDK)/rv.mk $(SCRIPTS) | $(OUT)
 	$(CC) $(CFLAGS) $$(filter %.o,$$^) $(LDFLAGS) -Wl,-Map,$$(@:.elf=.map) -o $$@
 $(OUT)/$(1)/%.o: % $(OPTIONAL_HEADER) $(TEXT_HEADER)
 	@mkdir -p $$(dir $$@)
