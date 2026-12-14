@@ -42,3 +42,17 @@
 #define OSOS_TV_EPISODE_SECONDARY_MENU_SLOT 0x089aa080
 
 #define OSOS_REFLECTION_PIXEL_ADVANCE 0x0826a898
+
+/* Song locations outside :iPod_Control:Music:. The only caller of the library
+ * importer, of the MHOD 2 handler and of the record's location store. */
+#define OSOS_ITUNESDB_IMPORT_LIBRARY_CALL 0x0805d95c
+#define OSOS_ITUNESDB_IMPORT_LOCATION_CALL 0x0808ae0c
+#define OSOS_SONG_STORE_LOCATION_CALL 0x080da144
+/* Every call to the location-to-path converter: voice memo delete, record creation
+ * from a file, the media item's file request (twice) and lookup by path. The lookup
+ * keeps the path it searches for at sp+0x104, beside the converter's output. */
+#define OSOS_SONG_LOCATION_PATH_DELETE_CALL 0x080482a8
+#define OSOS_SONG_LOCATION_PATH_CREATE_CALL 0x080cc3e0
+#define OSOS_SONG_LOCATION_PATH_ITEM_CALL 0x080d804c
+#define OSOS_SONG_LOCATION_PATH_ITEM_SECONDARY_CALL 0x080d8088
+#define OSOS_SONG_LOCATION_PATH_LOOKUP_CALL 0x080da228
