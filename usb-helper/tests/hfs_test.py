@@ -11,7 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from helper_test import INVENTORY_PRINT, INVENTORY_ROWS, MOCK, inventory_files
+from helper_test import INVENTORY_PRINT, MOCK, inventory_files, inventory_rows
 
 HERE = Path(__file__).resolve().parents[1]
 READER = HERE.parent / "loader/hfsplus"
@@ -548,7 +548,7 @@ extern struct storage_result test_storage;
             self.helper("batch", files), [f"rc=0 {path}" for path, _ in files]
         )
         before = self.disk.read_bytes()
-        self.assertEqual(set(self.helper("inventory")), INVENTORY_ROWS)
+        self.assertEqual(set(self.helper("inventory")), inventory_rows(files[0][1]))
         self.assertEqual(self.disk.read_bytes(), before)
 
     def test_upload_creates_folders_and_reads_back(self):

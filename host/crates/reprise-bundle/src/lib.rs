@@ -3,6 +3,7 @@
 
 mod archive;
 pub mod assembly;
+pub mod catalog;
 mod distribution;
 pub mod export;
 pub mod preparation;
@@ -116,6 +117,7 @@ impl Manifest {
         let mut referenced = BTreeSet::new();
         for (name, component) in &self.components {
             let (format, required): (&str, &[&str]) = match name.as_str() {
+                "extension_defaults" => ("reprise-extension-defaults-v1", &["policy"]),
                 "extensions" => (
                     "reprise-core-extensions-v1",
                     &[
@@ -137,6 +139,15 @@ impl Manifest {
                 "nor" => ("reprise-nor-template-v1", &["image", "descriptor"]),
                 _ => return Err(invalid("Unknown bundle component")),
             };
+            if name == "extension_defaults"
+                && (component.files.len() != 1
+                    || minimum < Version::new(0, 4, 0)
+                    || self.components.contains_key("extensions"))
+            {
+                return Err(invalid(
+                    "Downloaded extensions require installer 0.4.0 and a single defaults policy",
+                ));
+            }
             if name == "extensions"
                 && (component.files.len() != required.len() || minimum < Version::new(0, 3, 3))
             {
@@ -238,6 +249,14 @@ impl VerifiedBundle {
             .map_err(|e| invalid(e.to_string()))?;
             if helper.bootrom_sha256() != self.manifest.compatibility.bootrom_sha256 {
                 return Err(invalid("Helper BootROM differs from bundle target"));
+            }
+            if self.manifest.components.contains_key("extension_defaults") {
+                if !helper.supports_extension_fingerprints() {
+                    return Err(invalid(
+                        "Downloaded extensions require a fingerprint inventory",
+                    ));
+                }
+                self.extension_defaults()?;
             }
             if self.manifest.components.contains_key("extensions")
                 && !helper.supports_extension_inventory()

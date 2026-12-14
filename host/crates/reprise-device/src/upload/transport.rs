@@ -26,16 +26,20 @@ pub(super) trait BulkTransport {
 }
 
 impl Bulk {
-    pub(super) fn extension_inventory(&mut self) -> Result<super::ExtensionInventory> {
+    pub(super) fn extension_inventory(
+        &mut self,
+        fingerprints: bool,
+    ) -> Result<super::ExtensionInventory> {
         let mut inventory = super::ExtensionInventory::default();
         for index in 0..=200 {
-            let mut row = [0; 256];
+            let mut payload = [0; 320];
+            let row = &mut payload[..if fingerprints { 320 } else { 256 }];
             let n = self
                 .handle
-                .read_control(0xa1, 0x5a, index, 0, &mut row, TIMEOUT)
+                .read_control(0xa1, 0x5a, index, 0, row, TIMEOUT)
                 .map_err(|e| usb_error("extension inventory", e))?;
             exact("Extension inventory", n, row.len())?;
-            let word = |offset| super::protocol::word(&row, offset);
+            let word = |offset| super::protocol::word(row, offset);
             let folder = match word(0) {
                 end @ (0 | 3) => {
                     inventory.migrated = end == 3;
@@ -61,6 +65,12 @@ impl Bulk {
             inventory.files.push(super::DiskExtension {
                 path: format!("{folder}/{name}"),
                 id: string(&row[16..49])?,
+                version: fingerprints
+                    .then(|| string(&row[256..288]))
+                    .transpose()?
+                    .filter(|v| !v.is_empty()),
+                sha256: fingerprints
+                    .then(|| row[288..320].iter().map(|b| format!("{b:02x}")).collect()),
                 sdk: word(4),
                 minimum: word(8),
                 target: word(12),

@@ -158,12 +158,12 @@ static bool control(struct usb_ctrlrequest *req, uint8_t *data, size_t capacity)
         return true;
     }
     if (req->bRequestType == 0xa1 && req->bRequest == 0x5a &&
-        req->wLength == sizeof(struct extension_entry)) {
+        (req->wLength == 256 || req->wLength == sizeof(struct extension_entry))) {
         const struct extension_entry *entry = upload_extension_entry(req->wValue);
         if (!entry || UPLOAD_RESULT->state != 4 || UPLOAD_RESULT->rc)
             return false;
-        memcpy(status_data, entry, sizeof *entry);
-        usb_core_control_response(USB_CONTROL_ACK, status_data, sizeof *entry);
+        memcpy(status_data, entry, req->wLength);
+        usb_core_control_response(USB_CONTROL_ACK, status_data, req->wLength);
         activity = USEC_TIMER;
         return true;
     }

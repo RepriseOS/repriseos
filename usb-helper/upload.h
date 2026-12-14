@@ -58,9 +58,12 @@ struct extension_entry {
     uint32_t folder, sdk, minimum, target;
     char id[33], name[192];
     uint8_t padding[15];
+    /* Older installers request only the first 256 bytes. */
+    char version[32];
+    uint8_t sha256[32];
 };
 
-_Static_assert(sizeof(struct extension_entry) == 256, "extension inventory wire size");
+_Static_assert(sizeof(struct extension_entry) == 320, "extension inventory wire size");
 const struct extension_entry *upload_extension_entry(unsigned index);
 
 struct storage_result {

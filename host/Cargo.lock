@@ -917,8 +917,9 @@ dependencies = [
 
 [[package]]
 name = "reprise-bundle"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
+ "base64 0.22.1",
  "ed25519-dalek",
  "mu_uefi_decompress",
  "plist",
@@ -935,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "reprise-cli"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "libc",
  "reprise-bundle",
@@ -946,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "reprise-device"
-version = "0.3.4"
+version = "0.4.0"
 dependencies = [
  "core-foundation",
  "core-foundation-sys",

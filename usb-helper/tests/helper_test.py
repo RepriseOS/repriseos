@@ -5,6 +5,7 @@
 import ctypes
 import hashlib
 import os
+import struct
 import subprocess
 import tempfile
 import unittest
@@ -12,12 +13,19 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parents[1]
 
-INVENTORY_ROWS = {
-    "1 renamed.rvx homebrew",
-    "1 damaged.rvx ",
-    "2 legacy.RVX homebrew",
-    "end=3",
-}
+
+def inventory_rows(data):
+    modules, sites = struct.unpack_from("<II", data, 44)
+    offset = struct.unpack_from("<H", data, 62)[0]
+    version = data[84 + modules * 8 + sites * 12 + offset :].split(b"\0")[0].decode()
+    digest = hashlib.sha256(data).hexdigest()
+    damaged = hashlib.sha256(data[:-1] + bytes([data[-1] ^ 1])).hexdigest()
+    return {
+        f"1 renamed.rvx homebrew {version} {digest}",
+        f"1 damaged.rvx   {damaged}",
+        f"2 legacy.RVX homebrew {version} {digest}",
+        "end=3",
+    }
 
 
 def inventory_files(data):
@@ -42,7 +50,9 @@ INVENTORY_PRINT = r"""
             assert(!upload_extension_entry(i+1));
             break;
         }
-        printf("%u %s %s\n", entry->folder, entry->name, entry->id);
+        printf("%u %s %s %s ", entry->folder, entry->name, entry->id, entry->version);
+        for(unsigned j=0;j<32;j++)printf("%02x",entry->sha256[j]);
+        printf("\n");
     }
 """
 
@@ -515,7 +525,7 @@ extern struct storage_result test_storage;
             output = subprocess.check_output(
                 [self.root / "file-test", "1", "2", "0", "21"], cwd=root, text=True
             )
-            self.assertEqual(set(output.splitlines()), INVENTORY_ROWS)
+            self.assertEqual(set(output.splitlines()), inventory_rows(data))
 
     def test_storage_inspection_is_read_only(self):
         self.run_file(12000000, 2, True, 0)

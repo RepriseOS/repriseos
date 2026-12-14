@@ -630,6 +630,8 @@ pub struct ExtensionInventory {
 
 #[derive(Debug, Serialize)]
 pub struct DiskExtension {
+    pub version: Option<String>,
+    pub sha256: Option<String>,
     pub path: String,
     pub id: String,
     pub sdk: u32,
@@ -799,7 +801,8 @@ impl Session {
                 directory,
                 |bulk| {
                     if mode == 2 && helper.supports_extension_inventory() {
-                        bulk.extension_inventory().map(Some)
+                        bulk.extension_inventory(helper.supports_extension_fingerprints())
+                            .map(Some)
                     } else {
                         Ok(None)
                     }

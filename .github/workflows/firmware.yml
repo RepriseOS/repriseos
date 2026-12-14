@@ -87,6 +87,18 @@ jobs:
             cargo build --locked --release --manifest-path host/Cargo.toml -j 8 -p reprise-cli
             cp host/target/release/reprise build/releases/reprise
           fi
+      - name: Verify default extensions against the signed catalog
+        if: github.ref_type == 'tag'
+        env:
+          CATALOG_PUBLIC_KEY: ${{ vars.CATALOG_PUBLIC_KEY }}
+        run: |
+          test -n "$CATALOG_PUBLIC_KEY" || { echo "::error::Set CATALOG_PUBLIC_KEY"; exit 1; }
+          index="$RUNNER_TEMP/catalog-v2.json"
+          url=https://raw.githubusercontent.com/RepriseOS/extensions/catalog/catalog-v2.json
+          curl -fsSL --retry 2 --max-filesize 8388608 "$url" -o "$index"
+          curl -fsSL --retry 2 --max-filesize 64 "$url.sig" -o "$index.sig"
+          cargo run --locked --manifest-path host/Cargo.toml -j 8 -p reprise-bundle \
+            --example check_defaults -- build/releases/classic/repriseos.zip "$index" "$index.sig"
       - name: Build Hello and check ARM-to-Thumb calls with the release SDK
         run: |
           archive=(build/releases/repriseos-rvx-sdk-*.tar.gz)

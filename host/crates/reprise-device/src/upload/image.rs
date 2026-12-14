@@ -27,6 +27,8 @@ struct Manifest {
     #[serde(default)]
     extension_inventory: bool,
     #[serde(default)]
+    extension_fingerprints: bool,
+    #[serde(default)]
     file_removal: bool,
     #[serde(default)]
     batch_upload: bool,
@@ -70,6 +72,7 @@ pub struct UploadHelper {
     pub(super) cold_init_offset: usize,
     pub(super) storage_inspection: bool,
     pub(super) extension_inventory: bool,
+    extension_fingerprints: bool,
     pub(super) file_removal: bool,
     pub(super) batch_upload: bool,
     pub(super) hfs_batches: bool,
@@ -122,6 +125,7 @@ impl UploadHelper {
             cold_init_offset: m.cold_init_offset,
             storage_inspection: m.storage_inspection,
             extension_inventory: m.extension_inventory,
+            extension_fingerprints: m.extension_fingerprints,
             file_removal: m.file_removal,
             batch_upload: m.batch_upload,
             hfs_batches: m.hfs_batches,
@@ -135,6 +139,10 @@ impl UploadHelper {
 
     pub fn supports_extension_inventory(&self) -> bool {
         self.extension_inventory
+    }
+
+    pub fn supports_extension_fingerprints(&self) -> bool {
+        self.extension_inventory && self.extension_fingerprints
     }
 
     pub fn supports_storage_inspection(&self) -> bool {

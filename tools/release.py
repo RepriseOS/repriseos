@@ -63,7 +63,7 @@ def publish(output, destination):
             raise
 
 
-def build_package(config, output, rockbox, info, minimum, extension_dir=None):
+def build_package(config, output, rockbox, info, minimum):
     output.mkdir()
     build.build_osos(config, output, None, recipe_only=True, info=info)
     build.build_apple(config, output, None, recipe_only=True)
@@ -90,7 +90,6 @@ def build_package(config, output, rockbox, info, minimum, extension_dir=None):
         info["version"],
         minimum,
         output / "package",
-        extension_dir=extension_dir,
     )
     bundle.pack(output / "package", output / "repriseos.zip")
 
@@ -140,9 +139,6 @@ def archive_sources(output, tag, rockbox, dependencies):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--extension-dir", type=Path, help="Local copies of the pinned RVX packages"
-    )
     parser.add_argument("--tag", help="Require a clean vSemVer tag at HEAD")
     parser.add_argument(
         "--cross-prefix", default=os.environ.get("CROSS_COMPILE", "arm-elf-eabi-")
@@ -173,7 +169,6 @@ def main():
             rockbox,
             info,
             args.minimum_installer_version,
-            args.extension_dir,
         )
         archive_sdk(output, args.tag or "HEAD")
         if args.tag:

@@ -134,6 +134,8 @@ unsigned command_request(unsigned request, unsigned length, unsigned state, int 
         self.assertEqual(request(0xA1, 0x5A, 0, 0, 256, output), 256)
         self.assertEqual(struct.unpack_from("<I", output)[0], 3)
         self.assertEqual(request(0xA1, 0x5A, 1, 0, 256, output), 0)
+        self.assertEqual(request(0xA1, 0x5A, 0, 0, 320, output), 320)
+        self.assertEqual(request(0xA1, 0x5A, 0, 0, 319, output), 0)
         self.assertEqual(request(0xA1, 0x52, 0, 0, 320, output), 320)
         self.assertEqual(request(0xA1, 0x56, 0, 0, 312, output), 312)
         self.assertEqual(request(0xA1, 0x57, 0, 0, 96, output), 96)

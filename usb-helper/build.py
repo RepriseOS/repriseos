@@ -284,6 +284,7 @@ def write_image(out, symbols, blob, cold_offset):
         schema=3,
         storage_inspection=True,
         extension_inventory=True,
+        extension_fingerprints=True,
         file_removal=True,
         batch_upload=True,
         hfs_batches=True,

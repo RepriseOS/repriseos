@@ -303,6 +303,8 @@ static void remove_installation(void)
 #define MIGRATION_RECEIPT "/Reprise/Firmware/core-extensions-v1.done"
 #define RECEIPT_DATA "RepriseOS core extensions v1\n"
 #define MAX_EXTENSIONS 200
+_Static_assert((MAX_EXTENSIONS + 1) * sizeof(struct extension_entry) <= UPLOAD_CHUNK,
+               "inventory must fit the shared upload buffer");
 #define EXTENSIONS ((struct extension_entry *)UPLOAD_DATA)
 
 static unsigned extension_count;
@@ -334,7 +336,8 @@ static void inventory_identity(struct extension_entry *entry, uint64_t bytes,
     if (little(h) != 0x30585652 || little(h + 4) != 1 || hash != little(h + 24) ||
         ml < 56 || ml > 1024 || !count || count > 4096 ||
         28 + ((ml + 3) & ~3u) + count * 20 > bytes || little(m) != 0x464d5652 ||
-        little(m + 4) != 5 || !modules || modules > 15 || modules > count || sites > 8)
+        (little(m + 4) != 5 && little(m + 4) != 4) ||
+        !modules || modules > 15 || modules > count || sites > 8)
         return;
     unsigned strings = 56 + modules * 8 + sites * 12, idoff = m[28] | (m[29] << 8);
     if (little(m + 8) > little(h + 8) ||
@@ -353,6 +356,15 @@ static void inventory_identity(struct extension_entry *entry, uint64_t bytes,
         ++i;
     }
     if (i && i < sizeof entry->id && i < ml - strings - idoff) {
+        unsigned offset = m[34] | (m[35] << 8);
+        if (offset < ml - strings) {
+            const uint8_t *version = m + strings + offset;
+            unsigned n = 0;
+            while (n < sizeof entry->version && version[n] >= 32 && version[n] < 127)
+                ++n;
+            if (n < sizeof entry->version && !version[n])
+                memcpy(entry->version, version, n);
+        }
         memcpy(entry->id, id, i);
         entry->sdk = little(h + 8);
         entry->target = little(h + 12);
@@ -391,6 +403,8 @@ static int inventory_file(const char *name, const uint8_t *fork, void *context)
     }
     if (bytes < 84 || bytes > 16u * 1024 * 1024)
         goto done;
+    struct sha256 fingerprint;
+    sha256_init(&fingerprint);
     uint32_t hash = 2166136261u;
     for (uint32_t pos = 0; pos < bytes;) {
         unsigned n = MIN(bytes - pos, sizeof rvx_chunk);
@@ -399,12 +413,14 @@ static int inventory_file(const char *name, const uint8_t *fork, void *context)
             rc = -358;
             goto done;
         }
+        sha256_update(&fingerprint, rvx_chunk, n);
         if (pos < sizeof rvx_prefix)
             memcpy(rvx_prefix + pos, rvx_chunk, MIN(n, sizeof rvx_prefix - pos));
         for (unsigned j = pos ? 0 : 28; j < n; j++)
             hash = (hash ^ rvx_chunk[j]) * 16777619u;
         pos += n;
     }
+    sha256_final(&fingerprint, entry->sha256);
     inventory_identity(entry, bytes, hash);
 done:
     if (input >= 0 && close(input))

@@ -111,6 +111,28 @@ fn manifest_contract_rejects_incomplete_releases_paths_unknown_formats_and_limit
 }
 
 #[test]
+fn downloaded_defaults_require_installer_0_4_0() {
+    let mut manifest = Fixture::new().load().unwrap().manifest().clone();
+    let policy = sha256(b"policy");
+    manifest.assets.insert(policy.clone(), Asset { bytes: 6 });
+    manifest.components.insert(
+        "extension_defaults".into(),
+        Component {
+            format: "reprise-extension-defaults-v1".into(),
+            files: BTreeMap::from([("policy".into(), policy)]),
+        },
+    );
+    manifest.minimum_installer_version = "0.3.5".into();
+    assert!(manifest.validate("0.4.0").is_err());
+    manifest.minimum_installer_version = "0.4.0".into();
+    for older in ["0.3.4", "0.3.5", "0.4.0-rc.1"] {
+        let error = manifest.validate(older).unwrap_err();
+        assert!(error.to_string().contains("requires installer 0.4.0"));
+    }
+    manifest.validate("0.4.0").unwrap();
+}
+
+#[test]
 fn future_packages_explain_installer_requirements() {
     let f = Fixture::new();
     let mut manifest = f.load().unwrap().manifest().clone();

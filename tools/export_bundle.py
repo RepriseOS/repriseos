@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from patching.recipes import INTERFACE, fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
-MINIMUM_INSTALLER_VERSION = "0.3.4"
+MINIMUM_INSTALLER_VERSION = "0.4.0"
 
 
 def nor_descriptor(build_dir, image):
@@ -46,15 +46,15 @@ def nor_descriptor(build_dir, image):
     }
 
 
-def export(build_dir, helper, version, minimum, out, *, extension_dir=None):
+def export(build_dir, helper, version, minimum, out):
     nor = bundle.read(build_dir / "install-rockbox-cfw.dfu", 0x20000)
     nor_spec = nor_descriptor(build_dir, nor)
     spec = bundle.helper_spec(helper, version, minimum)
     spec["purpose"] = "release"
     with tempfile.TemporaryDirectory(prefix="reprise-recipes-") as temporary:
         directory = Path(temporary)
-        spec["components"]["extensions"] = core_extensions.resolve(
-            directory, extension_dir
+        spec["components"]["extension_defaults"] = core_extensions.resolve(
+            directory, build_dir
         )
         for name in ("osos", "companion"):
             spec["components"][name] = {
@@ -83,9 +83,6 @@ def main():
     parser.add_argument("--helper", type=Path, required=True)
     parser.add_argument("--version", required=True)
     parser.add_argument(
-        "--extension-dir", type=Path, help="Local copies of the pinned RVX packages"
-    )
-    parser.add_argument(
         "--minimum-installer-version", default=MINIMUM_INSTALLER_VERSION
     )
     parser.add_argument("--out", type=Path, required=True)
@@ -96,7 +93,6 @@ def main():
         args.version,
         args.minimum_installer_version,
         args.out,
-        extension_dir=args.extension_dir,
     )
     print(f"Exported firmware bundle: {args.out}")
 
