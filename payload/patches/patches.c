@@ -77,3 +77,7 @@ PATCH_WORD(OSOS_REFLECTION_PIXEL_ADVANCE, 0xe2470001, 0xe2577001); /* subs r7, r
 PATCH_WORD(OSOS_REFLECTION_PIXEL_ADVANCE + 4, 0xe1a07800,
            0x1afffff8); /* bne pixel load */
 PATCH_WORD(OSOS_REFLECTION_PIXEL_ADVANCE + 8, 0xe1a07827, 0xea000001); /* b row end */
+
+/* Codec entries can push SysInfoExtended past 0x3500 bytes. Reserve 16 KiB
+ * up front to cover the full retry range without replacing the XML buffer. */
+PATCH_WORD(OSOS_SYSINFO_XML_CAPACITY, 0xe3a01c35, 0xe3a01901);
