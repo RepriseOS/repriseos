@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# The contributors of each repository.
+# Written by tools/contributors.py from the public repositories.
 
 firmware = [
     "lgreitis",
