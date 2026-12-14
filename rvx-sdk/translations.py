@@ -49,6 +49,12 @@ KEY = re.compile(r"[a-z][a-z0-9_]*")
 # The core's en.toml table of shared words, append-only; a group like any
 # other in an extension's files.
 STOCK_TABLE = "stock"
+# A table header and a key = "text" line with a trailing # comment, which
+# states a stock word's meaning.
+TABLE_LINE = re.compile(r"\s*\[\s*([a-z0-9_.\s]+?)\s*\]\s*(?:#.*)?")
+MEANING_LINE = re.compile(
+    r'\s*([a-z][a-z0-9_]*)\s*=\s*"(?:[^"\\]|\\.)*"\s*#\s*(.*?)\s*'
+)
 # The packer's tables in a language file, outside the C names.
 MANIFEST_TABLE = "@manifest"
 MANIFEST_TEXTS = ("name", "description")
@@ -145,6 +151,21 @@ def load(path):
         raise ValueError(f"{where}: {error}") from None
 
 
+def stock_meanings(path):
+    """The meaning each [stock] word of the core's en.toml states in a # comment
+    after its text, by joined name."""
+    meanings, table = {}, None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        header = TABLE_LINE.fullmatch(line)
+        if header:
+            table = [part.strip() for part in header[1].split(".")]
+            continue
+        found = MEANING_LINE.fullmatch(line)
+        if found and table and table[0] == STOCK_TABLE and found[2]:
+            meanings["_".join(table[1:] + [found[1]])] = found[2]
+    return meanings
+
+
 def read_english(path, core=False):
     """The keys of en.toml in order, with their text, [(key, text)], and how
     many of them are stock words. For the core, the [stock] table's keys come
@@ -205,12 +226,28 @@ class Catalog:
                 "manifest.toml: a name or description holds a character beyond U+FFFF"
             )
         self.stock = 0  # how many of the keys are the core's stock words
+        self.meanings = {}  # stock word -> the meaning its comment states
         if not folder.is_dir():
             return
         english = folder / f"{ENGLISH}.toml"
         if not english.is_file():
             raise ValueError(f"{FOLDER}/{ENGLISH}.toml names the keys; it is missing")
         items, self.stock = read_english(english, core)
+        # A stock word serves every extension in one meaning; its translators
+        # and its users read that meaning beside it.
+        if core:
+            self.meanings = stock_meanings(english)
+        for key, _ in items[: self.stock]:
+            if key not in self.meanings:
+                raise ValueError(
+                    f"{FOLDER}/{ENGLISH}.toml: stock word {key!r} states no meaning; "
+                    'write it as key = "text"  # meaning'
+                )
+            if "/*" in self.meanings[key] or "*/" in self.meanings[key]:
+                raise ValueError(
+                    f"{FOLDER}/{ENGLISH}.toml: stock word {key!r}: its meaning goes "
+                    "into a C comment and holds no /* or */"
+                )
         self.keys = [key for key, _ in items]
         self.english = dict(items)
         for path in sorted(folder.iterdir()):
@@ -399,8 +436,12 @@ def stock_header(core):
         "",
         "/* The stock words, translated with the core. */",
         *(
-            f'#define RV_TEXT_STOCK_{key} (RV_TEXT_STOCK_BIT | {FIRST_ID + index}) /* "{core.english[key]}" */'
+            line
             for index, key in enumerate(core.keys[: core.stock])
+            for line in (
+                f"/* {core.meanings[key]} */",
+                f'#define RV_TEXT_STOCK_{key} (RV_TEXT_STOCK_BIT | {FIRST_ID + index}) /* "{core.english[key]}" */',
+            )
         ),
         "",
         "#endif",

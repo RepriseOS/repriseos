@@ -32,34 +32,63 @@ typedef uint16_t rv_text_id;
 #define RV_TEXT_MANIFEST_DESCRIPTION 2
 
 /* The stock words, translated with the core. */
+/* a value or state: the feature runs */
 #define RV_TEXT_STOCK_on (RV_TEXT_STOCK_BIT | 3) /* "On" */
+/* a value or state: the feature does not run */
 #define RV_TEXT_STOCK_off (RV_TEXT_STOCK_BIT | 4) /* "Off" */
+/* a setting's value: the iPod picks the value itself */
 #define RV_TEXT_STOCK_auto (RV_TEXT_STOCK_BIT | 5) /* "Auto" */
+/* a button: closes without a change */
 #define RV_TEXT_STOCK_cancel (RV_TEXT_STOCK_BIT | 6) /* "Cancel" */
+/* a button: does the action at a later time */
 #define RV_TEXT_STOCK_later (RV_TEXT_STOCK_BIT | 7) /* "Later" */
+/* a button: loads the data again */
 #define RV_TEXT_STOCK_reload (RV_TEXT_STOCK_BIT | 8) /* "Reload" */
+/* a value: there is no item */
 #define RV_TEXT_STOCK_none (RV_TEXT_STOCK_BIT | 9) /* "None" */
+/* a value: the setting's value as shipped */
 #define RV_TEXT_STOCK_default (RV_TEXT_STOCK_BIT | 10) /* "Default" */
+/* a value: the usual level of a setting */
 #define RV_TEXT_STOCK_normal (RV_TEXT_STOCK_BIT | 11) /* "Normal" */
+/* a value: a small amount or level */
 #define RV_TEXT_STOCK_low (RV_TEXT_STOCK_BIT | 12) /* "Low" */
+/* a value: a large amount or level */
 #define RV_TEXT_STOCK_high (RV_TEXT_STOCK_BIT | 13) /* "High" */
+/* a button: puts the values back as shipped */
 #define RV_TEXT_STOCK_reset (RV_TEXT_STOCK_BIT | 14) /* "Reset" */
+/* a button: closes and keeps the change */
 #define RV_TEXT_STOCK_done (RV_TEXT_STOCK_BIT | 15) /* "Done" */
+/* a value or preset name: the user's own settings */
 #define RV_TEXT_STOCK_custom (RV_TEXT_STOCK_BIT | 16) /* "Custom" */
+/* an audio mode: one channel */
 #define RV_TEXT_STOCK_mono (RV_TEXT_STOCK_BIT | 17) /* "Mono" */
+/* an audio mode: two channels */
 #define RV_TEXT_STOCK_stereo (RV_TEXT_STOCK_BIT | 18) /* "Stereo" */
+/* a setting's title: how the feature works */
 #define RV_TEXT_STOCK_mode (RV_TEXT_STOCK_BIT | 19) /* "Mode" */
+/* a setting's title: whether the feature runs */
 #define RV_TEXT_STOCK_state (RV_TEXT_STOCK_BIT | 20) /* "State" */
+/* a setting's title: how much the effect does */
 #define RV_TEXT_STOCK_strength (RV_TEXT_STOCK_BIT | 21) /* "Strength" */
+/* a setting's title: how far an audio effect lowers the level first, in dB */
 #define RV_TEXT_STOCK_precut (RV_TEXT_STOCK_BIT | 22) /* "Precut" */
+/* a media tag */
 #define RV_TEXT_STOCK_album (RV_TEXT_STOCK_BIT | 23) /* "Album" */
+/* a media tag */
 #define RV_TEXT_STOCK_artist (RV_TEXT_STOCK_BIT | 24) /* "Artist" */
+/* a media tag */
 #define RV_TEXT_STOCK_album_artist (RV_TEXT_STOCK_BIT | 25) /* "Album Artist" */
+/* a media tag: the release year */
 #define RV_TEXT_STOCK_year (RV_TEXT_STOCK_BIT | 26) /* "Year" */
+/* a library category */
 #define RV_TEXT_STOCK_audiobooks (RV_TEXT_STOCK_BIT | 27) /* "Audiobooks" */
+/* a list action: moves the item one row up */
 #define RV_TEXT_STOCK_move_up (RV_TEXT_STOCK_BIT | 28) /* "Move Up" */
+/* a list action: moves the item one row down */
 #define RV_TEXT_STOCK_move_down (RV_TEXT_STOCK_BIT | 29) /* "Move Down" */
+/* a list action: moves the item to the first row */
 #define RV_TEXT_STOCK_move_to_top (RV_TEXT_STOCK_BIT | 30) /* "Move to Top" */
+/* a list action: moves the item to the last row */
 #define RV_TEXT_STOCK_move_to_bottom (RV_TEXT_STOCK_BIT | 31) /* "Move to Bottom" */
 
 #endif
