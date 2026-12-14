@@ -11,16 +11,18 @@ Apple lacks from apple/<tag>.toml, one file per language:
     name = "Українська"     # the row in Settings > Language
     locale = "uk_UA"        # what rv_text_locale returns; picks uk.toml files
     base = "en_US"          # the Apple language stored, answering missing ids
+    script = "Hebr"         # optional: an ISO 15924 script Apple's fonts lack
 
     [strings]
     dad0bdd = "…"           # a Str id in hex, its text
 
-A missing id shows the base language's text, then English. A regional
-variant names its Apple language as base and holds the strings that differ:
-de_CH.toml with base = "de_DE". apple/regions.toml names each of Apple's 21
-rows with its region, `de_DE = "Deutsch (Deutschland)"`; a row shows that
-name while a variant of its language ships. The added rows follow Apple's
-21, sorted by name.
+A language with a `script` shows its row while the Scripts extension draws
+that script. A missing id shows the base language's text, then English. A
+regional variant names its Apple language as base and holds the strings
+that differ: de_CH.toml with base = "de_DE". apple/regions.toml names each of
+Apple's 21 rows with its region, `de_DE = "Deutsch (Deutschland)"`; a row
+shows that name while a variant of its language ships. The added rows follow
+Apple's 21, sorted by name.
 
 Apple's English stays out of the repositories. `reference` reads it from the
 contributor's own osos.bin into build/. `new` starts a file with every id and
@@ -36,11 +38,12 @@ before the file is committed, and `check` refuses a comment that quotes text.
 
 The packed form, the extension's `apple` asset (stored raw, read on demand):
 
-    u32 magic 'RVAS', u32 count of languages, u32 bytes of this list: the
+    u32 magic 'RVA2', u32 count of languages, u32 bytes of this list: the
         records and the names, read in one piece
-    count records: char locale[8], char base[8], u32 name, u32 offset, u32 bytes;
-        first Apple's rows that show their region, with bytes 0 and an empty
-        base, then the added languages sorted by name
+    count records: char locale[8], char base[8], u32 name, u32 offset, u32 bytes,
+        char script[4]; first Apple's rows that show their region, with bytes 0,
+        an empty base and an empty script, then the added languages sorted by
+        name
     the names, NUL-terminated; record.name is the offset of one
     each language's bank at record.offset, record.bytes long, in the format
     of Apple's ROM resource images (ResourceRomImage), which the extension
@@ -73,13 +76,14 @@ STR = "Str "
 LANGUAGE_TABLE = "language"
 STRINGS_TABLE = "strings"
 TAG = re.compile(r"[a-z]{2,3}_[A-Z]{2}")
+SCRIPT = re.compile(r"[A-Z][a-z]{3}")  # ISO 15924
 # The locales Apple offers in Settings > Language; a new language takes none.
 APPLE = (
     "en_US ja_JP cs_CZ da_DK de_DE es_ES fr_FR el_GR it_IT hu_HU nl_NL no_NO "
     "pt_PT ru_RU pl_PL fi_FI sv_SE tr_TR ko_KR zh_CN zh_TW"
 ).split()
 BANKS = sorted(set(APPLE) - {"en_US"})
-MAGIC = 0x53415652  # RVAS
+MAGIC = 0x32415652  # RVA2
 MAX_POOL = 256 << 10
 STR_TYPE = 0x53747220
 MAX_NAME = 47  # bytes of an endonym
@@ -244,7 +248,7 @@ def check(path, english):
     if not isinstance(language, dict):
         errors.append(f"{where}: no [{LANGUAGE_TABLE}] table")
         language = {}
-    extra = set(language) - {"name", "locale", "base"}
+    extra = set(language) - {"name", "locale", "base", "script"}
     if extra:
         errors.append(f"{where}: unknown {LANGUAGE_TABLE} keys {sorted(extra)}")
     name, locale = language.get("name", ""), language.get("locale", "")
@@ -257,6 +261,11 @@ def check(path, english):
         errors.append(f"{where}: Apple offers {locale}; {REGIONS} names its row")
     elif base not in APPLE:
         errors.append(f"{where}: base must be one of Apple's locales")
+    script = language.get("script", "")
+    if "script" in language and (
+        not isinstance(script, str) or not SCRIPT.fullmatch(script)
+    ):
+        errors.append(f"{where}: script must be an ISO 15924 code like Hebr")
     if isinstance(name, str) and beyond_bmp(name):
         errors.append(f"{where}: name has a character beyond U+FFFF")
     for rid, text in texts.items():
@@ -402,7 +411,7 @@ def pack(paths):
         raise ValueError(
             f"{len(languages)} rows; the extension reads at most {MAX_LANGUAGES}"
         )
-    head = 12 + len(languages) * 28
+    head = 12 + len(languages) * 32
     names = bytearray()
     name_at = []
     for language, _ in languages:
@@ -414,12 +423,13 @@ def pack(paths):
     pools = bytearray()
     for (language, data), name in zip(languages, name_at):
         records += struct.pack(
-            "<8s8sIII",
+            "<8s8sIII4s",
             language["locale"].encode(),
             language.get("base", "en_US").encode() if data else b"",
             name,
             offset + len(pools),
             len(data),
+            language.get("script", "").encode(),
         )
         pools += data + b"\0" * (-len(data) % 4)
     return bytes(records + names + pools)

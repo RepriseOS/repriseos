@@ -820,6 +820,10 @@ void FontCache_CloseAll(void);
 void FontCache_CloseOpenFonts(void);
 uint32_t FontCache_BuildAllGlyphs(uint32_t kind);
 void FontScaler_Init(void);
+uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
+int ScalableFont_GetGlyphMetrics(void *font, uint32_t index, void *out);
+int ScalableFont_RenderGlyph(void *font, uint32_t unused, uint32_t index, uint8_t *dest,
+                             uint32_t stride);
 void *BitSet_Init(void *set, uint32_t capacity, uint32_t tag);
 void BitSet_Clear(void *set);
 void BitSet_Set(void *set, uint32_t bit, int value);
@@ -1901,6 +1905,7 @@ int NavigatorProperties_Remove(void *properties, void *key);
 void Navigator_Push(void *navigator, void *controller, uint32_t flags);
 void *UI_GetRootOwner(void);
 void TextView_DrawString(void *view, const char *text, void *argument);
+void MarqueeTextView_SetText(void *view, const char *text);
 void *UI_ResolveTemplateView(void *manager, uint32_t template_id,
                              uint8_t *out_from_root);
 void BitmapView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -2849,6 +2854,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_ScalableFont_Close 0x08123670
 #define ADDR_ScalableFont_Open 0x081235d4
 #define ADDR_ScalableFont_GetGlyphSet 0x0829149c
+#define ADDR_ScalableFont_GetGlyphIndex 0x08291190
+#define ADDR_ScalableFont_GetGlyphMetrics 0x08291520
 #define ADDR_FontFile_Open 0x08193244
 #define ADDR_FontFile_Release 0x08193204
 #define ADDR_FontFile_Construct 0x08193350
@@ -3762,6 +3769,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_TextView_CreateFromDescriptor 0x0817b238
 #define ADDR_TextView_DrawTextWithColor 0x08287218
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
+#define ADDR_MarqueeTextView_SetText 0x081a8a14
 #define ADDR_CoverFlowView_UpdateActiveState 0x0813818c
 #define ADDR_QuickScrollModel_Construct 0x0814fb04
 #define ADDR_QuickScrollModel_AddGlyphs 0x08292910
@@ -4507,6 +4515,13 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_TextView_DrawColor_call 0x082872a8
 #define SITE_View_BackgroundFill_call 0x082636b4
 #define SITE_MarqueeTextView_DrawColor_call 0x081a8f0c
+#define SITE_MarqueeTextView_SetText_GetUtf8_call 0x081a8ac8
+#define SITE_MarqueeTextView_Draw_slot 0x0899361c
+#define SITE_MarqueeTextView_Draw_CopyVisibleRect_call 0x081a8f38
+#define SITE_MarqueeTextView_Draw_CopyWrappedRect_call 0x081a8f98
+#define SITE_ScalableFont_GetGlyphIndex_slot 0x0898baf4
+#define SITE_ScalableFont_GetGlyphMetrics_slot 0x0898baf8
+#define SITE_ScalableFont_RenderGlyph_slot 0x0898bb28
 #define SITE_UI_DisplayPreparedLayout_call 0x08175208
 #define SITE_ContextMenuModel_Property_slot 0x08997648
 #define SITE_ContextMenuModel_IndexedProperty_slot 0x08997664
@@ -4886,6 +4901,22 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define Font_build_glyphs_method 0x1c
 #define Font_open_method 0x2c
 #define Font_close_method 0x30
+#define Font_glyph_index_method 0x8
+#define Font_glyph_metrics_method 0xc
+#define Font_render_glyph_method 0x3c
+#define Font_style 0x4c
+#define Font_ascent 0x52
+#define Font_descent 0x54
+#define ScalableFont_file_slot 0x64
+#define ScalableFont_size 0x68
+#define FT_Size_x_ppem 0xc
+#define FT_Size_y_ppem 0xe
+#define GlyphMetrics_width 0x4
+#define GlyphMetrics_height 0x8
+#define GlyphMetrics_advance 0xc
+#define GlyphMetrics_left 0xe
+#define GlyphMetrics_top 0x12
+#define GlyphMetrics_bytes 0x14
 #define BitSet_capacity 0x0
 #define BitSet_count 0x4
 #define BitSet_bits 0x8
@@ -5886,6 +5917,9 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define TextView_context 0xa4
 #define TextView_text_flags 0xf0
 #define TextView_text 0xf8
+#define TextView_align 0xe9
+#define MarqueeLine_cache 0xc
+#define MarqueeLine_cache_bounds 0x50
 #define ScreenLayoutEntry_layout 0x0
 #define ScreenLayoutEntry_kind 0x4
 #define ScreenLayoutEntry_refresh 0x8
@@ -6634,6 +6668,9 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ViewFlags_CenterInParent 0x100
 #define ViewFlags_BackgroundStyle 0x38000
 #define TextFlags_Engraved 0x1000
+#define TextAlign_Left 0x0
+#define TextAlign_Center 0x1
+#define TextAlign_Right 0x2
 #define ViewType_Image 0x696d6167
 #define ViewType_AnalogClock 0x61636c6b
 #define Property_DateTime 0x4474546d
