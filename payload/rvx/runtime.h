@@ -2,8 +2,8 @@
 #pragma once
 #include <stdint.h>
 
-/* Loads the runtime and starts the extensions; `preferences` is what
- * Preferences_LoadFile just filled. */
+/* PreferencesFile_* offsets use the native object base. Preferences_LoadFile
+ * receives the file data at object + 4. */
 void cfw_rvx_boot(const void *preferences);
 void cfw_rvx_flush(void);
 void cfw_rvx_register_ui(void *bank);
