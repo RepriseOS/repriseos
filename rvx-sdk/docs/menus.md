@@ -29,12 +29,12 @@ static const struct rv_menu_entry entries[] = {
 };
 
 static const struct rv_setting settings[] = {
-    RV_SETTING_BOOL(KEY_IN_MUSIC, RV_TEXT(queue_in_music), 1),
-    RV_SETTING_BOOL(KEY_IN_MAIN, RV_TEXT(queue_in_main_menu), 0),
+    RV_SETTING_BOOL(KEY_IN_MUSIC, 0, 1),
+    RV_SETTING_BOOL(KEY_IN_MAIN, 0, 0),
 };
 ```
 
-The keys must be distinct and nonzero. `.preview = RV_PREVIEW_MUSIC` gives the Main row the stock Music pane (below).
+The keys must be distinct and nonzero. Settings > Main Menu and Music Menu list each row by the entry's label, so the settings take 0 as their label. `.preview = RV_PREVIEW_MUSIC` gives the Main row the stock Music pane (below).
 
 An Extras item on Main works the same way with matching anchors, such as `RV_EXTRAS_STOPWATCH` and `RV_MAIN_STOPWATCH`. `RV_MENU_VIDEOS` places a row in Main > Videos after an `RV_VIDEOS_*` anchor, by default after Settings. Video anchors on Main, such as `RV_MAIN_MOVIES`, place a Main Menu row.
 

@@ -111,11 +111,11 @@ enum rv_setting_type {
 #define RV_SETTING_KEY_ENABLED 0
 #define RV_SETTING_KEY_ALL 0xffff
 
-/* A declared setting: the core applies `fallback` when the store has no record,
- * clears the record on Reset All Settings, and renders it from `label`. An
- * RV_ROW_SETTING row shows a bool as On or Off and flips it; an int with
- * `labels` shows the chosen label (nothing for a multi-choice) and steps to
- * the next one, or with `screen` opens a screen of that kind titled `label`:
+/* A declared setting: the core applies `fallback` when the store has no record
+ * and clears the record on Reset All Settings. An RV_ROW_SETTING row shows a
+ * bool as On or Off and flips it; an int with `labels` shows the chosen label
+ * (nothing for a multi-choice) and steps to the next one, or with `screen`
+ * opens a screen of that kind titled `label`:
  * RV_SCREEN_KIND_CHOICE (the value is the chosen index), RV_SCREEN_KIND_SLIDER
  * (a bar over the labels) or RV_SCREEN_KIND_MULTI_CHOICE (bit n of the value
  * is label n). `captions`, one per label, describe the values: a pane with
@@ -123,7 +123,8 @@ enum rv_setting_type {
  * and a choice screen's pane the caption of the highlighted choice.
  * `label_text` and `caption_text` replace a value's label or caption at run
  * time. Texts are ids (rv_text.h, docs/translations.md); a 0 caption
- * shows the label. */
+ * shows the label. `label` shows only as the title of that generated
+ * screen; a setting whose screen is declared, or that has none, can take 0. */
 struct rv_setting {
     uint16_t key;
     uint8_t type;

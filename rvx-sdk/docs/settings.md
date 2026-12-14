@@ -26,6 +26,8 @@ Settings are declared in the descriptor. The core stores them under the extensio
 
 Keys are unique within the extension. Keys 0 and 0xffff belong to the core. A multi-choice value is a bit mask: bit n is label n, at most 32 labels, and the fallback is a mask too.
 
+The setting's own `label` titles the screen the core generates for a choice, slider or multi-choice setting when the main module declares none for the key. Nothing else shows it. An `RV_ROW_SETTING` row shows the row's label. Settings > Main Menu and Music Menu show the menu entry's label. Any other setting can take 0 as its label. Translators then get no string for it.
+
 A pane with `.caption_setting = key`, a menu entry's or a list row's, shows the value's label as its caption. With `.captions` it shows the value's caption (see below). For a bool or an unlabelled int it shows On or Off.
 
 The generated screen shows the picture of the pane that opened it, the menu entry's or the list row's. A computed `.bitmap_for` gives it none. Declare an `RV_SCREEN_CHOICE`, `RV_SCREEN_SLIDER` or `RV_SCREEN_MULTI_CHOICE` for the key to give it an id, a transition, callbacks, a title, a picture or a caption of its own. A screen the main module declares for the key takes the generated one's place.
