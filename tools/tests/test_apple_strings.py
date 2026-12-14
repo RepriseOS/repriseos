@@ -54,6 +54,12 @@ class AppleStringsTests(unittest.TestCase):
         self.assertTrue(any("name must be" in e for e in errors))
         self.assertTrue(any("base must be" in e for e in errors))
 
+    def test_a_script_is_an_iso_15924_code(self):
+        self.assertEqual(self.errors(HEAD.replace("\n\n", '\nscript = "Hebr"\n\n')), [])
+        for script in ('"hebr"', '"Hebrew"', "1"):
+            errors = self.errors(HEAD.replace("\n\n", f"\nscript = {script}\n\n"))
+            self.assertTrue(any("script must be" in e for e in errors), script)
+
     def test_two_files_cannot_share_a_locale_or_name(self):
         errors = self.errors_all({"uk.toml": HEAD, "uk2.toml": HEAD})
         self.assertTrue(any("also in uk.toml" in e for e in errors))
@@ -142,19 +148,23 @@ class AppleStringsTests(unittest.TestCase):
             other = Path(directory.name) / "be.toml"
             other.write_text(
                 '[language]\nname = "Беларуская"\nlocale = "be_BY"\nbase = "ru_RU"\n'
+                'script = "Cyrl"\n'
             )
             data = apple_strings.pack([path, other])
         magic, count, listed = struct.unpack_from("<III", data)
         self.assertEqual((magic, count), (apple_strings.MAGIC, 2))
-        locale, base, name, offset, size = struct.unpack_from("<8s8sIII", data, 12)
+        locale, base, name, offset, size, script = struct.unpack_from(
+            "<8s8sIII4s", data, 12
+        )
         self.assertEqual(
-            (locale.rstrip(b"\0"), base.rstrip(b"\0")), (b"be_BY", b"ru_RU")
+            (locale.rstrip(b"\0"), base.rstrip(b"\0"), script),
+            (b"be_BY", b"ru_RU", b"Cyrl"),
         )
         self.assertEqual(data[name : data.index(b"\0", name)].decode(), "Беларуская")
         self.assertEqual(data[offset : offset + size], apple_strings.pool({}))
         self.assertLess(name, listed)
-        locale, _, _, offset, size = struct.unpack_from("<8s8sIII", data, 40)
-        self.assertEqual(locale.rstrip(b"\0"), b"uk_UA")
+        locale, _, _, offset, size, script = struct.unpack_from("<8s8sIII4s", data, 44)
+        self.assertEqual((locale.rstrip(b"\0"), script), (b"uk_UA", b"\0" * 4))
         self.assertEqual(offset % 4, 0)
         self.assertEqual(
             data[offset : offset + size], apple_strings.pool({0x81: "Січень"})
@@ -175,7 +185,9 @@ class AppleStringsTests(unittest.TestCase):
             )
             data = apple_strings.pack(sorted(root.iterdir()))
         self.assertEqual(struct.unpack_from("<I", data, 4)[0], 3)
-        records = [struct.unpack_from("<8s8sIII", data, 12 + 28 * i) for i in range(3)]
+        records = [
+            struct.unpack_from("<8s8sIII4s", data, 12 + 32 * i) for i in range(3)
+        ]
         self.assertEqual(
             [r[0].rstrip(b"\0") for r in records], [b"de_DE", b"de_AT", b"de_CH"]
         )

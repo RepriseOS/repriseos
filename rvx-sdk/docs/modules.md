@@ -55,6 +55,8 @@ static const struct rv_descriptor module = {.size = sizeof module, .service = &s
 const struct worker_service *worker = rv_module_service(self, 1);
 ```
 
+Extensions start one at a time, in path order, after the core has listed them all. An extension's entry finds no service of an extension later in that order. Fetch a service after boot, from a timer, a hook or a screen. `reprise_extension` in the entry lists every installed extension. One the core has yet to start reads as running.
+
 ## Libraries
 
 A library is an extension whose functions other extensions call directly.
