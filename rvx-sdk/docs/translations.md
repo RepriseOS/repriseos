@@ -86,7 +86,9 @@ The core has a pool of its own. It holds words many extensions show. `RV_TEXT_ST
 static const rv_text_id labels[] = {RV_TEXT_STOCK(off), RV_TEXT_STOCK(on), RV_TEXT_STOCK(auto)};
 ```
 
-`rv_text.h` lists every stock word with its English.
+`rv_text.h` lists every stock word with its English and its meaning. A stock word has one meaning. Use it only for that meaning. A text with the same English and another meaning gets a key in the extension's own `en.toml`. The stock `mono` is the audio mode. Appearance names its Mono accent `RV_TEXT(accent, mono)`.
+
+In the core's `en.toml`, a `#` comment after each stock word states its meaning. The build refuses a stock word without one. Translators translate that meaning.
 
 A stock word's id is compiled into the extension. The core adds new stock words at the end of its list. A stock word keeps its id. On a core that lacks the word, it shows as empty text.
 

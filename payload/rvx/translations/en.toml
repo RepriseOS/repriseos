@@ -24,33 +24,35 @@ giek = "giek2000 - iPod firmware research and inspiration for RepriseOS.\nhttps:
 
 # Words every extension may show from the core's pool, RV_TEXT_STOCK(key);
 # rvx-sdk/rv_text.h is generated from this table. A new word goes at the end.
+# The comment after each word states its one meaning. Translate that meaning.
+# A text with the same English and another meaning needs a key of its own.
 [stock]
-on = "On"
-off = "Off"
-auto = "Auto"
-cancel = "Cancel"
-later = "Later"
-reload = "Reload"
-none = "None"
-default = "Default"
-normal = "Normal"
-low = "Low"
-high = "High"
-reset = "Reset"
-done = "Done"
-custom = "Custom"
-mono = "Mono"
-stereo = "Stereo"
-mode = "Mode"
-state = "State"
-strength = "Strength"
-precut = "Precut"
-album = "Album"
-artist = "Artist"
-album_artist = "Album Artist"
-year = "Year"
-audiobooks = "Audiobooks"
-move_up = "Move Up"
-move_down = "Move Down"
-move_to_top = "Move to Top"
-move_to_bottom = "Move to Bottom"
+on = "On"  # a value or state: the feature runs
+off = "Off"  # a value or state: the feature does not run
+auto = "Auto"  # a setting's value: the iPod picks the value itself
+cancel = "Cancel"  # a button: closes without a change
+later = "Later"  # a button: does the action at a later time
+reload = "Reload"  # a button: loads the data again
+none = "None"  # a value: there is no item
+default = "Default"  # a value: the setting's value as shipped
+normal = "Normal"  # a value: the usual level of a setting
+low = "Low"  # a value: a small amount or level
+high = "High"  # a value: a large amount or level
+reset = "Reset"  # a button: puts the values back as shipped
+done = "Done"  # a button: closes and keeps the change
+custom = "Custom"  # a value or preset name: the user's own settings
+mono = "Mono"  # an audio mode: one channel
+stereo = "Stereo"  # an audio mode: two channels
+mode = "Mode"  # a setting's title: how the feature works
+state = "State"  # a setting's title: whether the feature runs
+strength = "Strength"  # a setting's title: how much the effect does
+precut = "Precut"  # a setting's title: how far an audio effect lowers the level first, in dB
+album = "Album"  # a media tag
+artist = "Artist"  # a media tag
+album_artist = "Album Artist"  # a media tag
+year = "Year"  # a media tag: the release year
+audiobooks = "Audiobooks"  # a library category
+move_up = "Move Up"  # a list action: moves the item one row up
+move_down = "Move Down"  # a list action: moves the item one row down
+move_to_top = "Move to Top"  # a list action: moves the item to the first row
+move_to_bottom = "Move to Bottom"  # a list action: moves the item to the last row

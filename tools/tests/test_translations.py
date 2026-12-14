@@ -191,7 +191,7 @@ class TranslationsTests(unittest.TestCase):
 
     def test_core_stock_table_comes_first_and_makes_the_sdk_header(self):
         files = {
-            "en.toml": 'usage = "Usage"\n[stock]\non = "On"\noff = "Off"\n',
+            "en.toml": 'usage = "Usage"\n[stock]\non = "On"  # runs\noff = "Off"  # stops\n',
             "de.toml": 'usage = "Speicher"\noff = "Aus"\n',
         }
         c = self.catalog(files, name="RevolaOS", core=True)
@@ -202,16 +202,43 @@ class TranslationsTests(unittest.TestCase):
         self.assertIn("typedef uint16_t rv_text_id;", header)
         self.assertIn("#define RV_TEXT_STOCK_BIT 0x8000", header)
         self.assertIn("#define RV_TEXT_2(a, b) RV_TEXT_##a##_##b", header)
-        self.assertIn("#define RV_TEXT_STOCK_on (RV_TEXT_STOCK_BIT | 3)", header)
+        self.assertIn(
+            '/* runs */\n#define RV_TEXT_STOCK_on (RV_TEXT_STOCK_BIT | 3) /* "On" */\n',
+            header,
+        )
         self.assertIn("#define RV_TEXT_STOCK_off (RV_TEXT_STOCK_BIT | 4)", header)
         self.assertIn("#define RV_TEXT_MANIFEST_NAME 1", header)
         with self.assertRaisesRegex(ValueError, "names two texts"):
-            self.catalog({"en.toml": 'on = "On"\n[stock]\non = "On"\n'}, core=True)
+            self.catalog(
+                {"en.toml": 'on = "On"\n[stock]\non = "On"  # runs\n'}, core=True
+            )
+
+    def test_every_stock_word_states_its_meaning(self):
+        with self.assertRaisesRegex(ValueError, "'off' states no meaning"):
+            self.catalog(
+                {"en.toml": '[stock]\non = "On"  # runs\noff = "Off"\n'}, core=True
+            )
+        c = self.catalog(
+            {"en.toml": '[stock]\nhash = "#1"  # a "rank", #1 first\n'}, core=True
+        )
+        self.assertEqual(c.meanings, {"hash": 'a "rank", #1 first'})
+        self.assertEqual(self.catalog({"en.toml": 'on = "On"\n'}).meanings, {})
+        with self.assertRaisesRegex(ValueError, "goes into a C comment"):
+            self.catalog({"en.toml": '[stock]\non = "On"  # a */ b\n'}, core=True)
+        c = self.catalog(
+            {"en.toml": '[stock]\non = "On"  # runs\n[info]\nabout = "About"  # x\n'},
+            core=True,
+        )
+        self.assertEqual(c.meanings, {"on": "runs"})
 
     def test_grouped_stock_words_keep_the_pool_order(self):
-        english = 'usage = "Usage"\n[stock]\non = "On"\n[stock.move]\nup = "Move Up"\n'
+        english = (
+            'usage = "Usage"\n[stock]\non = "On"  # runs\n'
+            '[stock.move]\nup = "Move Up"  # one row up\n'
+        )
         c = self.catalog(
-            {"en.toml": english + '[stock.zoom]\nin = "Zoom In"\n'}, core=True
+            {"en.toml": english + '[ stock.zoom ]\nin = "Zoom In"  # closer\n'},
+            core=True,
         )
         self.assertEqual(c.keys, ["on", "move_up", "zoom_in", "usage"])
         header = translations.stock_header(c)
@@ -220,6 +247,8 @@ class TranslationsTests(unittest.TestCase):
             header,
         )
         self.assertIn("#define RV_TEXT_STOCK_zoom_in (RV_TEXT_STOCK_BIT | 5)", header)
+        self.assertEqual(c.meanings["move_up"], "one row up")
+        self.assertIn("/* closer */\n#define RV_TEXT_STOCK_zoom_in", header)
         self.assertNotIn("usage", header)
 
     def test_the_sdk_header_is_the_runtimes_stock_table(self):
