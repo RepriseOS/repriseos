@@ -76,14 +76,58 @@ static void release_child(struct directory_ref *ref)
 
 static void unmount(void *volume)
 {
-    assert(volume == parent.volume && changes_in_progress && !reprise.volume);
-    assert(find_name("Reprise") == &child && !reprise.volume);
+    assert(volume == parent.volume && changes_in_progress && !roots[0].volume);
+    assert(find_name("Reprise") == &child && !roots[0].volume);
 }
 
 static int reload(void *database)
 {
     unmount(database);
     return 7;
+}
+
+static void check_roots(void)
+{
+    static const char *const names[] = {
+        "Reprise", "MUSIC", "TV Shows", "Playlists", "iPod_Control",
+    };
+    assert(!root_slot("Music Backup") && !root_slot("TV") && !root_slot("Playlists2"));
+    assert(!root_slot(NULL) && !root_slot("") && !root_slot("iPod Control"));
+    entry.attributes = 0x10;
+    for (unsigned i = 0; i < ROOT_COUNT; i++) {
+        unsigned before = full;
+        absent = 1;
+        assert(!find_name(names[i]) && !roots[i].volume);
+        absent = 0;
+        entry.long_sector = 100 + i;
+        child.sector = 101 + i;
+        assert(find_name(names[i]) == &child && full == before + 2);
+    }
+    for (unsigned i = 0; i < ROOT_COUNT; i++) {
+        child.sector = 101 + i;
+        unsigned before = full;
+        assert(find_name(root_names[i]) == &child);
+        assert(full == before && seeded_from == 100 + i);
+    }
+
+    /* A cached folder can disappear between two lookups. */
+    absent = 1;
+    unsigned before = full;
+    assert(!find_name("Music") && !roots[1].volume && full == before + 1);
+    absent = 0;
+    child.sector = 103;
+    assert(find_name("tv shows") == &child && seeded_from == 102 && full == before + 1);
+    entry.long_sector = 900;
+    child.sector = 901;
+    assert(find_name("Music") == &child && roots[1].start == 900);
+    cfw_reprise_invalidate_volume(parent.volume);
+    for (unsigned i = 0; i < ROOT_COUNT; i++) {
+        assert(!roots[i].volume);
+        assert(find_name(names[i]) == &child);
+    }
+    assert(cfw_reprise_reload_database(parent.volume) == 7);
+    for (unsigned i = 0; i < ROOT_COUNT; i++)
+        assert(!roots[i].volume);
 }
 
 int main(void)
@@ -99,25 +143,26 @@ int main(void)
     child.slot++;
     assert(find_name("reprise") == &child && released == 1 && full == 4);
     change_during_search = 1;
-    assert(find_name("reprise") == &child && released == 2 && !reprise.volume);
+    assert(find_name("reprise") == &child && released == 2 && !roots[0].volume);
     find_name("Reprise");
-    assert(reprise.volume == parent.volume && reprise.start == 91);
+    assert(roots[0].volume == parent.volume && roots[0].start == 91);
 
     /* A moved entry fails the check after the seeded scan; a full scan finds it again. */
     entry.long_sector = 401;
     child.sector = 402;
     seeded_from = 0;
     find_name("Reprise");
-    assert(seeded_from == 91 && released == 3 && reprise.start == 401);
+    assert(seeded_from == 91 && released == 3 && roots[0].start == 401);
     cfw_reprise_invalidate_volume(parent.volume);
-    assert(!reprise.volume);
+    assert(!roots[0].volume);
     find_name("Reprise");
-    assert(cfw_reprise_reload_database(parent.volume) == 7 && !reprise.volume);
+    assert(cfw_reprise_reload_database(parent.volume) == 7 && !roots[0].volume);
 
     absent = 1;
-    assert(!find_name("Reprise") && !reprise.volume);
+    assert(!find_name("Reprise") && !roots[0].volume);
     absent = 0;
     entry.attributes = 0;
-    assert(find_name("Reprise") && !reprise.volume);
+    assert(find_name("Reprise") && !roots[0].volume);
+    check_roots();
     return 0;
 }

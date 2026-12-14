@@ -23,7 +23,11 @@ struct position {
     uint32_t start, sector, slot;
 };
 
-static struct position reprise;
+static const char *const root_names[] = {
+    "reprise", "music", "tv shows", "playlists", "ipod_control",
+};
+#define ROOT_COUNT (sizeof root_names / sizeof root_names[0])
+static struct position roots[ROOT_COUNT];
 static uint32_t generation, changes_in_progress;
 extern uint32_t cfw_rvx_lock(void);
 extern void cfw_rvx_unlock(uint32_t);
@@ -36,14 +40,25 @@ typedef struct directory_ref *(*lookup_fn)(void *, struct directory_ref *, const
                                            void *, unsigned, uint32_t);
 typedef void (*release_fn)(struct directory_ref *);
 
-static int reprise_name(const char *name)
+static struct position *root_slot(const char *name)
 {
-    const char *lower = "reprise";
-    while (*lower) {
-        if (((unsigned char)*name++ | 32) != (unsigned)*lower++)
-            return 0;
+    if (!name)
+        return NULL;
+    for (unsigned i = 0; i < ROOT_COUNT; i++) {
+        const char *wanted = root_names[i];
+        unsigned j = 0;
+        while (wanted[j]) {
+            unsigned c = (unsigned char)name[j];
+            if (c >= 'A' && c <= 'Z')
+                c += 'a' - 'A';
+            if (c != (unsigned)wanted[j])
+                break;
+            j++;
+        }
+        if (!wanted[j] && !name[j])
+            return &roots[i];
     }
-    return !*name;
+    return NULL;
 }
 
 static int is_directory(const struct directory_ref *ref)
@@ -52,18 +67,21 @@ static int is_directory(const struct directory_ref *ref)
 }
 
 /* The native matcher builds a fresh reference, including its long-name slots.
- * A seven-letter name fits in one LFN slot, possibly in the preceding sector. */
+ * Each cached name fits in one LFN slot, possibly in the preceding sector. */
 PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
                                                    struct directory_ref *parent,
                                                    const char *name, void *work,
                                                    unsigned mode)
 {
     lookup_fn lookup = (lookup_fn)OSOS_FAT_LOOKUP_FROM_SECTOR;
-    if (cursor || !parent->root || !reprise_name(name))
+    struct position *slot = NULL;
+    if (!cursor && parent && parent->root)
+        slot = root_slot(name);
+    if (!slot)
         return lookup(cursor, parent, name, work, mode, UINT32_MAX);
 
     uint32_t irq = cfw_rvx_lock();
-    struct position saved = reprise;
+    struct position saved = *slot;
     uint32_t epoch = generation;
     cfw_rvx_unlock(irq);
 
@@ -73,7 +91,7 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
         int valid = epoch == generation && is_directory(ref) &&
                     ref->sector == saved.sector && ref->slot == saved.slot;
         if (!valid && epoch == generation)
-            reprise.volume = NULL;
+            slot->volume = NULL;
         cfw_rvx_unlock(irq);
         if (valid)
             return ref;
@@ -86,7 +104,7 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
         uint32_t start = ref->entry->long_slots ? ref->entry->long_sector : ref->sector;
         irq = cfw_rvx_lock();
         if (epoch == generation && !changes_in_progress && start)
-            reprise = (struct position){parent->volume, start, ref->sector, ref->slot};
+            *slot = (struct position){parent->volume, start, ref->sector, ref->slot};
         cfw_rvx_unlock(irq);
     }
     return ref;
@@ -97,7 +115,8 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
 static void begin_change(void)
 {
     uint32_t irq = cfw_rvx_lock();
-    reprise.volume = NULL;
+    for (unsigned i = 0; i < ROOT_COUNT; i++)
+        roots[i].volume = NULL;
     generation++;
     changes_in_progress++;
     cfw_rvx_unlock(irq);
