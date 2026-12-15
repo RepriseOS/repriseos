@@ -80,10 +80,14 @@ static PATCH_ARM int event(void *controller, void *e);
  *   does: their panes would show and hide in place. A Main row's own copy of
  *   a pane counts as another screen.
  * - Over another full screen or Cover Flow's kind the two share the
- *   template, which then would not move, so the whole screen slides. */
+ *   template, which then would not move, so the whole screen slides.
+ * - A full-screen canvas has no status bar. The whole screen slides, as
+ *   Extras > Games opens a game, unless it reveals itself. */
 static int slide_in(struct frame *f, u32 screen, u32 *layout,
                     enum core_template template, uint8_t from)
 {
+    int full =
+        f->screen->kind == RV_SCREEN_KIND_CANVAS && f->screen->canvas.full_screen;
     u32 t = core_template(template);
     uint8_t transition = f->screen->transition;
     u32 shown = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32);
@@ -100,9 +104,10 @@ static int slide_in(struct frame *f, u32 screen, u32 *layout,
                                                               LayoutKind_SplitList)
                                  : -1,
                              -1);
-    if (from == LayoutKind_FullScreen || from == LayoutKind_CoverFlow)
+    if ((full && !reveal) || from == LayoutKind_FullScreen ||
+        from == LayoutKind_CoverFlow)
         return Transition_ScreenPush;
-    if (reveal)
+    if (reveal && !full)
         *layout = screen + CORE_REVEAL_LAYOUT;
     return Transition_Standard;
 }
@@ -732,6 +737,7 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
     struct frame *f = rvx_owner_of(RV_FIELD(view, View_property, u32));
     if (f && f->screen->kind != RV_SCREEN_KIND_CANVAS)
         f = NULL;
+    int full = f && f->screen->canvas.full_screen;
     int leaving = f && !f->ctx.controller;
     int waiting = leaving && f == popped_canvas && popped_waiting;
     if (f && !leaving && !strip)
@@ -746,16 +752,25 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
     osos_graphics_construct(context);
     osos_view_bind_graphics(view, context);
     osos_view_local_rect(view, bounds);
+    /* A full-screen canvas draws through both views with its origin at the
+     * screen's top; each view clips the drawing to its own rows. */
+    if (full) {
+        bounds[0] -= strip ? 0 : RVX_TITLE_BAR;
+        bounds[2] = bounds[0] + RVX_SCREEN_HEIGHT;
+    }
     rvx_begin_draw(context, bounds);
     struct frame *outer = rvx_drawing;
     rvx_drawing = f;
-    rvx_paint_background(strip ? 0 : RVX_TITLE_BAR);
-    if (!strip && (!leaving || waiting))
+    rvx_paint_background(strip || full ? 0 : RVX_TITLE_BAR);
+    if ((!strip || full) && (!leaving || waiting))
         f->screen->canvas.draw(&f->ctx, bounds[3] - bounds[1], bounds[2] - bounds[0]);
     rvx_end_draw();
     rvx_drawing = outer;
-    if (waiting && !strip)
-        canvas_closed(); /* the last call of the draw callback */
+    /* The last call of the draw callback. A full-screen canvas pops as the
+     * whole screen slides, which draws it twice; its `closed` waits for the
+     * frame's retirement. */
+    if (waiting && !strip && !full)
+        canvas_closed();
 }
 
 static uintptr_t view_table[(12 + 0x104) / 4], controller_table[(12 + 0x128) / 4];

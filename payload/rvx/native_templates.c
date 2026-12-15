@@ -385,9 +385,9 @@ static int write_slider(struct core_writer *w, uint32_t t, const void *views)
 
 /* Canvas: two copies of the full-screen image view with the canvas type. The
  * first is the canvas below the title bar; the second is the strip behind the
- * bar, where the runtime paints only the background. The template sits under
- * the status bar's (below_status_bar). Zero edge offsets with mode 0 fill the
- * parent. */
+ * bar, where the runtime paints only the background, or a full-screen canvas's
+ * top rows. The template sits under the status bar's (below_status_bar). Zero
+ * edge offsets with mode 0 fill the parent. */
 static int write_canvas(struct core_writer *w, uint32_t t, const void *views)
 {
     struct core_block image;

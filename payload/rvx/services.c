@@ -304,14 +304,20 @@ static void invalidate_tree(uint8_t *view, uint32_t depth)
             invalidate_tree(children[i], depth + 1);
 }
 
-/* The canvas view's rectangle {top, left, bottom, right} in the root's space,
- * or NULL when the caller's canvas is not on top. */
-static const int32_t *canvas_view(Pkg *p)
+/* The caller's canvas {top, left, bottom, right} in the root's space, a
+ * full-screen one with the strip above its view, or 0 when the caller's
+ * canvas is not on top. */
+static int canvas_rect(Pkg *p, int32_t *rect)
 {
     struct frame *f = rvx_shown();
     if (!f || f->ctx.self != p || f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->view)
-        return NULL;
-    return (const int32_t *)((const uint8_t *)f->view + View_bounds);
+        return 0;
+    const int32_t *view = (const int32_t *)((const uint8_t *)f->view + View_bounds);
+    for (unsigned i = 0; i < 4; i++)
+        rect[i] = view[i];
+    if (f->screen->canvas.full_screen)
+        rect[0] -= RVX_TITLE_BAR;
+    return 1;
 }
 
 /* How many times ui_redraw has run this boot. */
@@ -336,8 +342,8 @@ uint32_t rv_ui_redraw_count(void)
  * firmware clips the draw to what it repaints. NULL redraws all of it. */
 void rv_ui_invalidate(rv_extension_handle self, const struct rv_rect *r)
 {
-    const int32_t *view = canvas_view((Pkg *)self);
-    if (!view)
+    int32_t view[4];
+    if (!canvas_rect((Pkg *)self, view))
         return;
     if (!r) {
         osos_ui_invalidate_rect(view);
