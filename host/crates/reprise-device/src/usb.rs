@@ -128,7 +128,6 @@ pub(crate) struct UsbTransport {
 
 impl Transport for UsbTransport {
     fn read(&mut self, ty: u8, req: u8, val: u16, idx: u16, data: &mut [u8]) -> Result<usize> {
-        pace();
         match &mut self.handle {
             Handle::Libusb(handle) => handle
                 .read_control(ty, req, val, idx, data, self.timeout)
@@ -139,7 +138,9 @@ impl Transport for UsbTransport {
     }
 
     fn write(&mut self, ty: u8, req: u8, val: u16, idx: u16, data: &[u8]) -> Result<usize> {
-        pace();
+        if ty == 0x21 && req == DFU_DNLOAD && !data.is_empty() {
+            pace();
+        }
         match &mut self.handle {
             Handle::Libusb(handle) => handle
                 .write_control(ty, req, val, idx, data, self.timeout)
@@ -150,15 +151,18 @@ impl Transport for UsbTransport {
     }
 }
 
-/// Pause before each control transfer on Linux. With libusb on Linux, control
-/// transfers reach the S5L8702 BootROM back to back, and the ROM occasionally
-/// stops answering a probe download, which leaves the device hung until a fresh
-/// DFU entry. A 2 ms pause avoids this. `REPRISE_USB_DELAY_US` overrides the
-/// pause in microseconds; 0 disables it.
+const DFU_DNLOAD: u8 = 1;
+
+/// Pause before each DFU download that carries data, on Linux. With libusb on
+/// Linux, the download reaches the S5L8702 BootROM right after the CLRSTATUS
+/// and GETSTATE cleanup, and the ROM occasionally stops answering it, which
+/// leaves the device hung until a fresh DFU entry. A pause before that one
+/// transfer avoids this; the other transfers of an exchange need none.
+/// `REPRISE_USB_DELAY_US` overrides the pause in microseconds; 0 disables it.
 fn pace() {
     static DELAY: std::sync::OnceLock<Duration> = std::sync::OnceLock::new();
     let delay = *DELAY.get_or_init(|| {
-        let default = if cfg!(target_os = "linux") { 2000 } else { 0 };
+        let default = if cfg!(target_os = "linux") { 1000 } else { 0 };
         Duration::from_micros(
             std::env::var("REPRISE_USB_DELAY_US")
                 .ok()
