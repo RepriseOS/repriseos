@@ -821,6 +821,7 @@ void FontCache_CloseOpenFonts(void);
 uint32_t FontCache_BuildAllGlyphs(uint32_t kind);
 void *FontCache_GetOpenFonts(void);
 void FontScaler_Init(void);
+void *FT_Get_Module(void *library, const char *name);
 uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
 int ScalableFont_GetGlyphMetrics(void *font, uint32_t index, void *out);
 int ScalableFont_RenderGlyph(void *font, uint32_t unused, uint32_t index, uint8_t *dest,
@@ -2863,6 +2864,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_FontFile_Destroy 0x081933a4
 #define ADDR_FontFile_GetFace 0x081931f0
 #define ADDR_FontScaler_Init 0x081235a8
+#define ADDR_FT_Get_Module 0x0804161c
 #define ADDR_BitSet_Init 0x0826b22c
 #define ADDR_BitSet_Clear 0x0826b1b0
 #define ADDR_BitSet_Set 0x0826b0ec
@@ -4911,8 +4913,30 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define Font_descent 0x54
 #define ScalableFont_file_slot 0x64
 #define ScalableFont_size 0x68
+#define ScalableFont_char_width 0x7c
+#define ScalableFont_char_height 0x80
+#define ScalableFont_hres 0x84
+#define ScalableFont_vres 0x88
 #define FT_Size_x_ppem 0xc
 #define FT_Size_y_ppem 0xe
+#define FT_Renderer_raster 0x3c
+#define FT_Renderer_raster_render 0x40
+#define FT_Raster_Params_target 0x0
+#define FT_Raster_Params_source 0x4
+#define FT_Raster_Params_flags 0x8
+#define FT_Raster_Params_bytes 0x30
+#define FT_Outline_n_contours 0x0
+#define FT_Outline_n_points 0x2
+#define FT_Outline_points 0x4
+#define FT_Outline_tags 0x8
+#define FT_Outline_contours 0xc
+#define FT_Outline_flags 0x10
+#define FT_Outline_bytes 0x14
+#define FT_Bitmap_rows 0x0
+#define FT_Bitmap_width 0x4
+#define FT_Bitmap_pitch 0x8
+#define FT_Bitmap_buffer 0xc
+#define FT_Bitmap_bytes 0x18
 #define GlyphMetrics_width 0x4
 #define GlyphMetrics_height 0x8
 #define GlyphMetrics_advance 0xc

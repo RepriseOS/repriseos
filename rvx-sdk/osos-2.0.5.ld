@@ -722,6 +722,7 @@ FontFile_Construct = 0x08193350;
 FontFile_Destroy = 0x081933a4;
 FontFile_GetFace = 0x081931f0;
 FontScaler_Init = 0x081235a8;
+FT_Get_Module = 0x0804161c;
 BitSet_Init = 0x0826b22c;
 BitSet_Clear = 0x0826b1b0;
 BitSet_Set = 0x0826b0ec;
