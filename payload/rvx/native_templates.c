@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright 2026 the RepriseOS and RevolaOS authors.
+ * Copyright 2026 RepriseOS contributors.
  * Based on RepriseOS UI resources by lgreitis.
  */
 #include "native_ui.h"
@@ -306,33 +306,57 @@ static uint32_t build(uint32_t stock_template, uint32_t ids, template_writer wri
 /* Text page: the stock Legal template's second block is a paragraph, its last
  * the bottom margin; each paragraph hangs below the one before. View offsets
  * count from the template's top edge under the title bar, so the first
- * paragraph keeps the stock page's 15 px top margin. */
+ * paragraph keeps the stock page's 15 px top margin.
+ *
+ * The template sits under the status bar's (below_status_bar), where the stock
+ * Legal template sits. The window keeps one dirty rect, the union of every
+ * invalidation since its last frame. A status bar update during a scroll
+ * stretches that rect up into the bar. Scrolled paragraphs then draw up to the
+ * rect's top edge, above their container. The bar draws after them and covers
+ * them. */
 #define TEXT_TOP 15
 #define PARAGRAPH_GAP 12
+#define HEADING_GAP 2
+#define RULE_GAP 4
+
+static int text_heading(uint16_t label)
+{
+    return label == CORE_TEXT(info, issues_title) || label == CORE_TEXT(info, credits) ||
+           label == CORE_TEXT(info, contributors) ||
+           label == CORE_TEXT(info, installer_contributors_title);
+}
 
 static int write_text(struct core_writer *w, uint32_t t, const void *views,
-                      uint32_t rows, uint32_t count)
+                      const struct core_screen *s)
 {
+    uint32_t count = s->declaration->text.count, rows = CORE_SCREEN_ROWS(s);
     struct core_block paragraph, margin;
     if (!core_block_at(views, 1, &paragraph) ||
         !core_block_at(views, core_blocks_count(views) - 1, &margin))
         return 0;
     core_write_word(w, count + 1);
     uint32_t previous = 0;
+    uint16_t prior = 0;
+    const uint16_t *labels = s->owner ? NULL : s->declaration->text.lines;
     for (uint32_t i = 0; i < count; i++) {
         uint32_t id = t + 1 + i;
-        uint32_t words[10] = {ViewDescriptor_top_offset,
-                              previous ? PARAGRAPH_GAP : TEXT_TOP,
-                              ViewDescriptor_top_reference_view,
-                              previous,
-                              ViewDescriptor_top_anchor_mode,
-                              previous ? AnchorMode_Bottom : 0,
-                              ViewDescriptor_id,
-                              id,
-                              TextViewDescriptor_source,
-                              rows + i};
+        uint16_t label = labels ? labels[i] : 0;
+        uint32_t gap = TEXT_TOP;
+        if (i) {
+            int by_rule = label == CORE_TEXT(info, section_rule) ||
+                          prior == CORE_TEXT(info, section_rule);
+            gap = text_heading(prior) ? HEADING_GAP : by_rule ? RULE_GAP : PARAGRAPH_GAP;
+        }
+        uint32_t font = text_heading(label) ? RES_Font_BoldSmall
+                                            : core_word_at(paragraph.data, TextViewDescriptor_font);
+        prior = label;
+        uint32_t words[] = {ViewDescriptor_top_offset, gap,
+                            ViewDescriptor_top_reference_view, previous,
+                            ViewDescriptor_top_anchor_mode, previous ? AnchorMode_Bottom : 0,
+                            ViewDescriptor_id, id, TextViewDescriptor_source, rows + i,
+                            TextViewDescriptor_font, font};
         uint32_t begin = core_write_block_begin(w, paragraph.kind);
-        core_write_copy(w, paragraph.data, paragraph.bytes, words, 5);
+        core_write_copy(w, paragraph.data, paragraph.bytes, words, 6);
         core_write_block_end(w, begin);
         previous = id;
     }
@@ -541,21 +565,35 @@ uint32_t core_text_template(struct core_screen *s)
     if (!views)
         return 0;
     struct core_writer w = {0};
-    uint32_t rows = CORE_SCREEN_ROWS(s);
-    if (!write_text(&w, 0, views, rows, count))
+    if (!write_text(&w, 0, views, s))
         return 0;
     uint32_t id = core_resource_take(count + 2);
     if (!id || !(w.out = osos_import_alloc(w.at)))
         return 0;
     w.at = 0;
-    write_text(&w, id, views, rows, count);
+    write_text(&w, id, views, s);
     set(Resource_View, id, w.out, w.at);
     osos_import_free(w.out);
     const void *tmlt = stock(Resource_TMLT, RES_Settings_Legal_Template, &size);
     if (!tmlt)
         return 0;
     set(Resource_TMLT, id, tmlt, size);
-    return construct(id, 0) ? id : 0;
+    return construct(id, 1) ? id : 0;
+}
+
+void core_text_template_home(const struct core_screen *s)
+{
+    uint32_t template = s ? s->text_template : 0;
+    void *root = NATIVE_CALL(UI_GetRootView)();
+    uint8_t *paragraph =
+        template && root ? NATIVE_CALL(View_FindViewById)(root, template + 1) : NULL;
+    uint8_t *page = paragraph ? RV_FIELD(paragraph, View_parent, uint8_t *) : NULL;
+    uint8_t *container = page ? RV_FIELD(page, View_parent, uint8_t *) : NULL;
+    int32_t dy = container ? RV_FIELD(container, View_bounds + Rect_top, int32_t) -
+                                 RV_FIELD(page, View_bounds + Rect_top, int32_t)
+                           : 0;
+    if (dy)
+        NATIVE_CALL(View_ScrollChildren)(container, 0, dy, 0, NULL);
 }
 
 static const struct {
