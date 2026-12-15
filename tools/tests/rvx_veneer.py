@@ -18,6 +18,7 @@ with tempfile.TemporaryDirectory() as directory:
     root = Path(directory) / "hello"
     root.mkdir()
     shutil.copy(sdk / "examples/hello/manifest.toml", root)
+    shutil.copy(sdk / "examples/hello/credits.toml", root)
     (root / "Makefile").write_text(
         "main_ARM_SOURCES := caller.S\nmain_SOURCES := helper.S\ninclude $(SDK)/rv.mk\n"
     )
