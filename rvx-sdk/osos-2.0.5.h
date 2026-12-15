@@ -819,6 +819,7 @@ int GlyphCache_FreeStrike(void *cache, void *strike);
 void FontCache_CloseAll(void);
 void FontCache_CloseOpenFonts(void);
 uint32_t FontCache_BuildAllGlyphs(uint32_t kind);
+void *FontCache_GetOpenFonts(void);
 void FontScaler_Init(void);
 uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
 int ScalableFont_GetGlyphMetrics(void *font, uint32_t index, void *out);
@@ -4903,6 +4904,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define Font_close_method 0x30
 #define Font_glyph_index_method 0x8
 #define Font_glyph_metrics_method 0xc
+#define Font_built_glyph_method 0x20
 #define Font_render_glyph_method 0x3c
 #define Font_style 0x4c
 #define Font_ascent 0x52
