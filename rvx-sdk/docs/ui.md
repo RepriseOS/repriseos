@@ -58,6 +58,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `rv_ui_refresh`; a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
 | `.transition` | how a slider or canvas opens; see the table below |
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_BACKGROUND` |
+| `.canvas.full_screen` | 1 for a canvas with no title bar (API 2.22). It fills the screen, 320 x 240. It opens as Extras > Games opens a game: the whole screen slides. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.closed` runs up to 2 s after it closes. |
 | `.caption`, `.caption_text`, `.bitmap` | the line of text and the icon beside a list in the split layout; the callback gives the line as it is now |
 | `.title_text` | the title as it is now, for a screen whose title is made at run time; `.title` may then be 0 |
 | `.opened` | runs after the screen was pushed |
@@ -184,7 +185,7 @@ Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') an
 
 One extension at a time may replace the colour roles for every canvas with `rv_ui_set_colors`, as a theme does. The `RV_COLOR_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given. The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 
-The core paints a canvas's background over the whole screen before each draw. The draw callback gets the area below the title bar, with y = 0 at its top.
+The core paints a canvas's background over the whole screen before each draw. The draw callback gets the area below the title bar, with y = 0 at its top. On a full-screen canvas it gets the whole screen. The callback may then run twice for one redraw, once for the top 20 rows and once for the rest. `rv_gfx_clip()` gives the part each call covers.
 
 - The background is a colour role, the background of Settings > About as the theme draws it, or a bitmap asset on `RV_COLOR_BACKGROUND`.
 - A bitmap background has its top left at the screen's. A full-screen bitmap is 320 x 240.

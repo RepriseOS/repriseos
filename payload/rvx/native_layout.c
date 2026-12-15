@@ -34,8 +34,12 @@ uint32_t core_clone_ids(const struct screen *d)
     case RV_SCREEN_KIND_CANVAS:
         /* screen, layout, title, 5 for layout clones, the sources of the
          * template's two views, and when it reveals itself the layout without
-         * the status bar and its instance list */
-        return d->transition == RV_TRANSITION_REVEAL ? CORE_REVEAL_LAYOUT + 2 : 10;
+         * the status bar and its instance list; a full-screen canvas's layout
+         * takes the list id */
+        return d->transition == RV_TRANSITION_REVEAL ||
+                       (d->kind == RV_SCREEN_KIND_CANVAS && d->canvas.full_screen)
+                   ? CORE_REVEAL_LAYOUT + 2
+                   : 10;
     case RV_SCREEN_KIND_STOCK:
         /* screen, layout, title, 5 for layout clones */
         return 8;
@@ -467,10 +471,11 @@ int core_clone_text(struct core_screen *s)
     return built;
 }
 
-/* Copies layout `from` into `to` without the status bar's and the full-screen
- * background's instances. The background would slide out with layer 0. The
- * copy's instance list takes id `list`. */
-static int clone_bare(uint32_t from, uint32_t to, uint32_t list, uint8_t *scratch)
+/* Copies layout `from` into `to` without the status bar's instance and, with
+ * `background`, the full-screen background's, which would slide out with
+ * layer 0. The copy's instance list takes id `list`. */
+static int clone_bare(uint32_t from, uint32_t to, uint32_t list, int background,
+                      uint8_t *scratch)
 {
     uint32_t bytes, ssin_bytes, kept = 0;
     struct core_block block, instance;
@@ -484,7 +489,7 @@ static int clone_bare(uint32_t from, uint32_t to, uint32_t list, uint8_t *scratc
     for (uint32_t n = 0; core_block_at(ssin, n, &instance); n++) {
         uint32_t template = core_word_at(instance.data, SsinInstance_template);
         if (template == RES_StatusBar_Template ||
-            template == RES_FullScreenImage_Template)
+            (background && template == RES_FullScreenImage_Template))
             continue;
         uint32_t begin = core_write_block_begin(&w, instance.kind);
         core_write_bytes(&w, instance.data, instance.bytes);
@@ -516,8 +521,8 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
 
 /* Ids of a slider or canvas: id screen, +1 layout, +2 title, +3.. layout clones,
  * +8 the bar's or canvas view's source, +9 the value text's or strip's, +10 the
- * layout a screen that reveals itself opens on and +11 its instance list. Both
- * are the Brightness layout over a plain resource screen controller, whose
+ * layout a screen that reveals itself opens on and +11 its instance list, or a
+ * full-screen canvas's. Both are the Brightness layout over a plain resource screen controller, whose
  * event slot screens.c replaces. The full-screen background stays under a canvas too: Settings
  * shares it, so it holds still when the screen opens or closes. Otherwise it
  * enters into the window on a pop, in front of the layer the leaving screen
@@ -530,7 +535,11 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
  * - Its layouts take Cover Flow's kind. The menus it opens over pick how they
  *   leave by that kind, so they slide away on layer 0 as they do for Cover Flow.
  * - Cover Flow draws on a hardware layer of its own. The screen's template
- *   stays still in layer 2, below layer 0, while it enters and leaves. */
+ *   stays still in layer 2, below layer 0, while it enters and leaves.
+ *
+ * A full-screen canvas has one layout, the Brightness layout without the
+ * status bar. It keeps the template's strip, where screens.c draws the
+ * canvas's top rows. When it reveals itself it stays on that layout. */
 static int clone_brightness(struct core_screen *s, uint32_t template,
                             const struct view_sources *views, const void *events,
                             uint32_t event_bytes)
@@ -553,13 +562,17 @@ static int clone_brightness(struct core_screen *s, uint32_t template,
                              0};
     int built = core_clone_layout(&c, &next, scratch, CORE_CLONE_SCRATCH_BYTES) &&
                 next <= CORE_SCREEN_ROWS(s);
-    int reveals = s->declaration->transition == RV_TRANSITION_REVEAL;
+    const struct screen *d = s->declaration;
+    int full = d->kind == RV_SCREEN_KIND_CANVAS && d->canvas.full_screen;
+    int reveals = d->transition == RV_TRANSITION_REVEAL && !full;
     struct core_layout_entry bare = {RES_Settings_Brightness_Screen_Default,
                                      s->id + CORE_REVEAL_LAYOUT};
-    if (built && reveals) {
+    if (built && full) {
+        built = clone_bare(s->id + 1, s->id + 1, bare.clone + 1, 0, scratch);
+    } else if (built && reveals) {
         core_clone_set_style(s->id + 1, template, InstanceStyle_StillLayer2,
                              InstanceStyle_StillLayer2);
-        built = clone_bare(s->id + 1, bare.clone, bare.clone + 1, scratch);
+        built = clone_bare(s->id + 1, bare.clone, bare.clone + 1, 1, scratch);
         set(Resource_SEVT, bare.clone, events, event_bytes);
     }
     if (built) {

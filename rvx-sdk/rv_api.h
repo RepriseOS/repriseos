@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 21
+#define RV_API_MINOR 22
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -257,8 +257,8 @@ enum rv_transition {
                              It closes as Settings > About does */
     RV_TRANSITION_REVEAL,    /* the screen it opens over slides away to the left and reveals it,
                              as Music > Cover Flow opens. The title bar drops in when the
-                             slide ends. On close the screen below slides back over it.
-                             This works over the Main, Music and Videos menus. Over any
+                             slide ends, except on a full-screen canvas. On close the
+                             screen below slides back over it. This works over the Main, Music and Videos menus. Over any
                              other screen it opens as RV_TRANSITION_SLIDE */
 };
 
@@ -275,7 +275,8 @@ struct rv_bitmap {
 #define RV_BITMAP(name) (&(const struct rv_bitmap){.asset = (name)})
 
 /* Drawing, for canvas screens. Coordinates count from the top left of the
- * canvas, below the title bar; the canvas is clipped for the extension. */
+ * canvas, below the title bar or at the screen's top for a full-screen canvas;
+ * the canvas is clipped for the extension. */
 struct rv_rect {
     int16_t x, y, width, height;
 };
@@ -496,6 +497,14 @@ struct rv_screen {
             void (*draw)(const struct rv_context *ctx, int width, int height);
             int (*input)(const struct rv_context *ctx, const struct rv_input *input);
             const struct rv_background *background; /* NULL: RV_COLOR_BACKGROUND */
+            /* 1: the canvas fills the screen, 320 x 240 with no title bar. It
+             * opens as Extras > Games opens a game: the whole screen slides.
+             * With RV_TRANSITION_REVEAL it opens as Cover Flow does and no
+             * title bar drops in. draw may run twice for one redraw, for the
+             * top 20 rows and for the rest; rv_gfx_clip gives the part. Its
+             * `closed` runs up to 2 s after it closes. */
+            uint8_t full_screen;
+            uint8_t reserved[3];
         } canvas;
         struct {
             uint32_t (*count)(const struct rv_context *ctx);
@@ -565,7 +574,7 @@ struct rv_screen {
     /* Slider and canvas screens: once the open transition has ended and
      * opened has returned, while the screen is still active. Called at most once
      * per push. With RV_TRANSITION_REVEAL the title bar starts its 90 ms drop
-     * then. May be NULL. */
+     * then, except on a full-screen canvas. May be NULL. */
     void (*settled)(const struct rv_context *ctx);
     /* List and dynamic-list screens: the rows a long press of Select offers,
      * at most 16, before the system's Cancel row. */

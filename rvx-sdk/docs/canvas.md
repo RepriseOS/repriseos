@@ -4,7 +4,7 @@
 
 ## Palette
 
-Call `rv_canvas_begin(&canvas, width, height)` with the draw callback's `width` and `height`. It fills a `struct rv_canvas` with the palette. `canvas.width` and `canvas.height` are the drawable area under the title bar; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
+Call `rv_canvas_begin(&canvas, width, height)` with the draw callback's `width` and `height`. It fills a `struct rv_canvas` with the palette. `canvas.width` and `canvas.height` are the drawable area: under the title bar, or the whole screen on a full-screen canvas; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
 
 | Colour | Role | What it is |
 |---|---|---|

@@ -109,6 +109,7 @@ struct screen {
             void (*draw)(const struct context *, int, int);
             int (*input)(const struct context *, const struct input *);
             const struct background *background;
+            uint8_t full_screen, reserved[3];
         } canvas;
 
         struct {
