@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The contributors of each repository.
+
+firmware = [
+    "lgreitis",
+    "paviro",
+    "alexballvideos-netizen",
+    "Mer-ctrl-S",
+    "brilliant-alien",
+    "kayboll",
+    "RaduTek",
+    "j-rve",
+    "jbearfield1",
+    "justyuya",
+    "MeowIce",
+    "smspiegel",
+    "Swimming33",
+    "zandercodes",
+]
+
+installer = [
+    "lgreitis",
+    "paviro",
+    "Mer-ctrl-S",
+]
+
+extensions = [
+    "paviro",
+    "lgreitis",
+    "kayboll",
+    "5pz2sbz8zy-crypto",
+    "DrRetroMod",
+    "justyuya",
+    "matteosandrin",
+    "MeowIce",
+    "Philomat3001",
+    "smspiegel",
+    "zandercodes",
+]
+
+homebrew = [
+    "lgreitis",
+    "paviro",
+]
+
+[maintainers]
+firmware = ["lgreitis", "paviro"]
+installer = ["lgreitis", "paviro"]
+extensions = ["paviro", "lgreitis"]
+homebrew = ["lgreitis", "paviro"]

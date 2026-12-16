@@ -1,5 +1,5 @@
 RepriseOS RVX SDK
-Copyright (C) lgreitis, RepriseOS contributors and RevolaOS contributors.
+Copyright (C) RepriseOS contributors.
 GPL-3.0-only.
 The contributors are recorded in this repository's git history.
 
@@ -7,6 +7,11 @@ bitmap.py, rv_canvas.c, rv_canvas.h, rv_audio.h and parts of rv_libc.c are
 adapted from the RepriseOS core by lgreitis.
 
 Files that carry an "Adapted from" or copyright header keep that header.
+
+The licence texts in licences/ come from gnu.org (the GNU licences),
+mozilla.org (MPL-2.0), apache.org (Apache-2.0), creativecommons.org (the
+Creative Commons licences) and the SPDX License List (MIT, BSD-2-Clause,
+BSD-3-Clause, 0BSD and Zlib). Each is reflowed to one line per paragraph.
 
 No Apple firmware ships in this SDK. osos-2.0.5.h and osos-2.0.5.ld hold
 names, types and addresses.

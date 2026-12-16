@@ -8,7 +8,8 @@ The licences are [LICENSE-MIT](LICENSE-MIT) and [COPYING](COPYING). [NOTICE](NOT
 
 | Path | Contents |
 |---|---|
-| the root | The headers an app includes (`eapp.h` and the `eapp_*.h` beside it), `eapp.mk`, and `eapp-pack` with its Python module `eapp_package.py` |
+| the root | The headers an app includes (`eapp.h` and the `eapp_*.h` beside it), `eapp.mk`, and `eapp-pack` with its Python module `eapp_package.py` and `credits.py`, which writes the Notice and Licence pages from an app's `credits.toml` |
+| `licences/` | The licence texts `credits.py` puts on the Licence page, byte copies of the RVX SDK's `licences/` |
 | `runtime/` | The runtime linked into every image: startup, import list, host calls, drawing |
 | `include/` | The Khronos OpenGL ES 1.1 headers |
 | `firmware/` | The firmware symbols header: host interface ids, types and image limits |
@@ -37,4 +38,4 @@ python3 tests/run.py
 
 ## License
 
-The headers, `runtime/` and `examples/` are MIT (LICENSE-MIT); an app that links the runtime ships a copy. `eapp.mk`, `eapp-pack`, `tests/` and the symbols header in `firmware/` are GPL-3.0-only (COPYING). NOTICE lists what the repository contains.
+The headers, `runtime/` and `examples/` are MIT (LICENSE-MIT); an app that links the runtime ships a copy. `eapp-pack` puts the MIT text and the runtime's copyright line in `COPYING`. `eapp.mk`, `eapp-pack`, `eapp_package.py`, `credits.py`, `tests/` and the symbols header in `firmware/` are GPL-3.0-only (COPYING). NOTICE lists what the repository contains.
