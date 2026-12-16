@@ -137,12 +137,19 @@ annotation directory. Logs are in `.build/ghidra-*.log`; all tools expose `--hel
 
 ## Credits
 
-- [Rockbox](https://github.com/Rockbox/rockbox) contributors: the bootloader,
-  dual-boot installer and uninstaller, and hardware drivers used by the USB
-  helper.
-- [wInd3x](https://github.com/freemyipod/wInd3x) by Serge “q3k” Bazanski:
-  the BootROM exploit, DFU protocol, and payload assembler code ported from Go
-  to Rust in `reprise-device`, including `payload.rs` and `dfu.rs`.
+- [Rockbox](https://github.com/Rockbox/rockbox) provides the bootloader,
+  dual-boot installer and uninstaller, hardware drivers for the USB helper,
+  and audio decoders used by the codec extensions.
+- Serge “q3k” Bazanski's [wInd3x](https://github.com/freemyipod/wInd3x)
+  is the source of the BootROM exploit, DFU protocol, and payload assembler
+  code we ported from Go to Rust in `reprise-device`.
+- giek2000's [iPod Classic firmware research](https://github.com/giek2000/ipod-classic-firmware-research)
+  helped inspire RepriseOS.
+- [Emmanuel Peralta](https://github.com/manz) for reverse engineering the iPod's
+  SM1 audio engine and developing [x17](https://github.com/manz/x17), the
+  assembler and emulator behind our hardware-accelerated audio playback.
+  Check out [Chikuma](https://chikuma.ringum.net/), his clean-room
+  reimplementation of the original iPod Classic firmware.
 
 ## Support
 
