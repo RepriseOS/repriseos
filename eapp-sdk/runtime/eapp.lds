@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/runtime/game.lds (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/game.lds (8fc840d) by lgreitis. */
 
 /* Apple's eApp host maps an image at 0x18000000 and loads at most 1 MiB; code,
  * data and bss share it. The header comes first. */

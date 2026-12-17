@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/runtime/display.c (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/display.c (8fc840d) by lgreitis. */
 
 #include "eapp_abi.h"
 #include "osos-2.0.5.h"

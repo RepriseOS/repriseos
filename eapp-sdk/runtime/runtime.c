@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/runtime/game_runtime.c (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/game_runtime.c (8fc840d) by lgreitis. */
 
 #include "platform.h"
 #include "runtime.h"

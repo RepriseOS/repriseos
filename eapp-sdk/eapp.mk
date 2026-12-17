@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Adapted from RepriseOS game-sdk/runtime.mk and nes/Makefile (8fc840d) by lgreitis.
+# Adapted from game-sdk/runtime.mk and nes/Makefile (8fc840d) by lgreitis.
 # Builds the eApp runtime for one app and packs the app into a package folder
 # OUT/<ID>/ that goes to /Reprise/Games/<ID>/ or /Reprise/Apps/<ID>/.
 #

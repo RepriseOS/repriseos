@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright 2026 the RepriseOS and RevolaOS authors.
- * Based on RepriseOS UI resources by lgreitis.
+ * Based on the UI resources by lgreitis.
  */
 #include "native_ui.h"
 

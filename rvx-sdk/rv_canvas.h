@@ -6,7 +6,7 @@
  * itself. Everything here is pixel work with the rv_gfx_ exports, called
  * inside a draw callback.
  *
- * Adapted from RepriseOS payload/eq_canvas.c (d640115, 93f6a45) by lgreitis. */
+ * Adapted from payload/eq_canvas.c (d640115, 93f6a45) by lgreitis. */
 
 #ifndef RV_CANVAS_H
 #define RV_CANVAS_H

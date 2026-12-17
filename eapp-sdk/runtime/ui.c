@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/runtime/ui.c (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/ui.c (8fc840d) by lgreitis. */
 #include "eapp_ui.h"
 
 /* The host's list accumulator's figures: a slow turn is under one turn in

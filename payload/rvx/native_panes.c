@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only
  * Copyright 2026 the RepriseOS and RevolaOS authors.
- * Based on RepriseOS UI resources by lgreitis.
+ * Based on the UI resources by lgreitis.
  */
 
 /* The preview panes of the menus with a sidebar. Every stock row of Main,
