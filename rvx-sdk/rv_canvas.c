@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Adapted from RepriseOS payload/eq_canvas.c (d640115, 93f6a45) by lgreitis. */
+/* Adapted from payload/eq_canvas.c by lgreitis
+ * (RepriseOS/repriseos@d640115, RepriseOS/repriseos@93f6a45). */
 
 #include "rv_canvas.h"
 

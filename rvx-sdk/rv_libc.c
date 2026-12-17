@@ -366,7 +366,8 @@ uint32_t rv_format_tenths(char *out, uint32_t capacity, int tenths, int plus, co
     return finish(&w);
 }
 
-/* Adapted from RepriseOS payload/eq_canvas.c canvas_frequency (93f6a45) by lgreitis. */
+/* Adapted from payload/eq_canvas.c canvas_frequency
+ * (RepriseOS/repriseos@93f6a45) by lgreitis. */
 uint32_t rv_format_hz(char *out, uint32_t capacity, uint32_t hz)
 {
     if (!capacity)

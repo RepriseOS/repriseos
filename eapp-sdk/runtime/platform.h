@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/runtime/platform.h (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/platform.h
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 #ifndef EAPP_PLATFORM_H
 #define EAPP_PLATFORM_H

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/runtime/text.c and ui.c (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/text.c and game-sdk/runtime/ui.c
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 #include "eapp_draw.h"
 #include "eapp_libc.h"

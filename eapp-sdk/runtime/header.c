@@ -3,7 +3,8 @@
 /* The eApp header at the start of the image: what the host reads to find
  * the import list and the entries.
  *
- * Adapted from RepriseOS game-sdk/runtime/startup.S (8fc840d) by lgreitis. */
+ * Adapted from game-sdk/runtime/startup.S
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 #include "runtime.h"
 

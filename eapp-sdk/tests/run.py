@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-# Adapted from RepriseOS game-sdk/tests/run.py (8fc840d) by lgreitis.
+# Adapted from game-sdk/tests/run.py
+# (RepriseOS/repriseos@8fc840d) by lgreitis.
 """Check the package path rules, the request lifecycle, the file, folder,
 save store, sound, music, clock, settings and device calls, the runtime's
 frame and the GL forwarders against host stand-ins, the drawing and random

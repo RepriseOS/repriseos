@@ -4,7 +4,8 @@ GPL-3.0-only.
 The contributors are recorded in this repository's git history.
 
 bitmap.py, rv_canvas.c, rv_canvas.h, rv_audio.h and parts of rv_libc.c are
-adapted from the RepriseOS core by lgreitis.
+adapted from the core by lgreitis. The source files are patching/bitmap.py,
+payload/eq_canvas.c and payload/eq_audio.c.
 
 Files that carry an "Adapted from" or copyright header keep that header.
 

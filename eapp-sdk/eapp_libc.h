@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/include/game_libc.h (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/include/game_libc.h
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 #ifndef EAPP_LIBC_H
 #define EAPP_LIBC_H

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from RepriseOS game-sdk/include/osos_game_abi.h (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/include/osos_game_abi.h
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 #ifndef EAPP_ABI_H
 #define EAPP_ABI_H
