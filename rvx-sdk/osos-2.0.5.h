@@ -1467,6 +1467,10 @@ int HoldSwitch_GetLogicalState(void);
 int HoldSwitch_ReadHardwareBit(uint32_t *out_raw_bit);
 int Platform_InitMicrosecondCounter(void);
 void SystemUI_HandleHoldChange(void *system, int locked);
+void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller);
+void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller);
+int SilverGlobalController_NextTrack(void *controller);
+int SilverGlobalController_PreviousTrack(void *controller);
 int File_OpenLegacyPath(void *path, uint32_t fork, int mode, void **out_handle);
 int File_GetStat(void *path, void *stat, uint16_t *out);
 int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
@@ -3497,6 +3501,10 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_HoldSwitch_ReadHardwareBit 0x082dc010
 #define ADDR_Platform_InitMicrosecondCounter 0x083619c4
 #define ADDR_SystemUI_HandleHoldChange 0x08108c14
+#define ADDR_SilverGlobalController_HandleMikeyCenterDoubleClick 0x081c6314
+#define ADDR_SilverGlobalController_HandleMikeyCenterTripleClick 0x081c6348
+#define ADDR_SilverGlobalController_NextTrack 0x081c39b8
+#define ADDR_SilverGlobalController_PreviousTrack 0x081c4f68
 #define ADDR_Platform_HasRegionalVolumeLimit 0x0804b17c
 #define ADDR_File_OpenLegacyPath 0x0804f784
 #define ADDR_File_GetStat 0x0804fa34
@@ -4376,6 +4384,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_DiskClient_Yield_slot 0x08996ba0
 #define SITE_App_HandleDiskModeRequest_call 0x0810ad54
 #define SITE_SystemUI_HandleHoldChange_call 0x0810af14
+#define SITE_SilverGlobalController_MikeyDoubleClick_NextTrack_call 0x081c6334
+#define SITE_SilverGlobalController_MikeyTripleClick_PreviousTrack_call 0x081c6364
 #define SITE_MusicLoadingTask_Run_slot 0x0899417c
 #define SITE_DiskModeExit_PopToMainScreen_call 0x0810b65c
 #define SITE_ResourceBlockList_AppendBorrowedBlock_call 0x0817a88c
