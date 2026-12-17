@@ -247,3 +247,5 @@
     {0x526b288d, 0x08992994, 0x0814da34, VTABLE, 1, 3, 0x0}, /* PowerStatusView_Draw_slot */
     {0xb74ba8bf, 0x089929a8, 0x0814d634, VTABLE, 1, 1, 0x0}, /* PowerStatusView_FitChildren_slot */
     {0xde5b8d97, 0x089929f8, 0x08193be4, VTABLE, 1, 1, 0x0}, /* PowerStatusView_OnNotify_slot */
+    {0x2173aba8, 0x081c6334, 0xebfff59f, CALL, 1, 1, 0x0}, /* SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call */
+    {0xee592ed7, 0x081c6364, 0xebfffaff, CALL, 1, 1, 0x0}, /* SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call */
