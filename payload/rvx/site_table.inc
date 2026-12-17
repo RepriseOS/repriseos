@@ -247,3 +247,23 @@
     {0x526b288d, 0x08992994, 0x0814da34, VTABLE, 1, 3, 0x0}, /* PowerStatusView_Draw_slot */
     {0xb74ba8bf, 0x089929a8, 0x0814d634, VTABLE, 1, 1, 0x0}, /* PowerStatusView_FitChildren_slot */
     {0xde5b8d97, 0x089929f8, 0x08193be4, VTABLE, 1, 1, 0x0}, /* PowerStatusView_OnNotify_slot */
+    {0x0df0de6d, 0x0808a354, 0xe3510701, WORD, 0, 0, 0x0}, /* ITunesDB_OrderIndexBytesLimit_word */
+    {0x5f87d3da, 0x0808a36c, 0xeb00a42d, CALL, 0, 4, 0x0}, /* ITunesDB_ImportPlaylistOrderIndex_call */
+    {0xcfa43a62, 0x08170ce8, 0xeb000339, CALL, 0, 3, 0x0}, /* MediaPlayer_PlayBrowserSelection_CreatePlaybackList_call */
+    {0x11e75b90, 0x0816f3c0, 0xeb000983, CALL, 0, 3, 0x0}, /* MediaPlayer_RebuildPlaybackListFromBrowser_CreatePlaybackList_call */
+    {0xaaece64f, 0x0803c0c4, 0xebfffec9, CALL, 0, 4, 0x0}, /* MediaBrowser_CopyMatchingEntries_CopyEntryAtPosition_call */
+    {0x4cbf7545, 0x0803c104, 0xea00945e, BRANCH, 0, 1, 0x0}, /* MediaBrowser_CopyMatchingEntries_ReleaseStringCaches_branch */
+    {0x606ee4d1, 0x080c6b58, 0xebff0918, CALL, 0, 3, 0x0}, /* MediaList_CopyEntryTree_LinkEntryAfterCursor_call */
+    {0xf1abc442, 0x080c6be0, 0xebfe544d, CALL, 0, 20, 0x0}, /* MediaList_CopyEntryTree_Notifier_Post_call */
+    {0x30fba7ed, 0x0803e300, 0xe92d43f8, ENTRY, 0, 2, 0x0}, /* MediaList_Destroy_entry */
+    {0x50421444, 0x08058f58, 0xeb00c20f, CALL, 0, 1, 0x0}, /* ITunesDB_ImportPlaylistDataset_call */
+    {0xde445e68, 0x080311dc, 0xeb015f77, CALL, 0, 3, 0x0}, /* MediaList_AddRecordEntry_LinkEntryAfterCursor_call */
+    {0xe86ef0c9, 0x080823dc, 0xebfee064, CALL, 0, 20, 0x0}, /* MediaBrowser_BuildGroupedValues_CompareUtf16_call */
+    {0xe593dd89, 0x0805b8a0, 0xe92d4010, ENTRY, 0, 2, 0x0}, /* MediaBrowser_SelectListIndex_entry */
+    {0xba27fbb7, 0x08128124, 0xe92d41ff, ENTRY, 0, 1, 0x0}, /* SearchService_Prepare_entry */
+    {0x91fd546f, 0x08125d20, 0xe92d4070, ENTRY, 0, 2, 0x0}, /* SearchController_Deactivate_entry */
+    {0x6a526aea, 0x08125c24, 0xeb000cbc, CALL, 0, 1, 0x0}, /* SearchController_Activate_ResetBrowser_call */
+    {0x9a36999a, 0x08129280, 0xebffff25, CALL, 0, 1, 0x0}, /* SearchService_ResetBrowser_Create_call */
+    {0x9176bc7c, 0x08052f6c, 0xe92d4070, ENTRY, 0, 1, 0x0}, /* FixedPool_Allocate_entry */
+    {0xf9d92f2d, 0x0803dfdc, 0xe92d4070, ENTRY, 0, 2, 0x0}, /* FixedPool_Free_entry */
+    {0xdf6f8a79, 0x0803e06c, 0xe92d4010, ENTRY, 0, 1, 0x0}, /* FixedPool_Destroy_entry */

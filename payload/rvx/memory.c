@@ -41,13 +41,66 @@ static void release_import_orders(uint8_t *owner)
 /* The size chosen after the import. */
 static u32 import_cache_bytes;
 
-/* Runs once the import has built every list, so it also drops what the import
- * alone used. */
+/* Records share TrackData_default_extension until SongRecord_EnsurePrivateExtension
+ * gives one its own slot, which the importer does before it reads an MHOD 14, 16, 17,
+ * 19 or 20 string, even an empty one, and some database writers put empty MHOD 19 and
+ * 20 on every track. An own extension whose fields are all zero reads the same as the
+ * shared one, so it goes back to the pool and the record points at the shared one again
+ * (48 bytes per track; a chunk is freed with its last slot). */
+static void release_empty_extensions(uint8_t *owner)
+{
+    uint8_t *track_data =
+        owner ? RV_FIELD(owner, MediaBrowser_track_data, uint8_t *) : 0;
+    if (!track_data)
+        return;
+    void *pool = RV_FIELD(track_data, TrackData_extension_pool, void *);
+    uint8_t *shared = track_data + TrackData_default_extension;
+    for (uint8_t *record = RV_FIELD(track_data, TrackData_records, uint8_t *); record;
+         record = RV_FIELD(record, MediaRecord_next, uint8_t *)) {
+        uint8_t *extension = RV_FIELD(record, MediaRecord_extension, uint8_t *);
+        if (!extension || extension == shared)
+            continue;
+        uint32_t used = 0;
+        for (uint32_t i = SongRecordExtension_podcast_url;
+             i < SongRecordExtension_bytes; i++)
+            used |= extension[i];
+        if (used)
+            continue;
+        RV_FIELD(record, MediaRecord_extension, uint8_t *) = shared;
+        NATIVE_CALL(FixedPool_Free)(pool, extension);
+    }
+}
+
+/* The import looks up playlist tracks by id in the record index (4 bytes per track).
+ * TrackData_FindRecordByTrackId and TrackData_GetRecordIndexByDbid, its only readers,
+ * build it again when it is missing. OnTheGo_WritePlaylistInfo (from System_SaveAll on
+ * the UI task at a play/pause event or disk mode, and from one unnamed caller) and
+ * GeniusPlaylist_WriteFile (the Genius save from the UI) call the second; with too
+ * little heap for the index they write -1 indices. TrackData_LinkRecord and
+ * SongRecord_Destroy free the index again, so it is resident only between a writer's
+ * rebuild and the next record change. */
+static void release_record_index(uint8_t *owner)
+{
+    uint8_t *track_data =
+        owner ? RV_FIELD(owner, MediaBrowser_track_data, uint8_t *) : 0;
+    if (track_data)
+        NATIVE_CALL(TrackData_FreeRecordIndex)(track_data);
+}
+
+/* Runs once the import has built every list, so it also drops what the import alone
+ * used; what that frees comes off the import cost the cache is sized by. */
 static u32 block_cache_budget(u32 heap_total, u32 import_cost, u32 owner,
                               const void *next)
 {
     (void)next;
+    uint32_t free_before =
+        RV_FIELD(*(void **)ADDR_MainHeap, MainHeap_free_bytes, uint32_t);
     release_import_orders((uint8_t *)owner);
+    release_empty_extensions((uint8_t *)owner);
+    release_record_index((uint8_t *)owner);
+    uint32_t free_after =
+        RV_FIELD(*(void **)ADDR_MainHeap, MainHeap_free_bytes, uint32_t);
+    import_cost = rvx_import_cost(import_cost, free_before, free_after);
     import_cache_bytes =
         rvx_block_cache_size(heap_total, import_cost,
                              rvx_storage_is_flash((const uint16_t *)ADDR_ATA_Identify));
@@ -282,6 +335,80 @@ static const struct rvx_hook position_hook = {
     RV_SITE_MediaList_GetEntryOrderIndex_entry, (u32)entry_position, 0,
     RV_HOOK_MODE_REPLACE, 0};
 
+/* An MHOD 52 body: sort type, track count, then a database-order position per track
+ * from RVX_ORDER_POSITIONS. Apple reads it into the reader's 0x40000-byte buffer
+ * and skips a larger one, so a list of more than 65,524 entries loses the orders
+ * iTunes wrote and Apple sorts it with its own collation. A larger body is
+ * read in chunks into a heap block, up to RVX_ORDER_LIMIT, a cap against corrupt
+ * files (262,132 tracks, far more than the heap holds), and installed as Apple does:
+ * the mode's caches dropped, a copy of the database order filled with the entries at
+ * the given positions. */
+#define ORDER_INDEX_NATIVE 0x40000u
+#define ORDER_INDEX_LIMIT_WORD 0xe3510601u /* cmp r1, #RVX_ORDER_LIMIT */
+
+static void install_order_index(struct MediaList *list, const uint32_t *body)
+{
+    uint32_t mode = NATIVE_CALL(ITunesDB_MapSortType)(body[0]);
+    uint8_t *root = list ? RV_FIELD(list, MediaList_root, uint8_t *) : 0;
+    /* MediaEntry_groups holds the widened track count (trackcount.c). */
+    if (!root || body[1] != RV_FIELD(root, MediaEntry_groups, uint32_t) || !mode ||
+        mode > ORDER_LIMIT)
+        return;
+    NATIVE_CALL(MediaList_InvalidateOrderCacheIfMode)(list, mode);
+    uint8_t *order = NATIVE_CALL(MediaList_CopyOrderIndex)(list, 1);
+    if (!order)
+        return;
+    const uint32_t *positions = body + RVX_ORDER_POSITIONS / 4;
+    uint32_t *entries = (uint32_t *)(order + MediaOrder_entries);
+    for (uint32_t i = 0; i < body[1]; i++) {
+        struct MediaEntry *entry =
+            NATIVE_CALL(MediaList_GetEntryByOrderIndex)(list, 1, 0, positions[i]);
+        if (!entry) {
+            NATIVE_CALL(MediaOrder_Free)(order);
+            return;
+        }
+        entries[i] = (uint32_t)entry;
+    }
+    /* The invalidate emptied the slot, except for mode 1, whose order the copy rebuilt;
+     * Apple leaks that one. */
+    uint8_t **slot = &RV_FIELD(list, MediaList_order_index + mode * 4, uint8_t *);
+    NATIVE_CALL(MediaOrder_Free)(*slot);
+    *slot = order;
+}
+
+static uint32_t import_order_index(uint32_t reader, uint32_t list, uint32_t buffer,
+                                   uint32_t bytes, const void *next)
+{
+    if (bytes <= ORDER_INDEX_NATIVE)
+        return rvx_next(next, reader, list, buffer, bytes, 0, 0);
+    if (bytes > RVX_ORDER_LIMIT)
+        return NATIVE_CALL(ITunesDB_SkipImportBytes)((void *)reader, bytes);
+    uint8_t *body = NATIVE_CALL(Heap_Allocate)(bytes);
+    if (!body)
+        return NATIVE_CALL(ITunesDB_SkipImportBytes)((void *)reader, bytes);
+    uint32_t result = 0;
+    for (uint32_t done = 0; done < bytes && !result;) {
+        uint32_t step =
+            bytes - done < ORDER_INDEX_NATIVE ? bytes - done : ORDER_INDEX_NATIVE;
+        result = (uint32_t)NATIVE_CALL(ITunesDB_ReadImportBytes)((void *)reader,
+                                                                 body + done, step);
+        done += step;
+    }
+    if (!result && rvx_order_fits(bytes, ((const uint32_t *)body)[1]))
+        install_order_index((struct MediaList *)list, (const uint32_t *)body);
+    NATIVE_CALL(Heap_Free)(body);
+    return result;
+}
+
+/* The limit rises only once the call reads into its own buffer: Apple's read refuses
+ * more than 0x40000 bytes and the reader's buffer holds no more. */
+static const struct rvx_hook order_index_call = {
+    RV_SITE_ITunesDB_ImportPlaylistOrderIndex_call, (u32)import_order_index, 0,
+    RV_HOOK_MODE_REPLACE, 0};
+static const struct rvx_hook order_index_limit = {
+    RV_SITE_ITunesDB_OrderIndexBytesLimit_word, ORDER_INDEX_LIMIT_WORD, 0,
+    RV_HOOK_MODE_REPLACE, 0};
+
 static void bind_all(const struct rvx_hook *hooks, u32 count)
 {
     for (u32 i = 0; i < count; i++)
@@ -293,6 +420,13 @@ void rvx_memory_bind(void)
     bind_all(cache_budget_hooks, 4);
     bind_all(read_ahead_hooks, 2);
     bind_all(pool_hooks, 2);
+    rvx_pool_bind();
+    rvx_queue_bind();
+    rvx_browse_bind();
+    rvx_compare_bind();
+    rvx_import_bind();
+    if (rvx_bind_core(&order_index_call) == OK)
+        rvx_bind_core(&order_index_limit);
     bind_all(game_hooks, 2);
     rvx_bind_core(&game_end_hook);
     rvx_bind_core(&position_hook);

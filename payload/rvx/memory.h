@@ -26,6 +26,23 @@
 #define RVX_SHOWCASE_SPARE (2u * RVX_MIB)
 #define RVX_SHOWCASES 4 /* music, video, podcast and photo */
 
+/* Subtract only memory actually returned to the heap during import cleanup. */
+static inline uint32_t rvx_import_cost(uint32_t cost, uint32_t before, uint32_t after)
+{
+    uint32_t freed = after > before ? after - before : 0;
+    return cost > freed ? cost - freed : 0;
+}
+
+/* MHOD 52 stores the positions after a 48-byte header. */
+#define RVX_ORDER_POSITIONS 0x30u
+#define RVX_ORDER_LIMIT 0x100000u
+
+static inline int rvx_order_fits(uint32_t bytes, uint32_t tracks)
+{
+    return bytes >= RVX_ORDER_POSITIONS && bytes <= RVX_ORDER_LIMIT &&
+           tracks <= (bytes - RVX_ORDER_POSITIONS) / sizeof(uint32_t);
+}
+
 /* The block cache after the import: max(heap - import - reserve, floor). */
 static inline uint32_t rvx_block_cache_size(uint32_t heap_total, uint32_t import_cost,
                                             int flash)
@@ -97,3 +114,9 @@ static inline void rvx_showcase_clamp(uint32_t budgets[RVX_SHOWCASES], uint32_t 
         budgets[largest]--;
     }
 }
+
+void rvx_pool_bind(void);
+void rvx_queue_bind(void);
+void rvx_browse_bind(void);
+void rvx_compare_bind(void);
+void rvx_import_bind(void);

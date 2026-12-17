@@ -3,7 +3,7 @@
 The runtime adjusts Apple's memory policy at boot, before the extensions start.
 The rules apply when Previous is held at start too.
 `payload/rvx/memory.c` and `payload/rvx/artwork.c` have the reasoning and
-numbers; `payload/rvx/storage.c` tells flash adapters from Apple's hard disks by
+numbers. `payload/rvx/storage.c` tells flash adapters from Apple's hard disks by
 the ATA IDENTIFY data.
 
 | Rule | What it does |
@@ -16,6 +16,11 @@ the ATA IDENTIFY data.
 | Game end | After a game that played its own tracks, Play resumes the music the player holds. The App and Now Playing take the player's current item when the game ends |
 | Position scan | List positions come from scanning the order instead of Apple's address index beside it, 8 bytes per entry and as large as the library for a play-all queue |
 | Artwork sharing | While the ArtworkDB loads, an image whose thumbnail chain matches one already loaded shares that chain and its thumbnails and image record go back to their pools; tracks that named the dropped image get the first image's id |
+| Import cleanup | Records with empty private extensions return to the shared default. The track ID index is released and rebuilt on demand. The cache budget accounts for the bytes actually freed. |
+| Playlist orders | The importer reads MHOD 52 bodies larger than 256 KiB in chunks, up to 1 MiB, so large playlists retain the sort order written by iTunes. |
+| Fixed pools | Long chunk walks remember full chunks and the last chunk used for a free. Freeing a chunk or destroying its pool clears stale hints. |
+| Playlist import and playback | Batch order invalidation while importing a playlist or filling a new playback queue. Coalesce redundant notifications during a fresh queue copy. |
+| Browsing and Search | Release empty row buffers and idle Search arrays, defer the first Search reset to activation, and bypass collation for identical group strings. |
 
 Separately, sixty constant words written by the recipe (`payload/trackcount.c`)
 widen the media-list node's track count from a halfword at `+0x2e` to a word at
