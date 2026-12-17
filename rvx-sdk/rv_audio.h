@@ -7,8 +7,8 @@
  * look-ahead limiter and the fade behind it are in the dsp library extension
  * (dsp.h).
  *
- * The handoff and the crossfade are adapted from payload/eq_audio.c
- * (dbc0e6f, 93f6a45) by lgreitis. */
+ * The handoff and the crossfade are adapted from payload/eq_audio.c by lgreitis
+ * (RepriseOS/repriseos@dbc0e6f, RepriseOS/repriseos@93f6a45). */
 
 #ifndef RV_AUDIO_H
 #define RV_AUDIO_H

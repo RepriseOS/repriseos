@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-# Adapted from game-sdk/game_package.py and doom/artwork.py (8fc840d) by lgreitis.
+# Adapted from game-sdk/game_package.py and doom/artwork.py
+# (RepriseOS/repriseos@8fc840d) by lgreitis.
 """Pack an eApp image into the package folder Apple's host loads.
 
     eapp-pack --kind game --id hello --name Hello --image build/hello.eapp \\

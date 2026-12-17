@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from game-sdk/runtime/input.c (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/input.c
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 #include "osos-2.0.5.h"
 #include "platform.h"

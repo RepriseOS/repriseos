@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
-/* Adapted from game-sdk/runtime/startup.S (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/runtime/startup.S
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 .syntax unified
 .cpu arm926ej-s

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Adapted from game-sdk/tests/files_test.c (8fc840d) by lgreitis. */
+/* Adapted from game-sdk/tests/files_test.c
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 
 /* Host stand-ins for the file worker, the save store, the sound objects, the
  * music player and the system services that files.c, directory.c,

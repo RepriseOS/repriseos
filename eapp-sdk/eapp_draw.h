@@ -125,8 +125,8 @@ void eapp_draw_mono_bitmap(const struct eapp_framebuffer *fb, int x, int y,
  * wide and high. A glyph cell is EAPP_FONT_CELL x EAPP_FONT_HEIGHT font
  * pixels; the last glyph has no trailing gap.
  *
- * The text call is adapted from game-sdk/include/game_api.h (8fc840d) by
- * lgreitis. */
+ * The text call is adapted from game-sdk/include/game_api.h
+ * (RepriseOS/repriseos@8fc840d) by lgreitis. */
 #define EAPP_FONT_WIDTH 5
 #define EAPP_FONT_HEIGHT 7
 #define EAPP_FONT_CELL 6
