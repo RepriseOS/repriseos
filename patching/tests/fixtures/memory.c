@@ -9,6 +9,18 @@ int main(void)
 {
     uint32_t heap = 54316592u;
 
+    assert(rvx_import_cost(512, 16, 144) == 384);
+    assert(rvx_import_cost(512, 144, 16) == 512);
+    assert(rvx_import_cost(512, 16, 1024) == 0);
+
+    assert(!rvx_order_fits(47, 0));
+    assert(rvx_order_fits(0x40000, 65524));
+    assert(!rvx_order_fits(0x40000, 65525));
+    assert(rvx_order_fits(0x40004, 65525));
+    assert(rvx_order_fits(0x100000, 262132));
+    assert(!rvx_order_fits(0x100004, 262133));
+    assert(!rvx_order_fits(0x100000, UINT32_MAX));
+
     /* Hard disks: Apple's rule, max(heap - import - 14 MiB, 14 MiB). */
     assert(rvx_block_cache_size(heap, 10 * MIB, 0) == heap - 24 * MIB);
     assert(rvx_block_cache_size(heap, 30 * MIB, 0) == 14 * MIB);

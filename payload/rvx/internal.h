@@ -169,7 +169,7 @@ int rvx_bind(Pkg *, const struct rvx_hook *);
 /* rvx_bind that records why a refusal fails the package in its failure and
  * holder. */
 int rvx_bind_reason(Pkg *, const struct rvx_hook *);
-void rvx_bind_core(const struct rvx_hook *);
+int rvx_bind_core(const struct rvx_hook *);
 int rvx_unbind(Pkg *, const struct rvx_hook *);
 void rvx_remove_hooks(Pkg *, const struct rvx_module *);
 u32 rvx_next(const void *, u32, u32, u32, u32, u32, u32);
