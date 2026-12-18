@@ -4595,6 +4595,8 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define SITE_USB_DispatchNoDataRequest_call 0x0828a458
 #define SITE_USB_GetControlWriteBuffer_call 0x0828a434
 #define SITE_ATA_Open_WaitNotBusy_call 0x08362e00
+#define SITE_ATA_DriverTable_ReadSectors_slot 0x089d3148
+#define SITE_ATA_DriverTable_WriteSectors_slot 0x089d314c
 #define SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x08130c0c
 #define SITE_AudioDecoder_SelectForCodec_entry 0x22005d80
 #define SITE_MeCCATrackLoader_PlayIndex_slot 0x089aa490

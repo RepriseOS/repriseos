@@ -280,6 +280,64 @@ int rvx_asset_open(Pkg *p, const char *name, File **out)
     return rvx_open_entry(p, e, out);
 }
 
+static struct bitmap_cache *volatile bitmaps;
+
+/* The USB task can be decoding while the UI reclaims the cache. Only the
+ * pointer and reader count need protection. Free outside the IRQ mask. */
+static void release_cache(struct bitmap_cache *cache)
+{
+    if (!cache)
+        return;
+    u32 irq = cfw_rvx_lock();
+    int last = --cache->readers == 0;
+    cfw_rvx_unlock(irq);
+    if (last)
+        rvx_free(NULL, cache);
+}
+
+int rvx_trim_bitmaps(u32 request)
+{
+    if (!bitmaps || bitmap_room(rv_heap_free_bytes(), request))
+        return 0;
+    u32 irq = cfw_rvx_lock();
+    struct bitmap_cache *cache = bitmaps;
+    bitmaps = NULL;
+    cfw_rvx_unlock(irq);
+    if (!cache)
+        return 0;
+    release_cache(cache);
+    return 1;
+}
+
+static const struct stored_bitmap *lookup_bitmap(Pkg *p, u32 hash,
+                                                 struct bitmap_cache **held)
+{
+    u32 irq = cfw_rvx_lock();
+    *held = bitmaps;
+    if (*held)
+        (*held)->readers++;
+    cfw_rvx_unlock(irq);
+    if (!*held)
+        return NULL;
+    const struct stored_bitmap *b = bitmap_find(*held, p, hash);
+    if (!b) {
+        release_cache(*held);
+        *held = NULL;
+    }
+    return b;
+}
+
+static const uint8_t *stored_bytes(Pkg *p, const struct entry *e,
+                                   struct bitmap_cache **held)
+{
+    if (!bitmap_cost(e))
+        return p->preloaded ? p->preloaded[e - p->catalog] : NULL;
+    const struct stored_bitmap *b = lookup_bitmap(p, e->name, held);
+    if (!b || b->entry.offset != e->offset || b->entry.stored != e->stored)
+        return NULL;
+    return b->data;
+}
+
 int rvx_asset_read(Pkg *p, const char *name, u32 offset, void *out, u32 n, u32 *got)
 {
     const struct entry *e = asset(p, name);
@@ -292,15 +350,18 @@ int rvx_asset_read(Pkg *p, const char *name, u32 offset, void *out, u32 n, u32 *
         return BAD_ARGUMENT;
     if (offset >= e->size)
         return OK;
-    const uint8_t *cached = p->preloaded ? p->preloaded[e - p->catalog] : NULL;
+    struct bitmap_cache *held = NULL;
+    const uint8_t *cached = stored_bytes(p, e, &held);
     if (cached) {
         if (n > e->size - offset)
             n = e->size - offset;
         for (u32 i = 0; i < n; i++)
             ((uint8_t *)out)[i] = cached[offset + i];
         *got = n;
+        release_cache(held);
         return OK;
     }
+    release_cache(held);
     File *f;
     int status = rvx_open_entry(p, e, &f);
     if (status != OK)
@@ -318,10 +379,11 @@ static void *load_asset(Pkg *p, const char *name, u32 *bytes)
         *bytes = 0;
     if (!e || e->size > 16 * 1024 * 1024)
         return NULL;
-    uint8_t *cached = p->preloaded ? p->preloaded[e - p->catalog] : NULL;
     uint8_t *out = rvx_alloc(p, e->size ? e->size : 1);
     if (!out)
         return NULL;
+    struct bitmap_cache *held = NULL;
+    const uint8_t *cached = stored_bytes(p, e, &held);
     int ok = 1;
     if (!e->codec) {
         if (cached)
@@ -329,18 +391,20 @@ static void *load_asset(Pkg *p, const char *name, u32 *bytes)
                 out[i] = cached[i];
         else
             ok = read_asset(p, e, out);
+    } else if (cached) {
+        ok = decode(cached, e->stored, out, e->size);
     } else {
         u32 stored = e->stored ? e->stored : 1;
-        uint8_t *src = cached ? cached : osos_import_alloc(stored);
-        if (src && !cached)
+        uint8_t *src = osos_import_alloc(stored);
+        if (src)
             rvx_count_alloc(p, stored);
-        ok = src && (cached || read_asset(p, e, src)) &&
-             decode(src, e->stored, out, e->size);
-        if (src && !cached) {
+        ok = src && read_asset(p, e, src) && decode(src, e->stored, out, e->size);
+        if (src) {
             rvx_count_free(p, stored);
             osos_import_free(src);
         }
     }
+    release_cache(held);
     if (!ok) {
         rvx_free(p, out);
         return NULL;
@@ -413,9 +477,8 @@ int rvx_provider(Pkg *p, const void *new_provider)
 /* The runtime's own bitmaps, payload/rvx/assets/<name>.png as menu masks,
  * lz-compressed behind a header and an entry table after the runtime image
  * in /Reprise/Firmware/reprise.bin, entry offsets relative to the trailer,
- * then its text pools raw (text.c). Read while shown, like an extension's
- * optional asset; a theme's provider sees the bitmaps as the assets of the
- * owner "reprise". */
+ * then its text pools raw (text.c). A theme's provider sees the bitmaps as
+ * the assets of the owner "reprise". */
 #define CORE_ASSETS_MAGIC 0x41435652u /* RVCA */
 #define CORE_ASSET_MAX_BYTES (64u << 10)
 #define CORE_ASSETS_MAX_BYTES (RVX_CORE_ASSETS_MAX * CORE_ASSET_MAX_BYTES)
@@ -461,24 +524,85 @@ void *rvx_core_assets(struct entry *catalog, u32 *count)
     return NULL;
 }
 
+/* Size first so a default install only pays for its own icons. The second
+ * pass reads them while the boot disk is already awake. */
+static u32 collect_bitmaps(struct bitmap_cache *cache, u32 limit, void *file,
+                           const struct entry *core, u32 count)
+{
+    u32 used = 0;
+    Pkg *p = NULL;
+    do {
+        const struct entry *catalog = p ? p->catalog : core;
+        u32 end = p ? p->entries : count;
+        for (u32 i = p ? p->manifest->modules : 0; i < end; i++) {
+            const struct entry *e = catalog + i;
+            u32 cost = bitmap_cost(e);
+            if (!cost || cost > limit - used)
+                continue;
+            if (cache) {
+                struct stored_bitmap *b = (void *)(cache->data + used);
+                int ok = p ? read_asset(p, e, b->data)
+                           : !osos_file_seek(file, e->offset, 0) &&
+                                 file_read_exact(file, b->data, e->stored);
+                if (!ok)
+                    continue;
+                b->pkg = p;
+                b->entry = *e;
+            }
+            used += cost;
+        }
+        p = p ? p->next : rvx_packages;
+        while (p && p->state != 2)
+            p = p->next;
+    } while (p);
+    return used;
+}
+
+void rvx_cache_bitmaps(void)
+{
+    struct entry catalog[RVX_CORE_ASSETS_MAX];
+    u32 count = 0;
+    void *file = rvx_core_assets(catalog, &count);
+    u32 bytes = collect_bitmaps(NULL, BITMAP_BUDGET, file, catalog, count);
+    /* Include the cache header, allocation headers and alignment. */
+    if (bytes && bitmap_room(rv_heap_free_bytes(), bytes + 32)) {
+        struct bitmap_cache *cache = rvx_alloc(NULL, sizeof *cache + bytes);
+        if (cache) {
+            cache->readers = 1;
+            cache->used = collect_bitmaps(cache, bytes, file, catalog, count);
+            if (cache->used)
+                bitmaps = cache;
+            else
+                rvx_free(NULL, cache);
+        }
+    }
+    if (file)
+        osos_file_close(file);
+}
+
 static void *core_bitmap_load(const char *name, u32 *n)
 {
-    struct entry catalog[RVX_CORE_ASSETS_MAX], *e = NULL;
+    struct entry catalog[RVX_CORE_ASSETS_MAX];
     u32 count, hash = rvx_hash(name);
-    void *f = rvx_core_assets(catalog, &count), *out = NULL;
-    if (!f)
-        return NULL;
-    for (u32 i = 0; i < count && !e; i++)
-        if (catalog[i].name == hash)
-            e = catalog + i;
+    struct bitmap_cache *held;
+    const struct stored_bitmap *b = lookup_bitmap(NULL, hash, &held);
+    const struct entry *e = b ? &b->entry : NULL;
+    void *f = NULL, *out = NULL;
+    uint8_t *temp = NULL;
+    if (!e && (f = rvx_core_assets(catalog, &count)) != NULL)
+        for (u32 i = 0; i < count && !e; i++)
+            if (catalog[i].name == hash)
+                e = catalog + i;
     if (!e || e->kind != 2 || e->codec > 1 || e->size < 28 ||
-        e->size > CORE_ASSET_MAX_BYTES || !e->stored || (!e->codec && e->stored != e->size) ||
-        osos_file_seek(f, e->offset, 0))
+        e->size > CORE_ASSET_MAX_BYTES || !e->stored ||
+        (!e->codec && e->stored != e->size))
         goto done;
-    uint8_t *src = osos_import_alloc(e->stored);
-    if (!src)
+    if (!b && (osos_file_seek(f, e->offset, 0) ||
+               !(temp = osos_import_alloc(e->stored)) ||
+               !file_read_exact(f, temp, e->stored)))
         goto done;
-    if (file_read_exact(f, src, e->stored) && (out = rvx_alloc(NULL, e->size)) != NULL) {
+    const uint8_t *src = b ? b->data : temp;
+    if ((out = rvx_alloc(NULL, e->size)) != NULL) {
         int ok = e->codec ? decode(src, e->stored, out, e->size) : 1;
         for (u32 i = 0; ok && !e->codec && i < e->size; i++)
             ((uint8_t *)out)[i] = src[i];
@@ -487,11 +611,14 @@ static void *core_bitmap_load(const char *name, u32 *n)
             out = NULL;
         }
     }
-    osos_import_free(src);
     if (out)
         *n = e->size;
 done:
-    osos_file_close(f);
+    if (temp)
+        osos_import_free(temp);
+    if (f)
+        osos_file_close(f);
+    release_cache(held);
     return out;
 }
 

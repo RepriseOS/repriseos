@@ -490,6 +490,7 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
         return 0;
     m->size = code + h->bss;
     m->text = h->text;
+    rvx_trim_bitmaps(m->size + bytes);
     m->image = osos_import_alloc(m->size + bytes);
     if (!m->image) {
         p->failure = RVX_FAIL_NO_MEMORY;
@@ -791,6 +792,7 @@ void cfw_rvx_boot(const void *preferences)
         load_extensions();
     rvx_install_menus();
     rvx_indicators_bind();
+    rvx_cache_bitmaps();
 }
 
 void rvx_release_screen(Pkg *p, u32 index)

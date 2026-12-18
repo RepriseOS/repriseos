@@ -18,6 +18,7 @@ class PayloadTests(unittest.TestCase):
                 "media_menus",
                 "ui_visibility",
                 "rvx_compression",
+                "rvx_assets",
                 "store",
                 "osos_handoff",
                 "storage",

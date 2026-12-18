@@ -121,6 +121,8 @@ static u32 game_blocks_acquire(u32 manager, const void *next)
         NATIVE_CALL(Mutex_Unlock)(cache + BlockCache_lock);
         u32 request =
             RV_FIELD((uint8_t *)manager, EAppBlockManager_request_blocks, u32);
+        if (request + kept > total)
+            rvx_trim_bitmaps((request + kept - total) * block_bytes);
         u32 add = rvx_block_cache_shortfall(
             total, kept, request,
             RV_FIELD(*(void **)ADDR_MainHeap, MainHeap_free_bytes, u32), block_bytes);

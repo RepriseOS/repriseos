@@ -2,6 +2,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "assets.h"
 
 typedef uint32_t u32;
 typedef struct rvx_package Pkg;
@@ -95,12 +96,6 @@ struct module_record {
     uint8_t preload, reserved;
 };
 
-struct entry {
-    u32 name;
-    uint8_t kind, codec, preload, reserved;
-    u32 offset, stored, size;
-};
-
 struct rvx_module {
     uint8_t *image;
     const struct rvx_descriptor *desc;
@@ -192,9 +187,9 @@ int rvx_storage_is_flash(const uint16_t *identify);
 void rvx_memory_bind(void);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
 void rvx_artwork_bind(void);
-/* Waits for a ready drive after each disk power-up and retries a failed open
- * (disk.c). */
+/* Drive wake retries and the UI grace timer for unclaimed transfers. */
 void rvx_disk_bind(void);
+int rvx_disk_idle_tick(void);
 
 u32 rvx_hash(const char *);
 int rvx_load(Pkg *, u32);
@@ -282,6 +277,8 @@ int rvx_bmap_whole(const void *);
 uint32_t rvx_stock_view(uint32_t view);
 
 void rvx_preload_assets(Pkg *);
+void rvx_cache_bitmaps(void);
+int rvx_trim_bitmaps(u32 request);
 
 void rvx_forget_provider(Pkg *, const void *, u32);
 void rvx_forget_colors(Pkg *, const void *, u32);

@@ -244,6 +244,8 @@
 #define RV_SITE_MediaPlayer_Event_entry 0x0afc5806
 #define RV_SITE_ArtworkReflection_Background_word 0x7aba078c
 #define RV_SITE_ATA_Open_WaitNotBusy_call 0xdf6c36b1
+#define RV_SITE_ATA_DriverTable_ReadSectors_slot 0x81c985c7
+#define RV_SITE_ATA_DriverTable_WriteSectors_slot 0x3cbc691e
 #define RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x837335d3
 #define RV_SITE_MeCCA_LoadInit_ALACImage_call 0xe83902d3
 #define RV_SITE_MeCCA_LoadDecoder_ALACImage_call 0x3f0c95bf

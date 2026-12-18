@@ -10,7 +10,7 @@
  * (ata_wait_for_rdy, ata_reset) by Dave Chapman. Rockbox is GPL-2.0-or-later;
  * this version is GPL-3.0-only. */
 
-#include "internal.h"
+#include "screen.h"
 #include "../../rvx-sdk/rv_api.h"
 #include "../../rvx-sdk/rv_sites.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
@@ -84,6 +84,61 @@ static u32 init_and_open(u32 init_a, u32 init_b, const void *next)
     return result;
 }
 
+/* Legacy file I/O can power up the drive with no disk client to release it.
+ * The disk manager publishes its pending client and any-active flag together
+ * (OSOS 2.0.5, 0x08389b1c). Leave managed transfers to its own deadlines. */
+static int managed(void)
+{
+    const volatile u32 *clients = (const volatile u32 *)0x089d2bc4;
+    return clients[0] || clients[1];
+}
+
+/* The driver serializes transfers. A new one cancels the previous countdown,
+ * even when a slow transfer spans several UI ticks. */
+static volatile u32 idle_ticks;
+
+static u32 transfer(u32 drive, u32 lba, u32 count, u32 buffer, const void *next)
+{
+    idle_ticks = 0;
+    u32 result = rvx_next(next, drive, lba, count, buffer, 0, 0);
+    if (!managed())
+        idle_ticks = 2;
+    return result;
+}
+
+/* Only the UI task touches the grace timer. Never send a synchronous disk
+ * message from inside the storage lock. */
+static u32 process_message(u32 wait, u32 quit, const void *next)
+{
+    u32 result = rvx_next(next, wait, quit, 0, 0, 0, 0);
+    rvx_trim_bitmaps(0);
+    if (idle_ticks)
+        rvx_retire_later();
+    return result;
+}
+
+int rvx_disk_idle_tick(void)
+{
+    u32 irq = cfw_rvx_lock();
+    u32 ticks = idle_ticks;
+    if (ticks)
+        idle_ticks = ticks - 1;
+    cfw_rvx_unlock(irq);
+    if (ticks != 1)
+        return ticks != 0;
+
+    void *app = *(void **)ADDR_App;
+    void *power = *(void **)ADDR_PowerController_Instance;
+    if (managed() || !(*(volatile u32 *)ADDR_Power_ActivityFlags & 2) || !app ||
+        RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle || !power ||
+        RV_FIELD(power, PowerController_awake, uint8_t) != 1)
+        return 0;
+    /* Kind 3 with the empty client leaves the client list intact and
+     * asks the manager to re-evaluate it. Only it can order standby. */
+    NATIVE_CALL(TaskMessage_PostKind3)(0);
+    return 0;
+}
+
 static const struct rvx_hook wait_hook = {RV_SITE_ATA_Open_WaitNotBusy_call,
                                           (u32)open_wait, 0, RV_HOOK_MODE_FILTER, 0};
 static const struct rvx_hook open_hook = {
@@ -92,6 +147,16 @@ static const struct rvx_hook open_hook = {
 
 void rvx_disk_bind(void)
 {
+    static const struct rvx_hook hooks[] = {
+        {RV_SITE_UI_ProcessMessage_call, (u32)process_message, 0,
+         RV_HOOK_MODE_FILTER, 0},
+        {RV_SITE_ATA_DriverTable_ReadSectors_slot, (u32)transfer, 0,
+         RV_HOOK_MODE_FILTER, 0},
+        {RV_SITE_ATA_DriverTable_WriteSectors_slot, (u32)transfer, 0,
+         RV_HOOK_MODE_FILTER, 0},
+    };
     rvx_bind_core(&wait_hook);
     rvx_bind_core(&open_hook);
+    for (unsigned i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
+        rvx_bind_core(hooks + i);
 }

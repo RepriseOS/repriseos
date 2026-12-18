@@ -56,7 +56,10 @@ void *rvx_alloc(Pkg *p, u32 bytes)
     struct rvx_block **heap = p ? &p->heap : &core_heap;
     if (bytes > 0x7ffffff0)
         return NULL;
+    rvx_trim_bitmaps(sizeof(struct rvx_block) + bytes);
     struct rvx_block *b = osos_import_alloc(sizeof *b + bytes);
+    if (!b && rvx_trim_bitmaps(UINT32_MAX))
+        b = osos_import_alloc(sizeof *b + bytes);
     if (!b)
         return NULL;
     b->owner = p;
@@ -96,7 +99,7 @@ void rvx_free(Pkg *p, void *data)
 /* Extension timers: each is its own recipient, a native timer and the
  * callback. A stopped timer stays allocated for two grace ticks, because an
  * event it posted before the stop may still be in the queue; the grace timer
- * runs only while a stopped timer or a closing frame waits. */
+ * also handles deferred disk standby. */
 struct rvx_timer {
     const void *vtable; /* the recipient's: only the event slot */
     u32 native[EventTimer_bytes / 4];
@@ -135,7 +138,7 @@ static PATCH_ARM u32 grace_event(void *self, const uint8_t *event)
     (void)self;
     if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
         return 0;
-    int waiting = 0;
+    int waiting = rvx_disk_idle_tick();
     grace_armed = 0;
     for (Pkg *p = rvx_packages; p; p = p->next)
         for (struct rvx_timer **link = &p->timers; *link;) {

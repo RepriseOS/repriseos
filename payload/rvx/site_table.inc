@@ -243,6 +243,8 @@
     {0x0afc5806, 0x08172894, 0xe92d4070, ENTRY, 1, 2, 0}, /* MediaPlayer_Event_entry */
     {0x7aba078c, 0x0826a9a4, 0x0000ffff, WORD, 0, 0, 0}, /* ArtworkReflection_Background_word */
     {0xdf6c36b1, 0x08362e00, 0xebf5a7d0, CALL, 0, 2, 0x0}, /* ATA_Open_WaitNotBusy_call */
+    {0x81c985c7, 0x089d3148, 0x08362f1c, VTABLE, 0, 4, 0x0}, /* ATA_DriverTable_ReadSectors_slot */
+    {0x3cbc691e, 0x089d314c, 0x083638ec, VTABLE, 0, 4, 0x0}, /* ATA_DriverTable_WriteSectors_slot */
     {0x837335d3, 0x08130c0c, 0xea060aa7, BRANCH, 0, 2, 0x0}, /* ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch */
     {0x526b288d, 0x08992994, 0x0814da34, VTABLE, 1, 3, 0x0}, /* PowerStatusView_Draw_slot */
     {0xb74ba8bf, 0x089929a8, 0x0814d634, VTABLE, 1, 1, 0x0}, /* PowerStatusView_FitChildren_slot */
