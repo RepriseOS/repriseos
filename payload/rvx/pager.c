@@ -582,7 +582,19 @@ void pager_page_orders(uint8_t *owner)
     if (!library || (!pager_state && !pager_setup()))
         return;
     struct pager *g = pager_state;
+    /* Album Artists sorts groups by looking up entries in random order.
+     * With no native Album Artist index it uses the Album index instead.
+     * Its 79 pages at 80k would thrash the shared 32-frame window. */
+    unsigned hot_order = 0;
+    if (rvx_extension_service("album-artists"))
+        hot_order =
+            RV_FIELD(library, MediaList_order_index + AlbumArtist_order_mode * 4,
+                     uint8_t *)
+                ? AlbumArtist_order_mode
+                : MediaOrderMode_Album;
     for (uint32_t mode = 1; mode <= ORDER_LIMIT; mode++) {
+        if (mode == hot_order)
+            continue;
         uint8_t **order_slot =
             &RV_FIELD(library, MediaList_order_index + mode * 4, uint8_t *);
         uint8_t *order = *order_slot;
