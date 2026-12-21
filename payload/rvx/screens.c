@@ -473,10 +473,11 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
     if (!id)
         return BAD_ARGUMENT;
     if (!p) {
-        for (u32 j = 0; j < rvx_core_screen_count; j++)
-            if (cfw_string_equal(rvx_core_screens[j].id, id))
-                return rvx_open_core(rvx_core_screens + j, arg, controller);
-        return NOT_FOUND;
+        const struct screen *s = rvx_overlay_screen(id);
+        int result = s ? rvx_open_core(s, arg, controller) : NOT_FOUND;
+        if (result != OK)
+            rvx_overlay_retire();
+        return result;
     }
     for (unsigned i = 0; i < p->manifest->modules; i++) {
         struct rvx_module *m = p->modules + i;
@@ -962,6 +963,8 @@ static void retire(struct frame *f)
         osos_import_free(f->context_actions);
     rvx_clear_bitmaps(f);
     osos_import_free(f);
+    if (!p)
+        rvx_overlay_retire();
     if (module &&
         (p->records[module].trigger == 1 || p->modules[module].pending_unload) &&
         p->records[module].preload != 0 && !rvx_module_open(p, module))

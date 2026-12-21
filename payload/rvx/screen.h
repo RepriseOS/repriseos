@@ -269,9 +269,8 @@ const char *rvx_pane_caption(const struct pane *, Pkg *, const struct context *)
 const char *rvx_entry_label(const struct menu_entry *, Pkg *);
 const void *rvx_frame_bitmap(struct frame *, const struct bitmap *, u32 *size);
 int rvx_push(Pkg *, const char *, void *);
-/* The runtime's own screens and rows (info.c), owned by no package. */
-extern const struct screen rvx_core_screens[];
-extern const u32 rvx_core_screen_count;
+/* The runtime's own rows (info.c), owned by no package; their screens are
+ * core overlays (overlay.c). */
 extern const struct menu_entry rvx_core_entries[];
 extern const u32 rvx_core_entry_count;
 void rvx_pop(Pkg *);

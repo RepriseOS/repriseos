@@ -23,6 +23,17 @@ widen the media-list node's track count from a halfword at `+0x2e` to a word at
 65,535 tracks import. The symbols header keeps Apple's layout: code reads the
 track count as a word at `MediaEntry_groups`.
 
+## Core overlays
+
+The screens of Settings > RepriseOS Info are a core overlay. An overlay is a
+module in the asset trailer of `reprise.bin`, built from
+`payload/rvx/overlays/<name>.c`. It holds the screens named `<name>` and
+`<name>.*`. The runtime loads it when one of them opens and frees it once none
+is open (`payload/rvx/overlay.c`). The build links it against the runtime and
+writes two lists of word offsets. One adds the overlay's address, the other
+the runtime's. The Info row and its pane stay in the runtime. The overlay
+keeps 5,792 bytes of the runtime off the heap while Info is closed.
+
 ## Measurements
 
 Emulator, 64 MB model, 54.3 MB main heap, a synthetic library of 20,000 tracks

@@ -81,14 +81,14 @@ def build_recipe(
     )
     texts = rvx_texts.catalog(source)
     rvx_texts.write(directory, texts)
-    trailer, spec = rvx_runtime.build_trailer(
+    trailer, spec, overlays = rvx_runtime.build_trailer(
         source, directory, symbols, prefix, jobs, defines
     )
     # The runtime's bitmaps and text pools follow the image and its
     # relocations, word-aligned.
     pools = list(texts.entries())
     trailer += bytes(-len(trailer) % 4) + core_assets.build(
-        source / "rvx/assets", pools
+        source / "rvx/assets", pools, overlays
     )
     print(
         "RVX text pools: "
