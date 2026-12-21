@@ -26,7 +26,7 @@
 #define WHEEL_CENTER 0x1u
 #define WARM_BOOT_NONE 0u
 #define COMMIT 0x31524352u /* RCR1 */
-#define REPORT_BYTES 1280u
+#define REPORT_BYTES 1536u
 
 enum { FILE_NOT_FOUND = -43, FILE_EOF = -39 };
 
@@ -34,6 +34,7 @@ typedef uint32_t (*clock_fn)(void);
 
 _Static_assert(sizeof(struct cfw_crash_record) <= CFW_RECOVERY_BYTES,
                "Crash reservation");
+_Static_assert(CFW_RECOVERY_BYTES <= 0x800, "BootROM copy boundary");
 
 extern void cfw_rvx_sync(const void *start, const void *end);
 
@@ -176,6 +177,13 @@ static uint32_t format(char *buffer)
     for (unsigned i = 0;
          i < PANIC_STACK_WORDS && i < CFW_CRASH_RECORD->frame.stack_count; i++)
         p = word(p, "Stack", CFW_CRASH_RECORD->frame.stack[i]);
+    for (unsigned i = 0;
+         i < PANIC_RETURN_WORDS && i < CFW_CRASH_RECORD->frame.return_count; i++)
+        p = word(p, "Return address", CFW_CRASH_RECORD->frame.returns[i]);
+    if (CFW_CRASH_RECORD->frame.exception_kind)
+        p = word(p, "C++ exception kind", CFW_CRASH_RECORD->frame.exception_kind - 1);
+    p = word(p, "Heap free", CFW_CRASH_RECORD->frame.heap_free);
+    p = word(p, "Heap total", CFW_CRASH_RECORD->frame.heap_total);
     p = word(p, "Backlight (1=on)", CFW_CRASH_RECORD->backlight[0]);
     p = word(p, "I2C clock gates", CFW_CRASH_RECORD->backlight[1]);
     p = word(p, "I2C status", CFW_CRASH_RECORD->backlight[2]);

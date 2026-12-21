@@ -17,7 +17,8 @@
 #define PANIC_STACK_COUNT 92
 #define PANIC_STACK 96
 #define PANIC_STACK_WORDS 12
-#define PANIC_FRAME_BYTES (PANIC_STACK + PANIC_STACK_WORDS * 4)
+#define PANIC_RETURN_WORDS 12
+#define PANIC_FRAME_BYTES (PANIC_STACK + PANIC_STACK_WORDS * 4 + 16 + PANIC_RETURN_WORDS * 4)
 
 #ifndef __ASSEMBLER__
 #include <stdint.h>
@@ -36,9 +37,15 @@ struct panic_frame {
     uint32_t caller; /* LR of the interrupted mode on a CPU exception */
     uint32_t stack_count;
     uint32_t stack[PANIC_STACK_WORDS];
+    /* Filled by cfw_panic_screen; zero when unknown. */
+    uint32_t exception_kind; /* the uncaught C++ exception's kind + 1 */
+    uint32_t heap_free, heap_total;
+    uint32_t return_count;
+    /* Code addresses after a call instruction, from up to 1 KiB of stack above sp. */
+    uint32_t returns[PANIC_RETURN_WORDS];
 };
 
-void cfw_panic_screen(const struct panic_frame *frame) __attribute__((noreturn));
+void cfw_panic_screen(struct panic_frame *frame) __attribute__((noreturn));
 /* Turns the backlight on through the PMU; result words go into the crash report. */
 void cfw_panic_backlight(uint32_t result[4]);
 int cfw_panic_hold_locked(void);

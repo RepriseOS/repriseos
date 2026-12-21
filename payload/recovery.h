@@ -3,8 +3,9 @@
 #define CFW_RECOVERY_H
 #include "panic.h"
 
-/* The top of IRAM0 survives a warm SoC reset and stays above the bootstrap. */
-#define CFW_RECOVERY_BYTES 512u
+/* The top of IRAM0 survives a warm SoC reset. BootROM copies the bootstrap up to
+ * 0x2201f800 and the USB helper's results end at 0x2201fbe0, below the record. */
+#define CFW_RECOVERY_BYTES 1024u
 #define CFW_RECOVERY_ADDRESS (0x22020000u - CFW_RECOVERY_BYTES)
 #define CFW_FIRMWARE_ID 0x660eb6ffu
 
