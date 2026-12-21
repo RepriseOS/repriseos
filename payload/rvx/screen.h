@@ -271,4 +271,7 @@ void rvx_refresh_pane(Pkg *);
 void rvx_menus_relabel(void);
 void rvx_screens_relabel(void);
 void rvx_clear_bitmaps(struct frame *);
+/* After a theme change: the bitmaps a list or choice screen shows, decoded
+ * again in place (bitmaps.h). */
+void rvx_renew_bitmaps(struct frame *);
 void rvx_theme_changed(void);
