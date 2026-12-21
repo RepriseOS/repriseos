@@ -658,6 +658,14 @@ const void *rvx_extension_service(const char *id)
     return NULL;
 }
 
+static void stop(Pkg *p)
+{
+    for (u32 i = p->manifest->modules; i; i--)
+        release(p, p->modules + i - 1);
+    rvx_cleanup(p);
+    rvx_text_release(p);
+}
+
 static int start(Pkg *p)
 {
     if (p->state)
@@ -716,11 +724,26 @@ static int start(Pkg *p)
 failed:
     if (p->failure == RVX_RUNNING)
         p->failure = RVX_FAIL_LOAD;
-    for (u32 i = p->manifest->modules; i; i--)
-        release(p, p->modules + i - 1);
-    rvx_cleanup(p);
-    rvx_text_release(p);
+    stop(p);
     p->state = 3;
+    return 0;
+}
+
+/* Whether a started package lists library `lib`. */
+static int in_use(const Pkg *lib)
+{
+    u32 hash = rvx_hash(lib->id);
+    for (const Pkg *p = rvx_packages; p; p = p->next) {
+        if (p->state != 2)
+            continue;
+        const char *s = p->strings + p->manifest->libraries;
+        for (u32 i = 0; i < p->manifest->library_count; i++) {
+            if (rvx_hash(s) == hash)
+                return 1;
+            while (*s++) {
+            }
+        }
+    }
     return 0;
 }
 
@@ -772,8 +795,16 @@ static void load_extensions(void)
         rejected = &p->next;
     }
     rvx_quarantine();
+    /* A library starts with the first extension that lists it, and stops
+     * again when every such extension failed. */
     for (Pkg *p = rvx_packages; p; p = p->next)
-        start(p);
+        if (!is_library(p->manifest))
+            start(p);
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        if (p->state == 2 && is_library(p->manifest) && !in_use(p)) {
+            stop(p);
+            p->state = 0;
+        }
 }
 
 void cfw_rvx_boot(const void *preferences)

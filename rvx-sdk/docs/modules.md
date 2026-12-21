@@ -67,7 +67,7 @@ A library is an extension whose functions other extensions call directly.
 - A library's hooks stay bound while it is loaded.
 - A caller lists the library's id under `[libraries]`, as `required` or `optional`. It lists at most four ids in all.
 - `rv.mk` finds the library's directory under `LIBRARY_PATH` (`..` by default) and adds it to the include path.
-- The core starts the listed libraries before the extension.
+- The core starts the listed libraries before the extension. A library that no running extension lists stays unloaded.
 - Library code runs on the task that calls it.
 - A static inside the library is shared by every caller.
 
