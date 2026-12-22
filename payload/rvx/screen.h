@@ -109,7 +109,10 @@ struct screen {
             void (*draw)(const struct context *, int, int);
             int (*input)(const struct context *, const struct input *);
             const struct background *background;
-            uint8_t full_screen, reserved[3];
+            uint8_t full_screen, reserved;
+            uint16_t tick_ms;
+            void (*covered)(const struct context *), (*uncovered)(const struct context *);
+            void (*tick)(const struct context *, u32);
         } canvas;
 
         struct {
@@ -174,6 +177,8 @@ struct frame {
     uint8_t select_pending; /* ui_select while covered: `selected` on the next show */
     uint8_t bar_layout;     /* a progress screen on its bar layout */
     uint8_t retiring;       /* closing: grace ticks left before it is freed */
+    uint8_t settled;        /* a canvas whose open transition ended */
+    uint8_t covered;        /* a canvas another screen covers */
 };
 extern struct frame *rvx_top;
 /* Frames whose controller was destroyed, newest first through `parent`, kept

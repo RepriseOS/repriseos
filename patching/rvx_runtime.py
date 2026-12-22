@@ -118,6 +118,7 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "rvx_chains",
         "rvx_trailer",
         "cfw_rvx_running",
+        "cfw_sleep_count",
         "__payload_limit",
         "__payload_start",
     ]

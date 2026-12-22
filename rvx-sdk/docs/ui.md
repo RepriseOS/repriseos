@@ -59,6 +59,8 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.transition` | how a slider or canvas opens; see the table below |
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_BACKGROUND` |
 | `.canvas.full_screen` | 1 for a canvas with no title bar (API 2.22). It fills the screen, 320 x 240. It opens as Extras > Games opens a game: the whole screen slides. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.closed` runs up to 2 s after it closes. |
+| `.canvas.covered`, `.canvas.uncovered` | for a canvas (API 2.24): `covered` runs when another screen, the extension's or Apple's, comes over it. `uncovered` runs when the canvas shows again after that screen closed. Each runs once per change, and only before `.closed`. |
+| `.canvas.tick`, `.canvas.tick_ms` | for a canvas (API 2.24): `tick(ctx, elapsed_ms)` runs every `tick_ms` while the canvas is on top. It starts at `.settled`, stops while the canvas is covered and ends when it closes. See [Canvases](#canvases). |
 | `.caption`, `.caption_text`, `.bitmap` | the line of text and the icon beside a list in the split layout; the callback gives the line as it is now |
 | `.title_text` | the title as it is now, for a screen whose title is made at run time; `.title` may then be 0 |
 | `.opened` | runs after the screen was pushed |
@@ -194,6 +196,26 @@ The core paints a canvas's background over the whole screen before each draw. Th
 Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_HOLD`, 1 when the switch locked). A long press of Menu goes to the system. `RV_INPUT_LONG_PRESS` arrives after a key is held for about a second, with no release after it. `RV_INPUT_HOLD` arrives when the hold switch moves. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
 
 `rv_ui_invalidate(self, &rect)` redraws part of the canvas, NULL all of it.
+
+An animated canvas moves its state in `.canvas.tick` and invalidates what changed:
+
+```c
+static void tick(const struct rv_context *ctx, uint32_t elapsed_ms)
+{
+    (void)ctx;
+    running_ms += elapsed_ms;
+    angle = running_ms * DEGREES_PER_SECOND / 1000 % 360;
+    rv_ui_invalidate(self, &dial);
+}
+
+RV_SCREEN_CANVAS("dial", RV_TEXT(dial), draw, input,
+                 .canvas.tick = tick, .canvas.tick_ms = 40),
+```
+
+- `elapsed_ms` counts from the last tick. The first tick after `.settled` or `.canvas.uncovered` counts from that moment. After sleep, timing restarts when the runtime sees the display back on. The first tick follows one `tick_ms` period later and excludes time asleep.
+- Ticks stop while another screen covers the canvas. `rv_timer_start` timers keep running. Ticks run with the backlight off. They wait while the display is off, as when the iPod sleeps.
+- `.canvas.covered` and `.canvas.uncovered` run inside the push or pop of the other screen. They must leave screens alone: no `rv_ui_push` or `rv_ui_pop` there.
+- Set `tick_ms` in whole milliseconds (1–65535, or 0 to disable ticks). This is a minimum interval. Drawing and other UI work can delay ticks. Use `elapsed_ms` to advance animations and invalidate only the area that changed.
 
 ## Timers
 
