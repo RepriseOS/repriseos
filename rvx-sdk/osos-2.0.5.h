@@ -2058,6 +2058,7 @@ extern void *LanguageBanks_Instance;
 extern void *const LanguageResourceService_vtable[];
 extern void *FileVolumeTable_Instance;
 extern uint32_t ClickerRoute;
+extern uint32_t Lcd_powered_off;
 extern const uint8_t TimeZones[];
 extern const uint8_t TimeZoneOffsets[];
 extern uint8_t IRQ_Nesting;
@@ -4098,6 +4099,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_LanguageResourceService_vtable 0x0898ba50
 #define ADDR_FileVolumeTable_Instance 0x089d3848
 #define ADDR_ClickerRoute 0x089d2bdc
+#define ADDR_Lcd_powered_off 0x089d2c28
 #define ADDR_TimeZones 0x083eb96c
 #define ADDR_TimeZoneOffsets 0x083eb8ec
 #define ADDR_IRQ_Nesting 0x22008af4

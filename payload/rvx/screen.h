@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 #include "internal.h"
+#include "bitmaps.h"
 
 struct context {
     Pkg *self;
@@ -109,7 +110,10 @@ struct screen {
             void (*draw)(const struct context *, int, int);
             int (*input)(const struct context *, const struct input *);
             const struct background *background;
-            uint8_t full_screen, reserved[3];
+            uint8_t full_screen, reserved;
+            uint16_t tick_ms;
+            void (*covered)(const struct context *), (*uncovered)(const struct context *);
+            void (*tick)(const struct context *, u32);
         } canvas;
 
         struct {
@@ -174,6 +178,8 @@ struct frame {
     uint8_t select_pending; /* ui_select while covered: `selected` on the next show */
     uint8_t bar_layout;     /* a progress screen on its bar layout */
     uint8_t retiring;       /* closing: grace ticks left before it is freed */
+    uint8_t settled;        /* a canvas whose open transition ended */
+    uint8_t covered;        /* a canvas another screen covers */
 };
 extern struct frame *rvx_top;
 /* Frames whose controller was destroyed, newest first through `parent`, kept
@@ -248,7 +254,6 @@ int32_t rvx_row_of_choice(const struct frame *, int32_t value);
 const char *rvx_pane_caption(const struct pane *, Pkg *, const struct context *);
 const char *rvx_entry_label(const struct menu_entry *, Pkg *);
 const void *rvx_frame_bitmap(struct frame *, const struct bitmap *, u32 *size);
-int rvx_is_pane_icon(const u32 *image, u32 bytes);
 int rvx_push(Pkg *, const char *, void *);
 /* The runtime's own screens and rows (info.c), owned by no package. */
 extern const struct screen rvx_core_screens[];
@@ -271,4 +276,7 @@ void rvx_refresh_pane(Pkg *);
 void rvx_menus_relabel(void);
 void rvx_screens_relabel(void);
 void rvx_clear_bitmaps(struct frame *);
+/* After a theme change: the bitmaps a list or choice screen shows, decoded
+ * again in place (bitmaps.h). */
+void rvx_renew_bitmaps(struct frame *);
 void rvx_theme_changed(void);

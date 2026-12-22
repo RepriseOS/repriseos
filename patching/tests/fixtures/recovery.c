@@ -11,6 +11,9 @@
 #include "../../../payload/store.h"
 
 static struct cfw_crash_record retained;
+static struct panic_trace retained_trace;
+#undef CFW_CRASH_TRACE
+#define CFW_CRASH_TRACE (&retained_trace)
 static uint32_t wheel[8], wheel_buttons, wheel_pins;
 static int hold_locked;
 static unsigned hold_reads;
@@ -195,9 +198,16 @@ static void capture_owner(const struct cfw_crash_owner *owner)
     frame.type = 4;
     frame.dfar = 0xdeadbeef;
     frame.stack_count = 0xffffffff;
+    frame.exception_kind = 3;
+    frame.heap_free = 0x1000;
+    frame.heap_total = 0x3600000;
+    struct panic_trace trace = {0};
+    trace.return_count = 2;
+    trace.returns[0] = 0x0825d624;
+    trace.returns[1] = 0x08283164;
     cfw_recovery_prepare();
     assert(report_id);
-    cfw_recovery_capture(&frame, owner);
+    cfw_recovery_capture(&frame, &trace, owner);
     assert(cfw_recovery_valid() && retained.report_id == report_id);
     assert(cfw_recovery_owner() == (owner ? owner->hash : 0));
 }
@@ -231,8 +241,13 @@ static void quarantine(void)
     assert(strstr(report_file()->data, "Extension ID: org.example.crashy\n"));
     assert(strstr(report_file()->data, "File: crashy.rvx\n"));
     assert(strstr(report_file()->data, "File size: 00001000\n"));
+    assert(strstr(report_file()->data, "Return address: 0825D624\nReturn address: 08283164\n"));
+    assert(strstr(report_file()->data, "C++ exception kind: 00000002\nHeap free: 00001000\n"
+                                       "Heap total: 03600000\n"));
     assert(strstr(report_file()->data, "Repository: https://github.com/example/crashy\n"));
     assert(!strstr(report_file()->data, "Issue:"));
+    retained_trace.returns[0] ^= 1;
+    assert(cfw_recovery_owner() == blamed.hash);
     /* A lost flush: the mark is written again and the record stays. */
     stored_bytes = 0;
     cfw_recovery_prepare();
@@ -374,10 +389,16 @@ int main(void)
     assert(!cfw_recovery_valid());
     retained.firmware ^= 1;
 
+    /* Losing all memory below the original reservation only drops the trace. */
+    memset(&retained_trace, 0, sizeof retained_trace);
+    assert(cfw_recovery_valid());
+
     /* Written at the next boot, kept until a later boot reads it back. */
     cfw_recovery_prepare();
     assert(writes == 1 && cfw_recovery_valid() && retained.written);
     assert(!strncmp(report_file()->data, "RepriseOS crash report v1\n", 26));
+    assert(!strstr(report_file()->data, "Return address:"));
+    assert(strstr(report_file()->data, "Heap free: 00001000\n"));
     assert(strstr(report_file()->data, "DFAR: DEADBEEF\n"));
     assert(strstr(report_file()->data, "Backlight (1=on): 00000001\n"));
     assert(strstr(report_file()->data, "Issue: https://github.com/RepriseOS/repriseos/issues\n"));
@@ -461,6 +482,10 @@ int main(void)
 
     /* The longest report fits the buffer. */
     retained.frame.stack_count = PANIC_STACK_WORDS;
+    retained_trace.return_count = PANIC_RETURN_WORDS;
+    retained.trace_checksum = trace_checksum();
+    retained.frame.exception_kind = 3;
+    memset((void *)&retained.owner.repository, 'x', sizeof retained.owner.repository);
     memset((void *)&retained.owner.id, 'x', sizeof retained.owner.id);
     memset((void *)&retained.owner.name, 'x', sizeof retained.owner.name);
     memset((void *)&retained.owner.file, 'x', sizeof retained.owner.file);

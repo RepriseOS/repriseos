@@ -1943,6 +1943,7 @@ LanguageBanks_Instance = 0x089d87e0;
 LanguageResourceService_vtable = 0x0898ba50;
 FileVolumeTable_Instance = 0x089d3848;
 ClickerRoute = 0x089d2bdc;
+Lcd_powered_off = 0x089d2c28;
 TimeZones = 0x083eb96c;
 TimeZoneOffsets = 0x083eb8ec;
 IRQ_Nesting = 0x22008af4;

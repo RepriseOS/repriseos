@@ -28,8 +28,12 @@ PATCH_ARM void cfw_settings_flush(void *preferences)
     cfw_store_flush();
 }
 
+/* The UI task can sleep through every LCD-off timer poll. */
+volatile uint32_t cfw_sleep_count;
+
 void cfw_settings_sleep(void)
 {
+    cfw_sleep_count++;
     cfw_settings_flush(native_preferences);
 }
 

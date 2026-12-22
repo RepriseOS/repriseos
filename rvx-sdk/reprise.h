@@ -15,7 +15,9 @@ uint32_t (reprise_legacy_preference)(uint32_t key, void *data, uint32_t capacity
 
 /* Whether an installed extension runs, or why it stopped. The core reads
  * every .rvx file in /Reprise/Extensions and /Revola/Extensions at boot. It
- * starts them in path order. One it has yet to start reads as RUNNING. A file
+ * starts extensions in path order, loading their libraries first. RUNNING
+ * includes packages yet to start and unused libraries. Check
+ * reprise_extension_loaded for the actual load state. A file
  * it refuses has no manifest. Its category is NONE, its kind is EXTENSION, it
  * has a path and at most an id, and its state is NO_MEMORY or one from
  * INCOMPATIBLE on. */
@@ -73,8 +75,7 @@ struct reprise_extension {
     uint32_t live, peak;
 };
 
-/* The installed extensions: the ones the core started or tried to start,
- * sorted by path, then the refused files. */
+/* Installed packages by path, including unused libraries, then refused files. */
 uint32_t (reprise_extension_count)(void);
 
 /* Fills `out` for extension `index`; 0 past the last. */
@@ -83,6 +84,10 @@ int (reprise_extension)(uint32_t index, struct reprise_extension *out);
 /* Manifest library `n` of extension `index`, the required ones first; sets
  * *optional when `optional` is a pointer. NULL past the last. */
 const char *(reprise_extension_library)(uint32_t index, uint32_t n, int *optional);
+
+/* Whether package `index` has started and remains loaded. Returns 0 for
+ * unused libraries, failed packages and indices past the last. */
+int (reprise_extension_loaded)(uint32_t index);
 
 /* The heap the core holds: the runtime image and its own screens. */
 uint32_t (reprise_core_bytes)(void);

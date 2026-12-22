@@ -19,6 +19,7 @@ class PayloadTests(unittest.TestCase):
                 "ui_visibility",
                 "rvx_compression",
                 "rvx_assets",
+                "rvx_bitmaps",
                 "store",
                 "osos_handoff",
                 "storage",

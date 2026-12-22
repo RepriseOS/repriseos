@@ -67,7 +67,7 @@ A library is an extension whose functions other extensions call directly.
 - A library's hooks stay bound while it is loaded.
 - A caller lists the library's id under `[libraries]`, as `required` or `optional`. It lists at most four ids in all.
 - `rv.mk` finds the library's directory under `LIBRARY_PATH` (`..` by default) and adds it to the include path.
-- The core starts the listed libraries before the extension.
+- The core starts the listed libraries before the extension. A library that no running extension lists stays unloaded.
 - Library code runs on the task that calls it.
 - A static inside the library is shared by every caller.
 
@@ -114,6 +114,7 @@ The core answers the library id `reprise` itself. List it under `optional`. `rep
 | `reprise_extension_count()` | the number of installed extensions, refused files included |
 | `reprise_extension(index, &out)` | an installed extension: its manifest texts, its state or the reason it fails to start, and the heap it holds and has held at most; 0 past the last |
 | `reprise_extension_library(index, n, &optional)` | the id of manifest library `n` of extension `index`, required ones first; NULL past the last |
+| `reprise_extension_loaded(index)` | 1 if the package started and remains loaded, 0 otherwise. Unused libraries still report `RUNNING` through `reprise_extension` for compatibility. |
 | `reprise_core_bytes()` | the heap of the runtime image and its own screens |
 | `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: 0 when it declares none or is not running, 1 off, 2 on |
 | `reprise_extension_set_logging(index, on)` | stores the switch in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full |

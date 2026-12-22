@@ -250,6 +250,12 @@ static Pkg *make(void)
     return p;
 }
 
+static void destroy(Pkg *p)
+{
+    rvx_free(p, p->log);
+    free(p);
+}
+
 static const char *text(unsigned number)
 {
     static char path[64], copy[1 << 16];
@@ -299,6 +305,7 @@ static void off_path(void)
     assert(rv_log_info(H(p), "x") == 0);
     assert(rv_log_flush(H(p)) == NOT_FOUND);
     assert(!allocations && !p->log && !text(1) && !folders_made);
+    destroy(p);
 }
 
 static void header_and_cleaning(void)
@@ -324,6 +331,7 @@ static void header_and_cleaning(void)
     assert(rv_log_flush(H(p)) == OK);
     assert(strstr(body(1), "\nD more\n") && !text(2));
     assert(allocations == 1);
+    destroy(p);
 }
 
 static void dropped_lines(void)
@@ -341,6 +349,7 @@ static void dropped_lines(void)
     assert(strlen(b) == 39 * 103 + strlen("[61 lines dropped]\n"));
     assert(!strcmp(b + 39 * 103, "[61 lines dropped]\n"));
     assert(p->log->used == 0 && p->log->dropped == 0);
+    destroy(p);
 }
 
 static void numbering(void)
@@ -374,6 +383,7 @@ static void numbering(void)
     rv_log_info(H(p), "big");
     assert(rv_log_flush(H(p)) == OK && !strcmp(body(8), "I big\n") && !text(3));
     /* After a restart the lines continue the newest file under a new header. */
+    destroy(p);
     Pkg *again = make();
     rv_log_info(H(again), "boot");
     assert(rv_log_flush(H(again)) == OK && !text(9));
@@ -383,6 +393,7 @@ static void numbering(void)
     assert(rv_log_flush(H(again)) == OK && !strcmp(body(9), "I next\n"));
     /* A newest file at 1 MiB takes no more lines after a restart. */
     find("/Reprise/Logs/test/9.log", 0)->size = RVX_LOG_FILE_LIMIT;
+    destroy(again);
     Pkg *third = make();
     rv_log_info(H(third), "full");
     assert(rv_log_flush(H(third)) == OK && !strcmp(body(10), "I full\n"));
@@ -390,6 +401,7 @@ static void numbering(void)
     fake_delete(&(struct osos_path){0, "/Reprise/Logs/test/10.log"});
     rv_log_info(H(third), "after delete");
     assert(rv_log_flush(H(third)) == OK && !strcmp(body(10), "I after delete\n"));
+    destroy(third);
 }
 
 static void failure(void)
@@ -417,6 +429,7 @@ static void failure(void)
     rvx_log_refresh(p);
     rv_log_info(H(p), "on again");
     assert(rv_log_flush(H(p)) == OK && strstr(body(1), "I on again\n"));
+    destroy(p);
 }
 
 static void one_drain(void)
@@ -428,6 +441,7 @@ static void one_drain(void)
     assert(rv_log_flush(H(p)) == CONFLICT && p->log->used == 10 && !text(1));
     p->log->draining = 0;
     assert(rv_log_flush(H(p)) == OK && !strcmp(body(1), "I waiting\n"));
+    destroy(p);
 }
 
 static void switched_off(void)
@@ -438,6 +452,7 @@ static void switched_off(void)
     enabled = 0;
     rvx_log_refresh(p);
     assert(rv_log_flush(H(p)) == NOT_FOUND && p->log->used == 0 && !text(1));
+    destroy(p);
 }
 
 int main(void)
@@ -449,6 +464,7 @@ int main(void)
     failure();
     one_drain();
     switched_off();
+    reset();
     puts("rvx_log ok");
     return 0;
 }
