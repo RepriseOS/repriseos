@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 25,
+    RVX_API = (RVX_API_MAJOR << 16) | 26,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -209,6 +209,12 @@ int rvx_file_read(Pkg *, File *, void *, u32, u32 *);
 int rvx_file_write(Pkg *, File *, const void *, u32);
 int rvx_file_seek(Pkg *, File *, u32);
 void rvx_file_close(Pkg *, File *);
+typedef void (*ReadDone)(void *, int, u32);
+/* Reads on the reader task; `done` runs on the UI task (files.c). */
+int rvx_file_read_async(Pkg *, File *, void *, u32, ReadDone, void *);
+/* Drops the reads whose callback lies in the module, all of the package's for
+ * NULL, and waits for one that is running. */
+void rvx_drop_reads(Pkg *, const struct rvx_module *);
 int rvx_file_delete(Pkg *, const char *);
 int rvx_folder_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_list(Pkg *, const char *, ListFn, void *);

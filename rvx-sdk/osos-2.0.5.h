@@ -2135,6 +2135,10 @@ void PlistWriter_WriteBool(void *writer, const char *key, uint32_t value,
 void PlistWriter_WriteInteger(void *writer, const char *key, int32_t value,
                               uint32_t indent);
 void Semaphore_Post(void *semaphore);
+void *Semaphore_Create(void);
+void Semaphore_Wait(void *semaphore);
+void *Process_SpawnLevel(const char *name, int (*main)(int argc, char **argv),
+                        uint32_t stack_bytes, uint32_t level);
 int StreamController_FetchFrame(void *controller, uint32_t stream_id, int track,
                                 uint32_t unused, uint32_t *out_bytes, void **out_data,
                                 uint32_t *out_start_ms, uint32_t *out_flags);
@@ -4169,6 +4173,9 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_PlistWriter_WriteBool 0x08118c78
 #define ADDR_PlistWriter_WriteInteger 0x0811891c
 #define ADDR_Semaphore_Post 0x0804b8fc
+#define ADDR_Semaphore_Create 0x0804b8b0
+#define ADDR_Semaphore_Wait 0x0804bad0
+#define ADDR_Process_SpawnLevel 0x080bb938
 #define ADDR_StreamController_FetchFrame 0x08212508
 #define ADDR_StreamController_Get 0x08200124
 #define ADDR_StreamController_ReleaseFrame 0x08212480

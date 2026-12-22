@@ -598,6 +598,9 @@ static void release(Pkg *p, struct rvx_module *m)
         return;
     rvx_trace(RV_TRACE_UNLOAD, p->owner);
     m->loading = 1;
+    /* Reads stop before unload, which may free their buffers; the module takes
+     * no new ones while it unloads. */
+    rvx_drop_reads(p, m);
     if (m->desc && m->desc->unload) {
         u32 outer = rvx_enter(p);
         m->desc->unload();

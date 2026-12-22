@@ -666,6 +666,13 @@ int rv_file_read(rv_extension_handle self, struct rv_file *file, void *out,
     return rvx_file_read(PKG, (File *)file, out, bytes, got);
 }
 
+int rv_file_read_async(rv_extension_handle self, struct rv_file *file, void *out,
+                       uint32_t bytes, void (*done)(void *arg, int result, uint32_t got),
+                       void *arg)
+{
+    return rvx_file_read_async(PKG, (File *)file, out, bytes, done, arg);
+}
+
 int rv_file_write(rv_extension_handle self, struct rv_file *file, const void *data,
                   uint32_t bytes)
 {
