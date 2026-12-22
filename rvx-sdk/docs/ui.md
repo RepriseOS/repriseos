@@ -212,10 +212,10 @@ RV_SCREEN_CANVAS("dial", RV_TEXT(dial), draw, input,
                  .canvas.tick = tick, .canvas.tick_ms = 40),
 ```
 
-- `elapsed_ms` counts from the last tick. The first tick after `.settled` or `.canvas.uncovered` counts from that moment. After the iPod slept it covers the sleep.
+- `elapsed_ms` counts from the last tick. The first tick after `.settled` or `.canvas.uncovered` counts from that moment. After sleep, timing restarts when the runtime sees the display back on. The first tick follows one `tick_ms` period later and excludes time asleep.
 - Ticks stop while another screen covers the canvas. `rv_timer_start` timers keep running. Ticks run with the backlight off. They wait while the display is off, as when the iPod sleeps.
 - `.canvas.covered` and `.canvas.uncovered` run inside the push or pop of the other screen. They must leave screens alone: no `rv_ui_push` or `rv_ui_pop` there.
-- A tick comes no sooner than `tick_ms` after the last one, and later while a redraw of the canvas takes longer. A small invalidated rectangle redraws faster than the whole canvas.
+- Set `tick_ms` in whole milliseconds (1–65535, or 0 to disable ticks). This is a minimum interval. Drawing and other UI work can delay ticks. Use `elapsed_ms` to advance animations and invalidate only the area that changed.
 
 ## Timers
 

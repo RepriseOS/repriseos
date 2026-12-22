@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "native_ui.h"
 #include "push.h"
+#include "canvas_clock.h"
 #include "cfw.h"
 #include "osos.h"
 #include "patch.h"
@@ -129,7 +130,8 @@ static struct {
 static u32 tick_timer[EventTimer_bytes / 4];
 static uint8_t tick_ready;
 static struct frame *ticking;
-static u32 tick_last_us;
+static struct canvas_clock tick_clock;
+extern volatile u32 cfw_sleep_count;
 
 /* The canvas the tick is for: open, on top, settled and uncovered. */
 static struct frame *tick_target(void)
@@ -155,6 +157,9 @@ static void arm_tick(u32 ms)
     ((TimerOp)ADDR_Timer_Start)(tick_timer);
 }
 
+static void advance_push(struct frame *f, void *controller,
+                         enum push_milestone milestone);
+
 static PATCH_ARM u32 canvas_tick(void *self, const uint8_t *event)
 {
     (void)self;
@@ -164,22 +169,26 @@ static PATCH_ARM u32 canvas_tick(void *self, const uint8_t *event)
      * old period. */
     if (((int (*)(void *))ADDR_Timer_IsRunning)(tick_timer))
         return 1;
-    struct frame *f = tick_target();
+    /* Resume outside activate: settled may itself push another screen. */
+    struct frame *f = ticking;
+    if (f && f->push_wait == PUSH_RESUME) {
+        ticking = NULL;
+        if (f == rvx_shown() && !f->leaving && !f->covered)
+            advance_push(f, f->ctx.controller, PUSH_RESUME);
+        return 1;
+    }
+    f = tick_target();
     if (!f) {
         ticking = NULL;
         return 1;
     }
-    /* Apple's UI loop draws nothing while the LCD is off. The canvas waits,
-     * and its next tick counts the time off. */
-    if (*(const volatile u32 *)ADDR_Lcd_powered_off) {
-        arm_tick(LCD_OFF_POLL_MS);
-        return 1;
-    }
-    u32 now = NATIVE_CALL(Clock_GetMicroseconds)();
-    u32 elapsed = (now - tick_last_us) / 1000;
-    tick_last_us = now;
-    arm_tick(f->screen->canvas.tick_ms);
-    f->screen->canvas.tick(&f->ctx, elapsed);
+    int off = *(const volatile u32 *)ADDR_Lcd_powered_off != 0;
+    u32 elapsed;
+    int deliver = canvas_elapsed(&tick_clock, NATIVE_CALL(Clock_GetMicroseconds)(),
+                                 cfw_sleep_count, off, &elapsed);
+    arm_tick(off ? LCD_OFF_POLL_MS : f->screen->canvas.tick_ms);
+    if (deliver)
+        f->screen->canvas.tick(&f->ctx, elapsed);
     return 1;
 }
 
@@ -193,7 +202,8 @@ static void start_tick(struct frame *f)
         return;
     ticker.vtable = tick_vtable;
     ticking = f;
-    tick_last_us = NATIVE_CALL(Clock_GetMicroseconds)();
+    tick_clock = (struct canvas_clock){NATIVE_CALL(Clock_GetMicroseconds)(),
+                                       cfw_sleep_count, 0};
     arm_tick(f->screen->canvas.tick_ms);
 }
 
@@ -203,15 +213,25 @@ static void start_tick(struct frame *f)
 static void advance_push(struct frame *f, void *controller,
                          enum push_milestone milestone)
 {
-    if (!push_ready(&f->push_wait, milestone) || f->leaving ||
-        top_controller() != controller)
-        return;
-    if (f->reveal_layout)
-        RV_METHOD(controller, ScreenController_switch_layout_method,
-                  void (*)(void *, u32, u32, u32))(controller, f->reveal_layout, 0, 0);
-    if (lookup(controller) != f || f->leaving || top_controller() != controller)
-        return;
     int canvas = f->screen->kind == RV_SCREEN_KIND_CANVAS;
+    if (f->leaving)
+        return;
+    int active = !f->covered && top_controller() == controller;
+    if (!push_ready(&f->push_wait, milestone, canvas && !active) || !active)
+        return;
+    if (f->reveal_layout) {
+        u32 layout = f->reveal_layout;
+        f->reveal_layout = 0;
+        RV_METHOD(controller, ScreenController_switch_layout_method,
+                  void (*)(void *, u32, u32, u32))(controller, layout, 0, 0);
+        if (lookup(controller) != f || f->leaving)
+            return;
+        if (f->covered || top_controller() != controller) {
+            if (canvas)
+                f->push_wait = PUSH_RESUME;
+            return;
+        }
+    }
     if (canvas)
         f->settled = 1;
     if (f->screen->settled)
@@ -1000,8 +1020,15 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
     f->covered = 0;
     if (f->screen->canvas.uncovered)
         f->screen->canvas.uncovered(&f->ctx);
-    if (lookup(controller) == f && !f->leaving && !f->covered && f->settled)
+    if (lookup(controller) != f || f->leaving || f->covered)
+        return result;
+    if (f->push_wait == PUSH_RESUME) {
+        ticker.vtable = tick_vtable;
+        ticking = f;
+        arm_tick(1);
+    } else if (f->settled) {
         start_tick(f);
+    }
     return result;
 }
 

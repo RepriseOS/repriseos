@@ -505,7 +505,7 @@ struct rv_screen {
              * `closed` runs up to 2 s after it closes. */
             uint8_t full_screen;
             uint8_t reserved;
-            /* How often tick runs, in ms; 0 for no tick. */
+            /* Minimum interval in whole milliseconds, 0 to disable ticks. */
             uint16_t tick_ms;
             /* covered runs when another screen, the extension's or Apple's,
              * comes over the canvas; uncovered when the canvas shows again
@@ -519,8 +519,8 @@ struct rv_screen {
              * on: from `settled` until it is covered or closes, and again
              * from `uncovered`.
              * elapsed_ms counts from the last tick; the first tick after
-             * `settled` or `uncovered` counts from that moment. After the
-             * iPod slept it covers the sleep. For animation: update the
+             * `settled` or `uncovered` counts from that moment. After sleep
+             * timing restarts with the display on. For animation: update the
              * state, then rv_ui_invalidate. May be NULL. */
             void (*tick)(const struct rv_context *ctx, uint32_t elapsed_ms);
         } canvas;
