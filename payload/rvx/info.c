@@ -68,6 +68,7 @@ static const uint16_t credits[] = {
     CORE_TEXT(info, firmware_contributors),
     CORE_TEXT(info, rockbox),
     CORE_TEXT(info, giek),
+    CORE_TEXT(info, x17),
     CORE_TEXT(info, icons),
     CORE_TEXT(info, licence),
     CORE_TEXT(info, section_rule),
@@ -112,7 +113,8 @@ static char *paragraph, *body;
 /* The Licence page's paragraphs: body cut into parts of at most PART_BYTES,
  * as a text view draws nothing of a text near 32 KB. A page declares as many
  * paragraphs as the text has parts: an empty one adds its gap at the bottom. */
-#define LICENCE_PARTS 6
+/* The SDK emits six parts. An unpaginated 144 KiB file needs a seventh. */
+#define LICENCE_PARTS 7
 #define PART_BYTES 24000
 static const char *parts[LICENCE_PARTS];
 static u32 part_count;
@@ -217,7 +219,7 @@ static int read_text(void *file, u32 bytes, int lz, u32 stored, char **out)
 {
     if (!bytes || bytes > MAX_TEXT || (lz && (!stored || stored > MAX_TEXT)))
         return 0;
-    char *t = rvx_alloc(NULL, bytes + 1);
+    char *t = rvx_alloc(NULL, bytes + LICENCE_PARTS);
     if (!t)
         return 0;
     int ok;
@@ -257,45 +259,64 @@ static int file_text(const struct osos_path *path, char **out)
     return ok;
 }
 
-/* Cuts body into parts at each form feed, which the packer writes between
- * the parts (credits.py). A part without one ends at the last blank line
- * before PART_BYTES, else at its last line break. A part without a line
- * break ends at PART_BYTES and loses the character there. The last part ends
- * at PART_BYTES. */
+/* Keep the packer's form feeds when they fit. For unpaginated files, leave
+ * enough room in the remaining views even if the only newline is near the
+ * beginning. Reserve one byte per view in read_text for the terminators. */
 static void split_body(void)
 {
-    char *at = body;
     part_count = 0;
-    for (u32 i = 0; i < LICENCE_PARTS; i++) {
-        parts[i] = at;
-        if (!at)
-            continue;
-        part_count++;
-        u32 n = 0, cut = 0, brk = 0;
-        while (at[n] && at[n] != '\f' && n < PART_BYTES) {
-            if (n && at[n] == '\n') {
-                brk = n;
+    for (u32 i = 0; i < LICENCE_PARTS; i++)
+        parts[i] = NULL;
+    if (!body)
+        return;
+
+    u32 size = 0, start = 0, breaks = 0;
+    int packed = 1;
+    for (; body[size]; size++) {
+        if (body[size] == '\f') {
+            breaks++;
+            start = size + 1;
+        } else if (size - start >= PART_BYTES) {
+            packed = 0;
+        }
+    }
+    if (!packed || breaks >= LICENCE_PARTS)
+        for (u32 i = 0; i < size; i++)
+            if (body[i] == '\f')
+                body[i] = '\n';
+
+    /* Each fallback split consumes at least 22,977 bytes. Seven views
+     * therefore cover MAX_TEXT even when every split uses a newline. */
+    char *at = body;
+    while (size) {
+        parts[part_count++] = at;
+        u32 n = 0, line = 0, blank = 0;
+        while (n < size && n < PART_BYTES && at[n] != '\f') {
+            if (at[n] == '\n' && n >= PART_BYTES - 1024) {
+                line = n;
                 if (at[n + 1] == '\n')
-                    cut = n;
+                    blank = n;
             }
             n++;
         }
-        if (at[n] == '\f') {
-            at[n] = 0;
-            at = i + 1 == LICENCE_PARTS ? NULL : at + n + 1;
-            continue;
+        if (n == size)
+            break;
+        if (at[n] != '\f' && at[n] != '\n') {
+            if (line) {
+                n = blank ? blank : line;
+            } else {
+                /* A full line has no delimiter to replace. Insert one before
+                 * a complete UTF-8 character, including the final NUL in the move. */
+                while (n > PART_BYTES - 3 && ((unsigned char)at[n] & 0xc0) == 0x80)
+                    n--;
+                for (u32 i = size + 1; i > n; i--)
+                    at[i] = at[i - 1];
+                size++;
+            }
         }
-        if (!at[n]) {
-            at = NULL;
-            continue;
-        }
-        if (!cut)
-            cut = brk;
-        if (!cut || i + 1 == LICENCE_PARTS)
-            cut = n;
-        /* at[n] is a character, so at[cut + 1] is inside the block. */
-        at[cut] = 0;
-        at = i + 1 == LICENCE_PARTS ? NULL : at + cut + 1 + (at[cut + 1] == '\n');
+        at[n++] = 0;
+        at += n;
+        size -= n;
     }
 }
 
@@ -755,7 +776,7 @@ static const char *pages_row(const struct context *ctx, u32 index, const char **
 static void push_licence(void)
 {
     static const char *const ids[] = {"info.licence",  "info.licence2", "info.licence3",
-                                      "info.licence4", "info.licence5", "info.licence6"};
+                                      "info.licence4", "info.licence5", "info.licence6", "info.licence7"};
     split_body();
     push(ids[part_count > 1 ? part_count - 1 : 0]);
 }
@@ -1054,6 +1075,8 @@ const struct screen rvx_core_screens[] = {
      .kind = RV_SCREEN_KIND_TEXT, .text = {paragraphs, 5, licence_text}},
     {.id = "info.licence6", .title = CORE_TEXT(packages, licence),
      .kind = RV_SCREEN_KIND_TEXT, .text = {paragraphs, 6, licence_text}},
+    {.id = "info.licence7", .title = CORE_TEXT(packages, licence),
+     .kind = RV_SCREEN_KIND_TEXT, .text = {paragraphs, 7, licence_text}},
 };
 const u32 rvx_core_screen_count = sizeof rvx_core_screens / sizeof rvx_core_screens[0];
 
