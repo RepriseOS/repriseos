@@ -661,11 +661,11 @@ PROJECT = "RepriseOS"
 # part, after the listed ones.
 SDK_PART = {
     "name": "RVX SDK",
-    "by": "RepriseOS contributors",
+    "by": "lgreitis, RepriseOS contributors and RevolaOS contributors",
     "source": "github.com/RepriseOS/repriseos, rvx-sdk/",
     "used_for": "the runtime and helpers every extension links",
     "license": manifest.LICENSE,
-    "copyright": ["2026 RepriseOS contributors"],
+    "copyright": ["2026 lgreitis, RepriseOS contributors and RevolaOS contributors"],
     "notice": (
         "bitmap.py, rv_canvas.c, rv_canvas.h, rv_audio.h and parts of rv_libc.c"
         " are adapted from the RepriseOS core by lgreitis."

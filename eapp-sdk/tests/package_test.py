@@ -259,7 +259,7 @@ copyright = ["2014 Franklin Wei"]
     )
     assert (
         "\n\nRockbox 2048 by Franklin Wei. GPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
-        "eApp SDK runtime by RepriseOS contributors. "
+        "eApp SDK runtime by lgreitis and the RepriseOS and RevolaOS authors. "
         "Source: github.com/RepriseOS/repriseos, eapp-sdk/runtime/. "
         "Used for the runtime every eApp links. MIT.\n\n"
     ) in notice
@@ -269,10 +269,10 @@ copyright = ["2014 Franklin Wei"]
     )
     assert (
         "\n\n" + pack.credits.RULE_LINE + "\nMIT License\n\neApp SDK runtime\n"
-        "Copyright (C) 2026 RepriseOS contributors\n\n"
+        "Copyright (C) 2026 lgreitis and the RepriseOS and RevolaOS authors\n\n"
         "Permission is hereby granted"
     ) in licence
-    assert licence.count("RepriseOS contributors") == 1
+    assert licence.count("lgreitis and the RepriseOS and RevolaOS authors") == 1
     assert licence.count("MIT License") == 1
     assert "\n\nRockbox 2048\nCopyright (C) 2014 Franklin Wei\n\n" in licence
     # An MIT package and the runtime share one MIT section.
@@ -281,7 +281,7 @@ copyright = ["2014 Franklin Wei"]
     licence = texts["COPYING"].decode()
     assert licence.startswith(
         "MIT License\n\nHello\nCopyright (C) 2026 Someone\n\n"
-        "eApp SDK runtime\nCopyright (C) 2026 RepriseOS contributors\n\n"
+        "eApp SDK runtime\nCopyright (C) 2026 lgreitis and the RepriseOS and RevolaOS authors\n\n"
         "Permission is hereby granted"
     )
     assert licence.count("MIT License") == 1

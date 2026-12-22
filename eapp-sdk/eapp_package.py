@@ -747,11 +747,11 @@ def taken(contents, entry):
 # bundled MIT text with an MIT package.
 RUNTIME_PART = {
     "name": "eApp SDK runtime",
-    "by": "RepriseOS contributors",
+    "by": "lgreitis and the RepriseOS and RevolaOS authors",
     "source": "github.com/RepriseOS/repriseos, eapp-sdk/runtime/",
     "used_for": "the runtime every eApp links",
     "license": "MIT",
-    "copyright": ["2026 RepriseOS contributors"],
+    "copyright": ["2026 lgreitis and the RepriseOS and RevolaOS authors"],
 }
 
 
