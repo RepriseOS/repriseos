@@ -24,18 +24,30 @@ Third-party work included or built upon:
   - The disk wake's ready wait and retries follow
     firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c ata_wait_for_rdy and
     ata_reset, Copyright (C) 2007 Dave Chapman.
-- wInd3x (https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski: the
-  BootROM exploit, DFU protocol and payload assembler code ported from Go to
-  Rust in host/crates/reprise-device.
+- wInd3x (https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski and
+  contributors, Copyright (C) 2022 Serge 'q3k' Bazanski (q3k@q3k.org),
+  GPL-2.0-or-later. The BootROM exploit, DFU protocol and payload assembler
+  code were ported from Go to Rust in host/crates/reprise-device.
 - giek2000 (https://github.com/giek2000/ipod-classic-firmware-research): iPod
   firmware research.
+- Emmanuel Peralta (manz) for reverse engineering the SM1 audio engine
+  and developing x17 (https://github.com/manz/x17), the assembler and
+  emulator used for hardware-accelerated audio playback. See also his
+  Chikuma firmware (https://chikuma.ringum.net/).
 - Khronos OpenGL ES 1.1 and KHR platform headers
   (https://github.com/KhronosGroup/OpenGL-Registry,
   https://github.com/KhronosGroup/EGL-Registry): eapp-sdk/include/. MIT and
   Apache-2.0.
 - Lucide Icons (https://github.com/lucide-icons/lucide): the NES gamepad icon.
   ISC, see nes/assets/COPYING.LUCIDE.
+- Cupertino Icons (https://github.com/flutter/packages): the Extensions,
+  Themes, Games and Apps icons of RepriseOS Info in payload/rvx/assets/. MIT,
+  see payload/rvx/assets/LICENSE.cupertino-icons.
 - nes/setup.py fetches InfoNES at build time with its licence.
+
+Each extension, theme, game and app carries its own notice and licence text.
+Settings > RepriseOS Info shows them. It also shows the licence text of
+reprise.bin.
 
 No Apple firmware ships in this repository or its builds. Building reads the
 firmware from an IPSW the user supplies.

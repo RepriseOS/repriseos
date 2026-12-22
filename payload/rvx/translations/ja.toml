@@ -4,8 +4,8 @@
 reload_library_question = "ミュージックライブラリを再読み込みしますか？"
 reloading_media_library = "メディアライブラリを再読み込み中"
 
-# Settings > CFW Info; the version and build lines are made by the build
-cfw_info = "CFW情報"
+# Settings > RepriseOS Info; the version and build lines are made by the build
+repriseos_info = "RepriseOS情報"
 
 on = "オン"
 off = "オフ"
@@ -38,13 +38,11 @@ move_to_top = "一番上へ移動"
 move_to_bottom = "一番下へ移動"
 
 [info]
-about = "iPod向けのカスタムファームウェア。"
-project = "プロジェクト:\nhttps://github.com/lgreitis/osos-lab"
-issues = "問題の報告:\nhttps://github.com/lgreitis/osos-lab/issues"
+project = "プロジェクト:\nhttps://github.com/RepriseOS/repriseos"
 back_up = "インストールやアップデートの前には必ずデータのバックアップを取ってください。"
 warranty = "「現状のまま」提供され、一切の保証はありません。"
 credits = "クレジット"
-contributors = "RepriseOS コントリビューター:\nlgreitis\nalexballvideos-netizen\nRaduTek\nSwimming33\nbrilliant-alien\nkayboll"
-rockbox = "Rockbox コントリビューター - ブートローダー、デュアルブートインストーラー、ハードウェアドライバー。\nhttps://github.com/Rockbox/rockbox"
-wind3x = "wInd3x by Serge \"q3k\" Bazanski - BootROMエクスプロイトおよびDFUツール（GoからRustへ移植したコードを含む）。\nhttps://github.com/freemyipod/wInd3x"
+contributors = "RepriseOS コントリビューター:"
+rockbox = "Rockbox コントリビューター - ブートローダー、デュアルブートインストーラー、ハードウェアドライバー、コーデック拡張機能用のオーディオデコーダー。\nhttps://github.com/Rockbox/rockbox"
 giek = "giek2000 - iPodファームウェア解析およびRepriseOSのインスピレーション元。\nhttps://github.com/giek2000/ipod-classic-firmware-research"
+x17 = "Emmanuel Peralta (manz) はSM1オーディオエンジンを解析し、ハードウェアによる音声再生に使うアセンブラとエミュレータのx17を開発しました。\nhttps://github.com/manz/x17\nChikuma: https://chikuma.ringum.net/"

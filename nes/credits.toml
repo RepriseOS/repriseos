@@ -1,0 +1,21 @@
+[package]
+copyright = ["RepriseOS contributors"]
+contributors = ["lgreitis (Maintainer)", "paviro (Maintainer)"]
+license = "GPL-3.0-only"
+
+[[part]]
+name = "InfoNES"
+by = "Jay Kumogata and the InfoNES Project"
+source = "github.com/jay-kumogata/InfoNES (fe3295c)"
+used_for = "the emulator"
+license = "Apache-2.0"
+copyright = ["1998-2006 Jay's Factory"]
+notice = "InfoNES is based on pNesX, NesterJ and DarcNES. nes/patches/osos.patch modifies it."
+
+[[part]]
+name = "Lucide Icons"
+by = "Lucide Icons and Contributors"
+source = "github.com/lucide-icons/lucide"
+used_for = "the gamepad icon"
+license = "ISC"
+license_file = "assets/COPYING.LUCIDE"

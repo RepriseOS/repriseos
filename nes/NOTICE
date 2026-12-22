@@ -1,0 +1,15 @@
+Copyright (C) RepriseOS contributors
+
+GPL-3.0-only. Provided as is, without warranty of any kind.
+
+Source: github.com/RepriseOS/repriseos
+
+Contributors:
+lgreitis (Maintainer)
+paviro (Maintainer)
+
+InfoNES by Jay Kumogata and the InfoNES Project. Source: github.com/jay-kumogata/InfoNES (fe3295c). Used for the emulator. Apache-2.0. InfoNES is based on pNesX, NesterJ and DarcNES. nes/patches/osos.patch modifies it.
+
+Lucide Icons by Lucide Icons and Contributors. Source: github.com/lucide-icons/lucide. Used for the gamepad icon. ISC.
+
+The licence texts are in the LICENSE file.
