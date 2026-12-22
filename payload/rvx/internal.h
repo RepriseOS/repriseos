@@ -212,9 +212,8 @@ void rvx_file_close(Pkg *, File *);
 typedef void (*ReadDone)(void *, int, u32);
 /* Reads on the reader task; `done` runs on the UI task (files.c). */
 int rvx_file_read_async(Pkg *, File *, void *, u32, ReadDone, void *);
-/* Drops the reads whose callback lies in the module, all of the package's for
- * NULL, and waits for one that is running. */
-void rvx_drop_reads(Pkg *, const struct rvx_module *);
+/* Wait for running reads and discard callbacks matching the file or module. */
+void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
 int rvx_file_delete(Pkg *, const char *);
 int rvx_folder_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_list(Pkg *, const char *, ListFn, void *);

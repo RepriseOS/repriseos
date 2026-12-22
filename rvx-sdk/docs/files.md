@@ -23,10 +23,10 @@ For anything else on the disk, use Apple's file functions in `osos-2.0.5.h`, suc
 
 A hard disk sleeps a few seconds after its last access. The next read waits about 2 s while the disk spins up, and `rv_file_read` holds the UI for that time. `rv_file_read_async` reads on a task of its own, so the screen keeps drawing and taking input. `done` runs on the UI task once the data is in the buffer, with the result and the bytes read.
 
-- The buffer and the handle stay in use until `done` runs. One read runs per handle; other calls on the handle return `RV_CONFLICT` meanwhile.
+- The buffer, callback context and handle stay in use until `done` runs. One read runs per handle; other calls on the handle return `RV_CONFLICT` meanwhile.
 - `rv_file_close` drops a queued read without its callback. It waits for a read already on the disk.
-- When the module holding `done` or the buffer unloads, its reads go the same way.
-- `done` has to be a function of a loaded module of the extension. Anything else returns `RV_BAD_ARGUMENT`.
+- Unloading a module cancels reads whose `done`, `out` or `arg` points into its image. Close the file before freeing heap storage used by a pending read.
+- `done` has to be a function of a loaded module of the extension. The call returns `RV_BAD_ARGUMENT` for any other callback or if `done`, `out` or `arg` points into a module that is loading or unloading.
 - Other file calls on the UI task wait for the disk while the reader task spins it up. That includes Apple's own reads, such as artwork.
 - Up to 8 reads queue across all extensions. A further one returns `RV_CONFLICT`.
 - `rv_file_open` and `rv_file_seek` stay synchronous. Opening a file can wake the disk too.

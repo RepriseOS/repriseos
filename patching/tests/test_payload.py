@@ -31,6 +31,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_crash",
                 "rvx_push",
                 "rvx_log",
+                "rvx_reads",
             ):
                 with self.subTest(fixture=name):
                     executable = directory / name

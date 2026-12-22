@@ -1,0 +1,127 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <assert.h>
+#include <setjmp.h>
+#define _Static_assert(...)
+#include "../../../payload/rvx/files.h"
+#include "../../../payload/osos.h"
+#include "../../../payload/patch.h"
+#include "../../../rvx-sdk/osos-2.0.5.h"
+#include "../../../rvx-sdk/rv_api.h"
+#undef _Static_assert
+#undef PATCH_ARM
+#define PATCH_ARM
+#undef NATIVE_CALL
+#define NATIVE_CALL(name) name
+#include "../../../payload/rvx/reads.c"
+
+u32 cfw_rvx_running;
+
+u32 cfw_rvx_lock(void)
+{
+    return 0;
+}
+
+void cfw_rvx_unlock(u32 s)
+{
+    (void)s;
+}
+
+static int posts, immediate, callbacks;
+static jmp_buf idle;
+
+void *Semaphore_Create(void)
+{
+    return &posts;
+}
+
+void *Process_SpawnLevel(const char *name, int (*fn)(int, char **), u32 stack,
+                         u32 level)
+{
+    assert(name && fn == reader_main && stack && level);
+    return &posts;
+}
+
+void Semaphore_Wait(void *sem)
+{
+    assert(sem == &posts);
+    if (!posts)
+        longjmp(idle, 1);
+    posts--;
+}
+
+void Semaphore_Post(void *sem)
+{
+    assert(sem == &posts);
+    posts++;
+    if (!immediate)
+        return;
+    if (!setjmp(idle))
+        reader_main(0, NULL);
+}
+
+void UI_InitializeEventTimer(void *recipient, void *timer, u32 ms, void *queue)
+{
+    assert(recipient && timer && ms && !queue);
+}
+
+void Timer_Start(void *timer)
+{
+    assert(timer);
+}
+
+void Timer_SetPeriod(void *timer, u32 ms)
+{
+    assert(timer && ms);
+}
+
+void Scheduler_YieldOrDelay(u32 delay)
+{
+    assert(delay && reads[0].state == READ_RUNNING);
+    reads[0].got = 1;
+    reads[0].state = READ_DONE;
+}
+
+static File file;
+static Pkg pkg = {.files = &file};
+
+static void done(void *arg, int result, u32 got)
+{
+    assert(!arg && result == OK && !got && !file.busy);
+    if (++callbacks == 1)
+        assert(rvx_file_read_async(&pkg, &file, NULL, 0, done, NULL) == OK);
+}
+
+int main(void)
+{
+    uint8_t context[2];
+    struct rvx_manifest manifest = {.modules = 2};
+    struct rvx_module modules[] = {
+        {.image = (uint8_t *)done, .text = 1, .size = 1},
+        {.image = context, .size = sizeof context},
+    };
+    pkg.modules = modules;
+    pkg.manifest = &manifest;
+    assert(rvx_file_read_async(&pkg, &file, NULL, 0, done, context + 1) == OK);
+    assert(rvx_file_read_async(&pkg, &file, NULL, 0, done, NULL) == CONFLICT);
+    modules[1].loading = 1;
+    rvx_drop_reads(&pkg, NULL, modules + 1);
+    assert(!file.busy && !callbacks);
+    assert(rvx_file_read_async(&pkg, &file, NULL, 0, done, context) == BAD_ARGUMENT);
+    assert(rvx_file_read_async(&pkg, &file, context, 1, done, NULL) == BAD_ARGUMENT);
+    modules[1].loading = 0;
+    assert(rvx_file_read_async(&pkg, &file, context, 1, done, NULL) == OK);
+    reads[0].state = READ_RUNNING;
+    rvx_drop_reads(&pkg, NULL, modules + 1);
+    assert(!file.busy && file.pos == 1 && !callbacks);
+
+    /* Complete even a reentrant submission before its caller returns. */
+    immediate = 1;
+    read_seq = UINT32_MAX - 1;
+    u32 event[] = {0, Event_Timer};
+    assert(rvx_file_read_async(&pkg, &file, NULL, 0, done, NULL) == OK);
+    read_event(NULL, (uint8_t *)event);
+    assert(callbacks == 1 && file.busy && read_timer_armed);
+    read_event(NULL, (uint8_t *)event);
+    assert(callbacks == 2 && !file.busy && !read_timer_armed);
+    return 0;
+}

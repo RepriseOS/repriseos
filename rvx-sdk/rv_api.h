@@ -911,13 +911,14 @@ int (rv_file_read)(rv_extension_handle self, struct rv_file *file, void *out, ui
                    uint32_t *got);
 /* rv_file_read on a task of its own: a read that wakes the disk leaves the
  * screen running. `done` runs on the UI task with the result and the bytes
- * read. The buffer and the handle stay in use until then: one read per handle,
- * and other calls on it give RV_CONFLICT meanwhile. rv_file_close and the
- * unload of the module holding `done` drop the read without its callback, and
- * wait for one already on the disk; so does the unload of a module holding the
- * buffer. RV_BAD_ARGUMENT when `done` is not in a loaded module of the
- * extension, RV_CONFLICT also when 8 reads are queued, RV_NO_MEMORY when the
- * reader task cannot start. UI task. */
+ * read. Keep out and arg valid until completion or cancellation. Other
+ * reads, writes and seeks on the handle return RV_CONFLICT meanwhile.
+ * Closing the file or unloading a module containing done, out or arg
+ * cancels delivery and waits for any running read. Close the file before
+ * freeing a pending read's heap storage. RV_BAD_ARGUMENT if done is outside
+ * the extension's code or any of these pointers refers to a module still
+ * loading or unloading. RV_CONFLICT if all 8 slots are occupied.
+ * RV_NO_MEMORY if the reader cannot start. UI task. */
 int (rv_file_read_async)(rv_extension_handle self, struct rv_file *file, void *out,
                          uint32_t bytes, void (*done)(void *arg, int result, uint32_t got),
                          void *arg);
