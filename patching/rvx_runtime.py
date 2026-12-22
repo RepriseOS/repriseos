@@ -2,6 +2,7 @@
 """Link the builtin RVX host independently of its guest heap address."""
 
 import struct
+import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
 from . import rvx_exports
@@ -77,6 +78,16 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
 
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         objects = list(pool.map(compile_unit, sources))
+        overlays = list(
+            pool.map(
+                lambda path: compile_overlay(
+                    path, out, source, directory, prefix, defines
+                ),
+                sorted((source / "rvx/overlays").glob("*.c")),
+            )
+        )
+    # LTO keeps a symbol an overlay names global under its own name.
+    needed = sorted({name for _, _, names in overlays for name in names})
 
     # Keep the fixed firmware addresses in local veneers so the compiler
     # can use normal relative calls within the loadable code.
@@ -146,6 +157,7 @@ SECTIONS {
                 *RUNTIME_CFLAGS,
                 "-nostdlib",
                 "-Wl,-u,memset",
+                *(f"-Wl,-u,{name}" for name in needed),
                 f"-Wl,--defsym,RVX_BASE={base}",
                 "-Wl,-T,image.lds",
                 *objects,
@@ -161,18 +173,18 @@ SECTIONS {
         syms = read(out / (name + ".elf"), prefix)
         if require(syms, "rvx_exports") != base:
             raise ValueError("Unexpected runtime entry")
-        return data, require(syms, "__runtime_end") - base
+        return data, require(syms, "__runtime_end") - base, out / (name + ".elf")
 
-    raw, memory = link_at(0)
+    raw, memory, raw_elf = link_at(0)
     mirror_base = 0x10000
-    mirror, mirror_memory = link_at(mirror_base)
+    mirror, mirror_memory, mirror_elf = link_at(mirror_base)
     if mirror_memory != memory:
         raise ValueError("RVX runtime changes memory size at the second link address")
     relocs = relocation_words(raw, mirror, mirror_base, memory)
 
     # Check the encoded relocations against a direct link at a guest heap address.
     heap_base = 0x09501238
-    check, check_mem = link_at(heap_base)
+    check, check_mem, check_elf = link_at(heap_base)
     relocated = bytearray(raw)
     for index in relocs:
         offset = index * WORD.size
@@ -185,4 +197,146 @@ SECTIONS {
     h = 2166136261
     for byte in trailer:
         h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
-    return trailer, struct.pack("<4I", len(raw), memory, len(relocs), h)
+    runtimes = {0: raw_elf, mirror_base: mirror_elf, heap_base: check_elf}
+    modules = [
+        (name, link_overlay(name, obj, names, runtimes, memory, h, out, prefix))
+        for name, obj, names in overlays
+    ]
+    return trailer, struct.pack("<4I", len(raw), memory, len(relocs), h), modules
+
+
+def compile_overlay(path, out, source, directory, prefix, defines):
+    """Compile a core overlay (payload/rvx/overlay.c) without LTO, every call
+    out of it long, and list the symbols it needs from the runtime."""
+    (out / "overlays").mkdir(exist_ok=True)
+    obj = out / "overlays" / path.with_suffix(".o").name
+    run(
+        [
+            prefix + "gcc",
+            *FLAGS,
+            *defines,
+            "-mthumb",
+            "-mlong-calls",
+            "-std=c99",
+            "-I",
+            source,
+            "-I",
+            source / "native",
+            "-I",
+            source / "patches",
+            "-I",
+            directory,
+            "-I",
+            source.parent / "rvx-sdk",
+            "-c",
+            path,
+            "-o",
+            obj,
+        ],
+        out,
+    )
+    listing = subprocess.check_output([prefix + "nm", "-u", str(obj)], text=True)
+    names = [line.split()[-1] for line in listing.splitlines() if line.strip()]
+    return path.stem, obj, names
+
+
+def global_symbols(elf, prefix):
+    """The global symbols of an ELF by name."""
+    listing = subprocess.check_output([prefix + "readelf", "-sW", str(elf)], text=True)
+    symbols = {}
+    for line in listing.splitlines():
+        parts = line.split()
+        if len(parts) == 8 and parts[4] == "GLOBAL" and parts[6] != "UND":
+            symbols[parts[7]] = int(parts[1], 16)
+    return symbols
+
+
+def link_overlay(name, obj, names, runtimes, runtime_memory, runtime_hash, out, prefix):
+    """The overlay as a module for the asset trailer: a header (magic RVOV,
+    the runtime's hash, stored bytes, bytes in memory, the counts of its own and of the runtime's
+    relocations), the image with the descriptor first, then the 16-bit word
+    offsets that add the overlay's base, then those that add the runtime's."""
+
+    def link(base, runtime):
+        symbols = global_symbols(runtimes[runtime], prefix)
+        missing = [n for n in names if n not in symbols]
+        if missing:
+            raise ValueError(
+                f"Overlay {name} needs {', '.join(missing)} from the runtime"
+            )
+        tag = f"{name}-{base:x}-{runtime:x}"
+        script = (
+            "".join(f"{n} = {symbols[n]:#x};\n" for n in names)
+            + f"""
+SECTIONS {{
+    . = {base:#x};
+    .image : {{ KEEP(*(.rvx.overlay)) *(.text*) *(.rodata*) *(.data*) . = ALIGN(4); }}
+    __overlay_stored = .;
+    .bss (NOLOAD) : {{ *(.bss*) *(COMMON) . = ALIGN(4); }}
+    __overlay_end = .;
+    /DISCARD/ : {{ *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }}
+}}
+"""
+        )
+        (out / "overlays" / f"{tag}.lds").write_text(script)
+        run(
+            [
+                prefix + "gcc",
+                "-mcpu=arm926ej-s",
+                "-mthumb-interwork",
+                "-nostdlib",
+                f"-Wl,-T,overlays/{tag}.lds",
+                obj,
+                "-o",
+                f"overlays/{tag}.elf",
+            ],
+            out,
+        )
+        run(
+            [
+                prefix + "objcopy",
+                "-O",
+                "binary",
+                f"overlays/{tag}.elf",
+                f"overlays/{tag}.bin",
+            ],
+            out,
+        )
+        syms = read(out / "overlays" / f"{tag}.elf", prefix)
+        if require(syms, "rvx_overlay") != base:
+            raise ValueError(f"Overlay {name} does not start with its descriptor")
+        stored = require(syms, "__overlay_stored") - base
+        data = (out / "overlays" / f"{tag}.bin").read_bytes()[:stored]
+        return data, require(syms, "__overlay_end") - base
+
+    raw, memory = link(0, 0)
+    moved, _ = link(0x10000, 0)
+    runtime, _ = link(0, 0x10000)
+    own = relocation_words(raw, moved, 0x10000, memory)
+    outside = relocation_words(raw, runtime, 0x10000, runtime_memory)
+    if set(own) & set(outside):
+        raise ValueError(f"Overlay {name} has a word that moves with both bases")
+    # Check both lists against a direct link at guest heap addresses.
+    heap_base, runtime_base = 0x0A400D40, max(runtimes)
+    check, _ = link(heap_base, runtime_base)
+    relocated = bytearray(raw)
+    for index in own:
+        WORD.pack_into(
+            relocated, index * 4, heap_base + WORD.unpack_from(raw, index * 4)[0]
+        )
+    for index in outside:
+        WORD.pack_into(
+            relocated, index * 4, runtime_base + WORD.unpack_from(raw, index * 4)[0]
+        )
+    if relocated != check:
+        raise ValueError(f"Overlay {name} relocations differ from a direct link")
+    if memory > 0x10000:
+        raise ValueError(f"Overlay {name} takes {memory} bytes, over 64 KiB")
+    return (
+        struct.pack(
+            "<6I", 0x564F5652, runtime_hash, len(raw), memory, len(own), len(outside)
+        )
+        + raw
+        + struct.pack(f"<{len(own)}H", *own)
+        + struct.pack(f"<{len(outside)}H", *outside)
+    )

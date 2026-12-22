@@ -228,6 +228,19 @@ int rvx_open_entry(Pkg *, const struct entry *, File **);
  * Close it with osos_file_close. */
 enum { RVX_CORE_ASSETS_MAX = 16 };
 void *rvx_core_assets(struct entry *catalog, u32 *count);
+/* A core overlay (overlay.c): runtime screens kept in the asset trailer as a
+ * module. Its image starts with this descriptor. */
+#define RVX_OVERLAY_MAGIC 0x4c564f52u /* ROVL */
+struct screen;
+struct rvx_overlay {
+    u32 magic;
+    const struct screen *screens;
+    u32 count;
+};
+/* The overlay screen `id`, its overlay loaded; NULL when no overlay has it. */
+const struct screen *rvx_overlay_screen(const char *id);
+/* Frees the overlay once no core frame shows one of its screens. */
+void rvx_overlay_retire(void);
 int rvx_read_exact(Pkg *, File *, void *, u32);
 int32_t rvx_get_int(Pkg *, uint16_t);
 int rvx_set_int(Pkg *, uint16_t, int32_t);

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-INFO = Path(__file__).resolve().parents[2] / "payload/rvx/info.c"
+INFO = Path(__file__).resolve().parents[2] / "payload/rvx/overlays/info.c"
 
 
 class LicencePages(unittest.TestCase):
