@@ -19,6 +19,8 @@ exports = [
     { name = "rv_setting_read", since = "2.0" },
     { name = "rv_setting_write", since = "2.0" },
     { name = "rv_setting_flush", since = "2.0" },
+    { name = "rv_stock_setting_get", since = "2.28" },
+    { name = "rv_stock_setting_set", since = "2.28" },
     # Memory and interrupts
     { name = "rv_alloc", since = "2.0" },
     { name = "rv_free", since = "2.0" },

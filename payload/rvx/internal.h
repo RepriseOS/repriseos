@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 26,
+    RVX_API = (RVX_API_MAJOR << 16) | 28,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -247,6 +247,9 @@ int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
 void cfw_rvx_flush(void);
+/* Apple's settings (stock_settings.c). */
+int rvx_stock_setting_get(u32, int32_t *);
+int rvx_stock_setting_set(u32, int32_t);
 /* The extension log (log.c). rvx_log_refresh reads the Logging switch into
  * p->logging after a start or a settings change (UI task); rvx_log_drain
  * writes the buffer to the file and returns OK when nothing is left, on a

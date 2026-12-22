@@ -1564,6 +1564,7 @@ void *SettingsModel_GetInstance(void);
 void SettingsModel_ToggleClicker(void *model);
 void SettingsModel_NotifyClicker(void *model);
 void SettingsModel_SetLanguage(void *model, uint32_t menu_index);
+int SettingsModel_GetLanguageIndex(void *model);
 void SettingsModel_ApplyLanguage(void *model, uint32_t preference);
 int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property,
                               uintptr_t *out);
@@ -2150,8 +2151,42 @@ int WAVParser_GetInfo(void *parser, void *out_info);
 extern uint8_t MeCCAPlayer_state[];
 extern void *MeCCA_DecoderSlotRef;
 extern void *MeCCA_EndOfStreamSemaphore;
+void SettingsModel_NotifyShuffle(void *model);
+void SettingsModel_NotifyRepeat(void *model);
+void SettingsModel_NotifySortBy(void *model);
+void SettingsModel_NotifySoundCheck(void *model);
+void SettingsModel_NotifyBrightness(void *model);
+void SettingsModel_NotifyVolumeLimit(void *model);
+void App_SetVolumeLimit(void *app, uint32_t limit);
+void App_ApplyVolume(void *app, uint32_t level);
+uint32_t Volume_GetLimit(void *volume);
+void SettingsModel_SetBacklightTimer(void *model, uint32_t value);
+void PreferencesService_SetBrightness(void *service, uint32_t brightness);
+uint32_t PreferencesService_GetBrightness(void *service);
+void *DateTimeSettings_Get(void);
+void DateTimeSettings_Toggle24HourClock(void *settings);
+void DateTimeSettings_ToggleTimeInTitle(void *settings);
+void DateTimeSettings_ToggleDaylightSaving(void *settings);
+int ScreenLockService_GetLockState(void *service);
 #endif
 
+#define ADDR_SettingsModel_NotifyShuffle 0x081e2360
+#define ADDR_SettingsModel_NotifyRepeat 0x081e2120
+#define ADDR_SettingsModel_NotifySortBy 0x081e216c
+#define ADDR_SettingsModel_NotifySoundCheck 0x081e33e0
+#define ADDR_SettingsModel_NotifyBrightness 0x081e3388
+#define ADDR_SettingsModel_NotifyVolumeLimit 0x081e3620
+#define ADDR_App_SetVolumeLimit 0x08106bdc
+#define ADDR_App_ApplyVolume 0x0810c398
+#define ADDR_Volume_GetLimit 0x0815584c
+#define ADDR_SettingsModel_SetBacklightTimer 0x081e3848
+#define ADDR_PreferencesService_SetBrightness 0x08167934
+#define ADDR_PreferencesService_GetBrightness 0x0816790c
+#define ADDR_DateTimeSettings_Get 0x081fa208
+#define ADDR_DateTimeSettings_Toggle24HourClock 0x081fa0f8
+#define ADDR_DateTimeSettings_ToggleTimeInTitle 0x081fa144
+#define ADDR_DateTimeSettings_ToggleDaylightSaving 0x081fa190
+#define ADDR_ScreenLockService_GetLockState 0x082760a0
 #define ADDR_ArtworkDatabase_Import 0x08059000
 #define ADDR_ArtworkDatabase_ReadImageThumbs 0x0808b578
 #define ADDR_ArtworkDatabase_FindById 0x08045534
@@ -3609,6 +3644,7 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define ADDR_SettingsModel_ToggleClicker 0x081e300c
 #define ADDR_SettingsModel_NotifyClicker 0x081e22f8
 #define ADDR_SettingsModel_SetLanguage 0x081e226c
+#define ADDR_SettingsModel_GetLanguageIndex 0x081e21e0
 #define ADDR_SettingsModel_ApplyLanguage 0x081e38a8
 #define ADDR_SettingsModel_GetProperty 0x081e11f4
 #define ADDR_SettingsModel_GetIndexedProperty 0x081e30ac
@@ -6540,6 +6576,27 @@ extern void *MeCCA_EndOfStreamSemaphore;
 #define Preference_Toggle 0x60bf
 #define Preference_60BC 0x60bc
 #define Preference_Clicker 0x608c
+#define Preference_Shuffle 0x6059
+#define Preference_ShuffleOff 0x605a
+#define Preference_Repeat 0x605e
+#define Preference_RepeatOff 0x605f
+#define Preference_SoundCheck 0x60ba
+#define Preference_On 0x602e
+#define Preference_Off 0x602f
+#define Preference_BacklightTimer 0x6031
+#define BacklightTimer_AlwaysOff 0x6032
+#define BacklightTimer_2s 0x6033
+#define BacklightTimer_5s 0x6034
+#define BacklightTimer_10s 0x6035
+#define BacklightTimer_15s 0x603a
+#define BacklightTimer_20s 0x6036
+#define BacklightTimer_30s 0x6037
+#define BacklightTimer_AlwaysOn 0x6038
+#define Preference_SortBy 0x60db
+#define SortBy_First 0x60dc
+#define Preference_TimeFormat 0x60a8
+#define Preference_TimeInTitle 0x60ac
+#define ScreenLockState_Locked 0x1
 #define Preference_EQMenuIndex 0x6063
 #define Preference_Language 0x6066
 #define Preference_LanguageFirst 0x6067

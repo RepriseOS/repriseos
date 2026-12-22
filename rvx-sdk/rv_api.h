@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 26
+#define RV_API_MINOR 28
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -760,6 +760,32 @@ int (rv_setting_write)(rv_extension_handle self, uint16_t key, uint8_t type, con
                        uint32_t bytes);
 /* Writes the settings store to disk when it holds unsaved changes. */
 void (rv_setting_flush)(void);
+
+/* Apple's own settings (API 2.28), each with the values below. A set changes
+ * the setting as Settings does, updates Settings' rows and is saved before
+ * sleep. RV_BAD_ARGUMENT for an unknown id or a value outside its range, also
+ * for a set of VOLUME_CEILING; RV_CONFLICT for a Volume Limit change while
+ * the combination lock is on; RV_NOT_FOUND when Apple holds a value the list
+ * lacks. UI task. */
+enum rv_stock_setting {
+    RV_STOCK_SETTING_SHUFFLE,         /* 0 Off, 1 Songs, 2 Albums */
+    RV_STOCK_SETTING_REPEAT,          /* 0 Off, 1 One, 2 All */
+    RV_STOCK_SETTING_SOUND_CHECK,     /* 0 Off, 1 On */
+    RV_STOCK_SETTING_EQ,              /* the row of Settings > EQ, 0 Off to 22 */
+    RV_STOCK_SETTING_VOLUME_LIMIT,    /* a volume level up to VOLUME_CEILING, which is Off */
+    RV_STOCK_SETTING_VOLUME_CEILING,  /* the loudest volume level; read only */
+    RV_STOCK_SETTING_BACKLIGHT,       /* seconds: 0 Always Off, 2, 5, 10, 15, 20, 30;
+                                         -1 Always On */
+    RV_STOCK_SETTING_BRIGHTNESS,      /* 0 to 100 */
+    RV_STOCK_SETTING_CLICKER,         /* 0 Off, 1 speaker, 2 headphones, 3 both */
+    RV_STOCK_SETTING_CLOCK_24H,       /* 0 12-hour, 1 24-hour */
+    RV_STOCK_SETTING_TIME_IN_TITLE,   /* 0 Off, 1 On */
+    RV_STOCK_SETTING_DAYLIGHT_SAVING, /* 0 Off, 1 On; changing it moves the clock an hour */
+    RV_STOCK_SETTING_SORT_BY,         /* Contacts: 0 First Name, 1 Last Name */
+    RV_STOCK_SETTING_LANGUAGE,        /* the row of Settings > Language, 0 to 20 */
+};
+int (rv_stock_setting_get)(enum rv_stock_setting setting, int32_t *value);
+int (rv_stock_setting_set)(enum rv_stock_setting setting, int32_t value);
 
 /* Zeroed memory from the Apple heap, counted against the extension. On a
  * core that turns extensions off while it runs, what is not freed when the
