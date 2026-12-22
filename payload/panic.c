@@ -2,6 +2,7 @@
 
 #include "panic.h"
 #include "native/bindings.h"
+#include "patch.h"
 #include "recovery.h"
 #include "rvx/runtime.h"
 #include "sad_ipod.h"
@@ -9,14 +10,26 @@
 
 #define REG32(address) (*(volatile uint32_t *)(address))
 #define LCD_BASE 0x38300000u
-/* Display pipe: CONTROL bits 6, 5 and 4 enable layers 0 to 2, which it scans out
- * over whatever the panel holds. Cleared before the panel is written directly. */
+/* CONTROL bits 6..2 enable layers 0..4 and bit 7 enables the video window.
+ * A menu transition can leave that window scanning over the panic screen. */
 #define DISP_CONTROL REG32(0x38900008u)
-#define DISP_LAYERS 0x70u
+#define DISP_LAYERS 0xfcu
 #define DRAM_BASE 0x08000000u
 #define DRAM_END 0x0c000000u
 #define MAIN_HEAP_FREE_BYTES 0x0
 #define MAIN_HEAP_TOTAL_BYTES 0x4
+#define IRAM_BASE 0x22000000u
+#define IRAM_END 0x22040000u
+/* Apple's DRAM text ends before its GameAPI data; its IRAM text ends here. */
+#define OSOS_TEXT_END 0x08a182e0u
+#define OSOS_IRAM_TEXT_END 0x2200af98u
+#define RETURN_SCAN_WORDS 256u
+/* A software abort with less free heap than this, and no exception other than
+ * an unknown one, is shown as out of memory. */
+#define OUT_OF_MEMORY_BYTES 0x10000u
+/* Uncaught exception kinds, + 1 as recorded. */
+#define EXCEPTION_BAD_ALLOC (2 + 1)
+#define EXCEPTION_UNKNOWN (3 + 1)
 #define LCD_CONFIG REG32(LCD_BASE)
 #define LCD_COMMAND REG32(LCD_BASE + 0x04)
 #define LCD_DATA REG32(LCD_BASE + 0x40)
@@ -36,8 +49,19 @@ typedef char frame_layout_check
          ? 1
          : -1];
 
+extern char __payload_start[], __bss_start[], __payload_limit[];
+
 static uint16_t pixels[WIDTH];
 static unsigned scan_y;
+static uint32_t exception_kind;
+
+/* Apple's raise helper calls this in place of its uncaught-exception reporter,
+ * which prints the exception and aborts. */
+PATCH_ARM void cfw_panic_uncaught(int kind, const char *what)
+{
+    exception_kind = (uint32_t)kind + 1;
+    ((void (*)(int, const char *))OSOS_REPORT_UNCAUGHT_EXCEPTION)(kind, what);
+}
 
 static void render_line(const struct panic_frame *frame);
 
@@ -132,21 +156,88 @@ static char *hex(char *out, uint32_t value)
     return out;
 }
 
-/* Main heap free and total bytes. */
-static void heap_line(unsigned y)
+/* The uncaught exception kind, then main heap free and total bytes. */
+static void heap_line(const struct panic_frame *frame, unsigned y)
 {
     char line[64];
     char *out = line;
-    uint32_t heap = *(volatile uint32_t *)OSOS_MAIN_HEAP;
-    if (heap < DRAM_BASE || heap > DRAM_END - 8 || heap & 3) {
+    if (frame->exception_kind) {
+        out = copy(out, "EXC ");
+        out = decimal(out, frame->exception_kind - 1);
+        out = copy(out, " ");
+    }
+    if (!frame->heap_total) {
         copy(out, "HEAP UNAVAILABLE");
     } else {
         out = copy(out, "HEAP FREE ");
-        out = decimal(out, *(uint32_t *)(heap + MAIN_HEAP_FREE_BYTES));
+        out = decimal(out, frame->heap_free);
         out = copy(out, " OF ");
-        decimal(out, *(uint32_t *)(heap + MAIN_HEAP_TOTAL_BYTES));
+        decimal(out, frame->heap_total);
     }
     text(12, y, 1, line);
+}
+
+static int out_of_memory(const struct panic_frame *frame)
+{
+    uint32_t kind = frame->exception_kind;
+    return kind == EXCEPTION_BAD_ALLOC ||
+           ((!kind || kind == EXCEPTION_UNKNOWN) && frame->heap_total &&
+            frame->heap_free < OUT_OF_MEMORY_BYTES);
+}
+
+/* Apple's text and data below its BSS, the payload's text and the heap, which
+ * holds RVX modules. */
+static int code_address(uint32_t address)
+{
+    if (address >= IRAM_BASE)
+        return address >= IRAM_BASE + 8 && address < OSOS_IRAM_TEXT_END;
+    return (address >= DRAM_BASE + 8 && address < OSOS_TEXT_END) ||
+           (address >= (uint32_t)__payload_start + 8 && address < (uint32_t)__bss_start) ||
+           (address >= (uint32_t)__payload_limit + 8 && address < DRAM_END);
+}
+
+/* The instruction before `address` is a call: ARM BL, BLX, or a write to pc
+ * after mov lr, pc; for a Thumb address, a BL or BLX pair or blx rX. */
+static int after_call(uint32_t address)
+{
+    if (!code_address(address))
+        return 0;
+    if (address & 1) {
+        const uint16_t *half = (const uint16_t *)(address - 1);
+        return ((half[-2] & 0xf800) == 0xf000 && (half[-1] & 0xe800) == 0xe800) ||
+               (half[-1] & 0xff87) == 0x4780;
+    }
+    if (address & 3)
+        return 0;
+    const uint32_t *word = (const uint32_t *)address;
+    uint32_t call = word[-1];
+    /* RVX modules are Thumb; heap data passes the conditional checks too often. */
+    if (address >= (uint32_t)__payload_limit && address < DRAM_END)
+        return (call & 0xff000000) == 0xeb000000;
+    return (call & 0x0f000000) == 0x0b000000 || (call & 0xff000000) == 0xfa000000 ||
+           (call & 0x0ffffff0) == 0x012fff30 ||
+           (word[-2] == 0xe1a0e00f && (call & 0xf000) == 0xf000);
+}
+
+/* Heap figures, the exception kind and the return addresses above sp. */
+static void complete_frame(struct panic_frame *frame, struct panic_trace *trace)
+{
+    frame->exception_kind = exception_kind;
+    uint32_t heap = *(volatile uint32_t *)OSOS_MAIN_HEAP;
+    if (heap >= DRAM_BASE && heap <= DRAM_END - 8 && !(heap & 3)) {
+        frame->heap_free = *(uint32_t *)(heap + MAIN_HEAP_FREE_BYTES);
+        frame->heap_total = *(uint32_t *)(heap + MAIN_HEAP_TOTAL_BYTES);
+    }
+    uint32_t at = frame->sp;
+    for (unsigned i = 0; i < RETURN_SCAN_WORDS && trace->return_count < PANIC_RETURN_WORDS;
+         i++, at += 4) {
+        if (at & 3 || !((at >= DRAM_BASE && at < DRAM_END) || (at >= IRAM_BASE && at < IRAM_END)))
+            break;
+        /* Task stacks are in the heap; a pointer into the scanned stack is data. */
+        uint32_t value = *(const uint32_t *)at;
+        if (value - frame->sp >= RETURN_SCAN_WORDS * 4 && after_call(value))
+            trace->returns[trace->return_count++] = value;
+    }
 }
 
 static void field(unsigned x, unsigned y, unsigned scale, const char *label,
@@ -285,7 +376,7 @@ static void software_details(const struct panic_frame *frame)
     field(12, 52, 2, "LR", frame->exception_lr);
     field(12, 72, 1, "SP", frame->sp);
     field(166, 72, 1, "CPSR", frame->cpsr);
-    heap_line(84);
+    heap_line(frame, 84);
     text(12, 96, 1, "REGISTERS");
     text(166, 96, 1, "STACK");
     if (frame->valid) {
@@ -378,7 +469,7 @@ static void render_line(const struct panic_frame *frame)
         pc -= 4;
         break;
     case 8:
-        reason = "SOFTWARE ABORT";
+        reason = out_of_memory(frame) ? "OUT OF MEMORY" : "SOFTWARE ABORT";
         break;
     }
     text(12, 10, 2, "OS PANIC");
@@ -402,7 +493,7 @@ static void render_line(const struct panic_frame *frame)
     }
     field(12, 134, 1, "CPSR", frame->cpsr);
     field(166, 134, 1, "SPSR", frame->spsr);
-    heap_line(146);
+    heap_line(frame, 146);
     if (frame->valid) {
         for (unsigned i = 0; i < 13; i++)
             register_field(i < 7 ? 12 : 166, 158 + (i % 7) * 9, i, frame->registers[i]);
@@ -413,16 +504,18 @@ static void render_line(const struct panic_frame *frame)
     field(166, 224, 1, "SP", frame->sp);
 }
 
-void cfw_panic_screen(const struct panic_frame *frame)
+void cfw_panic_screen(struct panic_frame *frame)
 {
     REG32(0x3c800000) = 0;
+    static struct panic_trace trace;
+    complete_frame(frame, &trace);
     /* The record is committed before the runtime's lookup runs. A fault in the
      * lookup re-enters cfw_panic_entry, which halts with the screen dark, and
      * the Menu and Center reset out of it loses the record. */
-    cfw_recovery_capture(frame, NULL);
+    cfw_recovery_capture(frame, &trace, NULL);
     struct cfw_crash_owner owner;
     if (cfw_rvx_crash_owner(frame, &owner))
-        cfw_recovery_capture(frame, &owner);
+        cfw_recovery_capture(frame, &trace, &owner);
     uint32_t backlight[4];
     cfw_panic_backlight(backlight);
     cfw_recovery_backlight(backlight);

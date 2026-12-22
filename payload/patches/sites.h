@@ -25,6 +25,9 @@
 #define OSOS_RUNTIME_HEAP_BASE_LITERAL 0x0807c048
 #define OSOS_PANIC_ENTRY 0x0803930c
 #define OSOS_ABORT_ENTRY 0x0802606c
+/* Apple's uncaught-exception reporter; the raise helper at 0x0825d448 calls
+ * through this word. */
+#define OSOS_UNCAUGHT_EXCEPTION_SLOT 0x08a18260
 #define OSOS_RESOURCE_INIT_CALL 0x081c7ea8
 #define OSOS_UI_LOAD_EVENTS_CALL 0x081d63f8
 #define OSOS_NATIVE_HEAP_BASE 0x08b3b1b0

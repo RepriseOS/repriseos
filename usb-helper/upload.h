@@ -71,6 +71,11 @@ struct storage_result {
     uint32_t sector_bytes, existing_files;
 };
 
+#ifndef UPLOAD_TEST_MEMORY
+_Static_assert(STORAGE_RESULT_ADDRESS + sizeof(struct storage_result) <= CRASH_RECORD_ADDRESS,
+               "storage result overlaps the crash record");
+#endif
+
 void upload_prepare(uint64_t start, uint64_t end, unsigned bytes);
 bool upload_prepare_hfs(uint64_t sectors);
 void upload_next(const struct upload_config *next);

@@ -3,9 +3,13 @@
 #define CFW_RECOVERY_H
 #include "panic.h"
 
-/* The top of IRAM0 survives a warm SoC reset and stays above the bootstrap. */
+/* Only the top 512 bytes of IRAM0 are known to survive a warm reset.
+ * Keep optional return addresses in the two cache lines immediately below. */
 #define CFW_RECOVERY_BYTES 512u
+#define CFW_TRACE_BYTES 64u
 #define CFW_RECOVERY_ADDRESS (0x22020000u - CFW_RECOVERY_BYTES)
+#define CFW_TRACE_ADDRESS (CFW_RECOVERY_ADDRESS - CFW_TRACE_BYTES)
+#define CFW_CRASH_TRACE ((volatile struct panic_trace *)CFW_TRACE_ADDRESS)
 #define CFW_FIRMWARE_ID 0x660eb6ffu
 
 /* The extension a crash is attributed to: the hash of its id, its file's size
@@ -22,12 +26,14 @@ struct cfw_crash_record {
     struct cfw_crash_owner owner;
     struct panic_frame frame;
     uint32_t backlight[4];
+    uint32_t trace_checksum;
 };
 
 #define CFW_CRASH_RECORD ((volatile struct cfw_crash_record *)CFW_RECOVERY_ADDRESS)
 
 void cfw_recovery_prepare(void);
 void cfw_recovery_capture(const struct panic_frame *frame,
+                          const struct panic_trace *trace,
                           const struct cfw_crash_owner *owner);
 /* The id hash the valid record blames, 0 for the core or without a record. */
 uint32_t cfw_recovery_owner(void);

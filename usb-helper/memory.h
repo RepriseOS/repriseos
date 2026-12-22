@@ -8,7 +8,10 @@
 #define UPLOAD_CONFIG_QUALIFIER const volatile
 #define UPLOAD_DATA ((uint8_t *)0x09800000u)
 #define UPLOAD_RESULT ((struct upload_result *)0x2201fa80u)
-#define STORAGE_RESULT ((struct storage_result *)0x2201fbc0u)
+#define STORAGE_RESULT_ADDRESS 0x2201fbc0u
+#define STORAGE_RESULT ((struct storage_result *)STORAGE_RESULT_ADDRESS)
+/* Start of the optional trace below the crash record (payload/recovery.h). */
+#define CRASH_RECORD_ADDRESS 0x2201fdc0u
 #endif
 
 #endif
