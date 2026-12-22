@@ -325,9 +325,17 @@ static int present(struct frame *f, void *parent)
         u32 value = rvx_shown_value(f->ctx.self, f->screen->choice.key);
         f->selected = value < f->screen->choice.count ? value : 0;
     }
-    osos_wheel_accumulator_init(wheel, WHEEL_THRESHOLD, 1, WHEEL_INTERVAL);
-    typedef void (*SetMax)(void *, int);
-    ((SetMax)ADDR_WheelAccumulator_SetMaxMultiplier)(wheel, WHEEL_MAX_MULTIPLIER);
+    /* The constructor registers the accumulator in a system-wide list.
+     * All screens share this one, so only reset motion on subsequent opens. */
+    static uint8_t wheel_ready;
+    if (wheel_ready) {
+        osos_wheel_accumulator_reset(wheel);
+    } else {
+        osos_wheel_accumulator_init(wheel, WHEEL_THRESHOLD, 1, WHEEL_INTERVAL);
+        typedef void (*SetMax)(void *, int);
+        ((SetMax)ADDR_WheelAccumulator_SetMaxMultiplier)(wheel, WHEEL_MAX_MULTIPLIER);
+        wheel_ready = 1;
+    }
     void *c = NULL;
     if (native || f->screen->kind == RV_SCREEN_KIND_STOCK) {
         if (!native && f->screen->stock.screen != RV_STOCK_SCREEN_GAMES) {
