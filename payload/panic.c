@@ -212,7 +212,7 @@ static int after_call(uint32_t address)
     const uint32_t *word = (const uint32_t *)address;
     uint32_t call = word[-1];
     /* RVX modules are Thumb; heap data passes the conditional checks too often. */
-    if (address >= (uint32_t)__payload_limit)
+    if (address >= (uint32_t)__payload_limit && address < DRAM_END)
         return (call & 0xff000000) == 0xeb000000;
     return (call & 0x0f000000) == 0x0b000000 || (call & 0xff000000) == 0xfa000000 ||
            (call & 0x0ffffff0) == 0x012fff30 ||
@@ -220,7 +220,7 @@ static int after_call(uint32_t address)
 }
 
 /* Heap figures, the exception kind and the return addresses above sp. */
-static void complete_frame(struct panic_frame *frame)
+static void complete_frame(struct panic_frame *frame, struct panic_trace *trace)
 {
     frame->exception_kind = exception_kind;
     uint32_t heap = *(volatile uint32_t *)OSOS_MAIN_HEAP;
@@ -229,14 +229,14 @@ static void complete_frame(struct panic_frame *frame)
         frame->heap_total = *(uint32_t *)(heap + MAIN_HEAP_TOTAL_BYTES);
     }
     uint32_t at = frame->sp;
-    for (unsigned i = 0; i < RETURN_SCAN_WORDS && frame->return_count < PANIC_RETURN_WORDS;
+    for (unsigned i = 0; i < RETURN_SCAN_WORDS && trace->return_count < PANIC_RETURN_WORDS;
          i++, at += 4) {
         if (at & 3 || !((at >= DRAM_BASE && at < DRAM_END) || (at >= IRAM_BASE && at < IRAM_END)))
             break;
         /* Task stacks are in the heap; a pointer into the scanned stack is data. */
         uint32_t value = *(const uint32_t *)at;
         if (value - frame->sp >= RETURN_SCAN_WORDS * 4 && after_call(value))
-            frame->returns[frame->return_count++] = value;
+            trace->returns[trace->return_count++] = value;
     }
 }
 
@@ -507,14 +507,15 @@ static void render_line(const struct panic_frame *frame)
 void cfw_panic_screen(struct panic_frame *frame)
 {
     REG32(0x3c800000) = 0;
-    complete_frame(frame);
+    static struct panic_trace trace;
+    complete_frame(frame, &trace);
     /* The record is committed before the runtime's lookup runs. A fault in the
      * lookup re-enters cfw_panic_entry, which halts with the screen dark, and
      * the Menu and Center reset out of it loses the record. */
-    cfw_recovery_capture(frame, NULL);
+    cfw_recovery_capture(frame, &trace, NULL);
     struct cfw_crash_owner owner;
     if (cfw_rvx_crash_owner(frame, &owner))
-        cfw_recovery_capture(frame, &owner);
+        cfw_recovery_capture(frame, &trace, &owner);
     uint32_t backlight[4];
     cfw_panic_backlight(backlight);
     cfw_recovery_backlight(backlight);

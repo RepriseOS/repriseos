@@ -34,20 +34,31 @@ typedef uint32_t (*clock_fn)(void);
 
 _Static_assert(sizeof(struct cfw_crash_record) <= CFW_RECOVERY_BYTES,
                "Crash reservation");
-_Static_assert(CFW_RECOVERY_BYTES <= 0x800, "BootROM copy boundary");
+_Static_assert(sizeof(struct panic_trace) <= CFW_TRACE_BYTES, "Trace reservation");
+_Static_assert(CFW_TRACE_ADDRESS >= 0x2201f800u, "BootROM copy boundary");
 
 extern void cfw_rvx_sync(const void *start, const void *end);
 
 static uint32_t report_id;
 static const char hex_digits[] = "0123456789ABCDEF";
 
-static uint32_t checksum(void)
+static uint32_t hash_bytes(const volatile uint8_t *p, uint32_t bytes)
 {
-    const volatile uint8_t *p = (const volatile uint8_t *)CFW_CRASH_RECORD;
     uint32_t hash = 2166136261u;
-    for (uint32_t i = 8; i < sizeof *CFW_CRASH_RECORD; i++)
+    for (uint32_t i = 0; i < bytes; i++)
         hash = (hash ^ p[i]) * 16777619u;
     return hash;
+}
+
+static uint32_t checksum(void)
+{
+    return hash_bytes((const volatile uint8_t *)CFW_CRASH_RECORD + 8,
+                      sizeof *CFW_CRASH_RECORD - 8);
+}
+
+static uint32_t trace_checksum(void)
+{
+    return hash_bytes((const volatile uint8_t *)CFW_CRASH_TRACE, sizeof *CFW_CRASH_TRACE);
 }
 
 static void sync_record(void)
@@ -84,6 +95,7 @@ uint32_t cfw_recovery_owner(void)
 }
 
 void cfw_recovery_capture(const struct panic_frame *frame,
+                          const struct panic_trace *trace,
                           const struct cfw_crash_owner *owner)
 {
     clear();
@@ -102,6 +114,12 @@ void cfw_recovery_capture(const struct panic_frame *frame,
     volatile uint8_t *to = (volatile uint8_t *)&CFW_CRASH_RECORD->frame;
     for (uint32_t i = 0; i < sizeof *frame; i++)
         to[i] = from[i];
+    from = (const uint8_t *)trace;
+    to = (volatile uint8_t *)CFW_CRASH_TRACE;
+    for (uint32_t i = 0; i < sizeof *trace; i++)
+        to[i] = from[i];
+    cfw_rvx_sync((const void *)CFW_CRASH_TRACE, (const void *)(CFW_CRASH_TRACE + 1));
+    CFW_CRASH_RECORD->trace_checksum = trace_checksum();
     commit();
 }
 
@@ -177,9 +195,6 @@ static uint32_t format(char *buffer)
     for (unsigned i = 0;
          i < PANIC_STACK_WORDS && i < CFW_CRASH_RECORD->frame.stack_count; i++)
         p = word(p, "Stack", CFW_CRASH_RECORD->frame.stack[i]);
-    for (unsigned i = 0;
-         i < PANIC_RETURN_WORDS && i < CFW_CRASH_RECORD->frame.return_count; i++)
-        p = word(p, "Return address", CFW_CRASH_RECORD->frame.returns[i]);
     if (CFW_CRASH_RECORD->frame.exception_kind)
         p = word(p, "C++ exception kind", CFW_CRASH_RECORD->frame.exception_kind - 1);
     p = word(p, "Heap free", CFW_CRASH_RECORD->frame.heap_free);
@@ -192,6 +207,12 @@ static uint32_t format(char *buffer)
         p = field(p, "Repository", owner->repository, sizeof owner->repository);
     else
         p = append(p, "Issue: https://github.com/RepriseOS/repriseos/issues\n");
+    /* Keep optional lines last so a later reset that loses the trace still
+     * matches the prefix of a previously saved report. */
+    if (CFW_CRASH_RECORD->trace_checksum == trace_checksum()) {
+        for (unsigned i = 0; i < PANIC_RETURN_WORDS && i < CFW_CRASH_TRACE->return_count; i++)
+            p = word(p, "Return address", CFW_CRASH_TRACE->returns[i]);
+    }
     return (uint32_t)(p - buffer);
 }
 

@@ -10,8 +10,8 @@
 #define UPLOAD_RESULT ((struct upload_result *)0x2201fa80u)
 #define STORAGE_RESULT_ADDRESS 0x2201fbc0u
 #define STORAGE_RESULT ((struct storage_result *)STORAGE_RESULT_ADDRESS)
-/* The crash record (payload/recovery.h) survives an install above the results. */
-#define CRASH_RECORD_ADDRESS 0x2201fc00u
+/* Start of the optional trace below the crash record (payload/recovery.h). */
+#define CRASH_RECORD_ADDRESS 0x2201fdc0u
 #endif
 
 #endif

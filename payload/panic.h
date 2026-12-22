@@ -18,7 +18,7 @@
 #define PANIC_STACK 96
 #define PANIC_STACK_WORDS 12
 #define PANIC_RETURN_WORDS 12
-#define PANIC_FRAME_BYTES (PANIC_STACK + PANIC_STACK_WORDS * 4 + 16 + PANIC_RETURN_WORDS * 4)
+#define PANIC_FRAME_BYTES (PANIC_STACK + PANIC_STACK_WORDS * 4 + 12)
 
 #ifndef __ASSEMBLER__
 #include <stdint.h>
@@ -40,6 +40,9 @@ struct panic_frame {
     /* Filled by cfw_panic_screen; zero when unknown. */
     uint32_t exception_kind; /* the uncaught C++ exception's kind + 1 */
     uint32_t heap_free, heap_total;
+};
+
+struct panic_trace {
     uint32_t return_count;
     /* Code addresses after a call instruction, from up to 1 KiB of stack above sp. */
     uint32_t returns[PANIC_RETURN_WORDS];
