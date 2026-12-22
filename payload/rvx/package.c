@@ -11,6 +11,8 @@
 #include "../../rvx-sdk/reprise.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
 
+_Static_assert(RVX_API == RV_API_VERSION, "RVX runtime and SDK versions must match");
+
 /* RVX format 1 and RVMF version 5. */
 struct rvx_header {
     uint32_t magic, format, sdk_api, firmware, manifest_bytes, entries, hash;
