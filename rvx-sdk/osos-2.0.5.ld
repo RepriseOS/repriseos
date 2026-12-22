@@ -2048,3 +2048,4 @@ DateTimeSettings_Toggle24HourClock = 0x081fa0f8;
 DateTimeSettings_ToggleTimeInTitle = 0x081fa144;
 DateTimeSettings_ToggleDaylightSaving = 0x081fa190;
 ScreenLockService_GetLockState = 0x082760a0;
+SettingsModel_GetLanguageIndex = 0x081e21e0;

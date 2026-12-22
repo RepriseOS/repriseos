@@ -92,6 +92,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 | `RV_STOCK_SETTING_TIME_IN_TITLE` | 0 Off, 1 On |
 | `RV_STOCK_SETTING_DAYLIGHT_SAVING` | 0 Off, 1 On |
 | `RV_STOCK_SETTING_SORT_BY` | how Contacts sorts: 0 First Name, 1 Last Name |
+| `RV_STOCK_SETTING_LANGUAGE` | the row of Settings > Language, 0 to 20 |
 
 - A value outside the list returns `RV_BAD_ARGUMENT`, as does a set of `RV_STOCK_SETTING_VOLUME_CEILING`.
 - A get returns `RV_NOT_FOUND` when Apple holds a value outside the list.
@@ -100,3 +101,4 @@ A setting read in the main module's entry gets no fallback, because the declarat
 - Settings > Backlight has no 15 s row. Apple keeps and times 15 s all the same.
 - Turning daylight saving on or off moves the clock by an hour. The clock chip keeps the choice, outside the preferences file.
 - For Clicker 1 and 2, Settings > Clicker shows Apple's labels, which name the other route: 1 shows Headphones, 2 shows Speaker.
+- A language change reloads Apple's screens. Text an extension keeps from before stays in the old language; `rv_text` gives the new one.

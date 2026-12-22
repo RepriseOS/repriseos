@@ -1564,6 +1564,7 @@ void *SettingsModel_GetInstance(void);
 void SettingsModel_ToggleClicker(void *model);
 void SettingsModel_NotifyClicker(void *model);
 void SettingsModel_SetLanguage(void *model, uint32_t menu_index);
+int SettingsModel_GetLanguageIndex(void *model);
 void SettingsModel_ApplyLanguage(void *model, uint32_t preference);
 int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property,
                               uintptr_t *out);
@@ -3643,6 +3644,7 @@ int ScreenLockService_GetLockState(void *service);
 #define ADDR_SettingsModel_ToggleClicker 0x081e300c
 #define ADDR_SettingsModel_NotifyClicker 0x081e22f8
 #define ADDR_SettingsModel_SetLanguage 0x081e226c
+#define ADDR_SettingsModel_GetLanguageIndex 0x081e21e0
 #define ADDR_SettingsModel_ApplyLanguage 0x081e38a8
 #define ADDR_SettingsModel_GetProperty 0x081e11f4
 #define ADDR_SettingsModel_GetIndexedProperty 0x081e30ac

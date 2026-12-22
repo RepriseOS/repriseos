@@ -782,6 +782,7 @@ enum rv_stock_setting {
     RV_STOCK_SETTING_TIME_IN_TITLE,   /* 0 Off, 1 On */
     RV_STOCK_SETTING_DAYLIGHT_SAVING, /* 0 Off, 1 On; changing it moves the clock an hour */
     RV_STOCK_SETTING_SORT_BY,         /* Contacts: 0 First Name, 1 Last Name */
+    RV_STOCK_SETTING_LANGUAGE,        /* the row of Settings > Language, 0 to 20 */
 };
 int (rv_stock_setting_get)(enum rv_stock_setting setting, int32_t *value);
 int (rv_stock_setting_set)(enum rv_stock_setting setting, int32_t value);

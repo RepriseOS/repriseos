@@ -6,6 +6,7 @@
  * sleep (settings.c). */
 
 #include "screen.h"
+#include "patch.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
 #include "../../rvx-sdk/rv_api.h"
 
@@ -15,8 +16,9 @@ static const struct {
     int16_t seconds;
     uint16_t id;
 } backlight[] = {
-    {0, BacklightTimer_AlwaysOff}, {2, BacklightTimer_2s},   {5, BacklightTimer_5s},
-    {10, BacklightTimer_10s},      {15, BacklightTimer_15s}, {20, BacklightTimer_20s},
+    {0, BacklightTimer_AlwaysOff}, {2, BacklightTimer_2s},
+    {5, BacklightTimer_5s},        {10, BacklightTimer_10s},
+    {15, BacklightTimer_15s},      {20, BacklightTimer_20s},
     {30, BacklightTimer_30s},      {-1, BacklightTimer_AlwaysOn},
 };
 
@@ -31,12 +33,14 @@ typedef void (*SetFn)(void *, u32, u32, u32);
 
 static u32 pref_get(void *service, u32 id)
 {
-    return RV_METHOD(service, Preferences_get_method, GetFn)(service, id, Service_Preferences);
+    return RV_METHOD(service, Preferences_get_method, GetFn)(service, id,
+                                                             Service_Preferences);
 }
 
 static void pref_set(void *service, u32 id, u32 value)
 {
-    RV_METHOD(service, Preferences_set_method, SetFn)(service, id, Service_Preferences, value);
+    RV_METHOD(service, Preferences_set_method, SetFn)(service, id, Service_Preferences,
+                                                      value);
 }
 
 /* The choice of a stored id from `base`, RV_NOT_FOUND past `last`. */
@@ -46,6 +50,17 @@ static int choice(u32 id, u32 base, u32 last, int32_t *out)
         return NOT_FOUND;
     *out = (int32_t)(id - base);
     return OK;
+}
+
+enum { LANGUAGES = 21 };
+
+/* SettingsModel_SetLanguage returns through ARM code that ends in `mov pc,
+ * lr`, so its caller has to be ARM and must not tail-call it. */
+static PATCH_ARM __attribute__((noinline, optimize("no-optimize-sibling-calls"))) void
+set_language(void *model, u32 index)
+{
+    NATIVE_CALL(SettingsModel_SetLanguage)(model, index);
+    __asm__ volatile("" ::: "memory");
 }
 
 static int dst_on(void)
@@ -64,7 +79,8 @@ static u32 volume_ceiling(void *volume)
 static int locked(void)
 {
     void *lock = NATIVE_CALL(ScreenLockService_Get)();
-    return lock && NATIVE_CALL(ScreenLockService_GetLockState)(lock) == ScreenLockState_Locked;
+    return lock &&
+           NATIVE_CALL(ScreenLockService_GetLockState)(lock) == ScreenLockState_Locked;
 }
 
 int rvx_stock_setting_get(u32 id, int32_t *out)
@@ -83,12 +99,16 @@ int rvx_stock_setting_get(u32 id, int32_t *out)
         return choice(pref_get(service, Preference_Repeat), Preference_RepeatOff,
                       Preference_RepeatOff + 2, out);
     case RV_STOCK_SETTING_SOUND_CHECK:
-        *out = pref_get(service, Preference_SoundCheck) == Preference_On;
+        v = pref_get(service, Preference_SoundCheck);
+        if (v != Preference_On && v != Preference_Off)
+            return NOT_FOUND;
+        *out = v == Preference_On;
         return OK;
     case RV_STOCK_SETTING_EQ:
-        *out = (int32_t)RV_METHOD(service, Preferences_get_typed_method, GetTypedFn)(
-            service, Preference_EQMenuIndex, Service_Preferences, PreferenceType_Uint32);
-        return OK;
+        v = RV_METHOD(service, Preferences_get_typed_method,
+                      GetTypedFn)(service, Preference_EQMenuIndex, Service_Preferences,
+                                  PreferenceType_Uint32);
+        return choice(v, 0, EQ_PresetCount - 1, out);
     case RV_STOCK_SETTING_VOLUME_LIMIT:
         *out = (int32_t)NATIVE_CALL(Volume_GetLimit)(volume);
         return OK;
@@ -104,8 +124,8 @@ int rvx_stock_setting_get(u32 id, int32_t *out)
             }
         return NOT_FOUND;
     case RV_STOCK_SETTING_BRIGHTNESS:
-        *out = (int32_t)NATIVE_CALL(PreferencesService_GetBrightness)(service);
-        return OK;
+        return choice(NATIVE_CALL(PreferencesService_GetBrightness)(service), 0, 100,
+                      out);
     case RV_STOCK_SETTING_CLICKER:
         v = pref_get(service, Preference_Clicker);
         for (unsigned i = 0; i < sizeof clicker / sizeof *clicker; i++)
@@ -115,17 +135,26 @@ int rvx_stock_setting_get(u32 id, int32_t *out)
             }
         return NOT_FOUND;
     case RV_STOCK_SETTING_CLOCK_24H:
-        *out = pref_get(service, Preference_TimeFormat) == Preference_TimeFormat24;
+        v = pref_get(service, Preference_TimeFormat);
+        if (v != Preference_TimeFormat24 && v != Preference_TimeFormat12)
+            return NOT_FOUND;
+        *out = v == Preference_TimeFormat24;
         return OK;
     case RV_STOCK_SETTING_TIME_IN_TITLE:
-        *out = pref_get(service, Preference_TimeInTitle) == Preference_On;
+        v = pref_get(service, Preference_TimeInTitle);
+        if (v != Preference_On && v != Preference_Off)
+            return NOT_FOUND;
+        *out = v == Preference_On;
         return OK;
     case RV_STOCK_SETTING_DAYLIGHT_SAVING:
         *out = dst_on();
         return OK;
+    case RV_STOCK_SETTING_LANGUAGE:
+        return choice((u32)NATIVE_CALL(SettingsModel_GetLanguageIndex)(model), 0,
+                      LANGUAGES - 1, out);
     case RV_STOCK_SETTING_SORT_BY:
-        return choice(pref_get(service, Preference_SortBy), SortBy_First, SortBy_First + 1,
-                      out);
+        return choice(pref_get(service, Preference_SortBy), SortBy_First,
+                      SortBy_First + 1, out);
     }
     return BAD_ARGUMENT;
 }
@@ -155,7 +184,8 @@ int rvx_stock_setting_set(u32 id, int32_t value)
     case RV_STOCK_SETTING_SOUND_CHECK:
         if (value < 0 || value > 1)
             return BAD_ARGUMENT;
-        pref_set(service, Preference_SoundCheck, value ? Preference_On : Preference_Off);
+        pref_set(service, Preference_SoundCheck,
+                 value ? Preference_On : Preference_Off);
         NATIVE_CALL(SettingsModel_NotifySoundCheck)(model);
         return OK;
     case RV_STOCK_SETTING_EQ:
@@ -209,6 +239,11 @@ int rvx_stock_setting_set(u32 id, int32_t value)
             else
                 NATIVE_CALL(DateTimeSettings_ToggleDaylightSaving)(settings);
         }
+        return OK;
+    case RV_STOCK_SETTING_LANGUAGE:
+        if (value < 0 || value >= LANGUAGES)
+            return BAD_ARGUMENT;
+        set_language(model, (u32)value);
         return OK;
     case RV_STOCK_SETTING_SORT_BY:
         if (value < 0 || value > 1)
