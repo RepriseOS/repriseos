@@ -546,6 +546,16 @@ int rv_setting_write(rv_extension_handle self, uint16_t key, uint8_t type,
     return rvx_write_setting(PKG, key, type, data, bytes);
 }
 
+int rv_stock_setting_get(enum rv_stock_setting setting, int32_t *value)
+{
+    return rvx_stock_setting_get(setting, value);
+}
+
+int rv_stock_setting_set(enum rv_stock_setting setting, int32_t value)
+{
+    return rvx_stock_setting_set(setting, value);
+}
+
 void rv_setting_flush(void)
 {
     cfw_rvx_flush();
