@@ -1,8 +1,8 @@
 # The Licence page Settings > RepriseOS Info shows for RepriseOS
 # (rvx-sdk/docs/credits.md).
 [package]
-copyright = ["RepriseOS contributors"]
-contributors = ["lgreitis (Maintainer)", "paviro (Maintainer)", "alexballvideos-netizen", "Mer-ctrl-S", "brilliant-alien", "kayboll", "RaduTek", "j-rve", "jbearfield1", "justyuya", "MeowIce", "smspiegel", "Swimming33", "zandercodes"]
+copyright = ["lgreitis and RepriseOS contributors"]
+contributors = ["lgreitis (Maintainer)", "paviro (Maintainer)", "alexballvideos-netizen", "Mer-ctrl-S", "brilliant-alien", "kayboll", "RaduTek", "j-rve", "jbearfield1", "justyuya", "matteosandrin", "MeowIce", "mooseses", "smspiegel", "Swimming33", "zandercodes"]
 license = "GPL-3.0-only"
 
 [[part]]
