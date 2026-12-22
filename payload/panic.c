@@ -10,10 +10,10 @@
 
 #define REG32(address) (*(volatile uint32_t *)(address))
 #define LCD_BASE 0x38300000u
-/* Display pipe: CONTROL bits 6, 5 and 4 enable layers 0 to 2, which it scans out
- * over whatever the panel holds. Cleared before the panel is written directly. */
+/* CONTROL bits 6..2 enable layers 0..4 and bit 7 enables the video window.
+ * A menu transition can leave that window scanning over the panic screen. */
 #define DISP_CONTROL REG32(0x38900008u)
-#define DISP_LAYERS 0x70u
+#define DISP_LAYERS 0xfcu
 #define DRAM_BASE 0x08000000u
 #define DRAM_END 0x0c000000u
 #define MAIN_HEAP_FREE_BYTES 0x0
