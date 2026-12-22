@@ -326,12 +326,29 @@ static void tile(int x, int y, int w, const void *b)
     copy(x, y, b, 0, w, 255);
 }
 
-struct cached_bitmap {
-    struct cached_bitmap *next;
-    u32 id;
-    void *data;
-    u32 size;
-};
+static void *renew_load(void *f, const char *name, u32 *bytes)
+{
+    return rvx_bitmap_load(((struct frame *)f)->ctx.self, name, bytes);
+}
+
+static void renew_release(void *f, void *data)
+{
+    rvx_free(((struct frame *)f)->ctx.self, data);
+}
+
+void rvx_renew_bitmaps(struct frame *f)
+{
+    bitmaps_renew(f->bitmaps, renew_load, renew_release, f);
+}
+
+/* The bytes of a cache entry with its name copied behind it. */
+static u32 entry_bytes(const char *name)
+{
+    u32 n = 0;
+    while (name[n])
+        n++;
+    return sizeof(struct cached_bitmap) + n + 1;
+}
 
 void rvx_clear_bitmaps(struct frame *f)
 {
@@ -339,7 +356,7 @@ void rvx_clear_bitmaps(struct frame *f)
         struct cached_bitmap *b = f->bitmaps;
         f->bitmaps = b->next;
         rvx_free(f->ctx.self, b->data);
-        rvx_count_free(f->ctx.self, sizeof *b);
+        rvx_count_free(f->ctx.self, entry_bytes(b->name));
         osos_import_free(b);
     }
 }
@@ -363,16 +380,23 @@ const void *rvx_frame_bitmap(struct frame *f, const struct bitmap *bitmap, u32 *
     int fits = bytes >= BMap_payload && rvx_bmap_whole(data) &&
                *(const u32 *)((const uint8_t *)data + BMap_payload_bytes) <=
                    bytes - BMap_payload;
-    struct cached_bitmap *b = fits ? osos_import_alloc(sizeof *b) : NULL;
+    /* The name is copied: a pane's `bitmap_for` may reuse its buffer, and a
+     * theme change decodes the bitmap again by name. */
+    u32 entry = entry_bytes(bitmap->name);
+    struct cached_bitmap *b = fits ? osos_import_alloc(entry) : NULL;
     if (!b) {
         rvx_free(f->ctx.self, data);
         return NULL;
     }
-    rvx_count_alloc(f->ctx.self, sizeof *b);
+    rvx_count_alloc(f->ctx.self, entry);
+    char *name = (char *)(b + 1);
+    for (u32 i = 0; i + sizeof *b < entry; i++)
+        name[i] = bitmap->name[i];
     b->size = bytes;
     if (size)
         *size = bytes;
     b->id = id;
+    b->name = name;
     b->data = data;
     b->next = f->bitmaps;
     f->bitmaps = b;
