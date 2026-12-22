@@ -24,7 +24,7 @@ Settings are declared in the descriptor. The core stores them under the extensio
 | `RV_SETTING_MULTI` | a labelled setting with a multi-choice screen, which the row opens |
 | `RV_SETTING_LABELLED_SCREEN(key, label, fallback, labels, screen, maximum)` | a labelled setting with screen kind `screen` (0 for none) and its own maximum |
 
-Keys are unique within the extension. Keys 0 and 0xffff belong to the core. A multi-choice value is a bit mask: bit n is label n, at most 32 labels, and the fallback is a mask too.
+Keys are unique within the extension. Keys 0, 0xfffe and 0xffff belong to the core. 0xfffe is the [Logging](logging.md) switch. A multi-choice value is a bit mask: bit n is label n, at most 32 labels, and the fallback is a mask too.
 
 The setting's own `label` titles the screen the core generates for a choice, slider or multi-choice setting when the main module declares none for the key. Nothing else shows it. An `RV_ROW_SETTING` row shows the row's label. Settings > Main Menu and Music Menu show the menu entry's label. Any other setting can take 0 as its label. Translators then get no string for it.
 

@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 24
+#define RV_API_MINOR 25
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -110,6 +110,10 @@ enum rv_setting_type {
  * receives after Reset All Settings emptied the store. */
 #define RV_SETTING_KEY_ENABLED 0
 #define RV_SETTING_KEY_ALL 0xffff
+/* The core's Logging switch of an extension (docs/logging.md): declaring it
+ * with RV_SETTING_LOGGING gives the extension a Logging row in Extension Info.
+ * The extension may read it; only the core writes it. */
+#define RV_SETTING_KEY_LOGGING 0xfffe
 
 /* A declared setting: the core applies `fallback` when the store has no record
  * and clears the record on Reset All Settings. An RV_ROW_SETTING row shows a
@@ -975,6 +979,29 @@ int (rv_media_library_reload_offer)(rv_extension_handle self, const char *title,
 
 /* Kept for the emulator; nothing on the device shows it. Any task. */
 void (rv_log)(const char *text);
+
+/* The extension's log in /Reprise/Logs/<id>/ (docs/logging.md), written only
+ * while its RV_SETTING_LOGGING switch is on. rv_log_write formats one line as
+ * rv_format does into the core's buffer and returns the bytes waiting there,
+ * 0 when logging is off; any task. rv_log_start makes the next write to disk
+ * open a new file; any task. rv_log_flush writes the buffer to disk, on a
+ * task that may use the disk: RV_OK when the lines are in the file, RV_NOT_FOUND when logging
+ * is off or the file cannot be written, RV_CONFLICT while the core writes
+ * the buffer itself. */
+enum rv_log_level {
+    RV_LOG_DEBUG,
+    RV_LOG_INFO,
+    RV_LOG_WARN,
+    RV_LOG_ERROR,
+};
+uint32_t (rv_log_write)(rv_extension_handle self, uint32_t level, const char *format, ...)
+    __attribute__((format(printf, 3, 4)));
+void (rv_log_start)(rv_extension_handle self);
+int (rv_log_flush)(rv_extension_handle self);
+#define rv_log_debug(self, ...) rv_log_write(self, RV_LOG_DEBUG, __VA_ARGS__)
+#define rv_log_info(self, ...) rv_log_write(self, RV_LOG_INFO, __VA_ARGS__)
+#define rv_log_warn(self, ...) rv_log_write(self, RV_LOG_WARN, __VA_ARGS__)
+#define rv_log_error(self, ...) rv_log_write(self, RV_LOG_ERROR, __VA_ARGS__)
 /* Where the core's state is in memory, for a debugger (rv_debug.h). May
  * return NULL on a core without a debugger record. */
 const struct rv_debug_info *(rv_debug_info)(void);

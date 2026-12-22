@@ -116,6 +116,8 @@ The core answers the library id `reprise` itself. List it under `optional`. `rep
 | `reprise_extension_library(index, n, &optional)` | the id of manifest library `n` of extension `index`, required ones first; NULL past the last |
 | `reprise_extension_loaded(index)` | 1 if the package started and remains loaded, 0 otherwise. Unused libraries still report `RUNNING` through `reprise_extension` for compatibility. |
 | `reprise_core_bytes()` | the heap of the runtime image and its own screens |
+| `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: 0 when it declares none or is not running, 1 off, 2 on |
+| `reprise_extension_set_logging(index, on)` | stores the switch in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full |
 
 The Extension Info extension shows these in Settings > Extensions.
 

@@ -30,6 +30,7 @@ class PayloadTests(unittest.TestCase):
                 "panic_backlight",
                 "rvx_crash",
                 "rvx_push",
+                "rvx_log",
             ):
                 with self.subTest(fixture=name):
                     executable = directory / name

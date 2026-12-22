@@ -11,6 +11,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Status indicators](indicators.md) | Marks on Now Playing beside the shuffle and repeat glyphs |
 | [Settings](settings.md) | Reading, writing and reacting to settings |
 | [Files](files.md) | The extension's data folder and the content folders it owns |
+| [Logging](logging.md) | The extension's log files and the Logging switch |
 | [Assets](assets.md) | Bitmaps and data packed into the `.rvx` |
 | [Translations](translations.md) | Text ids, the key files and the iPod's language |
 | [Hook sites](hook-sites.md) | Site ids, the handler convention, what each site kind does at the chain end |

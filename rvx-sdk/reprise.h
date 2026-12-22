@@ -92,4 +92,11 @@ int (reprise_extension_loaded)(uint32_t index);
 /* The heap the core holds: the runtime image and its own screens. */
 uint32_t (reprise_core_bytes)(void);
 
+/* The Logging switch of extension `index` (docs/logging.md): 0 when it
+ * declares none or is not running, 1 off, 2 on. reprise_extension_set_logging
+ * stores it in the extension's settings: RV_OK; RV_NOT_FOUND when it declares
+ * none or is not running; RV_NO_MEMORY when the store is full. */
+int (reprise_extension_logging)(uint32_t index);
+int (reprise_extension_set_logging)(uint32_t index, int on);
+
 #endif
