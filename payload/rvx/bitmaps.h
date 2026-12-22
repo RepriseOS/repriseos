@@ -13,9 +13,16 @@ struct cached_bitmap {
     uint32_t size;
 };
 
+static inline int rvx_is_pane_icon(const uint32_t *image, uint32_t bytes)
+{
+    return image && bytes == 28 + 80 * 121 && image[0] == 8 && image[1] == 0x00080050 &&
+           image[2] == 0 && image[3] == 0 && image[4] == 121 && image[5] == 78 &&
+           image[6] == bytes - 28;
+}
+
 /* Decodes each cached bitmap again and copies the result over the old bytes,
- * so a view that holds `data` draws the new pixels. A decode that fails or has
- * another size leaves the old bitmap. */
+ * so a view that holds `data` draws the new pixels. The view retains the pointer, so
+ * enforce the same pane icon layout as when the view first bound it. */
 static inline void bitmaps_renew(struct cached_bitmap *b,
                                  void *(*load)(void *arg, const char *name,
                                                uint32_t *bytes),
@@ -26,7 +33,7 @@ static inline void bitmaps_renew(struct cached_bitmap *b,
         uint8_t *fresh = (uint8_t *)load(arg, b->name, &bytes);
         if (!fresh)
             continue;
-        if (bytes == b->size)
+        if (bytes == b->size && rvx_is_pane_icon((const uint32_t *)fresh, bytes))
             for (uint32_t i = 0; i < bytes; i++)
                 ((uint8_t *)b->data)[i] = fresh[i];
         release(arg, fresh);

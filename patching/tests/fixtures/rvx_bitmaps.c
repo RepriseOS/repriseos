@@ -9,17 +9,22 @@ struct decoder {
     unsigned loads, releases;
 };
 
-/* "icon" decodes again at its size, "wide" at another size, "gone" fails. */
+enum { ICON_BYTES = 28 + 80 * 121 };
+static const uint32_t header[] = {8, 0x00080050, 0, 0, 121, 78, ICON_BYTES - 28};
+
 static void *load(void *arg, const char *name, uint32_t *bytes)
 {
     struct decoder *d = arg;
     d->loads++;
     if (!strcmp(name, "gone"))
         return NULL;
-    *bytes = !strcmp(name, "wide") ? 8 : 4;
+    *bytes = !strcmp(name, "wide") ? ICON_BYTES + 4 : ICON_BYTES;
     uint8_t *data = malloc(*bytes);
     assert(data);
     memset(data, d->fill, *bytes);
+    memcpy(data, header, sizeof header);
+    if (!strcmp(name, "bad_stride"))
+        ((uint32_t *)data)[1] = 0x00080060;
     return data;
 }
 
@@ -31,20 +36,24 @@ static void release(void *arg, void *data)
 
 int main(void)
 {
-    uint8_t icon[4] = {1, 1, 1, 1}, wide[4] = {2, 2, 2, 2}, gone[4] = {3, 3, 3, 3};
-    struct cached_bitmap c = {NULL, 3, "gone", gone, 4};
-    struct cached_bitmap b = {&c, 2, "wide", wide, 4};
-    struct cached_bitmap a = {&b, 1, "icon", icon, 4};
+    uint8_t icon[ICON_BYTES] = {0}, unchanged[ICON_BYTES] = {0};
+    memcpy(icon, header, sizeof header);
+    memcpy(unchanged, header, sizeof header);
+    struct cached_bitmap c = {NULL, 3, "gone", unchanged, ICON_BYTES};
+    struct cached_bitmap b = {&c, 2, "wide", unchanged, ICON_BYTES};
+    struct cached_bitmap bad = {&b, 4, "bad_stride", unchanged, ICON_BYTES};
+    struct cached_bitmap a = {&bad, 1, "icon", icon, ICON_BYTES};
     struct decoder d = {9, 0, 0};
 
     bitmaps_renew(&a, load, release, &d);
-    assert(d.loads == 3 && d.releases == 2);
-    /* The buffer a view holds keeps its address and takes the new pixels. */
-    assert(a.data == icon && a.size == 4);
-    for (int i = 0; i < 4; i++)
-        assert(icon[i] == 9 && wide[i] == 2 && gone[i] == 3);
+    assert(d.loads == 4 && d.releases == 3);
+    assert(a.data == icon && a.size == ICON_BYTES);
+    assert(!memcmp(icon, header, sizeof header));
+    assert(!memcmp(unchanged, header, sizeof header));
+    for (size_t i = sizeof header; i < ICON_BYTES; i++)
+        assert(icon[i] == 9 && unchanged[i] == 0);
 
     bitmaps_renew(NULL, load, release, &d);
-    assert(d.loads == 3);
+    assert(d.loads == 4);
     return 0;
 }

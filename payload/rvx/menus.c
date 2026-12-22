@@ -52,13 +52,6 @@ static const u32 anchors[] = {RES_MainMenu_Sleep_Item, RES_MusicMenu_Search_Item
 static u32 menu_mask;
 const u32 rvx_clear_bitmap[] = {0x1888, 0x00200004, 0, 0, 1, 1, 4, 0};
 
-int rvx_is_pane_icon(const u32 *image, u32 bytes)
-{
-    return image && bytes == 28 + 80 * 121 && image[0] == 8 && image[1] == 0x00080050 &&
-           image[2] == 0 && image[3] == 0 && image[4] == 121 && image[5] == 78 &&
-           image[6] == bytes - 28;
-}
-
 static struct context media;
 static struct osos_media_item media_item;
 /* The kind and append site of the context menu built last, and 1 between

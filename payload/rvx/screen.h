@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
 #include "internal.h"
+#include "bitmaps.h"
 
 struct context {
     Pkg *self;
@@ -248,7 +249,6 @@ int32_t rvx_row_of_choice(const struct frame *, int32_t value);
 const char *rvx_pane_caption(const struct pane *, Pkg *, const struct context *);
 const char *rvx_entry_label(const struct menu_entry *, Pkg *);
 const void *rvx_frame_bitmap(struct frame *, const struct bitmap *, u32 *size);
-int rvx_is_pane_icon(const u32 *image, u32 bytes);
 int rvx_push(Pkg *, const char *, void *);
 /* The runtime's own screens and rows (info.c), owned by no package. */
 extern const struct screen rvx_core_screens[];

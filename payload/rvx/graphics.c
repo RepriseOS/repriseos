@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "screen.h"
-#include "bitmaps.h"
 #include "osos.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
 #include "../../rvx-sdk/rv_api.h"
