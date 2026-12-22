@@ -271,7 +271,7 @@ static Pkg *library(u32 hash)
 
 static int optional(const Pkg *p, unsigned index);
 
-/* The started packages, then the rejected files. */
+/* Installed packages, including idle libraries, then rejected files. */
 static Pkg *extension_at(u32 index)
 {
     for (Pkg *p = rvx_packages; p; p = p->next)
@@ -349,6 +349,12 @@ int reprise_extension(uint32_t index, struct reprise_extension *out)
 const char *reprise_extension_library(uint32_t index, uint32_t n, int *is_optional)
 {
     return library_id(extension_at(index), n, is_optional);
+}
+
+int reprise_extension_loaded(uint32_t index)
+{
+    Pkg *p = extension_at(index);
+    return p && p->state == 2;
 }
 
 uint32_t reprise_core_bytes(void)

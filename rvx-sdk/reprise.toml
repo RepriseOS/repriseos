@@ -12,4 +12,5 @@ exports = [
     "reprise_extension",
     "reprise_extension_library",
     "reprise_core_bytes",
+    "reprise_extension_loaded",
 ]
