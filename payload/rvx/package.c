@@ -356,6 +356,18 @@ uint32_t reprise_core_bytes(void)
     return rvx_core_bytes();
 }
 
+int reprise_extension_logging(uint32_t index)
+{
+    Pkg *p = extension_at(index);
+    return p && p->state == 2 ? p->logging : 0;
+}
+
+int reprise_extension_set_logging(uint32_t index, int on)
+{
+    Pkg *p = extension_at(index);
+    return p && p->state == 2 ? rvx_set_logging(p, on) : NOT_FOUND;
+}
+
 /* The exports of the libraries core (rvx-sdk/core.toml) and reprise
  * (rvx-sdk/reprise.toml), sorted by name hash. The runtime answers both
  * libraries itself. The firmware build generates the lists
@@ -707,6 +719,7 @@ static int start(Pkg *p)
         if (!p->records[i].preload && rvx_load_module(p, i) != OK)
             goto failed;
     p->state = 2;
+    rvx_log_refresh(p);
     if (p->modules[0].desc && p->modules[0].desc->changed) {
         u32 outer = rvx_enter(p);
         p->modules[0].desc->changed(0xffff);

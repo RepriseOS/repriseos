@@ -75,6 +75,9 @@ exports = [
     { name = "rv_media_library_reload_offer", since = "2.0" },
     # Debugging
     { name = "rv_log", since = "2.0" },
+    { name = "rv_log_write", since = "2.24" },
+    { name = "rv_log_start", since = "2.24" },
+    { name = "rv_log_flush", since = "2.24" },
     { name = "rv_debug_info", since = "2.0" },
     { name = "rv_debug_set_enabled", since = "2.0" },
     { name = "rv_debug_site_argc", since = "2.0" },

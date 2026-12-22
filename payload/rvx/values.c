@@ -69,7 +69,7 @@ u32 rvx_read_setting(Pkg *p, uint16_t key, void *out, u32 cap)
     return n;
 }
 
-int rvx_write_setting(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
+static int store(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
 {
     if (!key || key == 0xffff || type < 1 || type > 4 || n > 255 || (n && !data))
         return BAD_ARGUMENT;
@@ -104,6 +104,8 @@ int rvx_write_setting(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 
     v->type = type;
     v->bytes = n;
     v->dirty = 1;
+    if (key == RV_SETTING_KEY_LOGGING)
+        rvx_log_refresh(p);
     /* Screens and menus show the new value before the extension hears of it. */
     rvx_setting_updated(p, key);
     const struct rvx_descriptor *d = p->modules[0].desc;
@@ -123,6 +125,23 @@ const struct rvx_setting *rvx_declaration(Pkg *p, uint16_t key)
             if (d->settings[i].key == key)
                 return d->settings + i;
     return NULL;
+}
+
+/* The Logging switch belongs to the core: an extension reads it only. */
+int rvx_write_setting(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
+{
+    return key == RV_SETTING_KEY_LOGGING ? BAD_ARGUMENT : store(p, key, type, data, n);
+}
+
+int rvx_set_logging(Pkg *p, int on)
+{
+    if (!rvx_declaration(p, RV_SETTING_KEY_LOGGING))
+        return NOT_FOUND;
+    int32_t n = on != 0;
+    int result = store(p, RV_SETTING_KEY_LOGGING, RV_SETTING_TYPE_BOOL, &n, sizeof n);
+    if (result == OK)
+        cfw_rvx_flush();
+    return result;
 }
 
 /* A stored int or bool of four bytes, else the declared fallback. */
@@ -157,7 +176,9 @@ int rvx_set_int(Pkg *p, uint16_t key, int32_t n)
 
 void cfw_rvx_flush(void)
 {
-    for (Pkg *p = rvx_packages; p; p = p->next)
+    for (Pkg *p = rvx_packages; p; p = p->next) {
+        if (p->log)
+            rvx_log_drain(p);
         for (struct rvx_value *v = p->settings; v; v = v->next) {
             if (!v->dirty)
                 continue;
@@ -172,6 +193,7 @@ void cfw_rvx_flush(void)
             }
             rvx_trace(RV_TRACE_FLUSH_END, !v->dirty);
         }
+    }
 }
 
 static void reset_record(const char *name, int folder, void *arg)
@@ -211,6 +233,8 @@ void cfw_rvx_reset(void)
     }
     rvx_menus_settings_reset();
     for (Pkg *p = rvx_packages; p; p = p->next) {
+        if (p->state == 2)
+            rvx_log_refresh(p);
         const struct rvx_descriptor *d = p->state == 2 ? p->modules[0].desc : NULL;
         if (d && d->changed) {
             u32 outer = rvx_enter(p);

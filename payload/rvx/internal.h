@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 23,
+    RVX_API = (RVX_API_MAJOR << 16) | 24,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -132,6 +132,10 @@ struct rvx_package {
      * (text.c); NULL for a refused file. */
     struct rvx_pool *pool;
     uint8_t failure, library; /* enum rvx_failure; the manifest's library it names */
+    /* Its Logging switch as reprise_extension_logging reports it, kept here so
+     * a log write on any task needs no settings read (log.c). */
+    uint8_t logging;
+    struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
 };
 
@@ -225,6 +229,13 @@ int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
 void cfw_rvx_flush(void);
+/* The extension log (log.c). rvx_log_refresh reads the Logging switch into
+ * p->logging after a start or a settings change (UI task); rvx_log_drain
+ * writes the buffer to the file and returns OK when nothing is left, on a
+ * task that may use the disk. */
+void rvx_log_refresh(Pkg *);
+int rvx_log_drain(Pkg *);
+int rvx_set_logging(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
 
 

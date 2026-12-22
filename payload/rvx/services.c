@@ -241,6 +241,7 @@ void rvx_cleanup(Pkg *p)
     while (p->files)
         rvx_file_close(p, p->files);
     p->resource_texts = NULL;
+    p->log = NULL;
     while (p->heap)
         rvx_free(p, p->heap + 1);
 }
