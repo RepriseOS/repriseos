@@ -2,17 +2,11 @@
 #include "screen.h"
 #include "cfw.h"
 #include "osos.h"
+#include "files.h"
 #include "directory.h"
 #include "../../rvx-sdk/rv_debug.h"
 #include "native/layout.h"
 #include "runtime.h"
-
-struct rvx_file {
-    File *next;
-    void *handle;
-    u32 base, size, pos;
-    int writable, bounded;
-};
 
 static int append(char *out, unsigned *used, const char *s)
 {
@@ -105,14 +99,6 @@ static int open_path(Pkg *p, const char *name, int mode, File **out)
     return OK;
 }
 
-static File **find(Pkg *p, File *f)
-{
-    File **it = &p->files;
-    while (*it && *it != f)
-        it = &(*it)->next;
-    return it;
-}
-
 int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
 {
     struct osos_path path;
@@ -139,8 +125,10 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
     if (!got)
         return BAD_ARGUMENT;
     *got = 0;
-    if (!f || !*find(p, f) || (!out && bytes))
+    if (!f || !*rvx_find_file(p, f) || (!out && bytes))
         return BAD_ARGUMENT;
+    if (f->busy)
+        return CONFLICT;
     if (f->bounded && bytes > f->size - f->pos)
         bytes = f->size - f->pos;
     int result = bytes ? osos_file_read(f->handle, out, bytes, got) : 0;
@@ -153,15 +141,19 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
 int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
 {
     u32 n;
-    if (!f || !*find(p, f) || !f->writable || (!data && bytes))
+    if (!f || !*rvx_find_file(p, f) || !f->writable || (!data && bytes))
         return BAD_ARGUMENT;
+    if (f->busy)
+        return CONFLICT;
     return !osos_file_write(f->handle, data, bytes, &n) && n == bytes ? OK : NOT_FOUND;
 }
 
 int rvx_file_seek(Pkg *p, File *f, u32 offset)
 {
-    if (!f || !*find(p, f) || (f->bounded && offset > f->size))
+    if (!f || !*rvx_find_file(p, f) || (f->bounded && offset > f->size))
         return BAD_ARGUMENT;
+    if (f->busy)
+        return CONFLICT;
     if (osos_file_seek(f->handle, (uint64_t)f->base + offset, 0))
         return NOT_FOUND;
     f->pos = offset;
@@ -172,9 +164,11 @@ void rvx_file_close(Pkg *p, File *f)
 {
     if (!f)
         return;
-    File **it = find(p, f);
+    File **it = rvx_find_file(p, f);
     if (!*it)
         return;
+    if (f->busy)
+        rvx_drop_reads(p, f, NULL);
     *it = f->next;
     osos_file_close(f->handle);
     rvx_count_free(p, sizeof *f);

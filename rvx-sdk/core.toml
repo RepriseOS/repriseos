@@ -56,6 +56,7 @@ exports = [
     # Files
     { name = "rv_file_open", since = "2.0" },
     { name = "rv_file_read", since = "2.0" },
+    { name = "rv_file_read_async", since = "2.26" },
     { name = "rv_file_write", since = "2.0" },
     { name = "rv_file_seek", since = "2.0" },
     { name = "rv_file_close", since = "2.0" },

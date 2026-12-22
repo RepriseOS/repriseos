@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 25
+#define RV_API_MINOR 26
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -59,7 +59,7 @@ enum rv_file_mode { RV_FILE_READ = 1, RV_FILE_WRITE = 2 };
 enum rv_result {
     RV_OK,
     RV_CONFLICT,   /* a replace handler meets another handler, or the site is exclusive;
-                      the music library is busy */
+                      the music library is busy; a file handle or the read queue is busy */
     RV_NO_MEMORY,
     RV_NOT_BOUND,
     RV_BAD_SITE,   /* no site with that id in this core */
@@ -909,6 +909,19 @@ int (rv_file_open)(rv_extension_handle self, const char *name, enum rv_file_mode
                    struct rv_file **file);
 int (rv_file_read)(rv_extension_handle self, struct rv_file *file, void *out, uint32_t bytes,
                    uint32_t *got);
+/* rv_file_read on a task of its own: a read that wakes the disk leaves the
+ * screen running. `done` runs on the UI task with the result and the bytes
+ * read. Keep out and arg valid until completion or cancellation. Other
+ * reads, writes and seeks on the handle return RV_CONFLICT meanwhile.
+ * Closing the file or unloading a module containing done, out or arg
+ * cancels delivery and waits for any running read. Close the file before
+ * freeing a pending read's heap storage. RV_BAD_ARGUMENT if done is outside
+ * the extension's code or any of these pointers refers to a module still
+ * loading or unloading. RV_CONFLICT if all 8 slots are occupied.
+ * RV_NO_MEMORY if the reader cannot start. UI task. */
+int (rv_file_read_async)(rv_extension_handle self, struct rv_file *file, void *out,
+                         uint32_t bytes, void (*done)(void *arg, int result, uint32_t got),
+                         void *arg);
 int (rv_file_write)(rv_extension_handle self, struct rv_file *file, const void *data,
                     uint32_t bytes);
 int (rv_file_seek)(rv_extension_handle self, struct rv_file *file, uint32_t offset);
