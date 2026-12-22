@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 23
+#define RV_API_MINOR 24
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -504,7 +504,25 @@ struct rv_screen {
              * top 20 rows and for the rest; rv_gfx_clip gives the part. Its
              * `closed` runs up to 2 s after it closes. */
             uint8_t full_screen;
-            uint8_t reserved[3];
+            uint8_t reserved;
+            /* How often tick runs, in ms; 0 for no tick. */
+            uint16_t tick_ms;
+            /* covered runs when another screen, the extension's or Apple's,
+             * comes over the canvas; uncovered when the canvas shows again
+             * after that screen closed. Each runs once per change, and only
+             * before `closed`. They run inside the push or pop of the other
+             * screen and must leave screens alone: no rv_ui_push or
+             * rv_ui_pop there. Either may be NULL. */
+            void (*covered)(const struct rv_context *ctx);
+            void (*uncovered)(const struct rv_context *ctx);
+            /* Every tick_ms while the canvas is on top and the display is
+             * on: from `settled` until it is covered or closes, and again
+             * from `uncovered`.
+             * elapsed_ms counts from the last tick; the first tick after
+             * `settled` or `uncovered` counts from that moment. After the
+             * iPod slept it covers the sleep. For animation: update the
+             * state, then rv_ui_invalidate. May be NULL. */
+            void (*tick)(const struct rv_context *ctx, uint32_t elapsed_ms);
         } canvas;
         struct {
             uint32_t (*count)(const struct rv_context *ctx);

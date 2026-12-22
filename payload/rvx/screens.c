@@ -119,6 +119,84 @@ static void *top_controller(void)
     return nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
 }
 
+/* Canvas ticks: one timer for the canvas on top, armed for one period at a
+ * time. A canvas that leaves the top gets no tick after the next fire. */
+typedef void (*TimerOp)(void *);
+enum { LCD_OFF_POLL_MS = 250 };
+static struct {
+    const void *vtable;
+} ticker;
+static u32 tick_timer[EventTimer_bytes / 4];
+static uint8_t tick_ready;
+static struct frame *ticking;
+static u32 tick_last_us;
+
+/* The canvas the tick is for: open, on top, settled and uncovered. */
+static struct frame *tick_target(void)
+{
+    struct frame *f = rvx_shown();
+    if (!f || f != ticking || f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->settled ||
+        f->covered || !f->ctx.controller || !f->screen->canvas.tick ||
+        !f->screen->canvas.tick_ms)
+        return NULL;
+    return f;
+}
+
+static void arm_tick(u32 ms)
+{
+    if (!tick_ready) {
+        typedef void (*TimerInit)(void *, void *, u32, void *);
+        ((TimerInit)ADDR_UI_InitializeEventTimer)(&ticker, tick_timer, ms, NULL);
+        tick_ready = 1;
+    }
+    if (((int (*)(void *))ADDR_Timer_IsRunning)(tick_timer))
+        ((TimerOp)ADDR_Timer_Stop)(tick_timer);
+    ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(tick_timer, ms);
+    ((TimerOp)ADDR_Timer_Start)(tick_timer);
+}
+
+static PATCH_ARM u32 canvas_tick(void *self, const uint8_t *event)
+{
+    (void)self;
+    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
+        return 0;
+    /* A fire queued before start_tick armed the timer again belongs to the
+     * old period. */
+    if (((int (*)(void *))ADDR_Timer_IsRunning)(tick_timer))
+        return 1;
+    struct frame *f = tick_target();
+    if (!f) {
+        ticking = NULL;
+        return 1;
+    }
+    /* Apple's UI loop draws nothing while the LCD is off. The canvas waits,
+     * and its next tick counts the time off. */
+    if (*(const volatile u32 *)ADDR_Lcd_powered_off) {
+        arm_tick(LCD_OFF_POLL_MS);
+        return 1;
+    }
+    u32 now = NATIVE_CALL(Clock_GetMicroseconds)();
+    u32 elapsed = (now - tick_last_us) / 1000;
+    tick_last_us = now;
+    arm_tick(f->screen->canvas.tick_ms);
+    f->screen->canvas.tick(&f->ctx, elapsed);
+    return 1;
+}
+
+static const void *const tick_vtable[EventRecipient_event_method / 4 + 1] = {
+    [EventRecipient_event_method / 4] = canvas_tick};
+
+/* Ticks canvas `f`, when it has a tick, counting from this moment. */
+static void start_tick(struct frame *f)
+{
+    if (!f->screen->canvas.tick || !f->screen->canvas.tick_ms)
+        return;
+    ticker.vtable = tick_vtable;
+    ticking = f;
+    tick_last_us = NATIVE_CALL(Clock_GetMicroseconds)();
+    arm_tick(f->screen->canvas.tick_ms);
+}
+
 /* LayoutChanged can arrive inside the native push or opened itself. Both
  * must return before we change layouts or deliver settled. Consume each
  * milestone once; switching the layout can synchronously notify us again. */
@@ -133,8 +211,13 @@ static void advance_push(struct frame *f, void *controller,
                   void (*)(void *, u32, u32, u32))(controller, f->reveal_layout, 0, 0);
     if (lookup(controller) != f || f->leaving || top_controller() != controller)
         return;
+    int canvas = f->screen->kind == RV_SCREEN_KIND_CANVAS;
+    if (canvas)
+        f->settled = 1;
     if (f->screen->settled)
         f->screen->settled(&f->ctx);
+    if (canvas && lookup(controller) == f && !f->leaving && !f->covered)
+        start_tick(f);
 }
 
 static void push_ended(struct frame *f, void *controller, void *e)
@@ -817,6 +900,8 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
             *link = f->parent;
         if (pressed_frame == f)
             pressed_frame = NULL;
+        if (ticking == f)
+            ticking = NULL;
         /* The pop destroys the controller before the transition draws the
          * screen once more, so the frame answers its properties for two more
          * grace ticks. */
@@ -893,6 +978,30 @@ static PATCH_ARM u32 deactivate(void *controller, u32 leaving)
     u32 result = stock(controller, leaving);
     if (f && leaving)
         f->leaving = 1;
+    /* Without `leaving` another screen came over this one. */
+    if (f && !leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS && !f->covered &&
+        f->ctx.controller) {
+        f->covered = 1;
+        if (f->screen->canvas.covered)
+            f->screen->canvas.covered(&f->ctx);
+    }
+    return result;
+}
+
+/* A covered canvas whose controller is active again shows again. */
+static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
+{
+    typedef u32 (*Activate)(void *, u32);
+    const Activate *canvas = (const Activate *)OSOS_CONTROLLER_SCREEN_VTABLE;
+    u32 result = canvas[ScreenController_activate_method / 4](controller, entering);
+    struct frame *f = lookup(controller);
+    if (!f || !f->covered || f->leaving)
+        return result;
+    f->covered = 0;
+    if (f->screen->canvas.uncovered)
+        f->screen->canvas.uncovered(&f->ctx);
+    if (lookup(controller) == f && !f->leaving && !f->covered && f->settled)
+        start_tick(f);
     return result;
 }
 
@@ -940,6 +1049,8 @@ void rvx_register_controller(void)
     controller_table[4] = (uintptr_t)destroy;
     controller_table[3 + ScreenController_deactivate_method / 4] =
         (uintptr_t)deactivate;
+    controller_table[3 + ScreenController_activate_method / 4] =
+        (uintptr_t)canvas_activate;
     osos_register_view_factory(CORE_VIEW_CANVAS, create_view);
     osos_ui_register_controllers(osos_controller_registry(), CORE_CANVAS_FACTORY, NULL,
                                  create_controller);
