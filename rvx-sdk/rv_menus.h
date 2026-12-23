@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Generated from the symbols header: the stock rows of the Main, Music, Extras,
- * Settings and Videos menus, by menu and row. */
+ * Settings, Videos and Photos menus, by menu and row. */
 #pragma once
 
 #define RV_SETTINGS_LEGAL 0x0dad0c7b
@@ -80,3 +80,5 @@
 #define RV_EXTRAS_NOTES 0x0dad01d2
 #define RV_EXTRAS_SCREEN_LOCK 0x0dad01d3
 #define RV_EXTRAS_STOPWATCH 0x0dad01d4
+#define RV_PHOTOS_ALL_PHOTOS 0x0dad0a41
+#define RV_PHOTOS_SETTINGS 0x0dad0a42

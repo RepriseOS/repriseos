@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 28
+#define RV_API_MINOR 29
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -605,7 +605,7 @@ struct rv_screen {
 };
 
 /* The menus an entry can add a row to, as bits of its `menus` (RV_MENU_BIT):
- * Main, Music, Extras, Settings and Videos, and the context menus, the ones a
+ * Main, Music, Extras, Settings, Videos and Photos (API 2.29), and the context menus, the ones a
  * long press of Select opens on Now Playing or on a row of a media list: songs
  * (song, playlist and Genius lists), albums, artists, podcast and iTunes U
  * episodes, audiobooks, movies, TV episodes and video playlist entries. Movies
@@ -628,6 +628,10 @@ enum rv_menu {
     RV_MENU_MOVIE_CONTEXT,
     RV_MENU_TV_EPISODE_CONTEXT,
     RV_MENU_VIDEO_PLAYLIST_CONTEXT,
+    /* After Settings, before the albums, with Apple's photo pane; only
+     * RV_PHOTOS_SETTINGS or 0 as `after`. The menu shows while the library
+     * has photos. */
+    RV_MENU_PHOTOS,
 };
 #define RV_MENU_BIT(menu) ((uint16_t)1 << (menu))
 
