@@ -62,6 +62,7 @@ Processing mode and AES key selector are separate arguments. A decrypted image
 is not automatically accepted by the normal boot path.
 
 Extracted modules have an x86-looking PE machine field (`0x14c`) despite their
-ARM/Thumb code. The saved raw Ghidra imports use `ARM:LE:32:v8T` to decode Thumb;
-this is a decoder workaround, not the hardware architecture. Hardware is
-ARM926EJ-S / ARMv5TEJ. Validate instruction-state transitions against assembly.
+ARM/Thumb code. The Ghidra imports in
+[RepriseOS/reversing](https://github.com/RepriseOS/reversing) use `ARM:LE:32:v8T`
+to decode Thumb. The hardware is ARM926EJ-S / ARMv5TEJ. Validate
+instruction-state transitions against assembly.
