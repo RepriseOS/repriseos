@@ -326,7 +326,7 @@ static int open_file(Pkg *p, struct rvx_log *log, int fresh)
     struct osos_path folder;
     log_path(p, 0, &folder);
     typedef int (*mkdir_fn)(const char *, u32);
-    ((mkdir_fn)OSOS_DIRECTORY_CREATE_WITH_PARENTS)(folder.text, 0);
+    ((mkdir_fn)ADDR_Directory_CreateWithParents)(folder.text, 0);
     struct scan scan = {0};
     scan_logs(&scan, &folder);
     char text[96];

@@ -30,17 +30,17 @@ PATCH_CALL(SITE_MediaBrowser_BuildGroupedValues_CompareUtf16_call,
 #define EMPTY_FILTER(site, previous, next)                                             \
     PATCH_WORD(site, BEQ_WORD(site, previous), BEQ_WORD(site, next))
 
-EMPTY_FILTER(0x080d7b3c, 0x080d7b88, 0x080d7b9c); /* genre to artist */
-EMPTY_FILTER(0x080d7ba8, 0x080d7be4, 0x080d7bf8); /* artist to composer */
-EMPTY_FILTER(0x080d7c04, 0x080d7c40, 0x080d7c54); /* composer to album */
-EMPTY_FILTER(0x080d7c60, 0x080d7c9c, 0x080d7cb0); /* album to compilations */
-EMPTY_FILTER(0x080d7cb8, 0x080d7ccc, 0x080d7ce0); /* include to exclude compilations */
-EMPTY_FILTER(0x080d7d14, 0x080d7d4c, 0x080d7d60); /* podcast to second group kind */
-EMPTY_FILTER(0x080d7d24, 0x080d7db4, 0x080d7dc8); /* empty podcast group */
-EMPTY_FILTER(0x080d7d78, 0x080d7db4, 0x080d7dc8); /* empty second group */
-EMPTY_FILTER(0x080d7dd0, 0x080d7df8, 0x080d7e0c); /* include to exclude media kinds */
-EMPTY_FILTER(0x080d7e14, 0x080d7e38, 0x080d7e4c); /* excluded kinds to series */
-EMPTY_FILTER(0x080d7e58, 0x080d7e94, 0x080d7ea8); /* series to season */
+EMPTY_FILTER(SITE_MediaBrowser_GenreFilterEmptyBranch_word, SITE_MediaBrowser_ArtistFilter_state, SITE_MediaBrowser_ArtistFilter_field); /* genre to artist */
+EMPTY_FILTER(SITE_MediaBrowser_ArtistFilterEmptyBranch_word, SITE_MediaBrowser_ComposerFilter_state, SITE_MediaBrowser_ComposerFilter_field); /* artist to composer */
+EMPTY_FILTER(SITE_MediaBrowser_ComposerFilterEmptyBranch_word, SITE_MediaBrowser_AlbumFilter_state, SITE_MediaBrowser_AlbumFilter_field); /* composer to album */
+EMPTY_FILTER(SITE_MediaBrowser_AlbumFilterEmptyBranch_word, SITE_MediaBrowser_CompilationAlbums_state, SITE_MediaBrowser_CompilationAlbums_field); /* album to compilations */
+EMPTY_FILTER(SITE_MediaBrowser_CompilationAlbumsEmptyBranch_word, SITE_MediaBrowser_ExcludeCompilations_state, SITE_MediaBrowser_ExcludeCompilations_field); /* include to exclude compilations */
+EMPTY_FILTER(SITE_MediaBrowser_PodcastListBranch_word, SITE_MediaBrowser_Kind22List_state, SITE_MediaBrowser_Kind22List_field); /* podcast to second group kind */
+EMPTY_FILTER(SITE_MediaBrowser_PodcastGroupFilterEmptyBranch_word, SITE_MediaBrowser_IncludeKinds_state, SITE_MediaBrowser_IncludeKinds_field); /* empty podcast group */
+EMPTY_FILTER(SITE_MediaBrowser_Kind22GroupFilterEmptyBranch_word, SITE_MediaBrowser_IncludeKinds_state, SITE_MediaBrowser_IncludeKinds_field); /* empty second group */
+EMPTY_FILTER(SITE_MediaBrowser_IncludeKindsEmptyBranch_word, SITE_MediaBrowser_ExcludeKinds_state, SITE_MediaBrowser_ExcludeKinds_field); /* include to exclude media kinds */
+EMPTY_FILTER(SITE_MediaBrowser_ExcludeKindsEmptyBranch_word, SITE_MediaBrowser_SeriesNameFilter_state, SITE_MediaBrowser_SeriesNameFilter_field); /* excluded kinds to series */
+EMPTY_FILTER(SITE_MediaBrowser_SeriesNameFilterEmptyBranch_word, SITE_MediaBrowser_SeasonFilter_state, SITE_MediaBrowser_SeasonFilter_field); /* series to season */
 
 /* The cache hit already has the two match bits in r0. */
-PATCH_WORD(0x080d7ab8, 0x1a000105, 0x1a000108);
+PATCH_WORD(SITE_MediaBrowser_CachedStateBranch_word, 0x1a000105, 0x1a000108);

@@ -7,7 +7,7 @@
  * Apple's importer keeps a song's location in a 36-byte field at record +0xc0. It
  * drops the first 20 characters without comparing them (the length of
  * ":iPod_Control:Music:"), keeps the next 35 and sets the +0xe4 flag that makes
- * the converter at OSOS_SONG_LOCATION_PATH prepend "iPod_Control\Music\". Any
+ * the converter at ADDR_SongRecord_GetFullPath prepend "iPod_Control\Music\". Any
  * other location becomes a wrong 35-character path.
  *
  * Holding full paths in RAM would cost tens of bytes per track. Instead, such a
@@ -164,7 +164,7 @@ PATCH_ARM int cfw_music_import_library(void *database, const struct osos_path *p
                                        void *f, void *g)
 {
     remember_library(path);
-    return ((import_library_fn)OSOS_ITUNESDB_IMPORT_LIBRARY)(database, path, a, b, c, d,
+    return ((import_library_fn)ADDR_ITunesDB_ImportLibrary)(database, path, a, b, c, d,
                                                              e, f, g);
 }
 
@@ -176,7 +176,7 @@ static __attribute__((noinline)) void begin_location(void *reader)
     uint64_t position;
     void *file = *(void **)((uint8_t *)reader + READER_FILE);
     pending.reader = 0;
-    if (!((int (*)(void *, uint64_t *))OSOS_BUFFERED_FILE_POSITION)(file, &position) &&
+    if (!((int (*)(void *, uint64_t *))ADDR_BufferedFile_GetPosition)(file, &position) &&
         position <= UINT32_MAX) {
         pending.reader = reader;
         pending.offset = (uint32_t)position;
@@ -188,7 +188,7 @@ PATCH_ARM int cfw_music_import_location(void *reader, void *buffer, int kind, in
                                         void *record)
 {
     begin_location(reader);
-    int status = ((import_location_fn)OSOS_ITUNESDB_IMPORT_LOCATION)(
+    int status = ((import_location_fn)ADDR_ITunesDB_ImportLocation)(
         reader, buffer, kind, type, record);
     pending.reader = 0;
     return status;
@@ -199,7 +199,7 @@ PATCH_ARM int cfw_music_import_location(void *reader, void *buffer, int kind, in
 static __attribute__((noinline)) int store_location(void *record, const char *location,
                                                     int length)
 {
-    store_location_fn store = (store_location_fn)OSOS_SONG_STORE_LOCATION;
+    store_location_fn store = (store_location_fn)ADDR_SongRecord_StorePath;
     int bytes =
         location == pending.reader ? length : native_length(location, NATIVE_TEXT);
     if (!pending.reader || !location || in_music(location, bytes))
@@ -258,7 +258,7 @@ static __attribute__((noinline)) int resolve(struct osos_path *out, uint8_t tag,
                 text[1 + i] = (uint16_t)(text[1 + i] << 8 | text[1 + i] >> 8);
         text[0] = (uint16_t)(bytes / 2);
         typedef int (*convert_fn)(const uint16_t *, char *, int);
-        ((convert_fn)OSOS_UTF16_TO_NATIVE)(text, native, NATIVE_TEXT);
+        ((convert_fn)ADDR_String_ConvertCountedUtf16)(text, native, NATIVE_TEXT);
     } else {
         const char *utf8 = (const char *)(text + 1);
         uint32_t i = 0;
@@ -285,7 +285,7 @@ done:
     return status;
 }
 
-/* Every native caller of OSOS_SONG_LOCATION_PATH goes through this hook. A field
+/* Every native caller of ADDR_SongRecord_GetFullPath goes through this hook. A field
  * without a marker, or one whose location can no longer be read, takes Apple's
  * conversion, which then names a missing file as stock firmware would. */
 static __attribute__((noinline)) int location_path(const struct song_location *location,
@@ -296,7 +296,7 @@ static __attribute__((noinline)) int location_path(const struct song_location *l
     if (location && out && decode_marker(location, &tag, &offset) &&
         resolve(out, tag, offset))
         return 0;
-    return ((location_path_fn)OSOS_SONG_LOCATION_PATH)(location, out);
+    return ((location_path_fn)ADDR_SongRecord_GetFullPath)(location, out);
 }
 
 PATCH_ARM int cfw_music_location_path(const struct song_location *location,
@@ -323,11 +323,11 @@ static __attribute__((noinline)) int lookup_path(const struct song_location *loc
         int q = native_length(query, sizeof(out->text)),
             t = native_length(tail, TAIL_TEXT);
         if (t > q)
-            return ((location_path_fn)OSOS_SONG_LOCATION_PATH)(location, out);
+            return ((location_path_fn)ADDR_SongRecord_GetFullPath)(location, out);
         for (int i = 0; i < t; i++) {
             unsigned a = (unsigned char)query[q - t + i], b = (unsigned char)tail[i];
             if (a != b && ((a | 32) != (b | 32) || (a | 32) < 'a' || (a | 32) > 'z'))
-                return ((location_path_fn)OSOS_SONG_LOCATION_PATH)(location, out);
+                return ((location_path_fn)ADDR_SongRecord_GetFullPath)(location, out);
         }
     }
     return location_path(location, out);

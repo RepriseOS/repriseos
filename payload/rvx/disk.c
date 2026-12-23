@@ -89,7 +89,7 @@ static u32 init_and_open(u32 init_a, u32 init_b, const void *next)
  * (OSOS 2.0.5, 0x08389b1c). Leave managed transfers to its own deadlines. */
 static int managed(void)
 {
-    const volatile u32 *clients = (const volatile u32 *)0x089d2bc4;
+    const volatile u32 *clients = (const volatile u32 *)ADDR_DiskHoldTask_status;
     return clients[0] || clients[1];
 }
 
@@ -129,7 +129,7 @@ int rvx_disk_idle_tick(void)
 
     void *app = *(void **)ADDR_App;
     void *power = *(void **)ADDR_PowerController_Instance;
-    if (managed() || !(*(volatile u32 *)ADDR_Power_ActivityFlags & 2) || !app ||
+    if (managed() || !(*(volatile u32 *)ADDR_CpuSpeed_state & 2) || !app ||
         RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle || !power ||
         RV_FIELD(power, PowerController_awake, uint8_t) != 1)
         return 0;

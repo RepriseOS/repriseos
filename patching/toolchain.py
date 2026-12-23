@@ -60,6 +60,7 @@ def compile_payload(
     jobs,
     includes=(),
     thumb_symbols=False,
+    absolute_symbols=None,
 ):
     directory.mkdir(parents=True, exist_ok=True)
     commands, objects = [], []
@@ -100,7 +101,7 @@ def compile_payload(
                     "-E",
                     "-P",
                     "-x",
-                    "c",
+                    "assembler-with-cpp",
                     *[flag for path in includes for flag in ("-I", path)],
                     source / linker,
                 ],
@@ -114,6 +115,7 @@ def compile_payload(
         "-nostdlib",
         "-Wl,-T," + str(linker_path),
         "-Wl,-Map," + output + ".map",
+        *([f"-Wl,--just-symbols={absolute_symbols}"] if absolute_symbols else []),
         *objects,
         "-lgcc",
         "-o",

@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: Refresh firmware symbols
+on:
+  schedule:
+    - cron: '7 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: refresh-firmware-symbols
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.repository == 'RepriseOS/repriseos' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Select the reversing revision
+        id: pin
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir="$RUNNER_TEMP/reversing"
+          git clone --quiet --filter=blob:none --single-branch --branch main \
+            https://github.com/RepriseOS/reversing.git "$source_dir"
+          # The eApp SDK moves through the same revisions.
+          other=$(gh api repos/RepriseOS/eapp-sdk/contents/reversing.lock \
+            -H 'Accept: application/vnd.github.raw' --jq .commit)
+          [[ "$other" =~ ^[0-9a-f]{40}$ ]]
+          lock=rvx-sdk/reversing.lock
+          next=$(python3 tools/firmware_symbols.py "$lock" --source "$source_dir" next --other "$other")
+          if [[ -z "$next" ]]; then exit 0; fi
+          python3 tools/firmware_symbols.py "$lock" --source "$source_dir" update --revision "$next" \
+            > "$RUNNER_TEMP/summary.txt"
+          git diff --check
+          echo "revision=$next" >> "$GITHUB_OUTPUT"
+          if [[ "$other" == "$next" ]]; then
+            echo "paired=RepriseOS/eapp-sdk is on the same revision." >> "$GITHUB_OUTPUT"
+          else
+            echo "paired=RepriseOS/eapp-sdk still has to reach this revision." >> "$GITHUB_OUTPUT"
+          fi
+      - name: Maintain one update PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ steps.pin.outputs.revision }}
+          PAIRED: ${{ steps.pin.outputs.paired }}
+          BRANCH: automation/firmware-symbols
+        shell: bash
+        run: |
+          set -euo pipefail
+          pr=$(gh pr list --base main --head "$BRANCH" --state open --json number,isCrossRepository \
+            --jq '.[] | select(.isCrossRepository == false) | .number')
+          previous="refs/remotes/origin/$BRANCH"
+          if git show-ref --verify --quiet "$previous" && ! git merge-base --is-ancestor "$previous" HEAD; then
+            if [[ $(git log -1 --format=%ae "$previous") != '41898282+github-actions[bot]@users.noreply.github.com' ]]; then
+              echo "::error::Manual changes on $BRANCH. Please review."
+              exit 1
+            fi
+          fi
+          if [[ -z "$REVISION" ]]; then
+            if [[ -n "$pr" ]]; then gh pr close "$pr"; fi
+            exit 0
+          fi
+
+          title='chore(rvx): update the firmware symbols'
+          body=$(printf 'Copies the generated header and linker script from RepriseOS/reversing@%s.\n\n%s\n\n~~~text\n%s\n~~~\n' \
+            "$REVISION" "$PAIRED" "$(head -c 60000 "$RUNNER_TEMP/summary.txt")")
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- rvx-sdk/reversing.lock rvx-sdk/osos-2.0.5.h rvx-sdk/osos-2.0.5.ld
+          parents=(-p HEAD)
+          if git show-ref --verify --quiet "$previous"; then
+            if git diff --cached --quiet "$previous" && [[ -n "$pr" ]]; then exit 0; fi
+            # Keep previous automation commits as parents so every push is fast-forward.
+            if ! git merge-base --is-ancestor "$previous" HEAD; then
+              parents=(-p HEAD -p "$previous")
+            fi
+          fi
+          tree=$(git write-tree)
+          commit=$(git commit-tree "$tree" "${parents[@]}" -m "$title" -m "RepriseOS/reversing@$REVISION")
+          git push origin "$commit:refs/heads/$BRANCH"
+          if [[ -z "$pr" ]]; then
+            gh pr create --base main --head "$BRANCH" --title "$title" --body "$body"
+          else
+            gh pr edit "$pr" --body "$body"
+          fi
+          gh workflow run firmware.yml --ref "$BRANCH"

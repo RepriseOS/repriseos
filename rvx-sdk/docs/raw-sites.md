@@ -4,12 +4,14 @@ For code no core site covers, a manifest can declare up to eight sites of its ow
 
 ```toml
 [[site]]
-name = "coverflow_clear"     # a label for the site
-address = 0x08123456         # the word to patch, from the pinned firmware
+name = "show_loading"     # a label for the site
+address = "SITE_DiskModeController_ShowLoading_call"         # the word to patch, from the pinned firmware
 kind = "call"                # call, vtable or word
-expected = 0xEB001234        # the word there; the core refuses a mismatch
-argc = 2                     # register arguments, at most 4; 0 for word
+expected = 0xeb0119f6        # the word there; the core refuses a mismatch
+argc = 0                     # register arguments, at most 4; 0 for word
 ```
+
+Use a generated SITE_ name for the address and an ADDR_ name for the expected pointer in a vtable. Keep expected instruction words numeric. The packer resolves names from the SDK header and writes the same integer fields as before.
 
 Bind the n-th declared site as `RV_RAW_SITE(n)` in a hook declaration. `argc` is the number of Apple's register arguments the handler receives, from r0. Raw sites take register arguments only. [Hook sites](hook-sites.md) describes what each kind patches and where `next` arrives. To propose a shared site, see [Adding a named site](hook-sites.md#adding-a-named-site).
 

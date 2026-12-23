@@ -5,17 +5,17 @@
 #include <stddef.h>
 
 #define REG32(address) (*(volatile uint32_t *)(address))
-#define WHEEL_PINS REG32(OSOS_GPIO_PCON14)
+#define WHEEL_PINS REG32(ADDR_GPIO_PCON14)
 #define WHEEL_PIN_MASK 0x000f0f00u
 #define WHEEL_PIN_ACTIVE 0x00020200u
 #define WHEEL_PIN_PARKED 0x000e0e00u
 #define WHEEL_PIN_E4_PARKED 0x000e0200u
-#define WHEEL_CONTROL REG32(OSOS_WHEEL_CONTROLLER)
-#define WHEEL_GO REG32(OSOS_WHEEL_CONTROLLER + 0x04)
-#define WHEEL_STATUS REG32(OSOS_WHEEL_CONTROLLER + 0x0c)
-#define WHEEL_ACKNOWLEDGE REG32(OSOS_WHEEL_CONTROLLER + 0x14)
-#define WHEEL_PACKET REG32(OSOS_WHEEL_CONTROLLER + 0x18)
-#define WHEEL_TX REG32(OSOS_WHEEL_CONTROLLER + 0x1c)
+#define WHEEL_CONTROL REG32(ADDR_WheelController)
+#define WHEEL_GO REG32(ADDR_WheelController + 0x04)
+#define WHEEL_STATUS REG32(ADDR_WheelController + 0x0c)
+#define WHEEL_ACKNOWLEDGE REG32(ADDR_WheelController + 0x14)
+#define WHEEL_PACKET REG32(ADDR_WheelController + 0x18)
+#define WHEEL_TX REG32(ADDR_WheelController + 0x1c)
 #define WHEEL_ENABLE 0x200000u
 #define WHEEL_READY 0x1u
 #define WHEEL_ACK 0x7u
@@ -342,7 +342,7 @@ void cfw_recovery_prepare(void)
 {
     typedef int (*directory_fn)(const char *, uint32_t);
     int directory =
-        !((directory_fn)OSOS_DIRECTORY_CREATE_WITH_PARENTS)("/Reprise/Crashes", 0);
+        !((directory_fn)ADDR_Directory_CreateWithParents)("/Reprise/Crashes", 0);
     if (cfw_recovery_valid() && CFW_CRASH_RECORD->report_id) {
         int marked = mark_owner();
         char path[32], report[REPORT_BYTES];
@@ -380,7 +380,7 @@ void cfw_recovery_prepare(void)
         }
     }
 next_report:
-    report_id = unused_id(((clock_fn)OSOS_CLOCK_GET_MICROSECONDS)());
+    report_id = unused_id(((clock_fn)ADDR_Clock_GetMicroseconds)());
 }
 
 static int center_pressed(unsigned *released, uint32_t packet)
@@ -401,7 +401,7 @@ static int center_pressed(unsigned *released, uint32_t packet)
  * Bound the delay in case the microsecond timer has stopped. */
 static void query_buttons(void)
 {
-    clock_fn microseconds = (clock_fn)OSOS_CLOCK_GET_MICROSECONDS;
+    clock_fn microseconds = (clock_fn)ADDR_Clock_GetMicroseconds;
     WHEEL_CONTROL &= ~WHEEL_ENABLE;
     uint32_t start = microseconds();
     for (unsigned n = 0; n < 100000; n++)
@@ -428,7 +428,7 @@ static unsigned prepare_wheel(void)
         return 0;
     }
 
-    unsigned released = !*(volatile uint32_t *)OSOS_WHEEL_STATE_BUTTONS;
+    unsigned released = !*(volatile uint32_t *)(ADDR_WheelState + WheelState_buttons);
     /* A packet already waiting at the crash is dropped and counts as held. */
     if (WHEEL_STATUS & WHEEL_READY) {
         uint32_t pending = WHEEL_PACKET;
@@ -456,8 +456,8 @@ void cfw_recovery_wait(void)
         uint32_t value = WHEEL_PACKET;
         WHEEL_ACKNOWLEDGE = WHEEL_ACK;
         if (restart_requested(&released, value)) {
-            ((char *(*)(uint32_t))OSOS_SET_WARM_BOOT_MODE_TAG)(WARM_BOOT_NONE);
-            ((void (*)(void))OSOS_RESET_SOC_AND_WAIT)();
+            ((char *(*)(uint32_t))ADDR_SetWarmBootModeTag)(WARM_BOOT_NONE);
+            ((void (*)(void))ADDR_ResetSocAndWait)();
         }
     }
 }

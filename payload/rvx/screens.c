@@ -297,7 +297,7 @@ static int present(struct frame *f, void *parent)
 {
     drop_popped_canvas();
     if (!parent) {
-        void *nav = ((void *(*)(void))0x08104d00)();
+        void *nav = ((void *(*)(void))ADDR_Navigator_Get)();
         parent = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
     }
     if (!parent) {
@@ -526,7 +526,7 @@ void rvx_pop(Pkg *p)
 {
     struct frame *f = rvx_shown();
     if (f && f->ctx.self == p)
-        ((int (*)(void *, u32))0x081034f0)(f->ctx.controller, 0);
+        ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
 }
 
 /* ui_select: a dynamic list's row, clamped to its count; on a covered list it
@@ -863,7 +863,7 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
         f->view = view;
     if (!f || !f->screen->canvas.draw) {
         typedef void (*Draw)(void *, void *, const int32_t *);
-        ((const Draw *)OSOS_VIEW_VTABLE)[View_draw_method / 4](view, arg, clip);
+        ((const Draw *)ADDR_View_vtable)[View_draw_method / 4](view, arg, clip);
         return;
     }
     u32 context[GraphicsContext_bytes / 4];
@@ -912,7 +912,7 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
 {
     struct frame *f = lookup(controller);
     typedef u32 (*Destroy)(void *, u32);
-    Destroy orig = ((const Destroy *)OSOS_CONTROLLER_SCREEN_VTABLE)[1];
+    Destroy orig = ((const Destroy *)ADDR_ResourceScreenController_vtable)[1];
     if (f && f->stock_methods)
         orig = (Destroy)f->native_methods[1];
     if (f)
@@ -1005,7 +1005,7 @@ int rvx_retire_frames(void)
 static PATCH_ARM u32 deactivate(void *controller, u32 leaving)
 {
     typedef u32 (*Deactivate)(void *, u32);
-    const Deactivate *canvas = (const Deactivate *)OSOS_CONTROLLER_SCREEN_VTABLE;
+    const Deactivate *canvas = (const Deactivate *)ADDR_ResourceScreenController_vtable;
     struct frame *f = lookup(controller);
     Deactivate stock =
         f && f->native_methods
@@ -1030,7 +1030,7 @@ static PATCH_ARM u32 deactivate(void *controller, u32 leaving)
 static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
 {
     typedef u32 (*Activate)(void *, u32);
-    const Activate *canvas = (const Activate *)OSOS_CONTROLLER_SCREEN_VTABLE;
+    const Activate *canvas = (const Activate *)ADDR_ResourceScreenController_vtable;
     u32 result = canvas[ScreenController_activate_method / 4](controller, entering);
     struct frame *f = lookup(controller);
     if (!f || !f->covered || f->leaving)
@@ -1084,10 +1084,10 @@ static const struct rvx_hook hold_hook = {
 
 void rvx_register_controller(void)
 {
-    copy_methods(view_table, (const uintptr_t *)(OSOS_VIEW_VTABLE - 12),
+    copy_methods(view_table, (const uintptr_t *)(ADDR_View_vtable - 12),
                  sizeof view_table / sizeof *view_table);
     copy_methods(controller_table,
-                 (const uintptr_t *)(OSOS_CONTROLLER_SCREEN_VTABLE - 12),
+                 (const uintptr_t *)(ADDR_ResourceScreenController_vtable - 12),
                  sizeof controller_table / sizeof *controller_table);
     view_table[3 + View_draw_method / 4] = (uintptr_t)draw;
     controller_table[3 + ScreenController_event_method / 4] = (uintptr_t)event;

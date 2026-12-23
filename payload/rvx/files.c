@@ -78,7 +78,7 @@ static int open_path(Pkg *p, const char *name, int mode, File **out)
         if (last) {
             *last = 0;
             typedef int (*mkdir_fn)(const char *, u32);
-            ((mkdir_fn)0x08090840)(path.text, 0);
+            ((mkdir_fn)ADDR_Directory_CreateWithParents)(path.text, 0);
             *last = '/';
         }
     }

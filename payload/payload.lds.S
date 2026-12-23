@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 #include "layout.h"
-#include "native/bindings.h"
+#include "../rvx-sdk/osos-2.0.5.h"
 
 ENTRY(__payload_start)
 SECTIONS {
@@ -9,7 +9,7 @@ SECTIONS {
     __payload_start = .;
     __payload_capacity = CFW_PAYLOAD_BYTES;
     __payload_file_offset = CFW_PAYLOAD_FILE_OFFSET;
-    __osos_load_offset = OSOS_LOAD_OFFSET;
+    __osos_load_offset = OSOS_RUNTIME_FILE_OFFSET;
     .text : { *(.text.entry) *(.text*) *(.rodata*) }
     .cfw.reserved : {
         __rvx_reserved_start = .;

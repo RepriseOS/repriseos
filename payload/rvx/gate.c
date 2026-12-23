@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "host.h"
-#include "native/bindings.h"
+#include "../../rvx-sdk/osos-2.0.5.h"
 #include "native/layout.h"
 #include "osos.h"
 #include "patch.h"

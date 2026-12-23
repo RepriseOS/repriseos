@@ -49,6 +49,7 @@ jobs:
           python -m unittest discover -s tools/tests
           python -m unittest discover -s usb-helper/tests -p '*test.py'
           python tools/write_credits.py --check
+          python tools/firmware_symbols.py rvx-sdk/reversing.lock check
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: toolchain
         with:
@@ -68,6 +69,44 @@ jobs:
         with:
           path: toolchains/rockbox-arm
           key: ${{ steps.toolchain.outputs.cache-primary-key }}
+      - name: Check out first-party extensions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: RepriseOS/extensions
+          ref: main
+          path: .extensions
+          persist-credentials: false
+      # Extensions main pins SDK d665e35. While that pin is in place, this step
+      # builds the RepriseOS/extensions#117 branch.
+      - name: Use the migrated extension sources until extensions#117 merges
+        working-directory: .extensions
+        run: |
+          if grep -q 'ref: d665e35f64910047ba35ec4072575ca6d429cd62' .github/actions/rvx-sdk/action.yml; then
+            git fetch --depth=1 origin migration/firmware-bindings
+            git checkout --detach FETCH_HEAD
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: manz/x17
+          ref: a0a01fa4c9cb46eb2deee7ea82c097997bfb81a1
+          path: .x17
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: 0.17.0
+      # Hosted x64 runners can have different CPU features.
+      - name: Build portable x17 assembler
+        working-directory: .x17
+        run: |
+          zig build -j8 -Doptimize=ReleaseFast -Dtarget=x86_64-linux-gnu -Dcpu=baseline
+          echo "$PWD/zig-out/bin" >> "$GITHUB_PATH"
+      - name: Build extensions against the candidate SDK
+        working-directory: .extensions
+        env:
+          SDK: ${{ github.workspace }}/rvx-sdk
+        run: |
+          make -j8
+          make check
       - name: Test Rust host tools
         run: |
           cargo test --locked --manifest-path host/Cargo.toml -j 8

@@ -6,7 +6,7 @@
 #define CFW_OSOS_H
 #define CFW_PATCH_H
 #define PATCH_ARM
-#include "../../../payload/native/bindings.h"
+#include "../../../rvx-sdk/osos-2.0.5.h"
 
 struct osos_media_record;
 
@@ -108,7 +108,7 @@ int main(void)
         assert(rvx_calls == 1 && rvx_row == 2 && rvx_tv == tv);
         assert(menu_inits == 1 && menu_shows == 1 && menu_destroys == 1);
         assert(appended_count == 2 && !strcmp(appended[0], "RVX"));
-        assert(appended_labels[1] == OSOS_CANCEL_LABEL);
+        assert(appended_labels[1] == RES_ContextMenu_Cancel_String);
         assert(!strcmp(appended[1], "HandleCancel"));
         /* No extension rows: no menu. */
         reset();

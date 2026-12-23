@@ -14,7 +14,7 @@
 cfw_preferences_hook:
     push {r4, lr}
     mov r4, r0
-    ldr r12, =OSOS_PREFERENCES_LOAD
+    ldr r12, =ADDR_Preferences_LoadFile
     blx r12
     sub r0, r4, #4
     bl cfw_settings_boot
@@ -27,6 +27,6 @@ cfw_sleep_hook:
     push {r0, lr}
     bl cfw_settings_sleep
     pop {r0, lr}
-    ldr r12, =OSOS_SLEEP
+    ldr r12, =ADDR_Power_EnterLightSleep
     bx r12
 .ltorg

@@ -18,6 +18,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Translations](translations.md) | Text ids, the key files and the iPod's language |
 | [Hook sites](hook-sites.md) | Site ids, the handler convention, what each site kind does at the chain end |
 | [Raw sites](raw-sites.md) | Hooking code no core site covers |
+| [Firmware symbols](firmware-symbols.md) | Where Apple's names come from, adding a name, migration guide |
 | [Audio effects](audio.md) | The output PCM site and the effect stages |
 | [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
 | [Media items](media.md) | Reading the items the context menus hand out and the player's |
@@ -39,7 +40,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_sites.h` | Named hook IDs |
 | `rv_menus.h` | The stock rows of the Main, Music, Extras and Settings menus that an entry anchors on |
 | `rv_firmware.h`, `rv_firmware.mk` | `RV_FIRMWARE_ID` of the Apple firmware the symbols describe; the loader refuses a module built for another |
-| `osos-2.0.5.h`, `osos-2.0.5.ld` | Apple functions, data, constants and struct offsets by name; modules call Apple directly |
+| `osos-2.0.5.h`, `osos-2.0.5.ld`, `reversing.lock` | Apple functions, data, constants and struct offsets by name; modules call Apple directly; see [Firmware symbols](firmware-symbols.md) |
 | `rvx.lds` | Module layout: linked at 0, text, rodata, data and bss in one segment |
 | `rv.mk` | Make include, `include $(SDK)/rv.mk` with `SDK` the root of the SDK |
 | `rvx-pack`, `rvx.py`, `manifest.py`, `bitmap.py`, `translations.py`, `credits.py` | Pack `manifest.toml`, the module ELFs, the assets, the text pools and the Notice and Licence pages of `credits.toml` into the `.rvx`; Python 3.11+ and the `arm-elf-eabi-` binutils |

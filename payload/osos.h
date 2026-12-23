@@ -3,14 +3,13 @@
 #ifndef CFW_OSOS_H
 #define CFW_OSOS_H
 
-#include "native/bindings.h"
+#include "../rvx-sdk/osos-2.0.5.h"
 
 #ifndef __ASSEMBLER__
 #include <stddef.h>
 #include <stdint.h>
 
 /* Native action handlers receive this argument when queried for support. */
-#define OSOS_ACTION_SUPPORT_QUERY 0xdeadbeef
 
 /* Apple's libstdc++ string stores one pointer and owns its backing storage. */
 struct osos_string {
@@ -20,7 +19,7 @@ struct osos_string {
 static inline void osos_string_destroy(struct osos_string *string)
 {
     typedef void (*fn)(struct osos_string *);
-    ((fn)OSOS_STRING_DESTROY)(string);
+    ((fn)ADDR_CppString_Destroy)(string);
 }
 
 /* Copy resource data into the bank's override map. */
@@ -28,37 +27,37 @@ static inline void osos_resource_set(void *bank, uint32_t type, uint32_t id,
                                      const void *data, uint32_t size)
 {
     typedef void (*fn)(void *, uint32_t, uint32_t, const void *, uint32_t);
-    ((fn)OSOS_RESOURCE_SET)(bank, type, id, data, size);
+    ((fn)ADDR_ResourceBank_SetResource)(bank, type, id, data, size);
 }
 
 static inline void *osos_resource_get(void *bank, uint32_t type, uint32_t id,
                                       uint32_t *size)
 {
     typedef void *(*fn)(void *, uint32_t, uint32_t, uint32_t *);
-    return ((fn)OSOS_RESOURCE_GET)(bank, type, id, size);
+    return ((fn)ADDR_ResourceBank_GetResource)(bank, type, id, size);
 }
 
 static inline void *osos_ui_resources(void)
 {
     typedef void *(*fn)(void);
-    return ((fn)OSOS_MENU_ITEM_CHANGED)();
+    return ((fn)ADDR_UI_GetResourceService)();
 }
 
 static inline uintptr_t osos_ui_string(uint32_t id)
 {
     typedef uintptr_t (*fn)(void *, uint32_t);
-    return ((fn)OSOS_RESOURCE_STRING)(osos_ui_resources(), id);
+    return ((fn)ADDR_ResourceService_GetString)(osos_ui_resources(), id);
 }
 
 static inline uintptr_t osos_ui_bitmap(uint32_t id)
 {
     typedef uintptr_t (*fn)(void *, uint32_t);
-    return ((fn)OSOS_RESOURCE_BITMAP)(osos_ui_resources(), id);
+    return ((fn)ADDR_ResourceService_GetBitmap)(osos_ui_resources(), id);
 }
 
 static inline uintptr_t osos_settings_on_off(int enabled)
 {
-    return osos_ui_string(enabled ? OSOS_SETTINGS_ON_STRING : OSOS_SETTINGS_OFF_STRING);
+    return osos_ui_string(enabled ? RES_Settings_On_String : RES_Settings_Off_String);
 }
 
 enum {
@@ -78,7 +77,7 @@ static inline void osos_model_notify(void *model, uint32_t type, uint32_t proper
 static inline void *osos_ui_service_get(uint32_t id)
 {
     typedef void *(*fn)(uint32_t);
-    return ((fn)OSOS_UI_SERVICE_GET)(id);
+    return ((fn)ADDR_UI_FindServiceById)(id);
 }
 
 static inline void *osos_now_playing_model(void)
@@ -100,14 +99,14 @@ static inline int osos_settings_property(void *model, uint32_t type, uint32_t pr
                                          uintptr_t *out)
 {
     typedef int (*fn)(void *, uint32_t, uint32_t, uintptr_t *);
-    return ((fn)OSOS_SETTINGS_PROPERTY)(model, type, property, out);
+    return ((fn)ADDR_SettingsModel_GetProperty)(model, type, property, out);
 }
 
 static inline int osos_settings_action(void *controller, const char *action,
                                        uint32_t argument)
 {
     typedef int (*fn)(void *, const char *, uint32_t);
-    return ((fn)OSOS_SETTINGS_ACTION)(controller, action, argument);
+    return ((fn)ADDR_Settings_HandleAction)(controller, action, argument);
 }
 
 #include "native/graphics.h"
@@ -137,13 +136,13 @@ static inline uintptr_t osos_method(void *object, unsigned int offset)
 static inline struct osos_player *osos_player_get(void)
 {
     typedef struct osos_player *(*get_instance)(void);
-    return ((get_instance)OSOS_PLAYER_GET)();
+    return ((get_instance)ADDR_MediaPlayer_GetInstance)();
 }
 
 static inline int osos_media_item_valid(struct osos_media_item *item)
 {
     typedef int (*fn)(struct osos_media_item *);
-    return ((fn)OSOS_MEDIA_ITEM_VALID)(item);
+    return ((fn)ADDR_MediaItem_IsValid)(item);
 }
 
 static inline void osos_context_menu_append(struct osos_context_menu *menu,
@@ -152,19 +151,19 @@ static inline void osos_context_menu_append(struct osos_context_menu *menu,
 {
     typedef void (*append)(struct osos_context_menu *, uint32_t, const char *,
                            uint32_t);
-    ((append)OSOS_CONTEXT_MENU_APPEND)(menu, label, action, flags);
+    ((append)ADDR_ContextMenuItems_Append)(menu, label, action, flags);
 }
 
 static inline void *osos_genius_get(void)
 {
     typedef void *(*fn)(void);
-    return ((fn)OSOS_GENIUS_GET)();
+    return ((fn)ADDR_Genius_GetInstance)();
 }
 
 static inline int osos_genius_map_row(void *genius, int row)
 {
     typedef int (*fn)(void *, int);
-    return ((fn)OSOS_GENIUS_MAP_ROW)(genius, row);
+    return ((fn)ADDR_Genius_MapVisibleRow)(genius, row);
 }
 
 static inline void osos_media_item_init_record(struct osos_media_item *item,
@@ -172,7 +171,7 @@ static inline void osos_media_item_init_record(struct osos_media_item *item,
 {
     typedef struct osos_media_item *(*fn)(struct osos_media_item *,
                                           struct osos_media_record *, uint8_t);
-    ((fn)OSOS_MEDIA_ITEM_INIT)(item, record, 0);
+    ((fn)ADDR_MediaItem_InitFromRecord)(item, record, 0);
 }
 
 static inline void osos_media_item_init(struct osos_media_item *item)
@@ -184,7 +183,7 @@ static inline void osos_genius_get_item(void *genius, int row,
                                         struct osos_media_item *item)
 {
     typedef void (*fn)(void *, int, struct osos_media_item *);
-    ((fn)OSOS_GENIUS_GET_ITEM)(genius, row, item);
+    ((fn)ADDR_Genius_GetItem)(genius, row, item);
 }
 
 static inline int osos_song_controller_map_row(void *controller, int row)
@@ -196,7 +195,7 @@ static inline int osos_song_controller_map_row(void *controller, int row)
 static inline void *osos_song_controller_model(void *controller)
 {
     typedef void *(*fn)(void *);
-    return ((fn)OSOS_SONG_CONTROLLER_MODEL)((uint8_t *)controller + 0xb4);
+    return ((fn)ADDR_LibraryModelRef_Get)((uint8_t *)controller + 0xb4);
 }
 
 static inline void osos_song_model_get_item(void *model, int row,
@@ -204,14 +203,14 @@ static inline void osos_song_model_get_item(void *model, int row,
 {
     /* Native struct return uses an output pointer before this. */
     typedef void (*fn)(struct osos_media_item *, void *, int);
-    ((fn)osos_method(model, OSOS_SONG_MODEL_GET_ITEM_SLOT))(item, model, row);
+    ((fn)osos_method(model, SongModel_get_item_method))(item, model, row);
 }
 
 static inline void osos_player_current_item(struct osos_player *player,
                                             struct osos_media_item *item)
 {
     typedef void (*fn)(struct osos_player *, struct osos_media_item *);
-    ((fn)osos_method(player, OSOS_PLAYER_CURRENT_ITEM_SLOT))(player, item);
+    ((fn)osos_method(player, MediaPlayer_current_item_method))(player, item);
 }
 
 struct osos_path {
@@ -226,60 +225,60 @@ static inline int osos_file_open(const struct osos_path *path, uint32_t mode,
                                  void **handle)
 {
     typedef int (*fn)(const struct osos_path *, uint32_t, uint32_t, void **);
-    return ((fn)OSOS_FILE_OPEN)(path, 0x64617461, mode, handle);
+    return ((fn)ADDR_File_OpenLegacyPath)(path, 0x64617461, mode, handle);
 }
 
 static inline int osos_file_read(void *handle, void *data, uint32_t bytes,
                                  uint32_t *read)
 {
     typedef int (*fn)(void *, void *, uint32_t, uint32_t, uint32_t *);
-    return ((fn)OSOS_FILE_READ)(handle, data, bytes, 0, read);
+    return ((fn)ADDR_File_ReadLegacyHandle)(handle, data, bytes, 0, read);
 }
 
 static inline int osos_file_write(void *handle, const void *data, uint32_t bytes,
                                   uint32_t *written)
 {
     typedef int (*fn)(void *, const void *, uint32_t, uint32_t, uint32_t *);
-    return ((fn)OSOS_FILE_WRITE)(handle, data, bytes, 1, written);
+    return ((fn)ADDR_File_WriteLegacyHandle)(handle, data, bytes, 1, written);
 }
 
 static inline int osos_file_size(void *handle, uint32_t *size)
 {
     typedef int (*fn)(void *, uint32_t *);
-    return ((fn)OSOS_FILE_SIZE)(handle, size);
+    return ((fn)ADDR_File_GetLegacyHandleSize)(handle, size);
 }
 
 static inline int osos_file_seek(void *handle, uint64_t offset, int origin)
 {
     typedef int (*fn)(void *, uint64_t, int);
-    return ((fn)OSOS_FILE_SEEK)(handle, offset, origin);
+    return ((fn)ADDR_File_SeekLegacyHandle64)(handle, offset, origin);
 }
 
 static inline void osos_file_close(void *handle)
 {
     typedef int (*fn)(void *);
-    ((fn)OSOS_FILE_CLOSE)(handle);
+    ((fn)ADDR_File_CloseLegacyHandle)(handle);
 }
 
 /* Deletes a file (or empty directory); returns 0, or -43 when it does not exist. */
 static inline int osos_file_delete(const struct osos_path *path)
 {
     typedef int (*fn)(const struct osos_path *);
-    return ((fn)OSOS_FILE_DELETE)(path);
+    return ((fn)ADDR_File_DeleteLegacyPath)(path);
 }
 
 /* Writes the native Preferences file only when a native setter marked it dirty. */
 static inline void osos_preferences_flush(void *preferences)
 {
     typedef void (*fn)(void *);
-    ((fn)OSOS_PREFERENCES_FLUSH)(preferences);
+    ((fn)ADDR_Preferences_FlushIfDirty)(preferences);
 }
 
 /* Takes the settings model; also resets the main and music menus. */
 static inline void osos_reset_all_settings(void *model)
 {
     typedef void (*fn)(void *);
-    ((fn)OSOS_RESET_ALL_SETTINGS)(model);
+    ((fn)ADDR_SettingsModel_ResetAllSettings)(model);
 }
 
 /* Resource-screen factories receive name, screen, layout and transition. */
@@ -288,65 +287,65 @@ typedef void *(*osos_controller_factory)(const char *, uint32_t, uint32_t, uint3
 static inline void *osos_import_alloc(uint32_t bytes)
 {
     typedef void *(*fn)(uint32_t);
-    return ((fn)OSOS_IMPORT_ALLOC)(bytes);
+    return ((fn)ADDR_Heap_AllocateZeroed)(bytes);
 }
 
 static inline void osos_import_free(void *allocation)
 {
     typedef void (*fn)(void *);
-    ((fn)OSOS_IMPORT_FREE)(allocation);
+    ((fn)ADDR_Heap_Free)(allocation);
 }
 
 static inline void *osos_cpp_new(uint32_t bytes)
 {
     typedef void *(*fn)(uint32_t);
-    return ((fn)OSOS_CPP_NEW)(bytes);
+    return ((fn)ADDR_Runtime_OperatorNew)(bytes);
 }
 
 static inline void osos_string_init_bytes(struct osos_string *string, const void *data,
                                           uint32_t size, void *allocator)
 {
     typedef void (*fn)(struct osos_string *, const void *, uint32_t, void *);
-    ((fn)OSOS_STRING_INIT_BYTES)(string, data, size, allocator);
+    ((fn)ADDR_CppString_InitBytes)(string, data, size, allocator);
 }
 
 static inline void osos_string_stream_init(void *stream, struct osos_string *string,
                                            uint32_t mode)
 {
     typedef void (*fn)(void *, struct osos_string *, uint32_t);
-    ((fn)OSOS_STRING_STREAM_INIT)(stream, string, mode);
+    ((fn)ADDR_StringInputStream_Init)(stream, string, mode);
 }
 
 static inline void osos_string_stream_destroy(void *stream, uint32_t flags,
                                               void *storage)
 {
     typedef void (*fn)(void *, uint32_t, void *);
-    ((fn)OSOS_STRING_STREAM_DESTROY)(stream, flags, storage);
+    ((fn)ADDR_StringInputStream_Destroy)(stream, flags, storage);
 }
 
 static inline void osos_ui_event_map_read(void *stream, void *map)
 {
     typedef void (*fn)(void *, void *);
-    ((fn)OSOS_UI_EVENT_MAP_READ)(stream, map);
+    ((fn)ADDR_UIEventMap_ReadStream)(stream, map);
 }
 
 static inline void osos_ui_load_layout_events(void *layout)
 {
     typedef void (*fn)(void *);
-    ((fn)OSOS_UI_LOAD_LAYOUT_EVENTS)(layout);
+    ((fn)ADDR_UI_LoadLayoutEventTables)(layout);
 }
 
 static inline void osos_resource_block_append(void *list, void *data, uint32_t size,
                                               uint32_t metadata)
 {
     typedef void (*fn)(void *, void *, uint32_t, uint32_t);
-    ((fn)OSOS_RESOURCE_BLOCK_APPEND)(list, data, size, metadata);
+    ((fn)ADDR_ResourceBlockList_AppendBorrowedBlock)(list, data, size, metadata);
 }
 
 static inline void *osos_ui_selection(void)
 {
     typedef void *(*fn)(void);
-    return ((fn)OSOS_UI_SELECTION)();
+    return ((fn)ADDR_UI_GetSelectionModel)();
 }
 
 /* Select a row of the current layout's list, as TCSettings_EQ does after layout. */
@@ -358,7 +357,7 @@ static inline void osos_ui_list_select(uint32_t index)
     void *selection = osos_ui_selection();
     void *view = selection ? ((view_fn)osos_method(selection, 0xe4))(selection) : 0;
     void *list =
-        view ? ((interface_fn)OSOS_VIEW_INTERFACE)(view, OSOS_UI_LIST_INTERFACE) : 0;
+        view ? ((interface_fn)ADDR_Object_GetInterface)(view, Interface_List) : 0;
     if (list)
         ((select_fn)osos_method(list, 0x174))(list, index);
 }
@@ -368,19 +367,19 @@ static inline int osos_settings_indexed_property(void *model, uint32_t type,
                                                  uintptr_t *out)
 {
     typedef int (*fn)(void *, uint32_t, uint32_t, uint32_t, uintptr_t *);
-    return ((fn)OSOS_SETTINGS_INDEXED_PROPERTY)(model, type, property, index, out);
+    return ((fn)ADDR_SettingsModel_GetIndexedProperty)(model, type, property, index, out);
 }
 
 static inline void osos_wheel_decode(void *event)
 {
     typedef void (*fn)(void *);
-    ((fn)OSOS_WHEEL_DECODE)(event);
+    ((fn)ADDR_WheelEvent_DecodeMotion)(event);
 }
 
 static inline uint32_t osos_button_ui_key(void *event)
 {
     typedef uint32_t (*fn)(void *);
-    return ((fn)OSOS_BUTTON_EVENT_UI_KEY)(event);
+    return ((fn)ADDR_ButtonEvent_GetUIKeyCode)(event);
 }
 
 static inline void *osos_wheel_accumulator_init(void *state, int threshold,
@@ -388,45 +387,45 @@ static inline void *osos_wheel_accumulator_init(void *state, int threshold,
                                                 uint32_t interval)
 {
     typedef void *(*fn)(void *, int, unsigned char, uint32_t);
-    return ((fn)OSOS_WHEEL_ACCUMULATOR_INIT)(state, threshold, accelerate, interval);
+    return ((fn)ADDR_WheelAccumulator_Init)(state, threshold, accelerate, interval);
 }
 
 static inline int osos_wheel_accumulator_step(void *state, int motion, uint32_t speed)
 {
     typedef int (*fn)(void *, int, uint32_t);
-    return ((fn)OSOS_WHEEL_ACCUMULATOR_STEP)(state, motion, speed);
+    return ((fn)ADDR_WheelAccumulator_ConsumeMotion)(state, motion, speed);
 }
 
 static inline void osos_wheel_accumulator_reset(void *state)
 {
     typedef void (*fn)(void *);
-    ((fn)OSOS_WHEEL_ACCUMULATOR_RESET)(state);
+    ((fn)ADDR_WheelAccumulator_Reset)(state);
 }
 
 static inline int osos_controller_handle_event(void *controller, void *event)
 {
     typedef int (*fn)(void *, void *);
-    return ((fn)OSOS_CONTROLLER_HANDLE_EVENT)(controller, event);
+    return ((fn)ADDR_ScreenController_HandleEvent)(controller, event);
 }
 
 static inline void *osos_controller_create_screen(const char *name, uint32_t screen,
                                                   uint32_t layout, uint32_t transition)
 {
     typedef void *(*fn)(const char *, uint32_t, uint32_t, uint32_t);
-    return ((fn)OSOS_CONTROLLER_CREATE_SCREEN)(name, screen, layout, transition);
+    return ((fn)ADDR_ScreenController_CreateNamed)(name, screen, layout, transition);
 }
 
 static inline void *osos_controller_registry(void)
 {
     typedef void *(*fn)(void);
-    return ((fn)OSOS_CONTROLLER_REGISTRY)();
+    return ((fn)ADDR_UI_GetControllerRegistry)();
 }
 
 static inline void *osos_create_screen_controller(void *registry, uint32_t screen,
                                                   uint32_t layout, uint32_t transition)
 {
     typedef void *(*fn)(void *, uint32_t, uint32_t, uint32_t);
-    return ((fn)OSOS_CREATE_SCREEN_CONTROLLER)(registry, screen, layout, transition);
+    return ((fn)ADDR_UI_CreateScreenController)(registry, screen, layout, transition);
 }
 
 static inline void osos_ui_register_controllers(void *registry, const char *name,
@@ -435,7 +434,7 @@ static inline void osos_ui_register_controllers(void *registry, const char *name
 {
     typedef void (*fn)(void *, const char *, osos_controller_factory,
                        osos_controller_factory);
-    ((fn)OSOS_UI_REGISTER_CONTROLLERS)(registry, name, ordinary, resource);
+    ((fn)ADDR_UI_RegisterControllerFactories)(registry, name, ordinary, resource);
 }
 
 static inline uint32_t osos_selection_index(void *selection)
@@ -447,7 +446,7 @@ static inline uint32_t osos_selection_index(void *selection)
 static inline void osos_menu_toggle(void *model, unsigned menu, uint32_t index)
 {
     typedef void (*fn)(void *, uint32_t);
-    fn toggle = menu ? (fn)OSOS_MUSIC_MENU_TOGGLE : (fn)OSOS_MAIN_MENU_TOGGLE;
+    fn toggle = menu ? (fn)ADDR_SettingsModel_ToggleMusicMenuItem : (fn)ADDR_SettingsModel_ToggleMainMenuItem;
     toggle(model, index);
 }
 

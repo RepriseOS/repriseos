@@ -46,11 +46,11 @@ manifest.toml:
                                  # on their trigger in RepriseOS; not for main
 
     [[site]]                     # a raw hook site, bound as RV_RAW_SITE(0)
-    name = "coverflow_clear"     # a label for the site
-    address = 0x08123456         # the word to patch, from the pinned firmware
+    name = "show_loading"     # a label for the site
+    address = "SITE_DiskModeController_ShowLoading_call"         # the word to patch, from the pinned firmware
     kind = "call"                # call, vtable or word
-    expected = 0xEB001234        # the word there now; the core refuses a mismatch
-    argc = 2                     # register arguments, at most 4; 0 for word
+    expected = 0xeb0119f6        # the word there now; the core refuses a mismatch
+    argc = 0                     # register arguments, at most 4; 0 for word
 
     [[asset]]
     name = "eq-icon"             # [a-z0-9_-]{1,31}
@@ -69,8 +69,7 @@ manifest.toml:
     file = "song.mp3"
     compress = false             # data only; keeps it raw so rv_asset_read can seek
 
-Raw sites are for code no core site covers yet; first-party extensions use core
-sites only.
+Raw sites are for code no core site covers yet.
 
 credits.toml beside manifest.toml names the extension's copyright holders and
 the outside works it contains (credits.py). rvx-pack writes the Notice and
@@ -229,11 +228,24 @@ def api_word(version):
     return int(match[1]) << 16 | int(match[2])
 
 
+def site_value(value, prefix):
+    """Resolve named sites before packing the existing integer record."""
+    if not isinstance(value, str):
+        return value
+    header = Path(__file__).with_name("osos-2.0.5.h")
+    if value.startswith(prefix):
+        for line in header.read_text().splitlines():
+            fields = line.split()
+            if len(fields) == 3 and fields[:2] == ["#define", value]:
+                return int(fields[2], 0)
+    raise ValueError(f"unknown firmware {prefix} symbol {value!r}")
+
+
 def compile_site(site, strings):
     name = site.get("name", "")
     kind = site.get("kind", "")
-    address = site.get("address")
-    expected = site.get("expected")
+    address = site_value(site.get("address"), "SITE_")
+    expected = site_value(site.get("expected"), "ADDR_")
     argc = site.get("argc", 0)
     if not MODULE_PATTERN.fullmatch(name):
         raise ValueError(f"bad site name {name!r}")

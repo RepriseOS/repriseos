@@ -435,10 +435,10 @@ int cfw_rvx_indexed_property(u32 type, u32 id, u32 index, uintptr_t *out)
         if (d->kind == RV_SCREEN_KIND_DYNAMIC_LIST) {
             if (d->dynamic.status &&
                 d->dynamic.status(&f->ctx, index) == RV_ROW_STATUS_PLAYING)
-                bitmap = OSOS_MENU_PLAYING_BITMAP;
+                bitmap = RES_Menu_Playing_Bitmap;
         } else if (d->kind == RV_SCREEN_KIND_MULTI_CHOICE &&
                    (rvx_get_int(f->ctx.self, d->choice.key) >> choice & 1u)) {
-            bitmap = OSOS_MENU_CHECKED_BITMAP;
+            bitmap = RES_Menu_Checked_Bitmap;
         }
         *out = bitmap
                    ? osos_ui_bitmap(
@@ -577,7 +577,7 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
         return ((Action)f->native_methods[ScreenController_action_method / 4])(
             controller, name, argument);
     }
-    if (argument == OSOS_ACTION_SUPPORT_QUERY)
+    if (argument == ActionSupportQuery)
         return 1;
     const struct screen *d = f->screen;
     u32 base = menu_base(f), rows = CORE_SCREEN_ROWS(f->native);

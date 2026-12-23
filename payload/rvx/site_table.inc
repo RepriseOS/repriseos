@@ -1,258 +1,515 @@
 /* OSOS 2.0.5 RVX site IDs, stock instruction words and ARM calling conventions. */
-    {0x45b7a111, 0x08058808, 0xeb010fa3, CALL, 1, 1, 0x0}, /* Preferences_LoadFile_call */
-    {0x9c27e8b1, 0x0827e3a8, 0xeafc5b10, BRANCH, 1, 2, 0x0}, /* MenuItem_SetVisible_branch */
-    {0x6a870ad1, 0x0817a88c, 0xebffffd6, CALL, 1, 4, 0x0}, /* ResourceBlockList_AppendBorrowedBlock_call */
-    {0x7986a911, 0x08997b60, 0x081e11f4, VTABLE, 1, 4, 0x0}, /* Settings_Property_slot */
-    {0x34f2f35c, 0x08997b7c, 0x081e30ac, VTABLE, 1, 20, 0x0}, /* Settings_IndexedProperty_slot */
-    {0x27f8c06a, 0x089a00f4, 0x081d2144, VTABLE, 1, 3, 0x0}, /* SettingsMainMenu_Action_slot */
-    {0xe5c85ab6, 0x08996280, 0x081d2144, VTABLE, 1, 3, 0x0}, /* SettingsMainMenu_SecondaryAction_slot */
-    {0x6e317f10, 0x089a05bc, 0x081dd60c, VTABLE, 1, 3, 0x0}, /* SettingsMusicMenu_Action_slot */
-    {0xf871f644, 0x08997094, 0x081dd60c, VTABLE, 1, 3, 0x0}, /* SettingsMusicMenu_SecondaryAction_slot */
-    {0x1a6513fc, 0x089a3bf4, 0x0821daf4, VTABLE, 1, 3, 0x0}, /* Settings_Action_slot */
-    {0x76bd65fc, 0x089a4c9c, 0x08223d20, VTABLE, 1, 3, 0x0}, /* Main_Action_slot */
-    {0xde5a9f88, 0x089a940c, 0x08223d20, VTABLE, 1, 3, 0x0}, /* Music_Action_slot */
-    {0x53b9c0f8, 0x089a8fa4, 0x08223d20, VTABLE, 1, 3, 0x0}, /* Main_SecondaryAction_slot */
-    {0x49e85afc, 0x089a507c, 0x08223d20, VTABLE, 1, 3, 0x0}, /* Music_SecondaryAction_slot */
-    {0x0fb2993d, 0x089a9da8, 0x0822a780, VTABLE, 1, 3, 0x0}, /* Videos_Action_slot */
-    {0x183a8f9b, 0x089a59b4, 0x0822a780, VTABLE, 1, 3, 0x0}, /* Videos_SecondaryAction_slot */
-    {0x9815797d, 0x089a2e00, 0x08212dbc, VTABLE, 1, 3, 0x0}, /* NowPlaying_SecondaryAction_slot */
-    {0x9c5686ee, 0x0899cc44, 0x0811a664, VTABLE, 1, 3, 0x0}, /* Extras_Action_slot */
-    {0x91f302df, 0x0899be50, 0x08212dbc, VTABLE, 1, 3, 0x0}, /* NowPlaying_Action_slot */
-    {0x403d833b, 0x089a41f8, 0x0820f5a4, VTABLE, 1, 3, 0x0}, /* Artists_Action_slot */
-    {0xc6434f3d, 0x089a3628, 0x0820f5a4, VTABLE, 1, 3, 0x0}, /* Albums_Action_slot */
-    {0x509b4626, 0x08218b24, 0xe92d41f0, ENTRY, 1, 3, 0x0}, /* SongList_DispatchAction_entry */
-    {0xc90851b9, 0x0822ea1c, 0xe92d41f0, ENTRY, 1, 3, 0x0}, /* NestedPlaylists_DispatchAction_entry */
-    {0x05db3232, 0x0821c0e4, 0xe92d41f0, ENTRY, 1, 3, 0x0}, /* Genius_DispatchAction_entry */
-    {0x5fa8f8b9, 0x0810af14, 0xebfff73e, CALL, 1, 2, 0x0}, /* SystemUI_HandleHoldChange_call */
-    {0xf85e3554, 0x0807c010, 0xe92d4008, ENTRY, 0, 0, 0x0}, /* HoldSwitch_GetLogicalState_entry */
-    {0x0e1133a7, 0x080d1a78, 0xe92d4010, ENTRY, 1, 3, 0x0}, /* InputWheel_ConsumeMotionAndExtra_entry */
-    {0x7cbb9c14, 0x082102b0, 0xe92d4010, ENTRY, 1, 1, 0x0}, /* MediaListController_HandleShowContextualMenu_entry */
-    {0x28d91140, 0x082195ec, 0xebfd2367, CALL, 1, 4, 0x0}, /* SongList_CancelAppend_call */
-    {0x4a6e84ad, 0x0822ffb8, 0xebfcc8f4, CALL, 1, 4, 0x0}, /* NestedPlaylists_CancelAppend_call */
-    {0xa7e35c24, 0x0821d26c, 0xebfd1447, CALL, 1, 4, 0x0}, /* Genius_CancelAppend_call */
-    {0xf257ea9f, 0x0821526c, 0xebfd3447, CALL, 1, 4, 0x0}, /* NowPlaying_CancelAppend_call */
-    {0x7d1d2afb, 0x0821fee8, 0xebfd0928, CALL, 1, 4, 0x0}, /* Artists_CancelAppend_call */
-    {0x6213dc3d, 0x0821c004, 0xebfd18e1, CALL, 1, 4, 0x0}, /* Albums_CancelAppend_call */
-    {0x1e4c792e, 0x081de7b0, 0xeb06a82d, CALL, 1, 2, 0x0}, /* ContextMenu_ScreenActionCompare_call */
-    {0x83274ead, 0x0899d4ec, 0x08398b6c, VTABLE, 1, 2, 0x0}, /* ScreenController_Deactivate_slot */
-    {0xc9a50e9b, 0x089a3bd0, 0x083a4a90, VTABLE, 1, 2, 0x0}, /* SettingsMenuListController_Deactivate_slot */
-    {0x3fa12017, 0x0899c888, 0x0839736c, VTABLE, 1, 2, 0x0}, /* GamesMenuController_Deactivate_slot */
-    {0x78bc5114, 0x081d63f8, 0xebffff6c, CALL, 1, 1, 0x0}, /* UI_LoadLayoutEvents_call */
-    {0xd21f3e6a, 0x08175208, 0xebfffc95, CALL, 1, 2, 0x0}, /* UI_DisplayPreparedLayout_call */
-    {0xf2e66b34, 0x0819b32c, 0xebfb0763, CALL, 1, 1, 0x0}, /* Sleep_Idle_call */
-    {0x0a9cd117, 0x0819bba8, 0xebfb0544, CALL, 1, 1, 0x0}, /* Sleep_Request_call */
-    {0x1d979c42, 0x0806392c, 0xebffff8b, CALL, 1, 1, 0x0}, /* Preferences_FlushIfDirty_call */
-    {0x77e6e334, 0x0805e180, 0xeb0837e6, CALL, 0, 0, 0x0}, /* System_PrepareDiskMode_FontCacheCloseAll_call */
-    {0x6dd16ff8, 0x0805e188, 0xebffed32, CALL, 0, 0, 0x0}, /* System_PrepareDiskMode_ReleaseVolumes_call */
-    {0x7185f122, 0x08212844, 0xebff3d88, CALL, 1, 1, 0x0}, /* SettingsModel_ResetAllSettings_call */
-    {0xddafbc2f, 0x081e22c0, 0xebfcc4ce, CALL, 1, 0, 0x0}, /* SettingsModel_SetLanguage_Stored_call */
-    {0x9bf3420f, 0x081e3928, 0xebfcbf34, CALL, 1, 0, 0x0}, /* SettingsModel_ApplyLanguage_Stored_call */
-    {0xcd373f67, 0x081af48c, 0xebffff6d, CALL, 1, 3, 0x0}, /* UI_PreloadScreenGlyphs_BuildNormal_call */
-    {0xd85ae16f, 0x081e226c, 0xe92d40f8, ENTRY, 0, 2, 0x0}, /* SettingsModel_SetLanguage_entry */
-    {0x613f80fc, 0x081e1d9c, 0xe3a00015, WORD, 0, 0, 0x0}, /* SettingsModel_LanguageCount_word */
-    {0xfaeeef6c, 0x081e32c8, 0xebfffaf6, CALL, 0, 2, 0x0}, /* SettingsModel_GetLanguageName_call */
-    {0xdc5edfe6, 0x0898bab4, 0x08122cfc, VTABLE, 1, 4, 0x0}, /* LanguageResourceService_GetResource_slot */
-    {0x7322d7ce, 0x0805ddd4, 0xe0400001, CALL, 0, 3, 0x400}, /* BlockCache_ImportCost_word */
-    {0x0839a075, 0x0805ddd8, 0xe240060e, WORD, 0, 0, 0x0}, /* BlockCache_ReserveNative_word */
-    {0x5e28bb4a, 0x0805dddc, 0xe350060e, WORD, 0, 0, 0x0}, /* BlockCache_FloorTest_word */
-    {0xac64de7c, 0x0805dde0, 0x33a0060e, WORD, 0, 0, 0x0}, /* BlockCache_FloorSet_word */
-    {0xdef811b5, 0x0822c944, 0xe3500606, CALL, 0, 1, 0x0}, /* MediaPlayer_ReadAheadMinTest_word */
-    {0x0610bf79, 0x0822c948, 0xb3a00606, WORD, 0, 0, 0x0}, /* MediaPlayer_ReadAheadMinSet_word */
-    {0x35c404e8, 0x080530b4, 0xe284000f, WORD, 0, 0, 0x0}, /* FixedPool_SlotRoundAdd_word */
-    {0x96383f99, 0x080530b8, 0xe3c0000f, WORD, 0, 0, 0x0}, /* FixedPool_SlotRoundMask_word */
-    {0x6f66438b, 0x0819d6d0, 0xeb000066, CALL, 0, 1, 0x0}, /* EAppBlocks_Acquire_call */
-    {0x222c6a08, 0x0819d6d8, 0xebffff4b, CALL, 0, 1, 0x0}, /* EAppBlocks_Release_call */
-    {0x50ef787f, 0x080f9418, 0xeb05943c, CALL, 1, 4, 0x0}, /* GameManifest_InitReader_call */
-    {0x047bf59d, 0x080f5474, 0xeb0001b3, CALL, 1, 4, 0x0}, /* GamesService_ScanBuiltInRoot_call */
-    {0x5b40b3e9, 0x080f5488, 0xeb0001ae, CALL, 1, 4, 0x0}, /* GamesService_ScanDiskRoot_call */
-    {0x89f47153, 0x080f543c, 0xe92d4070, ENTRY, 1, 1, 0x0}, /* GamesService_BuildList_entry */
-    {0x2202942e, 0x080f6918, 0xe92d4010, ENTRY, 1, 1, 0x0}, /* GamesService_ResetAfterGame_entry */
-    {0x30cfb6eb, 0x080f64a0, 0xeb05ca3b, CALL, 1, 2, 0x0}, /* GamesService_PlayedString_call */
-    {0xff578613, 0x080f64ec, 0xeb05ca28, CALL, 1, 2, 0x0}, /* GamesService_PlayedTimesString_call */
-    {0x9353ba41, 0x08096f58, 0xe92d40fe, ENTRY, 1, 20, 0x0}, /* GameFiles_BuildPath_entry */
-    {0x367d7a72, 0x080f5af0, 0xe92d4070, ENTRY, 1, 3, 0x0}, /* GamesService_GetArtworkId_entry */
-    {0xf9f71d70, 0x080f6264, 0xe92d4010, ENTRY, 1, 3, 0x0}, /* GamesService_GetArtworkPath_entry */
-    {0xf5ac72d6, 0x080f55cc, 0xe92d4010, ENTRY, 1, 2, 0x0}, /* GamesService_GetArtworkStorage_entry */
-    {0xf15cf4eb, 0x080497ac, 0xe92d40f7, ENTRY, 0, 3, 0x0}, /* MediaList_GetEntryOrderIndex_entry */
-    {0xaf7807ca, 0x081ad33c, 0xe92d4ff0, ENTRY, 1, 1, 0x0}, /* MediaArtworkProvider_LoadShowcases_entry */
-    {0x53d60fd3, 0x0804d458, 0xeb002ee8, CALL, 1, 36, 0x0}, /* ArtworkDatabase_Import_call */
-    {0x805da94e, 0x08074f34, 0xeb00598f, CALL, 1, 4, 0x0}, /* ArtworkDatabase_ReadImageThumbs_call */
-    {0x0e5ade2b, 0x08074d44, 0xebff41fa, CALL, 1, 2, 0x0}, /* ArtworkDatabase_FindById_PhotoAlbum_call */
-    {0x8ddac977, 0x0804581c, 0xebffff91, CALL, 1, 20, 0x0}, /* ArtworkDatabase_FindByDbid_0804581c_call */
-    {0x0554342d, 0x08046494, 0xebfffc73, CALL, 1, 20, 0x0}, /* ArtworkDatabase_FindByDbid_08046494_call */
-    {0x76284307, 0x08058f1c, 0xeb00c559, CALL, 1, 1, 0x0}, /* ITunesDB_ImportTrackDataset_call */
-    {0x77a80033, 0x0808b194, 0xeb001e12, CALL, 1, 4, 0xa400}, /* ITunesDB_DiscardMhod_call */
-    {0x8a4916ac, 0x0808b1ac, 0xebff7793, CALL, 1, 4, 0xa400}, /* ITunesDB_SkipMhod_call */
-    {0xfcacf807, 0x0803e650, 0xeb024527, CALL, 1, 1, 0x0}, /* TrackData_DestroyStorage_call */
-    {0x144a4223, 0x08106808, 0xebfd09f6, CALL, 1, 1, 0x0}, /* MediaBrowser_BuildArtists_RefreshCounts_call */
-    {0x7498a522, 0x08133bac, 0xebfc550d, CALL, 1, 1, 0x0}, /* MediaBrowser_BuildArtists_SecondaryInit_call */
-    {0x951238f2, 0x0898cb90, 0x08130e44, VTABLE, 1, 1, 0x0}, /* LibraryBrowser_BuildArtists_slot */
-    {0x0a565c26, 0x0804e850, 0xe92d4ff8, ENTRY, 1, 1, 0x0}, /* MediaBrowser_ClearArtists_entry */
-    {0x966e63fd, 0x08047b54, 0xe92d41f0, ENTRY, 1, 3, 0x0}, /* MediaBrowser_ReadArtistName_entry */
-    {0x7f8feaae, 0x08047bc8, 0xe92d41f0, ENTRY, 1, 3, 0x0}, /* MediaBrowser_ReadArtistJumpLabel_entry */
-    {0x50e520db, 0x080d7bd8, 0xebfd8a65, CALL, 1, 20, 0x50004}, /* MediaBrowser_ArtistFilterCompare_call */
-    {0x9a3cad7f, 0x08048fe4, 0x080bf518, WORD, 0, 0, 0x0}, /* AlbumGroup_literal */
-    {0x3770ae31, 0x0898cbf4, 0x08133168, VTABLE, 1, 3, 0x0}, /* AlbumSubtitle_slot */
-    {0x4747c776, 0x08133c30, 0xe92d4010, ENTRY, 1, 1, 0x0}, /* LibraryBrowser_Destroy_entry */
-    {0x5007cdba, 0x08169e30, 0xebffff98, CALL, 1, 2, 0x0}, /* MediaListSelection_SelectArtworkSource_call */
-    {0x88b4c62b, 0x08138c34, 0xeb001cfd, CALL, 1, 2, 0x0}, /* AlbumArtworkProvider_Create_call */
-    {0x6def370c, 0x080490b4, 0x080bf518, WORD, 0, 0, 0x0}, /* AlbumGroup_Compilations_literal */
-    {0x6ab131c0, 0x0804927c, 0x080bf518, WORD, 0, 0, 0x0}, /* AlbumGroup_MergedAlbums_literal */
-    {0xbff16cb7, 0x080d7c90, 0xebfd8a37, CALL, 1, 20, 0x50004}, /* MediaBrowser_AlbumFilterCompare_call */
-    {0x1ad9a74a, 0x08047aa0, 0xe92d4010, ENTRY, 1, 3, 0x0}, /* MediaBrowser_ReadAlbumJumpLabel_entry */
-    {0xd1880350, 0x08048fc8, 0xeb00e42e, CALL, 1, 20, 0x0}, /* MediaBrowser_BuildGroupedValues_Albums_call */
-    {0x4004b374, 0x08049098, 0xeb00e3fa, CALL, 1, 20, 0x0}, /* MediaBrowser_BuildGroupedValues_Compilations_call */
-    {0x89803edc, 0x08049138, 0xeb00e3d2, CALL, 1, 20, 0x0}, /* MediaBrowser_BuildGroupedValues_MergedAlbums_call */
-    {0x3cf998b7, 0x08274edc, 0xebf7507f, CALL, 1, 1, 0x0}, /* CoverFlowModel_SelectAlbum_BuildMergedAlbums_call */
-    {0x25631a5d, 0x0827e474, 0xebf946d5, CALL, 0, 1, 0x0}, /* QuickScrollList_Update_ClassifyLabel_call */
-    {0xa6145dbd, 0x0827e4a0, 0xe12fff33, CALL, 0, 4, 0x0}, /* QuickScrollList_Update_ShowDigitsImage_call */
-    {0x435352c3, 0x0827cc38, 0xebf94ce4, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyStart_call */
-    {0x4d32777a, 0x0827cca0, 0xebf94cca, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyBack_call */
-    {0x39f83645, 0x0827ccb8, 0xebf94cc4, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyBackKey_call */
-    {0xc03d11e1, 0x0827ccfc, 0xebf94cb3, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyProbe_call */
-    {0x7dc64458, 0x0827cd68, 0xebf94c98, CALL, 0, 1, 0x0}, /* QuickScrollList_StepGroup_ClassifyWalk_call */
-    {0xe0517c06, 0x0898f210, 0x08292910, VTABLE, 1, 3, 0x0}, /* QuickScrollModel_AddGlyphs_slot */
-    {0x63a05b84, 0x0898f2bc, 0x08292910, VTABLE, 1, 3, 0x0}, /* QuickScrollModel_AddGlyphs_Derived_slot */
-    {0xa04fefc3, 0x0807b8d4, 0xebff3d9b, CALL, 1, 1, 0x0}, /* MediaBrowser_BuildSongs_GetOrderMode_call */
-    {0xd950da14, 0x08170d0c, 0xebfb688d, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderMode_call */
-    {0x627cfe8c, 0x08170d48, 0xebfb687e, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderModeSingle_call */
-    {0xc7ab1ede, 0x0816f3d4, 0xebfb6edb, CALL, 1, 1, 0x0}, /* MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderMode_call */
-    {0xb1c8ecf7, 0x08170d00, 0xebfb782a, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderFlag_call */
-    {0x825f91cf, 0x08170d3c, 0xebfb781b, CALL, 1, 1, 0x0}, /* MediaPlayer_PlayBrowserSelection_GetOrderFlagSingle_call */
-    {0x0c6e6d65, 0x0816f3c8, 0xebfb7e78, CALL, 1, 1, 0x0}, /* MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderFlag_call */
-    {0xffdeaedb, 0x081d9074, 0xeb009bfa, CALL, 1, 3, 0x0}, /* MediaStream_Open_CreateParser_call */
-    {0xa45d2b1c, 0x081f7a28, 0xebff1a43, CALL, 1, 4, 0x0}, /* TrackLoader_OpenUpcoming_OpenStream_call */
-    {0x5d66fbfc, 0x089aa4f0, 0x081f7774, VTABLE, 1, 3, 0x0}, /* MeCCATrackLoader_StartStream_slot */
-    {0x62658d86, 0x089aa490, 0x0822c950, VTABLE, 1, 4, 0x0}, /* MeCCATrackLoader_PlayIndex_slot */
-    {0x6af4e183, 0x081da748, 0xebfffa74, CALL, 1, 2, 0x0}, /* MediaStream_ReserveBlocks_CountFileBlocks_call */
-    {0xe83902d3, 0x0809ad70, 0xeb005f12, CALL, 1, 0, 0x0}, /* MeCCA_LoadInit_ALACImage_call */
-    {0x3f0c95bf, 0x0809aed8, 0xeb005eb8, CALL, 1, 0, 0x0}, /* MeCCA_LoadDecoder_ALACImage_call */
-    {0x7a5f1da2, 0x2200379c, 0x08200124, VTABLE, 1, 0, 0xd0000}, /* IRAM_StreamController_Get_target: original caller LR */
-    {0x9ab823e8, 0x22005d80, 0xe92d4070, ENTRY, 1, 2, 0x0}, /* AudioDecoder_SelectForCodec_entry */
-    {0xd877e731, 0x080493f0, 0xeb00c918, CALL, 1, 1, 0x0}, /* MediaBrowser_CountSongs_BuildSongs_call */
-    {0x150c05ae, 0x0804a060, 0xeb00c5fc, CALL, 1, 1, 0x0}, /* MediaBrowser_FindSongRowByDbid_BuildSongs_call */
-    {0x7c680c41, 0x0810960c, 0xebfd360a, CALL, 1, 2, 0x0}, /* OnTheGo_AddBrowserSelection_AddToOnTheGo_call */
-    {0x0e5fc0ba, 0x0807c7dc, 0xebff39d9, CALL, 1, 1, 0x0}, /* OnTheGo_AddSelection_GetOrderMode_call */
-    {0x8c5a2e2c, 0x08132dc0, 0xebfc5611, CALL, 1, 3, 0x0}, /* LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call */
-    {0x77711070, 0x08145cfc, 0xebff4bfb, CALL, 1, 2, 0x0}, /* SysInfo_AudioCodecs_CloseDict_call */
-    {0x87e76ad4, 0x08145b20, 0xebff4b7d, CALL, 1, 4, 0x0}, /* SysInfo_WAVMaximumSampleRate_call */
-    {0x0a8e4960, 0x08145b34, 0xebff4b78, CALL, 1, 4, 0x0}, /* SysInfo_WAVMaximumBitDepth_call */
-    {0x2101ced6, 0x08145a34, 0xebff4bb8, CALL, 1, 4, 0x0}, /* SysInfo_AIFFMaximumSampleRate_call */
-    {0x14b5a926, 0x08145a48, 0xebff4bb3, CALL, 1, 4, 0x0}, /* SysInfo_AIFFMaximumBitDepth_call */
-    {0x18ea1c99, 0x0828a820, 0xebfffe95, CALL, 1, 2, 0x0}, /* USB_HandleVendorDeviceRead_call */
-    {0xe33b3715, 0x0828a458, 0xeb0000c8, CALL, 1, 1, 0x0}, /* USB_DispatchNoDataRequest_call */
-    {0x0321740a, 0x08996ba0, 0x081d8258, VTABLE, 0, 1, 0x0}, /* DiskClient_Yield_slot */
-    {0x5b4b8520, 0x0810b65c, 0xeb05f82c, CALL, 1, 0, 0x0}, /* DiskModeExit_PopToMainScreen_call */
-    {0xc8e9acee, 0x08129bc4, 0xeb057ed7, CALL, 1, 3, 0x0}, /* NavigatorAction_PopToScreen_call */
-    {0x3b916f07, 0x22008150, 0xe92d4010, ENTRY, 1, 1, 0x0}, /* IRQ_Dispatch_entry */
-    {0x52587f80, 0x082883f8, 0xe92d40f0, ENTRY, 1, 3, 0x0}, /* TextView_DrawString_entry */
-    {0xa08204f0, 0x081a8f0c, 0xeb02c305, CALL, 1, 3, 0x400}, /* MarqueeTextView_DrawColor_call */
-    {0xbc15198a, 0x081a8ac8, 0xeb03cbfc, CALL, 1, 1, 0x0}, /* MarqueeTextView_SetText_GetUtf8_call */
-    {0x38596291, 0x0899361c, 0x081a8dc8, VTABLE, 1, 3, 0x0}, /* MarqueeTextView_Draw_slot */
-    {0xe1498f15, 0x081a8f38, 0xeb02c18a, CALL, 1, 36, 0x0}, /* MarqueeTextView_Draw_CopyVisibleRect_call */
-    {0x39dc1b54, 0x081a8f98, 0xeb02c172, CALL, 1, 36, 0x0}, /* MarqueeTextView_Draw_CopyWrappedRect_call */
-    {0xf3a7554b, 0x0898baf4, 0x08291190, VTABLE, 1, 2, 0x0}, /* ScalableFont_GetGlyphIndex_slot */
-    {0xc044fda0, 0x0898baf8, 0x08291520, VTABLE, 1, 3, 0x0}, /* ScalableFont_GetGlyphMetrics_slot */
-    {0xd1dab873, 0x0898bb28, 0x082913cc, VTABLE, 1, 20, 0x0}, /* ScalableFont_RenderGlyph_slot */
-    {0x9aa6f322, 0x082872a8, 0xebff4a1e, CALL, 1, 3, 0x600}, /* TextView_DrawColor_call */
-    {0xc9847d18, 0x0825ae9c, 0xebf83aee, CALL, 1, 20, 0x0}, /* GraphicsContext_FillRect_call */
-    {0xc70b8041, 0x082636b4, 0xebffddde, CALL, 1, 3, 0x500}, /* View_BackgroundFill_call */
-    {0x4e734b32, 0x08138304, 0xeb063d45, CALL, 1, 4, 0x0}, /* CoverFlow_ClearColor_call */
-    {0x46d2f687, 0x08164230, 0xeb058d7a, CALL, 1, 4, 0x0}, /* AlbumArt_ClearColor_call */
-    {0xff356e7a, 0x0898e590, 0x08144818, VTABLE, 1, 2, 0x0}, /* DisplayPipe_SetBackgroundColor_slot */
-    {0xb27e6e1b, 0x0826a890, 0xeb000044, CALL, 1, 3, 0x0}, /* ArtworkReflection_Blend_call */
-    {0x01dfd8d4, 0x0825adb4, 0xebf83b28, CALL, 1, 20, 0x0}, /* GraphicsContext_ClearRect_call */
-    {0x3ea14f1a, 0x0810020c, 0xeb056645, CALL, 1, 3, 0x400}, /* BitmapView_DrawColor_call */
-    {0xc230f2d8, 0x08203f2c, 0xeb0156fd, CALL, 1, 3, 0x500}, /* KeyboardView_DrawColor_call */
-    {0x955ff78b, 0x081e0930, 0xeb01e47c, CALL, 1, 3, 0x400}, /* OptionBarView_DrawColor_call */
-    {0x62b3235a, 0x081c0170, 0xeb02666c, CALL, 1, 2, 0x0}, /* CalendarDayCell_DrawColor_call */
-    {0x72492211, 0x081365e4, 0xeb048d4f, CALL, 1, 2, 0x0}, /* CalendarView_DrawColor_call */
-    {0xb1d81647, 0x08196e24, 0xeb030b3f, CALL, 1, 3, 0x400}, /* GeniusSliderView_DrawColor_call */
-    {0xc1f5f7fc, 0x081002e4, 0xeb05649f, CALL, 1, 36, 0x40000}, /* BitmapView_Blit_call */
-    {0x370966f0, 0x08100278, 0xeb0564ba, CALL, 1, 36, 0x40000}, /* BitmapView_TileBlit_call */
-    {0xe3f97673, 0x081913b8, 0xeb03206a, CALL, 1, 36, 0x40000}, /* MenuRowBitmapView_Blit_call */
-    {0x3e093b47, 0x0819136c, 0xeb03207d, CALL, 1, 36, 0x40000}, /* MenuRowBitmapView_TileBlit_call */
-    {0xf92cbe77, 0x081c0064, 0xeb02653f, CALL, 1, 36, 0x40000}, /* CalendarDayCell_TopMarkerBlit_call */
-    {0x3864afef, 0x081c010c, 0xeb026515, CALL, 1, 36, 0x40000}, /* CalendarDayCell_BottomMarkerBlit_call */
-    {0x2c4978af, 0x0899068c, 0x08163efc, VTABLE, 1, 3, 0x0}, /* GLAlbumArtView_Draw_slot */
-    {0x3c632bd8, 0x0815cd54, 0xeb045491, CALL, 1, 1, 0x0}, /* AlbumArt_RendererDraw_call */
-    {0x3e3549f3, 0x0815cd7c, 0xeb0435b2, CALL, 1, 1, 0x0}, /* AlbumArt_EdgeLines_call */
-    {0x53a91735, 0x08263704, 0x0a000138, WORD, 0, 0, 0x0}, /* SelectionBar_StyleBranch_word */
-    {0x3d4ba6e8, 0x08263e10, 0x089d4eec, WORD, 0, 0, 0x0}, /* SelectionBar_TopLine_literal */
-    {0x01b1b48a, 0x081ac834, 0xe92d4070, ENTRY, 1, 2, 0x0}, /* MediaArtworkProvider_GetSlotArtwork_entry */
-    {0xde9baaa9, 0x08288b98, 0xebfa628e, CALL, 1, 2, 0x0}, /* UI_ProcessMessage_call */
-    {0xf96f0726, 0x081893a8, 0xebfe923e, CALL, 0, 20, 0x0}, /* IAP_VerifyDeviceSignatureRSA_call */
-    {0xaee01aaa, 0x081893fc, 0xebff3fbe, CALL, 0, 3, 0x0}, /* IAP_VerifyDeviceSignatureAlternate_call */
-    {0xf764113f, 0x0804745c, 0xe3100080, WORD, 0, 0, 0x0}, /* VolumePolicy_RegionTest_word */
-    {0xc64ce83f, 0x081558f4, 0x03a000de, WORD, 0, 0, 0x0}, /* Volume_EUOffCeiling_word */
-    {0x5de14cbf, 0x08155af0, 0xe3a000de, WORD, 0, 0, 0x0}, /* Volume_EUDefaultLimit_word */
-    {0xce460999, 0x08155a90, 0xebfbc66e, WORD, 0, 0, 0x0}, /* VolumePolicy_WarningPolicyTest_word */
-    {0x59ea5621, 0x08058a30, 0xebffba86, WORD, 0, 0, 0x0}, /* Volume_StartupClampTest_word */
-    {0xcd16e6f2, 0x081732dc, 0x0a00000f, WORD, 0, 0, 0x0}, /* VolumeExposure_TrackFinishTest_word */
-    {0xdd7688a4, 0x080cfe74, 0xe3a00005, WORD, 0, 0, 0x0}, /* MediaPlayer_PostVolumeExposureLimitEvent_word */
-    {0xcbb90426, 0x089ae0e0, 0x082737fc, VTABLE, 0, 20, 0x0}, /* EQ_Process_slot */
-    {0xdddb70f8, 0x089ae0d4, 0x08273630, VTABLE, 0, 1, 0x0}, /* EQ_Reset_slot */
-    {0x7dec66a9, 0x082735dc, 0xebffffb7, CALL, 0, 1, 0x0}, /* EQ_SetPreset_Load_call */
-    {0x5f302d54, 0x08273610, 0xebffffaa, CALL, 0, 1, 0x0}, /* EQ_SetRate_Load_call */
-    {0x0b75c6c4, 0x080b28a0, 0xe2400064, ENTRY, 0, 1, 0x0}, /* EQ_SettingsIdToDspPreset_entry */
-    {0xd8f97539, 0x08990e44, 0x081723e0, VTABLE, 1, 2, 0x0}, /* EQ_ApplySettingsId_slot */
-    {0xae9badcd, 0x08173b80, 0xeb049565, CALL, 0, 2, 0x40}, /* EQ_TrackPreset_call */
-    {0x52f862d3, 0x082735c8, 0xe3510017, WORD, 0, 0, 0x0}, /* EQ_DspCount_word */
-    {0x17a08a10, 0x081e0f74, 0xe3510017, WORD, 0, 0, 0x0}, /* EQ_PreviewCount_word */
-    {0x7983bc97, 0x081e0fc0, 0xe3510017, WORD, 0, 0, 0x0}, /* EQ_NameCount_word */
-    {0xa20ebab5, 0x080bb498, 0xe3520017, WORD, 0, 0, 0x0}, /* EQ_SettingsCount_word */
-    {0x64a5b8dd, 0x081e1ae8, 0xe3a00017, WORD, 0, 0, 0x0}, /* EQ_ProviderCount_word */
-    {0xa251b488, 0x08295420, 0xe3550017, WORD, 0, 0, 0x0}, /* EQ_ResourceCount_word */
-    {0x1231a1ef, 0x0807bfb0, 0x083e4110, WORD, 0, 0, 0x0}, /* EQ_MenuIds_literal */
-    {0x6eb540bd, 0x080bb4ac, 0x083e4110, WORD, 0, 0, 0x0}, /* EQ_SettingsIds_literal */
-    {0x7abcdeb8, 0x081e0fa8, 0x089d4b58, WORD, 0, 0, 0x0}, /* EQ_PreviewTable_literal */
-    {0xc857c8d9, 0x081e0ff0, 0x089d4b58, WORD, 0, 0, 0x0}, /* EQ_NameTable_literal */
-    {0xa3a433f0, 0x082955dc, 0x089d4b58, WORD, 0, 0, 0x0}, /* EQ_ResourceTable_literal */
-    {0xa457ce4e, 0x0820f9cc, 0xebfbe709, CALL, 0, 4, 0x0}, /* MediaList_OnTheGoAdd_call */
-    {0x5289ae7d, 0x08230a10, 0xebfcc65e, CALL, 1, 4, 0x0}, /* PodcastEpisodes_CancelAppend_call */
-    {0x82cd107d, 0x089a67a0, 0x0823077c, VTABLE, 1, 3, 0x0}, /* PodcastEpisodes_Action_slot */
-    {0xe1e7d11d, 0x0818cd7c, 0xebfa80df, CALL, 1, 3, 0x946}, /* AudioOutputQueue_Get_call */
-    {0x0226bcd8, 0x08230d6c, 0xebfcc587, CALL, 1, 4, 0x0}, /* ITunesUEpisodes_CancelAppend_call */
-    {0x63559f18, 0x089a6900, 0x08230ad8, VTABLE, 1, 3, 0x0}, /* ITunesUEpisodes_Action_slot */
-    {0x887dcf8d, 0x0822ac80, 0xebfcddc2, CALL, 1, 4, 0x0}, /* Audiobooks_CancelAppend_call */
-    {0x14751dad, 0x089a5ae8, 0x0820f5a4, VTABLE, 1, 3, 0x0}, /* Audiobooks_Action_slot */
-    {0xed33159d, 0x089a3ac8, 0x08210674, VTABLE, 1, 2, 0x0}, /* Movies_ShowContextMenu_slot */
-    {0x4e0364e8, 0x089a3a94, 0x0821d860, VTABLE, 1, 3, 0x0}, /* Movies_Action_slot */
-    {0xbb512bee, 0x089a5c94, 0x08210674, VTABLE, 1, 2, 0x0}, /* TVEpisodes_ShowContextMenu_slot */
-    {0xfeb04f69, 0x089a5c60, 0x0822ad5c, VTABLE, 1, 3, 0x0}, /* TVEpisodes_Action_slot */
-    {0x81c25998, 0x089a6d10, 0x08254c00, VTABLE, 1, 3, 0x0}, /* NestedVideoPlaylists_Action_slot */
-    {0xf25c81d1, 0x08170360, 0xe12fff31, CALL, 1, 1, 0x0}, /* MediaPlayer_ToggleStopped_call */
-    {0x83c3f3a9, 0x08990cdc, 0x0816a04c, VTABLE, 1, 20, 0x0}, /* MediaListSelection_IndexedProperty_slot */
-    {0x09da5b53, 0x08990c5c, 0x0816d508, VTABLE, 1, 1, 0x0}, /* MediaListSelection_Destroy_slot */
-    {0x45fda06f, 0x0816d4fc, 0xeb000001, CALL, 1, 1, 0x0}, /* MediaListSelection_Destroy_call */
-    {0xa26161c6, 0x081bb188, 0xe92d4ffe, ENTRY, 0, 2, 0x0}, /* MP4Parser_SeekAudioTrack_entry */
-    {0x3154a8b1, 0x081bc0f4, 0xe1a01fc0, WORD, 0, 0, 0x0}, /* MP4Parser_ReadEditStartTest_word */
-    {0x5fd1ded6, 0x081bc114, 0xe1a01fc0, WORD, 0, 0, 0x0}, /* MP4Parser_ReadEditEndTest_word */
-    {0x091550c2, 0x081bb5e8, 0xe1a01fc0, WORD, 0, 0, 0x0}, /* MP4Parser_SeekEditEndTest_word */
-    {0x143c194e, 0x0899a514, 0x0820504c, VTABLE, 1, 3, 0x0}, /* ProgressBar_DrawMarkers_slot */
-    {0xfbe33657, 0x0899acbc, 0x0820504c, VTABLE, 1, 3, 0x0}, /* ProgressBarStyle8_DrawMarkers_slot */
-    {0xf7195d2e, 0x08205180, 0xeb022a8a, CALL, 1, 20, 0x0}, /* ProgressBar_MarkerBlit_call */
-    {0x0473038a, 0x081441bc, 0xebfd123e, CALL, 0, 3, 0x0}, /* DisplayPipe_Init_SetGammaTables_call */
-    {0xd42f8481, 0x08998708, 0x081eda2c, VTABLE, 1, 4, 0x0}, /* NowPlayingModel_Property_slot */
-    {0x7d80f227, 0x0808a868, 0xe58400f0, INSERT, 0, 2, 0x40}, /* TrackData_ArtworkId_word */
-    {0xa59ca761, 0x08172bfc, 0xeb0003b8, CALL, 1, 2, 0}, /* MediaPlayer_AdvanceFinish_call */
-    {0xf76b372c, 0x08173254, 0xeb000222, CALL, 1, 2, 0}, /* MediaPlayer_ReleaseFinish_call */
-    {0x108aed58, 0x08172ba4, 0xebfff12b, CALL, 1, 3, 0}, /* MediaPlayer_AdvanceSelect_call */
-    {0x7272a8e1, 0x08173924, 0xe92d4010, ENTRY, 1, 1, 0}, /* TrackSession_Complete_entry */
-    {0xa3e04931, 0x08172420, 0xe92d4038, ENTRY, 1, 2, 0}, /* MediaPlayer_Notify_entry */
-    {0x0afc5806, 0x08172894, 0xe92d4070, ENTRY, 1, 2, 0}, /* MediaPlayer_Event_entry */
-    {0x7aba078c, 0x0826a9a4, 0x0000ffff, WORD, 0, 0, 0}, /* ArtworkReflection_Background_word */
-    {0xdf6c36b1, 0x08362e00, 0xebf5a7d0, CALL, 0, 2, 0x0}, /* ATA_Open_WaitNotBusy_call */
-    {0x81c985c7, 0x089d3148, 0x08362f1c, VTABLE, 0, 4, 0x0}, /* ATA_DriverTable_ReadSectors_slot */
-    {0x3cbc691e, 0x089d314c, 0x083638ec, VTABLE, 0, 4, 0x0}, /* ATA_DriverTable_WriteSectors_slot */
-    {0x837335d3, 0x08130c0c, 0xea060aa7, BRANCH, 0, 2, 0x0}, /* ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch */
-    {0x526b288d, 0x08992994, 0x0814da34, VTABLE, 1, 3, 0x0}, /* PowerStatusView_Draw_slot */
-    {0xb74ba8bf, 0x089929a8, 0x0814d634, VTABLE, 1, 1, 0x0}, /* PowerStatusView_FitChildren_slot */
-    {0xde5b8d97, 0x089929f8, 0x08193be4, VTABLE, 1, 1, 0x0}, /* PowerStatusView_OnNotify_slot */
-    {0x2173aba8, 0x081c6334, 0xebfff59f, CALL, 1, 1, 0x0}, /* SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call */
-    {0xee592ed7, 0x081c6364, 0xebfffaff, CALL, 1, 1, 0x0}, /* SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call */
-    {0x6e6b58b4, 0x0899f4d4, 0x081933d0, VTABLE, 1, 3, 0x0}, /* Photos_Action_slot */
-    {0x83d39a0e, 0x081936cc, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_HiliteAlbum_Index_call */
-    {0x9098e593, 0x08193650, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_BrowseAlbum_Index_call */
-    {0xb50d8c60, 0x08193560, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_PlayPause_Index_call */
-    {0xd2f8d041, 0x089888c8, 0x080ff7bc, VTABLE, 1, 2, 0x0}, /* AlarmsService_HoldSelectedAlarm_slot */
+    {RV_SITE_Preferences_LoadFile_call, SITE_Preferences_LoadFile_call,
+     0xeb010fa3, CALL, 1, 1, 0x0},
+    {RV_SITE_MenuItem_SetVisible_branch, SITE_MenuItem_SetVisible_branch,
+     0xeafc5b10, BRANCH, 1, 2, 0x0},
+    {RV_SITE_ResourceBlockList_AppendBorrowedBlock_call, SITE_ResourceBlockList_AppendBorrowedBlock_call,
+     0xebffffd6, CALL, 1, 4, 0x0},
+    {RV_SITE_Settings_Property_slot, SITE_Settings_Property_slot,
+     ADDR_SettingsModel_GetProperty, VTABLE, 1, 4, 0x0},
+    {RV_SITE_Settings_IndexedProperty_slot, SITE_Settings_IndexedProperty_slot,
+     ADDR_SettingsModel_GetIndexedProperty, VTABLE, 1, 20, 0x0},
+    {RV_SITE_SettingsMainMenu_Action_slot, SITE_SettingsMainMenu_Action_slot,
+     ADDR_SettingsMainMenu_HandleAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_SettingsMainMenu_SecondaryAction_slot, SITE_SettingsMainMenu_SecondaryAction_slot,
+     ADDR_SettingsMainMenu_HandleAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_SettingsMusicMenu_Action_slot, SITE_SettingsMusicMenu_Action_slot,
+     ADDR_SettingsMusicMenu_HandleAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_SettingsMusicMenu_SecondaryAction_slot, SITE_SettingsMusicMenu_SecondaryAction_slot,
+     ADDR_SettingsMusicMenu_HandleAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Settings_Action_slot, SITE_Settings_Action_slot,
+     ADDR_Settings_HandleAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Main_Action_slot, SITE_Main_Action_slot,
+     ADDR_MainMediaMenu_DispatchCommonAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Music_Action_slot, SITE_Music_Action_slot,
+     ADDR_MainMediaMenu_DispatchCommonAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Main_SecondaryAction_slot, SITE_Main_SecondaryAction_slot,
+     ADDR_MainMediaMenu_DispatchCommonAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Music_SecondaryAction_slot, SITE_Music_SecondaryAction_slot,
+     ADDR_MainMediaMenu_DispatchCommonAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Videos_Action_slot, SITE_Videos_Action_slot,
+     ADDR_VideosMenu_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Videos_SecondaryAction_slot, SITE_Videos_SecondaryAction_slot,
+     ADDR_VideosMenu_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_NowPlaying_SecondaryAction_slot, SITE_NowPlaying_SecondaryAction_slot,
+     ADDR_MusicNowPlaying_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Extras_Action_slot, SITE_Extras_Action_slot,
+     ADDR_ExtrasMenu_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_NowPlaying_Action_slot, SITE_NowPlaying_Action_slot,
+     ADDR_MusicNowPlaying_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Artists_Action_slot, SITE_Artists_Action_slot,
+     ADDR_MediaListController_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Albums_Action_slot, SITE_Albums_Action_slot,
+     ADDR_MediaListController_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_SongList_DispatchAction_entry, SITE_SongList_DispatchAction_entry,
+     0xe92d41f0, ENTRY, 1, 3, 0x0},
+    {RV_SITE_NestedPlaylists_DispatchAction_entry, SITE_NestedPlaylists_DispatchAction_entry,
+     0xe92d41f0, ENTRY, 1, 3, 0x0},
+    {RV_SITE_Genius_DispatchAction_entry, SITE_Genius_DispatchAction_entry,
+     0xe92d41f0, ENTRY, 1, 3, 0x0},
+    {RV_SITE_SystemUI_HandleHoldChange_call, SITE_SystemUI_HandleHoldChange_call,
+     0xebfff73e, CALL, 1, 2, 0x0},
+    {RV_SITE_HoldSwitch_GetLogicalState_entry, SITE_HoldSwitch_GetLogicalState_entry,
+     0xe92d4008, ENTRY, 0, 0, 0x0},
+    {RV_SITE_InputWheel_ConsumeMotionAndExtra_entry, SITE_InputWheel_ConsumeMotionAndExtra_entry,
+     0xe92d4010, ENTRY, 1, 3, 0x0},
+    {RV_SITE_MediaListController_HandleShowContextualMenu_entry, SITE_MediaListController_HandleShowContextualMenu_entry,
+     0xe92d4010, ENTRY, 1, 1, 0x0},
+    {RV_SITE_SongList_CancelAppend_call, SITE_SongList_CancelAppend_call,
+     0xebfd2367, CALL, 1, 4, 0x0},
+    {RV_SITE_NestedPlaylists_CancelAppend_call, SITE_NestedPlaylists_CancelAppend_call,
+     0xebfcc8f4, CALL, 1, 4, 0x0},
+    {RV_SITE_Genius_CancelAppend_call, SITE_Genius_CancelAppend_call,
+     0xebfd1447, CALL, 1, 4, 0x0},
+    {RV_SITE_NowPlaying_CancelAppend_call, SITE_NowPlaying_CancelAppend_call,
+     0xebfd3447, CALL, 1, 4, 0x0},
+    {RV_SITE_Artists_CancelAppend_call, SITE_Artists_CancelAppend_call,
+     0xebfd0928, CALL, 1, 4, 0x0},
+    {RV_SITE_Albums_CancelAppend_call, SITE_Albums_CancelAppend_call,
+     0xebfd18e1, CALL, 1, 4, 0x0},
+    {RV_SITE_ContextMenu_ScreenActionCompare_call, SITE_ContextMenu_ScreenActionCompare_call,
+     0xeb06a82d, CALL, 1, 2, 0x0},
+    {RV_SITE_ScreenController_Deactivate_slot, SITE_ResourceScreen_Deactivate_slot,
+     ADDR_ResourceScreen_Deactivate, VTABLE, 1, 2, 0x0},
+    {RV_SITE_SettingsMenuListController_Deactivate_slot, SITE_SettingsMenuListScreenController_Deactivate_slot,
+     ADDR_SettingsMenuListScreenController_Deactivate, VTABLE, 1, 2, 0x0},
+    {RV_SITE_GamesMenuController_Deactivate_slot, SITE_GamesMenuScreenController_Deactivate_slot,
+     ADDR_GamesMenuScreenController_Deactivate, VTABLE, 1, 2, 0x0},
+    {RV_SITE_UI_LoadLayoutEvents_call, SITE_UI_LoadLayoutEvents_call,
+     0xebffff6c, CALL, 1, 1, 0x0},
+    {RV_SITE_UI_DisplayPreparedLayout_call, SITE_UI_DisplayPreparedLayout_call,
+     0xebfffc95, CALL, 1, 2, 0x0},
+    {RV_SITE_Sleep_Idle_call, SITE_Sleep_Idle_call,
+     0xebfb0763, CALL, 1, 1, 0x0},
+    {RV_SITE_Sleep_Request_call, SITE_Sleep_Request_call,
+     0xebfb0544, CALL, 1, 1, 0x0},
+    {RV_SITE_Preferences_FlushIfDirty_call, SITE_Preferences_FlushIfDirty_call,
+     0xebffff8b, CALL, 1, 1, 0x0},
+    {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, SITE_System_PrepareDiskMode_FontCacheCloseAll_call,
+     0xeb0837e6, CALL, 0, 0, 0x0},
+    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, SITE_System_PrepareDiskMode_ReleaseVolumes_call,
+     0xebffed32, CALL, 0, 0, 0x0},
+    {RV_SITE_SettingsModel_ResetAllSettings_call, SITE_SettingsModel_ResetAllSettings_call,
+     0xebff3d88, CALL, 1, 1, 0x0},
+    {RV_SITE_SettingsModel_SetLanguage_Stored_call, SITE_SettingsModel_SetLanguage_Stored_call,
+     0xebfcc4ce, CALL, 1, 0, 0x0},
+    {RV_SITE_SettingsModel_ApplyLanguage_Stored_call, SITE_SettingsModel_ApplyLanguage_Stored_call,
+     0xebfcbf34, CALL, 1, 0, 0x0},
+    {RV_SITE_UI_PreloadScreenGlyphs_BuildNormal_call, SITE_UI_PreloadScreenGlyphs_BuildNormal_call,
+     0xebffff6d, CALL, 1, 3, 0x0},
+    {RV_SITE_SettingsModel_SetLanguage_entry, SITE_SettingsModel_SetLanguage_entry,
+     0xe92d40f8, ENTRY, 0, 2, 0x0},
+    {RV_SITE_SettingsModel_LanguageCount_word, SITE_SettingsModel_LanguageCount_word,
+     0xe3a00015, WORD, 0, 0, 0x0},
+    {RV_SITE_SettingsModel_GetLanguageName_call, SITE_SettingsModel_GetLanguageName_call,
+     0xebfffaf6, CALL, 0, 2, 0x0},
+    {RV_SITE_LanguageResourceService_GetResource_slot, SITE_LanguageResourceService_GetResource_slot,
+     ADDR_LanguageResourceService_GetResource, VTABLE, 1, 4, 0x0},
+    {RV_SITE_BlockCache_ImportCost_word, SITE_BlockCache_ImportCost_word,
+     0xe0400001, CALL, 0, 3, 0x400},
+    {RV_SITE_BlockCache_ReserveNative_word, SITE_BlockCache_ReserveNative_word,
+     0xe240060e, WORD, 0, 0, 0x0},
+    {RV_SITE_BlockCache_FloorTest_word, SITE_BlockCache_FloorTest_word,
+     0xe350060e, WORD, 0, 0, 0x0},
+    {RV_SITE_BlockCache_FloorSet_word, SITE_BlockCache_FloorSet_word,
+     0x33a0060e, WORD, 0, 0, 0x0},
+    {RV_SITE_MediaPlayer_ReadAheadMinTest_word, SITE_MediaPlayer_ReadAheadMinTest_word,
+     0xe3500606, CALL, 0, 1, 0x0},
+    {RV_SITE_MediaPlayer_ReadAheadMinSet_word, SITE_MediaPlayer_ReadAheadMinSet_word,
+     0xb3a00606, WORD, 0, 0, 0x0},
+    {RV_SITE_FixedPool_SlotRoundAdd_word, SITE_FixedPool_SlotRoundAdd_word,
+     0xe284000f, WORD, 0, 0, 0x0},
+    {RV_SITE_FixedPool_SlotRoundMask_word, SITE_FixedPool_SlotRoundMask_word,
+     0xe3c0000f, WORD, 0, 0, 0x0},
+    {RV_SITE_EAppBlocks_Acquire_call, SITE_EAppBlocks_Acquire_call,
+     0xeb000066, CALL, 0, 1, 0x0},
+    {RV_SITE_EAppBlocks_Release_call, SITE_EAppBlocks_Release_call,
+     0xebffff4b, CALL, 0, 1, 0x0},
+    {RV_SITE_GameManifest_InitReader_call, SITE_GameManifest_InitReader_call,
+     0xeb05943c, CALL, 1, 4, 0x0},
+    {RV_SITE_GamesService_ScanBuiltInRoot_call, SITE_GamesService_ScanBuiltInRoot_call,
+     0xeb0001b3, CALL, 1, 4, 0x0},
+    {RV_SITE_GamesService_ScanDiskRoot_call, SITE_GamesService_ScanDiskRoot_call,
+     0xeb0001ae, CALL, 1, 4, 0x0},
+    {RV_SITE_GamesService_BuildList_entry, SITE_GamesService_BuildList_entry,
+     0xe92d4070, ENTRY, 1, 1, 0x0},
+    {RV_SITE_GamesService_ResetAfterGame_entry, SITE_GamesService_ResetAfterGame_entry,
+     0xe92d4010, ENTRY, 1, 1, 0x0},
+    {RV_SITE_GamesService_PlayedString_call, SITE_GamesService_PlayedString_call,
+     0xeb05ca3b, CALL, 1, 2, 0x0},
+    {RV_SITE_GamesService_PlayedTimesString_call, SITE_GamesService_PlayedTimesString_call,
+     0xeb05ca28, CALL, 1, 2, 0x0},
+    {RV_SITE_GameFiles_BuildPath_entry, SITE_GameFiles_BuildPath_entry,
+     0xe92d40fe, ENTRY, 1, 20, 0x0},
+    {RV_SITE_GamesService_GetArtworkId_entry, SITE_GamesService_GetArtworkId_entry,
+     0xe92d4070, ENTRY, 1, 3, 0x0},
+    {RV_SITE_GamesService_GetArtworkPath_entry, SITE_GamesService_GetArtworkPath_entry,
+     0xe92d4010, ENTRY, 1, 3, 0x0},
+    {RV_SITE_GamesService_GetArtworkStorage_entry, SITE_GamesService_GetArtworkStorage_entry,
+     0xe92d4010, ENTRY, 1, 2, 0x0},
+    {RV_SITE_MediaList_GetEntryOrderIndex_entry, SITE_MediaList_GetEntryOrderIndex_entry,
+     0xe92d40f7, ENTRY, 0, 3, 0x0},
+    {RV_SITE_MediaArtworkProvider_LoadShowcases_entry, SITE_MediaArtworkProvider_LoadShowcases_entry,
+     0xe92d4ff0, ENTRY, 1, 1, 0x0},
+    {RV_SITE_ArtworkDatabase_Import_call, SITE_ArtworkDatabase_Import_call,
+     0xeb002ee8, CALL, 1, 36, 0x0},
+    {RV_SITE_ArtworkDatabase_ReadImageThumbs_call, SITE_ArtworkDatabase_ReadImageThumbs_call,
+     0xeb00598f, CALL, 1, 4, 0x0},
+    {RV_SITE_ArtworkDatabase_FindById_PhotoAlbum_call, SITE_ArtworkDatabase_FindById_PhotoAlbum_call,
+     0xebff41fa, CALL, 1, 2, 0x0},
+    {RV_SITE_ArtworkDatabase_FindByDbid_0804581c_call, SITE_ArtworkDatabase_FindByDbid_0804581c_call,
+     0xebffff91, CALL, 1, 20, 0x0},
+    {RV_SITE_ArtworkDatabase_FindByDbid_08046494_call, SITE_ArtworkDatabase_FindByDbid_08046494_call,
+     0xebfffc73, CALL, 1, 20, 0x0},
+    {RV_SITE_ITunesDB_ImportTrackDataset_call, SITE_ITunesDB_ImportTrackDataset_call,
+     0xeb00c559, CALL, 1, 1, 0x0},
+    {RV_SITE_ITunesDB_DiscardMhod_call, SITE_ITunesDB_DiscardMhod_call,
+     0xeb001e12, CALL, 1, 4, 0xa400},
+    {RV_SITE_ITunesDB_SkipMhod_call, SITE_ITunesDB_SkipMhod_call,
+     0xebff7793, CALL, 1, 4, 0xa400},
+    {RV_SITE_TrackData_DestroyStorage_call, SITE_TrackData_DestroyStorage_call,
+     0xeb024527, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaBrowser_BuildArtists_RefreshCounts_call, SITE_MediaBrowser_BuildArtists_RefreshCounts_call,
+     0xebfd09f6, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaBrowser_BuildArtists_SecondaryInit_call, SITE_MediaBrowser_BuildArtists_SecondaryInit_call,
+     0xebfc550d, CALL, 1, 1, 0x0},
+    {RV_SITE_LibraryBrowser_BuildArtists_slot, SITE_LibraryBrowser_BuildArtists_slot,
+     ADDR_LibraryBrowser_BuildArtists, VTABLE, 1, 1, 0x0},
+    {RV_SITE_MediaBrowser_ClearArtists_entry, SITE_MediaBrowser_ClearArtists_entry,
+     0xe92d4ff8, ENTRY, 1, 1, 0x0},
+    {RV_SITE_MediaBrowser_ReadArtistName_entry, SITE_MediaBrowser_ReadArtistName_entry,
+     0xe92d41f0, ENTRY, 1, 3, 0x0},
+    {RV_SITE_MediaBrowser_ReadArtistJumpLabel_entry, SITE_MediaBrowser_ReadArtistJumpLabel_entry,
+     0xe92d41f0, ENTRY, 1, 3, 0x0},
+    {RV_SITE_MediaBrowser_ArtistFilterCompare_call, SITE_MediaBrowser_ArtistFilterCompare_call,
+     0xebfd8a65, CALL, 1, 20, 0x50004},
+    {RV_SITE_AlbumGroup_literal, SITE_AlbumGroup_literal,
+     ADDR_MediaBrowser_AccumulateAlbumGroup, WORD, 0, 0, 0x0},
+    {RV_SITE_AlbumSubtitle_slot, SITE_AlbumSubtitle_slot,
+     ADDR_LibraryBrowser_CopyAlbumArtistSubtitle, VTABLE, 1, 3, 0x0},
+    {RV_SITE_LibraryBrowser_Destroy_entry, SITE_LibraryBrowser_Destroy_entry,
+     0xe92d4010, ENTRY, 1, 1, 0x0},
+    {RV_SITE_MediaListSelection_SelectArtworkSource_call, SITE_MediaListSelection_SelectArtworkSource_call,
+     0xebffff98, CALL, 1, 2, 0x0},
+    {RV_SITE_AlbumArtworkProvider_Create_call, SITE_AlbumArtworkProvider_Create_call,
+     0xeb001cfd, CALL, 1, 2, 0x0},
+    {RV_SITE_AlbumGroup_Compilations_literal, SITE_AlbumGroup_Compilations_literal,
+     ADDR_MediaBrowser_AccumulateAlbumGroup, WORD, 0, 0, 0x0},
+    {RV_SITE_AlbumGroup_MergedAlbums_literal, SITE_AlbumGroup_MergedAlbums_literal,
+     ADDR_MediaBrowser_AccumulateAlbumGroup, WORD, 0, 0, 0x0},
+    {RV_SITE_MediaBrowser_AlbumFilterCompare_call, SITE_MediaBrowser_AlbumFilterCompare_call,
+     0xebfd8a37, CALL, 1, 20, 0x50004},
+    {RV_SITE_MediaBrowser_ReadAlbumJumpLabel_entry, SITE_MediaBrowser_ReadAlbumJumpLabel_entry,
+     0xe92d4010, ENTRY, 1, 3, 0x0},
+    {RV_SITE_MediaBrowser_BuildGroupedValues_Albums_call, SITE_MediaBrowser_BuildGroupedValues_Albums_call,
+     0xeb00e42e, CALL, 1, 20, 0x0},
+    {RV_SITE_MediaBrowser_BuildGroupedValues_Compilations_call, SITE_MediaBrowser_BuildGroupedValues_Compilations_call,
+     0xeb00e3fa, CALL, 1, 20, 0x0},
+    {RV_SITE_MediaBrowser_BuildGroupedValues_MergedAlbums_call, SITE_MediaBrowser_BuildGroupedValues_MergedAlbums_call,
+     0xeb00e3d2, CALL, 1, 20, 0x0},
+    {RV_SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call, SITE_CoverFlowModel_SelectAlbum_BuildMergedAlbums_call,
+     0xebf7507f, CALL, 1, 1, 0x0},
+    {RV_SITE_QuickScrollList_Update_ClassifyLabel_call, SITE_QuickScrollList_Update_ClassifyLabel_call,
+     0xebf946d5, CALL, 0, 1, 0x0},
+    {RV_SITE_QuickScrollList_Update_ShowDigitsImage_call, SITE_QuickScrollList_Update_ShowDigitsImage_call,
+     0xe12fff33, CALL, 0, 4, 0x0},
+    {RV_SITE_QuickScrollList_StepGroup_ClassifyStart_call, SITE_QuickScrollList_StepGroup_ClassifyStart_call,
+     0xebf94ce4, CALL, 0, 1, 0x0},
+    {RV_SITE_QuickScrollList_StepGroup_ClassifyBack_call, SITE_QuickScrollList_StepGroup_ClassifyBack_call,
+     0xebf94cca, CALL, 0, 1, 0x0},
+    {RV_SITE_QuickScrollList_StepGroup_ClassifyBackKey_call, SITE_QuickScrollList_StepGroup_ClassifyBackKey_call,
+     0xebf94cc4, CALL, 0, 1, 0x0},
+    {RV_SITE_QuickScrollList_StepGroup_ClassifyProbe_call, SITE_QuickScrollList_StepGroup_ClassifyProbe_call,
+     0xebf94cb3, CALL, 0, 1, 0x0},
+    {RV_SITE_QuickScrollList_StepGroup_ClassifyWalk_call, SITE_QuickScrollList_StepGroup_ClassifyWalk_call,
+     0xebf94c98, CALL, 0, 1, 0x0},
+    {RV_SITE_QuickScrollModel_AddGlyphs_slot, SITE_QuickScrollModel_AddGlyphs_slot,
+     ADDR_QuickScrollModel_AddGlyphs, VTABLE, 1, 3, 0x0},
+    {RV_SITE_QuickScrollModel_AddGlyphs_Derived_slot, SITE_QuickScrollModel_AddGlyphs_Derived_slot,
+     ADDR_QuickScrollModel_AddGlyphs, VTABLE, 1, 3, 0x0},
+    {RV_SITE_MediaBrowser_BuildSongs_GetOrderMode_call, SITE_MediaBrowser_BuildSongs_GetOrderMode_call,
+     0xebff3d9b, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaPlayer_PlayBrowserSelection_GetOrderMode_call, SITE_MediaPlayer_PlayBrowserSelection_GetOrderMode_call,
+     0xebfb688d, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaPlayer_PlayBrowserSelection_GetOrderModeSingle_call, SITE_MediaPlayer_PlayBrowserSelection_GetOrderModeSingle_call,
+     0xebfb687e, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderMode_call, SITE_MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderMode_call,
+     0xebfb6edb, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaPlayer_PlayBrowserSelection_GetOrderFlag_call, SITE_MediaPlayer_PlayBrowserSelection_GetOrderFlag_call,
+     0xebfb782a, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaPlayer_PlayBrowserSelection_GetOrderFlagSingle_call, SITE_MediaPlayer_PlayBrowserSelection_GetOrderFlagSingle_call,
+     0xebfb781b, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderFlag_call, SITE_MediaPlayer_RebuildPlaybackListFromBrowser_GetOrderFlag_call,
+     0xebfb7e78, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaStream_Open_CreateParser_call, SITE_MediaStream_Open_CreateParser_call,
+     0xeb009bfa, CALL, 1, 3, 0x0},
+    {RV_SITE_TrackLoader_OpenUpcoming_OpenStream_call, SITE_TrackLoader_OpenUpcoming_OpenStream_call,
+     0xebff1a43, CALL, 1, 4, 0x0},
+    {RV_SITE_MeCCATrackLoader_StartStream_slot, SITE_MeCCATrackLoader_StartStream_slot,
+     ADDR_TrackLoader_StartStream, VTABLE, 1, 3, 0x0},
+    {RV_SITE_MeCCATrackLoader_PlayIndex_slot, SITE_MeCCATrackLoader_PlayIndex_slot,
+     ADDR_MeCCATrackLoader_PlayIndex, VTABLE, 1, 4, 0x0},
+    {RV_SITE_MediaStream_ReserveBlocks_CountFileBlocks_call, SITE_MediaStream_ReserveBlocks_CountFileBlocks_call,
+     0xebfffa74, CALL, 1, 2, 0x0},
+    {RV_SITE_MeCCA_LoadInit_ALACImage_call, SITE_MeCCA_SubmitFrame_ALACImageFirst_call,
+     0xeb005f12, CALL, 1, 0, 0x0},
+    {RV_SITE_MeCCA_LoadDecoder_ALACImage_call, SITE_MeCCA_SubmitFrame_ALACImageSecond_call,
+     0xeb005eb8, CALL, 1, 0, 0x0},
+    {RV_SITE_IRAM_StreamController_Get_target, SITE_StreamController_GetIramThunk_literal,
+     ADDR_StreamController_Get, VTABLE, 1, 0, 0xd0000}, /* original caller LR */
+    {RV_SITE_AudioDecoder_SelectForCodec_entry, SITE_AudioDecoder_SelectForCodec_entry,
+     0xe92d4070, ENTRY, 1, 2, 0x0},
+    {RV_SITE_MediaBrowser_CountSongs_BuildSongs_call, SITE_MediaBrowser_CountSongs_BuildSongs_call,
+     0xeb00c918, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaBrowser_FindSongRowByDbid_BuildSongs_call, SITE_MediaBrowser_FindSongRowByDbid_BuildSongs_call,
+     0xeb00c5fc, CALL, 1, 1, 0x0},
+    {RV_SITE_OnTheGo_AddBrowserSelection_AddToOnTheGo_call, SITE_OnTheGo_AddBrowserSelection_AddToOnTheGo_call,
+     0xebfd360a, CALL, 1, 2, 0x0},
+    {RV_SITE_OnTheGo_AddSelection_GetOrderMode_call, SITE_OnTheGo_AddSelection_GetOrderMode_call,
+     0xebff39d9, CALL, 1, 1, 0x0},
+    {RV_SITE_LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call, SITE_LibraryBrowser_CopySongJumpLabel_ReadSongJumpLabel_call,
+     0xebfc5611, CALL, 1, 3, 0x0},
+    {RV_SITE_SysInfo_AudioCodecs_CloseDict_call, SITE_SysInfo_AudioCodecs_CloseDict_call,
+     0xebff4bfb, CALL, 1, 2, 0x0},
+    {RV_SITE_SysInfo_WAVMaximumSampleRate_call, SITE_SysInfo_WAVMaximumSampleRate_call,
+     0xebff4b7d, CALL, 1, 4, 0x0},
+    {RV_SITE_SysInfo_WAVMaximumBitDepth_call, SITE_SysInfo_WAVMaximumBitDepth_call,
+     0xebff4b78, CALL, 1, 4, 0x0},
+    {RV_SITE_SysInfo_AIFFMaximumSampleRate_call, SITE_SysInfo_AIFFMaximumSampleRate_call,
+     0xebff4bb8, CALL, 1, 4, 0x0},
+    {RV_SITE_SysInfo_AIFFMaximumBitDepth_call, SITE_SysInfo_AIFFMaximumBitDepth_call,
+     0xebff4bb3, CALL, 1, 4, 0x0},
+    {RV_SITE_USB_HandleVendorDeviceRead_call, SITE_USB_HandleVendorDeviceRead_call,
+     0xebfffe95, CALL, 1, 2, 0x0},
+    {RV_SITE_USB_DispatchNoDataRequest_call, SITE_USB_DispatchNoDataRequest_call,
+     0xeb0000c8, CALL, 1, 1, 0x0},
+    {RV_SITE_DiskClient_Yield_slot, SITE_DiskClient_Yield_slot,
+     ADDR_DiskClient_Yield, VTABLE, 0, 1, 0x0},
+    {RV_SITE_DiskModeExit_PopToMainScreen_call, SITE_DiskModeExit_PopToMainScreen_call,
+     0xeb05f82c, CALL, 1, 0, 0x0},
+    {RV_SITE_NavigatorAction_PopToScreen_call, SITE_NavigatorAction_PopToScreen_call,
+     0xeb057ed7, CALL, 1, 3, 0x0},
+    {RV_SITE_IRQ_Dispatch_entry, SITE_IRQ_Dispatch_entry,
+     0xe92d4010, ENTRY, 1, 1, 0x0},
+    {RV_SITE_TextView_DrawString_entry, SITE_TextView_DrawString_entry,
+     0xe92d40f0, ENTRY, 1, 3, 0x0},
+    {RV_SITE_MarqueeTextView_DrawColor_call, SITE_MarqueeTextView_DrawColor_call,
+     0xeb02c305, CALL, 1, 3, 0x400},
+    {RV_SITE_MarqueeTextView_SetText_GetUtf8_call, SITE_MarqueeTextView_SetText_GetUtf8_call,
+     0xeb03cbfc, CALL, 1, 1, 0x0},
+    {RV_SITE_MarqueeTextView_Draw_slot, SITE_MarqueeTextView_Draw_slot,
+     ADDR_MarqueeTextView_Draw, VTABLE, 1, 3, 0x0},
+    {RV_SITE_MarqueeTextView_Draw_CopyVisibleRect_call, SITE_MarqueeTextView_Draw_CopyVisibleRect_call,
+     0xeb02c18a, CALL, 1, 36, 0x0},
+    {RV_SITE_MarqueeTextView_Draw_CopyWrappedRect_call, SITE_MarqueeTextView_Draw_CopyWrappedRect_call,
+     0xeb02c172, CALL, 1, 36, 0x0},
+    {RV_SITE_ScalableFont_GetGlyphIndex_slot, SITE_ScalableFont_GetGlyphIndex_slot,
+     ADDR_ScalableFont_GetGlyphIndex, VTABLE, 1, 2, 0x0},
+    {RV_SITE_ScalableFont_GetGlyphMetrics_slot, SITE_ScalableFont_GetGlyphMetrics_slot,
+     ADDR_ScalableFont_GetGlyphMetrics, VTABLE, 1, 3, 0x0},
+    {RV_SITE_ScalableFont_RenderGlyph_slot, SITE_ScalableFont_RenderGlyph_slot,
+     ADDR_ScalableFont_RenderGlyph, VTABLE, 1, 20, 0x0},
+    {RV_SITE_TextView_DrawColor_call, SITE_TextView_DrawColor_call,
+     0xebff4a1e, CALL, 1, 3, 0x600},
+    {RV_SITE_GraphicsContext_FillRect_call, SITE_GraphicsContext_FillRect_call,
+     0xebf83aee, CALL, 1, 20, 0x0},
+    {RV_SITE_View_BackgroundFill_call, SITE_View_BackgroundFill_call,
+     0xebffddde, CALL, 1, 3, 0x500},
+    {RV_SITE_CoverFlow_ClearColor_call, SITE_CoverFlow_ClearColor_call,
+     0xeb063d45, CALL, 1, 4, 0x0},
+    {RV_SITE_AlbumArt_ClearColor_call, SITE_AlbumArt_ClearColor_call,
+     0xeb058d7a, CALL, 1, 4, 0x0},
+    {RV_SITE_DisplayPipe_SetBackgroundColor_slot, SITE_DisplayPipe_SetBackgroundColor_slot,
+     ADDR_DisplayPipe_SetBackgroundColor, VTABLE, 1, 2, 0x0},
+    {RV_SITE_ArtworkReflection_Blend_call, SITE_ArtworkReflection_Blend_call,
+     0xeb000044, CALL, 1, 3, 0x0},
+    {RV_SITE_GraphicsContext_ClearRect_call, SITE_GraphicsContext_ClearRect_call,
+     0xebf83b28, CALL, 1, 20, 0x0},
+    {RV_SITE_BitmapView_DrawColor_call, SITE_BitmapView_DrawColor_call,
+     0xeb056645, CALL, 1, 3, 0x400},
+    {RV_SITE_KeyboardView_DrawColor_call, SITE_KeyboardView_DrawColor_call,
+     0xeb0156fd, CALL, 1, 3, 0x500},
+    {RV_SITE_OptionBarView_DrawColor_call, SITE_OptionBarView_DrawColor_call,
+     0xeb01e47c, CALL, 1, 3, 0x400},
+    {RV_SITE_CalendarDayCell_DrawColor_call, SITE_CalendarDayCell_DrawColor_call,
+     0xeb02666c, CALL, 1, 2, 0x0},
+    {RV_SITE_CalendarView_DrawColor_call, SITE_CalendarView_DrawColor_call,
+     0xeb048d4f, CALL, 1, 2, 0x0},
+    {RV_SITE_GeniusSliderView_DrawColor_call, SITE_GeniusSliderView_DrawColor_call,
+     0xeb030b3f, CALL, 1, 3, 0x400},
+    {RV_SITE_BitmapView_Blit_call, SITE_BitmapView_Blit_call,
+     0xeb05649f, CALL, 1, 36, 0x40000},
+    {RV_SITE_BitmapView_TileBlit_call, SITE_BitmapView_TileBlit_call,
+     0xeb0564ba, CALL, 1, 36, 0x40000},
+    {RV_SITE_MenuRowBitmapView_Blit_call, SITE_MenuRowBitmapView_Blit_call,
+     0xeb03206a, CALL, 1, 36, 0x40000},
+    {RV_SITE_MenuRowBitmapView_TileBlit_call, SITE_MenuRowBitmapView_TileBlit_call,
+     0xeb03207d, CALL, 1, 36, 0x40000},
+    {RV_SITE_CalendarDayCell_TopMarkerBlit_call, SITE_CalendarDayCell_TopMarkerBlit_call,
+     0xeb02653f, CALL, 1, 36, 0x40000},
+    {RV_SITE_CalendarDayCell_BottomMarkerBlit_call, SITE_CalendarDayCell_BottomMarkerBlit_call,
+     0xeb026515, CALL, 1, 36, 0x40000},
+    {RV_SITE_GLAlbumArtView_Draw_slot, SITE_GLAlbumArtView_Draw_slot,
+     ADDR_GLAlbumArtView_Draw, VTABLE, 1, 3, 0x0},
+    {RV_SITE_AlbumArt_RendererDraw_call, SITE_AlbumArt_RendererDraw_call,
+     0xeb045491, CALL, 1, 1, 0x0},
+    {RV_SITE_AlbumArt_EdgeLines_call, SITE_AlbumArt_EdgeLines_call,
+     0xeb0435b2, CALL, 1, 1, 0x0},
+    {RV_SITE_SelectionBar_StyleBranch_word, SITE_SelectionBar_StyleBranch_word,
+     0x0a000138, WORD, 0, 0, 0x0},
+    {RV_SITE_SelectionBar_TopLine_literal, SITE_SelectionBar_TopLine_literal,
+     ADDR_SelectionBar_RamGradientEnd, WORD, 0, 0, 0x0},
+    {RV_SITE_MediaArtworkProvider_GetSlotArtwork_entry, SITE_MediaArtworkProvider_GetSlotArtwork_entry,
+     0xe92d4070, ENTRY, 1, 2, 0x0},
+    {RV_SITE_UI_ProcessMessage_call, SITE_UI_ProcessMessage_call,
+     0xebfa628e, CALL, 1, 2, 0x0},
+    {RV_SITE_IAP_VerifyDeviceSignatureRSA_call, SITE_IAP_VerifyDeviceSignatureRSA_call,
+     0xebfe923e, CALL, 0, 20, 0x0},
+    {RV_SITE_IAP_VerifyDeviceSignatureAlternate_call, SITE_IAP_VerifyDeviceSignatureAlternate_call,
+     0xebff3fbe, CALL, 0, 3, 0x0},
+    {RV_SITE_VolumePolicy_RegionTest_word, SITE_VolumePolicy_RegionTest_word,
+     0xe3100080, WORD, 0, 0, 0x0},
+    {RV_SITE_Volume_EUOffCeiling_word, SITE_Volume_EUOffCeiling_word,
+     0x03a000de, WORD, 0, 0, 0x0},
+    {RV_SITE_Volume_EUDefaultLimit_word, SITE_Volume_EUDefaultLimit_word,
+     0xe3a000de, WORD, 0, 0, 0x0},
+    {RV_SITE_VolumePolicy_WarningPolicyTest_word, SITE_VolumePolicy_WarningPolicyTest_word,
+     0xebfbc66e, WORD, 0, 0, 0x0},
+    {RV_SITE_Volume_StartupClampTest_word, SITE_Volume_StartupClampTest_word,
+     0xebffba86, WORD, 0, 0, 0x0},
+    {RV_SITE_VolumeExposure_TrackFinishTest_word, SITE_VolumeExposure_TrackFinishTest_word,
+     0x0a00000f, WORD, 0, 0, 0x0},
+    {RV_SITE_MediaPlayer_PostVolumeExposureLimitEvent_word, SITE_MediaPlayer_PostVolumeExposureLimitEvent_word,
+     0xe3a00005, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_Process_slot, SITE_EQ_Process_slot,
+     ADDR_EQ_ProcessThreeBiquadsInPlace, VTABLE, 0, 20, 0x0},
+    {RV_SITE_EQ_Reset_slot, SITE_EQ_Reset_slot,
+     ADDR_EQ_ResetAllBiquadStates, VTABLE, 0, 1, 0x0},
+    {RV_SITE_EQ_SetPreset_Load_call, SITE_EQ_SetPreset_Load_call,
+     0xebffffb7, CALL, 0, 1, 0x0},
+    {RV_SITE_EQ_SetRate_Load_call, SITE_EQ_SetRate_Load_call,
+     0xebffffaa, CALL, 0, 1, 0x0},
+    {RV_SITE_EQ_SettingsIdToDspPreset_entry, SITE_EQ_SettingsIdToDspPreset_entry,
+     0xe2400064, ENTRY, 0, 1, 0x0},
+    {RV_SITE_EQ_ApplySettingsId_slot, SITE_EQ_ApplySettingsId_slot,
+     ADDR_MediaPlayer_ApplyEQSettingsId, VTABLE, 1, 2, 0x0},
+    {RV_SITE_EQ_TrackPreset_call, SITE_EQ_TrackPreset_call,
+     0xeb049565, CALL, 0, 2, 0x40},
+    {RV_SITE_EQ_DspCount_word, SITE_EQ_DspCount_word,
+     0xe3510017, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_PreviewCount_word, SITE_EQ_PreviewCount_word,
+     0xe3510017, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_NameCount_word, SITE_EQ_NameCount_word,
+     0xe3510017, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_SettingsCount_word, SITE_EQ_SettingsCount_word,
+     0xe3520017, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_ProviderCount_word, SITE_EQ_ProviderCount_word,
+     0xe3a00017, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_ResourceCount_word, SITE_EQ_ResourceCount_word,
+     0xe3550017, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_MenuIds_literal, SITE_EQ_MenuIds_literal,
+     ADDR_EQ_PresetIds, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_SettingsIds_literal, SITE_EQ_SettingsIds_literal,
+     ADDR_EQ_PresetIds, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_PreviewTable_literal, SITE_EQ_PreviewTable_literal,
+     ADDR_EQ_Presets, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_NameTable_literal, SITE_EQ_NameTable_literal,
+     ADDR_EQ_Presets, WORD, 0, 0, 0x0},
+    {RV_SITE_EQ_ResourceTable_literal, SITE_EQ_ResourceTable_literal,
+     ADDR_EQ_Presets, WORD, 0, 0, 0x0},
+    {RV_SITE_MediaList_OnTheGoAdd_call, SITE_MediaList_OnTheGoAdd_call,
+     0xebfbe709, CALL, 0, 4, 0x0},
+    {RV_SITE_PodcastEpisodes_CancelAppend_call, SITE_PodcastEpisodes_CancelAppend_call,
+     0xebfcc65e, CALL, 1, 4, 0x0},
+    {RV_SITE_PodcastEpisodes_Action_slot, SITE_PodcastEpisodes_Action_slot,
+     ADDR_PodcastEpisodes_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_AudioOutputQueue_Get_call, SITE_AudioOutputQueue_Get_call,
+     0xebfa80df, CALL, 1, 3, 0x946},
+    {RV_SITE_ITunesUEpisodes_CancelAppend_call, SITE_ITunesUEpisodes_CancelAppend_call,
+     0xebfcc587, CALL, 1, 4, 0x0},
+    {RV_SITE_ITunesUEpisodes_Action_slot, SITE_ITunesUEpisodes_Action_slot,
+     ADDR_ITunesUEpisodes_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Audiobooks_CancelAppend_call, SITE_Audiobooks_CancelAppend_call,
+     0xebfcddc2, CALL, 1, 4, 0x0},
+    {RV_SITE_Audiobooks_Action_slot, SITE_Audiobooks_Action_slot,
+     ADDR_MediaListController_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_Movies_ShowContextMenu_slot, SITE_Movies_ShowContextMenu_slot,
+     ADDR_MediaListController_ShowContextMenuDefault, VTABLE, 1, 2, 0x0},
+    {RV_SITE_Movies_Action_slot, SITE_Movies_Action_slot,
+     ADDR_Movies_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_TVEpisodes_ShowContextMenu_slot, SITE_TVEpisodes_ShowContextMenu_slot,
+     ADDR_MediaListController_ShowContextMenuDefault, VTABLE, 1, 2, 0x0},
+    {RV_SITE_TVEpisodes_Action_slot, SITE_TVEpisodes_Action_slot,
+     ADDR_TVEpisodes_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_NestedVideoPlaylists_Action_slot, SITE_NestedVideoPlaylists_Action_slot,
+     ADDR_NestedVideoPlaylists_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_MediaPlayer_ToggleStopped_call, SITE_MediaPlayer_ToggleStopped_call,
+     0xe12fff31, CALL, 1, 1, 0x0},
+    {RV_SITE_MediaListSelection_IndexedProperty_slot, SITE_MediaListSelection_IndexedProperty_slot,
+     ADDR_MediaListSelection_GetIndexedProperty, VTABLE, 1, 20, 0x0},
+    {RV_SITE_MediaListSelection_Destroy_slot, SITE_MediaListSelection_Destroy_slot,
+     ADDR_MediaListSelection_Destroy, VTABLE, 1, 1, 0x0},
+    {RV_SITE_MediaListSelection_Destroy_call, SITE_MediaListSelection_Destroy_call,
+     0xeb000001, CALL, 1, 1, 0x0},
+    {RV_SITE_MP4Parser_SeekAudioTrack_entry, SITE_MP4Parser_SeekAudioTrack_entry,
+     0xe92d4ffe, ENTRY, 0, 2, 0x0},
+    {RV_SITE_MP4Parser_ReadEditStartTest_word, SITE_MP4Parser_ReadEditStartTest_word,
+     0xe1a01fc0, WORD, 0, 0, 0x0},
+    {RV_SITE_MP4Parser_ReadEditEndTest_word, SITE_MP4Parser_ReadEditEndTest_word,
+     0xe1a01fc0, WORD, 0, 0, 0x0},
+    {RV_SITE_MP4Parser_SeekEditEndTest_word, SITE_MP4Parser_SeekEditEndTest_word,
+     0xe1a01fc0, WORD, 0, 0, 0x0},
+    {RV_SITE_ProgressBar_DrawMarkers_slot, SITE_ProgressBar_DrawMarkers_slot,
+     ADDR_ProgressBar_DrawMarkers, VTABLE, 1, 3, 0x0},
+    {RV_SITE_ProgressBarStyle8_DrawMarkers_slot, SITE_ProgressBarStyle8_DrawMarkers_slot,
+     ADDR_ProgressBar_DrawMarkers, VTABLE, 1, 3, 0x0},
+    {RV_SITE_ProgressBar_MarkerBlit_call, SITE_ProgressBar_MarkerBlit_call,
+     0xeb022a8a, CALL, 1, 20, 0x0},
+    {RV_SITE_DisplayPipe_Init_SetGammaTables_call, SITE_DisplayPipe_Init_SetGammaTables_call,
+     0xebfd123e, CALL, 0, 3, 0x0},
+    {RV_SITE_NowPlayingModel_Property_slot, SITE_NowPlayingModel_Property_slot,
+     ADDR_NowPlayingModel_GetProperty, VTABLE, 1, 4, 0x0},
+    {RV_SITE_TrackData_ArtworkId_word, SITE_TrackData_ArtworkId_word,
+     0xe58400f0, INSERT, 0, 2, 0x40},
+    {RV_SITE_MediaPlayer_AdvanceFinish_call, SITE_MediaPlayer_AdvanceTrack_RecordStop_call,
+     0xeb0003b8, CALL, 1, 2, 0},
+    {RV_SITE_MediaPlayer_ReleaseFinish_call, SITE_MediaPlayer_FinishCurrentTrack_RecordStop_call,
+     0xeb000222, CALL, 1, 2, 0},
+    {RV_SITE_MediaPlayer_AdvanceSelect_call, SITE_MediaPlayer_AdvanceTrack_SetCurrentIndex_call,
+     0xebfff12b, CALL, 1, 3, 0},
+    {RV_SITE_TrackSession_Complete_entry, SITE_MediaTrack_RecordCompletedPlay_entry,
+     0xe92d4010, ENTRY, 1, 1, 0},
+    {RV_SITE_MediaPlayer_Notify_entry, SITE_MediaPlayer_PostEvent_entry,
+     0xe92d4038, ENTRY, 1, 2, 0},
+    {RV_SITE_MediaPlayer_Event_entry, SITE_MediaPlayer_HandlePlaybackEvent_entry,
+     0xe92d4070, ENTRY, 1, 2, 0},
+    {RV_SITE_ArtworkReflection_Background_word, SITE_ArtworkReflection_WhiteRGB565_word,
+     0x0000ffff, WORD, 0, 0, 0},
+    {RV_SITE_ATA_Open_WaitNotBusy_call, SITE_ATA_Open_WaitNotBusy_call,
+     0xebf5a7d0, CALL, 0, 2, 0x0},
+    {RV_SITE_ATA_DriverTable_ReadSectors_slot, SITE_ATA_DriverTable_ReadSectors_slot,
+     ADDR_ATA_ReadSectors, VTABLE, 0, 4, 0x0},
+    {RV_SITE_ATA_DriverTable_WriteSectors_slot, SITE_ATA_DriverTable_WriteSectors_slot,
+     ADDR_ATA_WriteSectors, VTABLE, 0, 4, 0x0},
+    {RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch, SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch,
+     0xea060aa7, BRANCH, 0, 2, 0x0},
+    {RV_SITE_PowerStatusView_Draw_slot, SITE_PowerStatusView_DrawClipped_slot,
+     ADDR_CompositeView_DrawClipped, VTABLE, 1, 3, 0x0},
+    {RV_SITE_PowerStatusView_FitChildren_slot, SITE_PowerStatusView_FitChildren_slot,
+     ADDR_CompositeView_FitChildren, VTABLE, 1, 1, 0x0},
+    {RV_SITE_PowerStatusView_OnNotify_slot, SITE_PowerStatusView_Refresh_slot,
+     ADDR_PowerStatusView_Refresh, VTABLE, 1, 1, 0x0},
+    {RV_SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call, SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call,
+     0xebfff59f, CALL, 1, 1, 0x0},
+    {RV_SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call, SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call,
+     0xebfffaff, CALL, 1, 1, 0x0},
+    {RV_SITE_Photos_Action_slot, SITE_Photos_Action_slot,
+     ADDR_PhotosMenu_DispatchAction, VTABLE, 1, 3, 0x0},
+    {RV_SITE_PhotosMenu_HiliteAlbum_Index_call, SITE_PhotosMenu_HiliteAlbum_Index_call,
+     0xe12fff31, CALL, 1, 1, 0x0},
+    {RV_SITE_PhotosMenu_BrowseAlbum_Index_call, SITE_PhotosMenu_BrowseAlbum_Index_call,
+     0xe12fff31, CALL, 1, 1, 0x0},
+    {RV_SITE_PhotosMenu_PlayPause_Index_call, SITE_PhotosMenu_PlayPause_Index_call,
+     0xe12fff31, CALL, 1, 1, 0x0},
+    {RV_SITE_AlarmsService_HoldSelectedAlarm_slot, SITE_AlarmsService_HoldSelectedAlarm_slot,
+     ADDR_AlarmsService_HoldSelectedAlarm, VTABLE, 1, 2, 0x0},

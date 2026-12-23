@@ -8,7 +8,8 @@ PATCH_ARM void cfw_ui_load_events(void *layout)
 {
     osos_ui_load_layout_events(layout);
     unsigned char *object = layout;
-    uint32_t *screen = *(uint32_t **)(object + 0x58);
-    cfw_rvx_menu_events(object + 0x38, screen ? screen[1] : 0,
-                        *(uint32_t *)(object + 8));
+    uint32_t *screen = *(uint32_t **)(object + Layout_screen);
+    uint32_t screen_id = screen ? screen[LayoutScreen_id / sizeof *screen] : 0;
+    cfw_rvx_menu_events(object + Layout_events, screen_id,
+                        *(uint32_t *)(object + Layout_id));
 }

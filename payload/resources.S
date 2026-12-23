@@ -13,7 +13,7 @@ cfw_resource_hook:
     push {r4, lr}
     mov r4, r0
     /* Create Apple's override map before the runtime learns the bank. */
-    ldr r12, =OSOS_RESOURCE_BANK_INIT_OVERRIDES
+    ldr r12, =ADDR_ResourceBank_InitOverrides
     blx r12
     mov r0, r4
     bl cfw_rvx_register_ui

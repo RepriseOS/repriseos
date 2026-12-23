@@ -6,18 +6,18 @@
 #include "patch.h"
 #include "rvx/runtime.h"
 
-static const uint32_t settings_items[] = {OSOS_SETTINGS_MAIN_MENU_ITEM,
-                                          OSOS_SETTINGS_MUSIC_MENU_ITEM};
+static const uint32_t settings_items[] = {RES_Settings_MainMenu_Item,
+                                          RES_Settings_MusicMenu_Item};
 
 static const uint32_t *native_rows(unsigned menu)
 {
-    return (const uint32_t *)(menu ? OSOS_MUSIC_MENU_SETTINGS_ROWS
-                                   : OSOS_MAIN_MENU_SETTINGS_ROWS);
+    return (const uint32_t *)(menu ? ADDR_MusicMenuSettingsRows
+                                   : ADDR_MainMenuSettingsRows);
 }
 
 static uint32_t native_count(unsigned menu)
 {
-    return menu ? OSOS_MUSIC_MENU_SETTINGS_COUNT : OSOS_MAIN_MENU_SETTINGS_COUNT;
+    return menu ? MusicMenuSettings_row_count : MainMenuSettings_row_count;
 }
 
 enum { RVX_VISIBILITY_ROW = CFW_RVX_TOGGLE_ROW };
@@ -64,9 +64,9 @@ int cfw_ui_visibility_property(void *model, uint32_t type, uint32_t property,
         int checked = ((const uint8_t *)rows)[original * 20 + 16] != 0;
         void *selection = osos_ui_selection();
         int selected = index == osos_selection_index(selection);
-        uint32_t icon = checked ? OSOS_MENU_CHECKED_BITMAP + selected
+        uint32_t icon = checked ? RES_Menu_Checked_Bitmap + selected
                         : selected && original == native_count(menu) - 1
-                            ? OSOS_MENU_RESET_BITMAP
+                            ? RES_Menu_Chevron_Bitmap
                             : 0;
         *out = icon ? osos_ui_bitmap(icon) : 0;
     }

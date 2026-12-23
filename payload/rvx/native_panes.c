@@ -128,17 +128,17 @@ struct menu {
 };
 
 static const struct menu menus[] = {
-    {PANE_SQUARE, MainMediaMenuController_screen_definition,
+    {PANE_SQUARE, MainMediaMenuScreenController_screen_definition,
      RES_MainMenus_Main_Radio_Layout, RES_MainMenus_Main_Screen,
      RES_MainMenuPreview_Radio_Template, "RVX_MainPane"},
-    {PANE_SQUARE, MainMediaMenuController_screen_definition, RES_MusicMenu_Songs_Layout,
+    {PANE_SQUARE, MainMediaMenuScreenController_screen_definition, RES_MusicMenu_Songs_Layout,
      RES_MainMenus_Music_Screen, RES_MediaMenuPreview_Template, "RVX_MusicPane"},
-    {PANE_WIDE, ExtrasMenuController_screen_definition, RES_ExtrasMenu_Games_Layout,
+    {PANE_WIDE, ExtrasMenuScreenController_screen_definition, RES_ExtrasMenu_Games_Layout,
      RES_ExtrasMenu_Screen, RES_ExtrasPreview_Games_Template, "RVX_ExtrasPane"},
-    {PANE_ICON, SettingsMenuListController_screen_definition,
+    {PANE_ICON, SettingsMenuListScreenController_screen_definition,
      RES_SettingsMenus_Legal_Layout, RES_SettingsMenu_Main_Screen,
      RES_SettingsPreview_Template, "RVX_SettingsPane"},
-    {PANE_SQUARE, MainMediaMenuController_screen_definition,
+    {PANE_SQUARE, MainMediaMenuScreenController_screen_definition,
      RES_VideosMenu_Movies_Layout, RES_VideosMenu_Screen, RES_MediaMenuPreview_Template,
      "RVX_VideosPane"},
 };
@@ -203,7 +203,7 @@ const char *core_panes_name(unsigned slot)
 /* The menus the MainMediaMenu controller runs, the ones with media items. */
 static int media_menu(unsigned slot)
 {
-    return menus[slot].definition_offset == MainMediaMenuController_screen_definition;
+    return menus[slot].definition_offset == MainMediaMenuScreenController_screen_definition;
 }
 
 static struct pane_layout *pane_of(const struct menu *m, uint32_t kind)
