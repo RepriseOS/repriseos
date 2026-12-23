@@ -611,6 +611,31 @@ int rv_sleep_timer_set(int choice)
     return rvx_sleep_timer_set(choice);
 }
 
+int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
+{
+    return rvx_stock_menu_item_get(item, shown);
+}
+
+int rv_stock_menu_item_set(uint32_t item, int32_t shown)
+{
+    return rvx_stock_menu_item_set(item, shown);
+}
+
+int rv_stock_date_time_get(struct rv_date_time *now)
+{
+    return rvx_stock_date_time_get(now);
+}
+
+int rv_stock_date_time_set(const struct rv_date_time *now)
+{
+    return rvx_stock_date_time_set(now);
+}
+
+int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
+{
+    return rvx_stock_time_zone(row, zone);
+}
+
 void rv_setting_flush(void)
 {
     cfw_rvx_flush();

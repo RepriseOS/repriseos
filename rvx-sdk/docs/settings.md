@@ -93,6 +93,9 @@ A setting read in the main module's entry gets no fallback, because the declarat
 | `RV_STOCK_SETTING_DAYLIGHT_SAVING` | 0 Off, 1 On |
 | `RV_STOCK_SETTING_SORT_BY` | how Contacts sorts: 0 First Name, 1 Last Name |
 | `RV_STOCK_SETTING_LANGUAGE` | the row of Settings > Language, 0 to 20 |
+| `RV_STOCK_SETTING_AUDIOBOOK_SPEED` | -1 Slower, 0 Normal, 1 Faster (API 2.31) |
+| `RV_STOCK_SETTING_RADIO_REGION` | 0 Americas, 1 Asia, 2 Australia, 3 Europe, 4 Japan (API 2.31) |
+| `RV_STOCK_SETTING_TIME_ZONE` | the row of Settings > Date & Time > Time Zone, 0 to 204 (API 2.31) |
 
 - A value outside the list returns `RV_BAD_ARGUMENT`, as does a set of `RV_STOCK_SETTING_VOLUME_CEILING`.
 - A get returns `RV_NOT_FOUND` when Apple holds a value outside the list.
@@ -102,3 +105,45 @@ A setting read in the main module's entry gets no fallback, because the declarat
 - Turning daylight saving on or off moves the clock by an hour. The clock chip keeps the choice, outside the preferences file.
 - For Clicker 1 and 2, Settings > Clicker shows Apple's labels, which name the other route: 1 shows Headphones, 2 shows Speaker.
 - A language change reloads Apple's screens. Text an extension keeps from before stays in the old language; `rv_text` gives the new one.
+- The audiobook speed applies to audiobooks, at once to one that is playing.
+- Settings shows Radio Regions only while Apple detects a radio tuner, such as a radio remote. The region is kept without one.
+- Changing the time zone moves the clock to the new zone's time. Daylight saving follows the zone's rules, and `RV_STOCK_SETTING_DAYLIGHT_SAVING` can change it afterwards.
+- `RV_STOCK_SETTING_TIME_ZONE` reads `RV_NOT_FOUND` while no zone is chosen.
+
+### Main Menu and Music Menu items
+
+`rv_stock_menu_item_get(item, &shown)` reads whether an item of Apple's Main Menu or Music Menu shows, and `rv_stock_menu_item_set(item, shown)` shows (1) or hides (0) it (API 2.31). `item` is an `RV_MAIN_` or `RV_MUSIC_` id of `rv_menus.h`. A set works as a row of Settings > Main Menu or Music Menu: the menu changes at once and the row's checkmark follows.
+
+- Another id, or a value other than 0 and 1, returns `RV_BAD_ARGUMENT`.
+- `RV_MAIN_RENTALS` returns `RV_UNSUPPORTED`: Apple keeps no saved setting for it. Search returns the same on iPods that keep none for Search.
+- `RV_MAIN_PLAYLISTS` and `RV_MAIN_VIDEO_PLAYLISTS` share one saved setting. Changing one changes both.
+- `RV_MAIN_RADIO` and `RV_MUSIC_RADIO` change together, as in Settings. The Radio items show only while Apple detects a radio tuner.
+- Rows an extension adds to these menus use `.shown_by`.
+
+### Date and time
+
+`rv_stock_date_time_get(&now)` reads the iPod's local date and time into a `struct rv_date_time`, and `rv_stock_date_time_set(&now)` sets it (API 2.31). A set works as Settings > Date & Time does.
+
+| Field | Values |
+|---|---|
+| `year` | 2000 to 2099 |
+| `month` | 1 to 12 |
+| `day` | 1 to the last day of the month |
+| `hour`, `minute`, `second` | 0 to 23, 0 to 59, 0 to 59 |
+| `weekday` | 0 Sunday to 6 Saturday; a set ignores it |
+
+- NULL, or a date that does not exist such as February 30, returns `RV_BAD_ARGUMENT`.
+- The iPod reschedules its alarms for the new time, as after Settings.
+- When the new date lies across the zone's daylight-saving change, the iPod moves the clock by an hour, as after Settings.
+
+`rv_stock_time_zone(row, &zone)` describes a row of Settings > Date & Time > Time Zone, 0 to 204 (API 2.31). Apple orders the rows by their place on the map, the same in every language.
+
+| Field | Values |
+|---|---|
+| `city` | the row's city as Settings shows it, cut at 47 bytes; empty when Apple has no text for it |
+| `minutes` | standard time east of UTC |
+| `daylight_saving` | 1 while the zone keeps daylight saving now |
+| `region` | 1 Africa, 2 Asia, 3 Australia, 4 Atlantic, 5 Europe, 6 North America, 7 Pacific, 8 South America |
+
+- NULL, or a row outside 0 to 204, returns `RV_BAD_ARGUMENT`.
+- While Settings > Time Zone is closed, each time zone call builds Apple's zone list on the heap and frees it before it returns. When the heap cannot hold it, the call returns `RV_NO_MEMORY`.

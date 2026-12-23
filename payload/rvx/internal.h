@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 30,
+    RVX_API = (RVX_API_MAJOR << 16) | 31,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -263,8 +263,15 @@ int rvx_sleep_timer_minutes(int);
 int rvx_sleep_timer_get(int *, u32 *);
 int rvx_sleep_timer_set(int);
 /* Apple's settings (stock_settings.c). */
+struct rv_date_time;
+struct rv_time_zone;
 int rvx_stock_setting_get(u32, int32_t *);
 int rvx_stock_setting_set(u32, int32_t);
+int rvx_stock_menu_item_get(u32, int32_t *);
+int rvx_stock_menu_item_set(u32, int32_t);
+int rvx_stock_date_time_get(struct rv_date_time *);
+int rvx_stock_date_time_set(const struct rv_date_time *);
+int rvx_stock_time_zone(int32_t, struct rv_time_zone *);
 /* The extension log (log.c). rvx_log_refresh reads the Logging switch into
  * p->logging after a start or a settings change (UI task); rvx_log_drain
  * writes the buffer to the file and returns OK when nothing is left, on a
