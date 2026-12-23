@@ -841,6 +841,7 @@ void cfw_rvx_boot(const void *preferences)
     rvx_memory_bind();
     rvx_artwork_bind();
     rvx_disk_bind();
+    rvx_alarms_bind();
     /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
      * held at start boots without extensions. */
     if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous))

@@ -176,6 +176,7 @@ int rvx_set_int(Pkg *p, uint16_t key, int32_t n)
 
 void cfw_rvx_flush(void)
 {
+    rvx_alarms_flush();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         if (p->log)
             rvx_log_drain(p);

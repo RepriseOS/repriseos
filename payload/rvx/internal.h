@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 29,
+    RVX_API = (RVX_API_MAJOR << 16) | 30,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -247,6 +247,21 @@ int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
 void cfw_rvx_flush(void);
+/* Apple's alarms and Sleep Timer (alarms.c). */
+void rvx_alarms_bind(void);
+void rvx_alarms_flush(void);
+struct rv_alarm;
+int rvx_alarm_count(void);
+int rvx_alarm_get(int, struct rv_alarm *);
+int rvx_alarm_set(int, const struct rv_alarm *);
+int rvx_alarm_add(const struct rv_alarm *);
+int rvx_alarm_remove(int);
+int rvx_alarm_tone_count(void);
+u32 rvx_alarm_tone_name(int, char *, u32);
+int rvx_sleep_timer_count(void);
+int rvx_sleep_timer_minutes(int);
+int rvx_sleep_timer_get(int *, u32 *);
+int rvx_sleep_timer_set(int);
 /* Apple's settings (stock_settings.c). */
 int rvx_stock_setting_get(u32, int32_t *);
 int rvx_stock_setting_set(u32, int32_t);

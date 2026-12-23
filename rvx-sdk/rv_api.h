@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 29
+#define RV_API_MINOR 30
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -790,6 +790,41 @@ enum rv_stock_setting {
 };
 int (rv_stock_setting_get)(enum rv_stock_setting setting, int32_t *value);
 int (rv_stock_setting_set)(enum rv_stock_setting setting, int32_t value);
+
+/* Apple's alarms (API 2.30), in the order of Extras > Alarms, calendar
+ * alarms included. `time` is the next ring in local wall-clock seconds since
+ * 1970. A change works as the alarm screen does, and the alarms are saved
+ * before sleep. rv_alarm_add returns the new alarm's index or a negative
+ * rv_result. RV_BAD_ARGUMENT for an index or field out of range; RV_CONFLICT
+ * for a change of a calendar alarm, which comes from a synced calendar and is
+ * read only, and while Apple's alarm screen edits an alarm. UI task. */
+struct rv_alarm {
+    uint32_t time;
+    uint8_t on;
+    uint8_t repeat;   /* 0 Once, 1 Daily, 2 Weekdays, 3 Weekends, 4 Weekly, 5 Monthly,
+                         6 Yearly */
+    uint8_t label;    /* Apple's alarm labels, 0 Wake Up to 22 */
+    uint8_t calendar; /* 1 for a calendar alarm */
+    int16_t tone;     /* of rv_alarm_tone_name, -1 none */
+    int16_t playlist; /* the playlist's row in Music > Playlists less one, -1 none */
+};
+int (rv_alarm_count)(void);
+int (rv_alarm_get)(int index, struct rv_alarm *alarm);
+int (rv_alarm_set)(int index, const struct rv_alarm *alarm);
+int (rv_alarm_add)(const struct rv_alarm *alarm);
+int (rv_alarm_remove)(int index);
+/* Apple's alarm sounds: how many, and the name of one into `out` (NUL-
+ * terminated within `capacity`), its length; "" for an index out of range. */
+int (rv_alarm_tone_count)(void);
+uint32_t (rv_alarm_tone_name)(int index, char *out, uint32_t capacity);
+/* The Sleep Timer of Extras > Alarms: its choices (0 is Off), each one's
+ * minutes, the choice set and its minutes left (0 while Off), and a new
+ * choice, which starts the countdown. RV_BAD_ARGUMENT for a choice out of
+ * range. UI task. */
+int (rv_sleep_timer_count)(void);
+int (rv_sleep_timer_minutes)(int choice);
+int (rv_sleep_timer_get)(int *choice, uint32_t *minutes_left);
+int (rv_sleep_timer_set)(int choice);
 
 /* Zeroed memory from the Apple heap, counted against the extension. On a
  * core that turns extensions off while it runs, what is not freed when the
