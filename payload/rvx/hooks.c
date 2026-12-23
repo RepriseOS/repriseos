@@ -4,6 +4,7 @@
 #include "patch.h"
 #include "osos.h"
 #include "../../rvx-sdk/rv_sites.h"
+#include "core_sites.h"
 
 /* CALL: a BL to a function; VTABLE: a method slot; ENTRY: a function's first
  * word, or its first two beyond branch range (IRAM); WORD: a table entry or
@@ -19,10 +20,21 @@ struct site {
 static const struct site named[] = {
 #include "site_table.inc"
 };
+/* Sites outside rv_sites.h: only core hooks bind them. */
+static const struct site core_named[] = {
+#include "site_table_core.inc"
+};
 
-enum { NAMED = sizeof named / sizeof named[0], SLOTS = RVX_HOOK_SLOTS, BINDINGS = 256 };
+enum {
+    NAMED = sizeof named / sizeof named[0],
+    CORE_NAMED = sizeof core_named / sizeof core_named[0],
+    FIRST_RAW = NAMED + CORE_NAMED,
+    SLOTS = RVX_HOOK_SLOTS,
+    BINDINGS = 256,
+};
 
-_Static_assert(NAMED < SLOTS, "RVX vectors");
+/* Every raw site of a manifest needs a free vector. */
+_Static_assert(FIRST_RAW + 8 <= SLOTS, "RVX vectors");
 
 struct binding {
     struct binding *next;
@@ -65,6 +77,11 @@ static int locate(Pkg *p, u32 id, struct site *out)
                 *out = named[i];
                 return i;
             }
+        for (unsigned i = 0; !p && i < CORE_NAMED; i++)
+            if (core_named[i].id == id) {
+                *out = core_named[i];
+                return NAMED + i;
+            }
         return -1;
     }
     unsigned index = id - 0xffffff00u;
@@ -79,8 +96,11 @@ static int locate(Pkg *p, u32 id, struct site *out)
     for (unsigned i = 0; i < NAMED; i++)
         if (named[i].address == s->address)
             return -1;
+    for (unsigned i = 0; i < CORE_NAMED; i++)
+        if (core_named[i].address == s->address)
+            return -1;
     int empty = -1;
-    for (unsigned i = NAMED; i < SLOTS; i++) {
+    for (unsigned i = FIRST_RAW; i < SLOTS; i++) {
         struct chain *c = rvx_chains[i];
         if (c && c->head && c->address == s->address) {
             if (c->head->pkg != p)
@@ -227,7 +247,7 @@ static Pkg *raw_holder(Pkg *p, u32 id)
     unsigned index = id - 0xffffff00u;
     if (id < 0xffffff00u || !p || index >= p->manifest->sites)
         return NULL;
-    for (unsigned i = NAMED; i < SLOTS; i++) {
+    for (unsigned i = FIRST_RAW; i < SLOTS; i++) {
         struct chain *c = rvx_chains[i];
         if (c && c->head && c->address == p->sites[index].address && c->head->pkg != p)
             return c->head->pkg;
@@ -338,9 +358,9 @@ int rvx_bind(Pkg *p, const struct rvx_hook *h)
     return p ? bind_hook(p, h, NULL, NULL) : BAD_ARGUMENT;
 }
 
-void rvx_bind_core(const struct rvx_hook *h)
+int rvx_bind_core(const struct rvx_hook *h)
 {
-    bind_hook(NULL, h, NULL, NULL);
+    return bind_hook(NULL, h, NULL, NULL);
 }
 
 static void remove_binding(struct chain *c, struct binding **it)
@@ -356,6 +376,21 @@ static void remove_binding(struct chain *c, struct binding **it)
         write_far(c->address, c->previous, c->replay[1]);
     else if (!c->far && w[0] == c->patched)
         cfw_rvx_write(c->address, c->previous);
+}
+
+/* Removes a hook rvx_bind_core bound. */
+void rvx_unbind_core(const struct rvx_hook *h)
+{
+    u32 irq = cfw_rvx_lock();
+    struct site site;
+    int slot = locate(NULL, h->site, &site);
+    struct chain *c = slot < 0 ? NULL : rvx_chains[slot];
+    for (struct binding **it = c ? &c->head : NULL; it && *it; it = &(*it)->next)
+        if (!(*it)->pkg && (*it)->fn == h->value) {
+            remove_binding(c, it);
+            break;
+        }
+    cfw_rvx_unlock(irq);
 }
 
 /* 1 when `h` is one of the hooks a loaded module of `p` declares. */

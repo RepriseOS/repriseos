@@ -22,6 +22,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Audio effects](audio.md) | The output PCM site and the effect stages |
 | [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
 | [Media items](media.md) | Reading the items the context menus hand out and the player's |
+| [Accessories](accessory.md) | A session with a USB accessory such as a car: messages, identity, digital audio |
 
 ## Files of the SDK
 
@@ -37,6 +38,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_canvas.h`, `rv_canvas.c` | The [canvas kit](canvas.md), linked like `rv_libc` |
 | `rv_audio.h` | Shared [audio effect](audio.md) helpers: format check, `rv_fracmul`, `rv_saturate16`, handoff, fade and `struct rv_effect`; the limiter is in the `dsp` library |
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
+| `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio |
 | `rv_sites.h` | Named hook IDs |
 | `rv_menus.h` | The stock rows of the Main, Music, Extras and Settings menus that an entry anchors on |
 | `rv_firmware.h`, `rv_firmware.mk` | `RV_FIRMWARE_ID` of the Apple firmware the symbols describe; the loader refuses a module built for another |

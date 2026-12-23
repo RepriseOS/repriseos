@@ -5,6 +5,7 @@
 #include "osos.h"
 #include "patch.h"
 #include "../../rvx-sdk/rv_debug.h"
+#include "../../rvx-sdk/rv_accessory.h"
 #include "runtime.h"
 
 /* A block an extension holds: linked both ways on its owner's list, so a free
@@ -761,6 +762,41 @@ int rv_file_read_async(rv_extension_handle self, struct rv_file *file, void *out
                        void *arg)
 {
     return rvx_file_read_async(PKG, (File *)file, out, bytes, done, arg);
+}
+
+uint32_t rv_accessory_capabilities(void)
+{
+    return rvx_accessory_capabilities();
+}
+
+int rv_accessory_open(rv_extension_handle self, const struct rv_accessory_config *config,
+                      const struct rv_accessory_callbacks *callbacks, void *arg,
+                      struct rv_accessory **session)
+{
+    return rvx_accessory_open(PKG, config, callbacks, arg, session);
+}
+
+void rv_accessory_close(rv_extension_handle self, struct rv_accessory *session)
+{
+    rvx_accessory_close(PKG, session);
+}
+
+int rv_accessory_send(rv_extension_handle self, struct rv_accessory *session,
+                      const void *data, uint32_t bytes, uint32_t token)
+{
+    return rvx_accessory_send(PKG, session, data, bytes, token);
+}
+
+int rv_accessory_audio(rv_extension_handle self, struct rv_accessory *session, int on,
+                       uint32_t rate)
+{
+    return rvx_accessory_audio(PKG, session, on, rate);
+}
+
+void rv_accessory_status(rv_extension_handle self, const struct rv_accessory *session,
+                         struct rv_accessory_status *status)
+{
+    rvx_accessory_status(PKG, session, status);
 }
 
 int rv_file_write(rv_extension_handle self, struct rv_file *file, const void *data,
