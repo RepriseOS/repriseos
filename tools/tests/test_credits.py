@@ -116,7 +116,7 @@ copyright = ["2005 Linus Nielsen Feltzing"]
 RUNTIME = {
     "name": "eApp SDK runtime",
     "by": "RepriseOS contributors",
-    "source": "github.com/RepriseOS/repriseos, eapp-sdk/runtime/",
+    "source": "github.com/RepriseOS/eapp-sdk, runtime/",
     "used_for": "the runtime every eApp links",
     "license": "MIT",
     "copyright": ["2026 RepriseOS contributors"],
@@ -318,7 +318,7 @@ class SampleTests(unittest.TestCase):
             "Source: github.com/Rockbox/rockbox, apps/plugins/lib/highscore.c. "
             "Used for the high score table. GPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
             "eApp SDK runtime by RepriseOS contributors. "
-            "Source: github.com/RepriseOS/repriseos, eapp-sdk/runtime/. "
+            "Source: github.com/RepriseOS/eapp-sdk, runtime/. "
             "Used for the runtime every eApp links. MIT.\n\n"
             "The licence texts are on the Licence page.\n",
         )
