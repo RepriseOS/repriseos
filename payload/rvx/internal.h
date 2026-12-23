@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 31,
+    RVX_API = (RVX_API_MAJOR << 16) | 32,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -168,7 +168,8 @@ int rvx_bind(Pkg *, const struct rvx_hook *);
 /* rvx_bind that records why a refusal fails the package in its failure and
  * holder. */
 int rvx_bind_reason(Pkg *, const struct rvx_hook *);
-void rvx_bind_core(const struct rvx_hook *);
+int rvx_bind_core(const struct rvx_hook *);
+void rvx_unbind_core(const struct rvx_hook *);
 int rvx_unbind(Pkg *, const struct rvx_hook *);
 void rvx_remove_hooks(Pkg *, const struct rvx_module *);
 u32 rvx_next(const void *, u32, u32, u32, u32, u32, u32);
@@ -212,6 +213,19 @@ void rvx_file_close(Pkg *, File *);
 typedef void (*ReadDone)(void *, int, u32);
 /* Reads on the reader task; `done` runs on the UI task (files.c). */
 int rvx_file_read_async(Pkg *, File *, void *, u32, ReadDone, void *);
+struct rv_accessory;
+struct rv_accessory_config;
+struct rv_accessory_callbacks;
+struct rv_accessory_status;
+u32 rvx_accessory_capabilities(void);
+int rvx_accessory_open(Pkg *, const struct rv_accessory_config *,
+                       const struct rv_accessory_callbacks *, void *, struct rv_accessory **);
+void rvx_accessory_close(Pkg *, struct rv_accessory *);
+int rvx_accessory_send(Pkg *, struct rv_accessory *, const void *, u32, u32);
+int rvx_accessory_audio(Pkg *, struct rv_accessory *, int, u32);
+void rvx_accessory_status(Pkg *, const struct rv_accessory *, struct rv_accessory_status *);
+/* Closes the session of `p` whose callbacks or argument lie in `m`. */
+void rvx_accessory_forget(Pkg *, const struct rvx_module *);
 /* Wait for running reads and discard callbacks matching the file or module. */
 void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
 int rvx_file_delete(Pkg *, const char *);
