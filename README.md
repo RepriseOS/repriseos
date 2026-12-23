@@ -36,8 +36,7 @@ Developers can build extensions for Apple 2.0.5 with the [RepriseOS RVX SDK](rvx
 - `loader/` and `patches/`: Apple companion loader and Rockbox bootloader patches.
 - `usb-helper/`: FAT32 and HFS+ transfer, readback verification, and DFU return.
 - `host/`: Rust device library, IPSW/AUPD preparation, bundle assembly, and CLI.
-- `tools/`: firmware builds, release bundle export, and Ghidra import/export.
-- `ghidra/`: tracked firmware analysis.
+- `tools/`: firmware builds and release bundle export.
 
 Boot selection: **no buttons → RepriseOS**, **Menu → Apple OS**,
 **Play/Pause → Rockbox**. RepriseOS loads `/Reprise/Firmware/reprise.bin` and
@@ -114,25 +113,7 @@ installed Apple resource partition; dedicated resources are deferred.
 
 ## Ghidra
 
-Ghidra tooling requires 12.1.4 and JDK 21+;
-set `GHIDRA_INSTALL_DIR` and `JAVA_HOME`, then build `reprise-cli` as above.
-
-```sh
-python3.11 tools/ghidra.py import --target firmware-2.0.5 \
-  --inputs /path/to/decrypted-inputs --project /path/to/new-project
-python3.11 tools/ghidra.py export --project /path/to/new-project
-```
-
-Import and export default to the 41 programs for 2.0.5, the only tracked analysis.
-Import restores saved annotations by default; `--fresh` creates new analysis.
-Alternatively supply `--ipsw FILE --osos DECRYPTED_FILE --aupd DECRYPTED_BODY`
-for 2.0.5. Historical 2.0.1/2.0.4 programs require an explicit `--target`;
-restore their analysis from Git history or use `--fresh` with preserved plaintext
-inputs. Local historical exports are ignored by Git.
-Preparation is offline and requires supported plaintext firmware. Import verifies
-a temporary project before publishing it and requires a new destination directory.
-Save and close Ghidra before exporting. Use `--analysis DIR` for a separate
-annotation directory. Logs are in `.build/ghidra-*.log`; all tools expose `--help`.
+Ghidra analysis and firmware symbols are in [RepriseOS/reversing](https://github.com/RepriseOS/reversing).
 
 ## Credits
 

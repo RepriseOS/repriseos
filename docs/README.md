@@ -13,5 +13,5 @@ not establish device behavior for new changes.
 - [iAP accessory authentication bypass](iap-auth.md): the auth gate and the call sites the extension binds (2.0.5).
 - [Custom Settings icons](settings-icons.md): artwork style and rendering command.
 
-Input fingerprints and analysis are retained in [firmware](../firmware/) and [analysis profiles](../ghidra/profiles/) and
-[ghidra/analysis](../ghidra/analysis/).
+Input fingerprints are in [firmware](../firmware/).
+Ghidra analysis is in [RepriseOS/reversing](https://github.com/RepriseOS/reversing).
