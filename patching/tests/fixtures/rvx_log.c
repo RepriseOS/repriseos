@@ -183,8 +183,8 @@ static void fake_GameSystem_GetDateTime(uint32_t fields[6])
 #define osos_path_string_init fake_string_init
 #define osos_path_string_text fake_string_text
 #define osos_path_string_destroy fake_string_destroy
-#undef OSOS_DIRECTORY_CREATE_WITH_PARENTS
-#define OSOS_DIRECTORY_CREATE_WITH_PARENTS ((uintptr_t)&fake_mkdir)
+#undef ADDR_Directory_CreateWithParents
+#define ADDR_Directory_CreateWithParents ((uintptr_t)&fake_mkdir)
 #undef NATIVE_CALL
 #define NATIVE_CALL(name) fake_##name
 

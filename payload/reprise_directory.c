@@ -2,7 +2,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#include "native/bindings.h"
+#include "../rvx-sdk/osos-2.0.5.h"
 #include "patch.h"
 
 struct fat_entry {
@@ -73,7 +73,7 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
                                                    const char *name, void *work,
                                                    unsigned mode)
 {
-    lookup_fn lookup = (lookup_fn)OSOS_FAT_LOOKUP_FROM_SECTOR;
+    lookup_fn lookup = (lookup_fn)ADDR_Fat_LookupName;
     struct position *slot = NULL;
     if (!cursor && parent && parent->root)
         slot = root_slot(name);
@@ -96,7 +96,7 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
         if (valid)
             return ref;
         if (ref)
-            ((release_fn)OSOS_FAT_RELEASE_DIRECTORY)(ref);
+            ((release_fn)ADDR_Fat_ReleaseIterator)(ref);
     }
 
     struct directory_ref *ref = lookup(NULL, parent, name, work, mode, UINT32_MAX);
@@ -133,14 +133,14 @@ static void end_change(void)
 PATCH_ARM void cfw_reprise_invalidate_volume(void *volume)
 {
     begin_change();
-    ((void (*)(void *))OSOS_FAT_INVALIDATE_VOLUME)(volume);
+    ((void (*)(void *))ADDR_Fat_InvalidateDriveBuffers)(volume);
     end_change();
 }
 
 int cfw_reprise_reload_database(void *database)
 {
     begin_change();
-    int result = ((int (*)(void *))OSOS_MEDIA_DATABASE_RELOAD)(database);
+    int result = ((int (*)(void *))ADDR_Library_LoadDatabases)(database);
     end_change();
     return result;
 }

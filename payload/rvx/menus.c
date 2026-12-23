@@ -393,7 +393,7 @@ static u32 action(void *controller, const char *action, u32 arg, const void *nex
     if (action && action[0] == 'P' && action[1] == 'R')
         for (struct installed *i = installed; i; i = i->next)
             if (cfw_string_equal(i->action + 3, action + 2)) {
-                if (arg != OSOS_ACTION_SUPPORT_QUERY)
+                if (arg != ActionSupportQuery)
                     core_panes_show(i->item, controller);
                 return 1;
             }
@@ -408,7 +408,7 @@ int rvx_menu_action(void *controller, const char *action, u32 arg, int stock)
         return 0;
     for (struct installed *i = installed; i; i = i->next)
         if (cfw_string_equal(i->action, action)) {
-            if (arg != OSOS_ACTION_SUPPORT_QUERY) {
+            if (arg != ActionSupportQuery) {
                 struct context ctx = {i->pkg, controller, NULL, NULL, -1, NULL};
                 if (stock && i->entry->menus & MENU_CONTEXT &&
                     media.controller == controller) {
@@ -487,17 +487,17 @@ static u32 menu_opening(u32 controller, const void *next)
 static const struct {
     uint16_t layout, definition;
 } menu_layouts[15] = {
-    [5] = {NowPlayingController_layout, NowPlayingController_screen_definition},
-    [6] = {SongListController_layout, SongListController_screen_definition},
-    [7] = {AlbumsController_layout, AlbumsController_screen_definition},
-    [8] = {ArtistsController_layout, ArtistsController_screen_definition},
-    [9] = {PodcastEpisodesController_layout, PodcastEpisodesController_screen_definition},
-    [10] = {ITunesUEpisodesController_layout, ITunesUEpisodesController_screen_definition},
-    [11] = {AudiobooksController_layout, AudiobooksController_screen_definition},
-    [12] = {MoviesController_layout, MoviesController_screen_definition},
-    [13] = {TVEpisodesController_layout, TVEpisodesController_screen_definition},
-    [14] = {NestedVideoPlaylistsController_layout,
-            NestedVideoPlaylistsController_screen_definition},
+    [5] = {MusicNowPlayingScreenController_layout, MusicNowPlayingScreenController_screen_definition},
+    [6] = {SongListScreenController_layout, SongListScreenController_screen_definition},
+    [7] = {AlbumsScreenController_layout, AlbumsScreenController_screen_definition},
+    [8] = {ArtistsScreenController_layout, ArtistsScreenController_screen_definition},
+    [9] = {PodcastEpisodesScreenController_layout, PodcastEpisodesScreenController_screen_definition},
+    [10] = {ITunesUEpisodesScreenController_layout, ITunesUEpisodesScreenController_screen_definition},
+    [11] = {AudiobooksScreenController_layout, AudiobooksScreenController_screen_definition},
+    [12] = {MoviesScreenController_layout, MoviesScreenController_screen_definition},
+    [13] = {TVEpisodesScreenController_layout, TVEpisodesScreenController_screen_definition},
+    [14] = {NestedVideoPlaylistsScreenController_layout,
+            NestedVideoPlaylistsScreenController_screen_definition},
 };
 
 static u32 context_cancel(unsigned kind, unsigned source, void *menu, u32 label,
@@ -510,7 +510,7 @@ static u32 context_cancel(unsigned kind, unsigned source, void *menu, u32 label,
         kind = 14;
     if (!(menu_mask & (1u << kind)))
         return rvx_next(next, (u32)menu, label, (u32)name, flags, 0, 0);
-    void *nav = ((void *(*)(void))0x08104d00)();
+    void *nav = ((void *(*)(void))ADDR_Navigator_Get)();
     void *c = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
     if (c) {
         struct osos_media_item item;
@@ -584,8 +584,8 @@ static void context_pushed(void *controller, int pushed)
     if (pushed || switch_layout == (void *)ADDR_ScreenController_SwitchLayoutDefault ||
         (kind < 15 && !menu_layouts[kind].definition))
         return;
-    uint16_t layout = NestedPlaylistsController_layout,
-             definition = NestedPlaylistsController_screen_definition;
+    uint16_t layout = NestedPlaylistsScreenController_layout,
+             definition = NestedPlaylistsScreenController_screen_definition;
     if (kind < 15) {
         layout = menu_layouts[kind].layout;
         definition = menu_layouts[kind].definition;
@@ -974,26 +974,28 @@ static void unbound_long_press(void *map, u32 layout)
 
 void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
 {
-    static const u32 screens[] = {0x0dad076e, 0x0dad07c8, 0x0dad01cc, 0x0dad0c6a,
-                                  0x0dad0816, RES_PhotosMenu_Screen};
+    static const u32 screens[] = {
+        RES_MainMenus_Main_Screen, RES_MainMenus_Music_Screen,
+        RES_ExtrasMenu_Screen,     RES_SettingsMenu_Main_Screen,
+        RES_VideosMenu_Screen,     RES_PhotosMenu_Screen};
 
     static const struct {
         u32 screen;
         uint8_t kind;
     } context_screens[] = {
-        {0x0dad096c, 5},  /* NowPlaying_Screen */
-        {0x0dad07e9, 6},  /* MediaLists_Songs_Screen */
-        {0x0dad0808, 6},  /* MediaLists_NestedPlaylists_Screen */
-        {0x0dad0844, 6},  /* MediaLists_Genius_Screen */
-        {0x0dad0848, 6},  /* MediaLists_GeniusPlaylist_Screen */
-        {0x0dad07ed, 7},  /* MediaLists_Albums_Screen */
-        {0x0dad07f0, 8},  /* MediaLists_Artists_Screen */
-        {0x0dad07f8, 9},  /* MediaLists_PodcastEpisodes_Screen */
-        {0x0dad07fc, 10}, /* MediaLists_iTunesUEpisodes_Screen */
-        {0x0dad07e1, 11}, /* MediaLists_Audiobooks_Screen */
-        {0x0dad0804, 12}, /* MediaLists_Movies_Screen */
-        {0x0dad0802, 13}, /* MediaLists_TVEpisodes_Screen */
-        {0x0dad0812, 14}, /* MediaLists_MixedVideoTracks_Screen */
+        {RES_NowPlaying_Screen, 5},
+        {RES_MediaLists_Songs_Screen, 6},
+        {RES_MediaLists_NestedPlaylists_Screen, 6},
+        {RES_MediaLists_Genius_Screen, 6},
+        {RES_MediaLists_GeniusPlaylist_Screen, 6},
+        {RES_MediaLists_Albums_Screen, 7},
+        {RES_MediaLists_Artists_Screen, 8},
+        {RES_MediaLists_PodcastEpisodes_Screen, 9},
+        {RES_MediaLists_iTunesUEpisodes_Screen, 10},
+        {RES_MediaLists_Audiobooks_Screen, 11},
+        {RES_MediaLists_Movies_Screen, 12},
+        {RES_MediaLists_TVEpisodes_Screen, 13},
+        {RES_MediaLists_MixedVideoTracks_Screen, 14},
     };
 
     /* A menu's slot, or MENU_SLOTS and the context menu's kind. */
@@ -1056,7 +1058,7 @@ int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int sel
         *out = osos_ui_string(i->item + 2);
     else if (type == OSOS_RESOURCE_BMAP)
         *out = rvx_get_int(i->pkg, i->entry->shown)
-                   ? osos_ui_bitmap(OSOS_MENU_CHECKED_BITMAP + selected)
+                   ? osos_ui_bitmap(RES_Menu_Checked_Bitmap + selected)
                    : 0;
     else
         return 0;
@@ -1068,13 +1070,13 @@ int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int sel
  * follows, unanchored ones come just before Reset Menu. */
 static const u32 *toggle_table(unsigned menu)
 {
-    return (const u32 *)(menu ? OSOS_MUSIC_MENU_SETTINGS_ROWS
-                              : OSOS_MAIN_MENU_SETTINGS_ROWS);
+    return (const u32 *)(menu ? ADDR_MusicMenuSettingsRows
+                              : ADDR_MainMenuSettingsRows);
 }
 
 static u32 toggle_count(unsigned menu)
 {
-    return menu ? OSOS_MUSIC_MENU_SETTINGS_COUNT : OSOS_MAIN_MENU_SETTINGS_COUNT;
+    return menu ? MusicMenuSettings_row_count : MainMenuSettings_row_count;
 }
 
 static int toggle_anchored(unsigned menu, u32 after)
@@ -1161,7 +1163,7 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
             }
             if (i->entry->row.kind == 2 && i->entry->row.key == key &&
                 (i->host || (i->entry->menus & MENU_SETTINGS))) {
-                void *model = ((void *(*)(void))0x081e0ff4)();
+                void *model = ((void *(*)(void))ADDR_SettingsModel_GetInstance)();
                 if (model)
                     osos_model_notify(model, OSOS_NOTIFY_ALL, i->source_id);
             }

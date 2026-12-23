@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
+#include "../rvx-sdk/osos-2.0.5.h"
 #include "panic.h"
 
 .syntax unified
@@ -74,14 +75,14 @@ panic_software:
 panic_validate_frame:
     tst r0, #3
     bne panic_render
-    cmp r0, #0x08000000
+    cmp r0, #OSOS_RUNTIME_BASE
     blo panic_render
     ldr r2, =0x0c000000 - 56
     cmp r0, r2
     bls panic_copy
-    cmp r0, #0x22000000
+    cmp r0, #IRAM_BASE
     blo panic_render
-    ldr r2, =0x22040000 - 56
+    ldr r2, =IRAM_END - 56
     cmp r0, r2
     bhi panic_render
 panic_copy:
@@ -106,14 +107,14 @@ panic_stack:
     mov r5, #0
     add r6, r4, #PANIC_STACK
 panic_stack_word:
-    cmp r0, #0x08000000
+    cmp r0, #OSOS_RUNTIME_BASE
     blo panic_render
     ldr r2, =0x0c000000 - 4
     cmp r0, r2
     bls panic_stack_copy
-    cmp r0, #0x22000000
+    cmp r0, #IRAM_BASE
     blo panic_render
-    ldr r2, =0x22040000 - 4
+    ldr r2, =IRAM_END - 4
     cmp r0, r2
     bhi panic_render
 panic_stack_copy:

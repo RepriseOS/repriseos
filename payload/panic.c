@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 #include "panic.h"
-#include "native/bindings.h"
+#include "../rvx-sdk/osos-2.0.5.h"
 #include "patch.h"
 #include "recovery.h"
 #include "rvx/runtime.h"
@@ -9,20 +9,14 @@
 #include <stddef.h>
 
 #define REG32(address) (*(volatile uint32_t *)(address))
-#define LCD_BASE 0x38300000u
 /* CONTROL bits 6..2 enable layers 0..4 and bit 7 enables the video window.
  * A menu transition can leave that window scanning over the panic screen. */
-#define DISP_CONTROL REG32(0x38900008u)
+#define DISP_CONTROL REG32(DISPLAY_PIPE_BASE + 8)
 #define DISP_LAYERS 0xfcu
-#define DRAM_BASE 0x08000000u
-#define DRAM_END 0x0c000000u
 #define MAIN_HEAP_FREE_BYTES 0x0
 #define MAIN_HEAP_TOTAL_BYTES 0x4
-#define IRAM_BASE 0x22000000u
-#define IRAM_END 0x22040000u
 /* Apple's DRAM text ends before its GameAPI data; its IRAM text ends here. */
-#define OSOS_TEXT_END 0x08a182e0u
-#define OSOS_IRAM_TEXT_END 0x2200af98u
+#define OSOS_TEXT_END ADDR_GameAPI_ModuleRegistry
 #define RETURN_SCAN_WORDS 256u
 /* A software abort with less free heap than this, and no exception other than
  * an unknown one, is shown as out of memory. */
@@ -60,7 +54,7 @@ static uint32_t exception_kind;
 PATCH_ARM void cfw_panic_uncaught(int kind, const char *what)
 {
     exception_kind = (uint32_t)kind + 1;
-    ((void (*)(int, const char *))OSOS_REPORT_UNCAUGHT_EXCEPTION)(kind, what);
+    ((void (*)(int, const char *))ADDR_Runtime_ReportUncaughtException)(kind, what);
 }
 
 static void render_line(const struct panic_frame *frame);
@@ -190,7 +184,7 @@ static int out_of_memory(const struct panic_frame *frame)
 static int code_address(uint32_t address)
 {
     if (address >= IRAM_BASE)
-        return address >= IRAM_BASE + 8 && address < OSOS_IRAM_TEXT_END;
+        return address >= IRAM_BASE + 8 && address < IRAM_IMAGE_END;
     return (address >= DRAM_BASE + 8 && address < OSOS_TEXT_END) ||
            (address >= (uint32_t)__payload_start + 8 && address < (uint32_t)__bss_start) ||
            (address >= (uint32_t)__payload_limit + 8 && address < DRAM_END);
@@ -223,7 +217,7 @@ static int after_call(uint32_t address)
 static void complete_frame(struct panic_frame *frame, struct panic_trace *trace)
 {
     frame->exception_kind = exception_kind;
-    uint32_t heap = *(volatile uint32_t *)OSOS_MAIN_HEAP;
+    uint32_t heap = *(volatile uint32_t *)ADDR_MainHeap;
     if (heap >= DRAM_BASE && heap <= DRAM_END - 8 && !(heap & 3)) {
         frame->heap_free = *(uint32_t *)(heap + MAIN_HEAP_FREE_BYTES);
         frame->heap_total = *(uint32_t *)(heap + MAIN_HEAP_TOTAL_BYTES);

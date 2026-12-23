@@ -163,20 +163,20 @@ void cfw_rvx_sync(const void *start, const void *end)
 #define osos_file_close fake_close
 #undef CFW_CRASH_RECORD
 #define CFW_CRASH_RECORD ((volatile struct cfw_crash_record *)&retained)
-#undef OSOS_DIRECTORY_CREATE_WITH_PARENTS
-#define OSOS_DIRECTORY_CREATE_WITH_PARENTS ((uintptr_t)fake_directory)
-#undef OSOS_CLOCK_GET_MICROSECONDS
-#define OSOS_CLOCK_GET_MICROSECONDS ((uintptr_t)fake_clock)
-#undef OSOS_SET_WARM_BOOT_MODE_TAG
-#define OSOS_SET_WARM_BOOT_MODE_TAG ((uintptr_t)fake_warm_boot)
-#undef OSOS_RESET_SOC_AND_WAIT
-#define OSOS_RESET_SOC_AND_WAIT ((uintptr_t)fake_reset)
-#undef OSOS_WHEEL_STATE_BUTTONS
-#define OSOS_WHEEL_STATE_BUTTONS ((uintptr_t)&wheel_buttons)
-#undef OSOS_WHEEL_CONTROLLER
-#define OSOS_WHEEL_CONTROLLER ((uintptr_t)wheel)
-#undef OSOS_GPIO_PCON14
-#define OSOS_GPIO_PCON14 ((uintptr_t)&wheel_pins)
+#undef ADDR_Directory_CreateWithParents
+#define ADDR_Directory_CreateWithParents ((uintptr_t)fake_directory)
+#undef ADDR_Clock_GetMicroseconds
+#define ADDR_Clock_GetMicroseconds ((uintptr_t)fake_clock)
+#undef ADDR_SetWarmBootModeTag
+#define ADDR_SetWarmBootModeTag ((uintptr_t)fake_warm_boot)
+#undef ADDR_ResetSocAndWait
+#define ADDR_ResetSocAndWait ((uintptr_t)fake_reset)
+#undef ADDR_WheelState
+#define ADDR_WheelState ((uintptr_t)&wheel_buttons - WheelState_buttons)
+#undef ADDR_WheelController
+#define ADDR_WheelController ((uintptr_t)wheel)
+#undef ADDR_GPIO_PCON14
+#define ADDR_GPIO_PCON14 ((uintptr_t)&wheel_pins)
 #include "../../../payload/recovery.c"
 
 static struct file *report_file(void)

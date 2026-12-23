@@ -20,7 +20,7 @@ static int video_menu(void *controller, int row, int tv)
     struct osos_context_menu *list = (struct osos_context_menu *)storage;
     osos_context_menu_init(list);
     if (cfw_rvx_video_menu(list, controller, row, &item, tv)) {
-        osos_context_menu_append(list, OSOS_CANCEL_LABEL, "HandleCancel", 0);
+        osos_context_menu_append(list, RES_ContextMenu_Cancel_String, "HandleCancel", 0);
         osos_context_menu_show(controller, list);
     }
     osos_context_menu_destroy(list);

@@ -13,6 +13,25 @@ import manifest
 import rvx
 import translations
 
+
+class NamedSites(unittest.TestCase):
+    def test_packed_site_is_unchanged(self):
+        site = dict(name="load", kind="vtable", argc=1)
+
+        def pack(address, expected):
+            return manifest.compile_site(
+                dict(site, address=address, expected=expected), manifest.Strings()
+            )
+
+        self.assertEqual(
+            pack("SITE_MusicLoadingTask_Run_slot", "ADDR_MusicLoadingTask_Run"),
+            pack(0x0899417C, 0x081AEC04),
+        )
+        for bad in ("SITE_Unknown", "ADDR_MusicLoadingTask_Run", "0x0899417c"):
+            with self.assertRaises(ValueError):
+                pack(bad, 0x081AEC04)
+
+
 MANIFEST = """id = "probe"
 name = "Probe"
 description = "d"

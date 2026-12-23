@@ -10,14 +10,14 @@
 
 /* Three native rows, the last one Reset Menu; the second is checked. */
 static const uint32_t native_rows_table[15] = {1, 0, 0, 0, 0, 2, 0, 0, 0, 1, 3};
-#undef OSOS_MAIN_MENU_SETTINGS_ROWS
-#undef OSOS_MUSIC_MENU_SETTINGS_ROWS
-#undef OSOS_MAIN_MENU_SETTINGS_COUNT
-#undef OSOS_MUSIC_MENU_SETTINGS_COUNT
-#define OSOS_MAIN_MENU_SETTINGS_ROWS ((uintptr_t)native_rows_table)
-#define OSOS_MUSIC_MENU_SETTINGS_ROWS ((uintptr_t)native_rows_table)
-#define OSOS_MAIN_MENU_SETTINGS_COUNT 3
-#define OSOS_MUSIC_MENU_SETTINGS_COUNT 3
+#undef ADDR_MainMenuSettingsRows
+#undef ADDR_MusicMenuSettingsRows
+#undef MainMenuSettings_row_count
+#undef MusicMenuSettings_row_count
+#define ADDR_MainMenuSettingsRows ((uintptr_t)native_rows_table)
+#define ADDR_MusicMenuSettingsRows ((uintptr_t)native_rows_table)
+#define MainMenuSettings_row_count 3
+#define MusicMenuSettings_row_count 3
 
 static uint32_t selected_row, native_index = UINT32_MAX, toggled = UINT32_MAX;
 static unsigned rvx_rows = 2, rvx_toggled = 99, notifications;
@@ -93,7 +93,7 @@ int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int sel
 uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor)
 {
     (void)menu;
-    uint32_t last = OSOS_MAIN_MENU_SETTINGS_COUNT - 1;
+    uint32_t last = MainMenuSettings_row_count - 1;
     *anchor = last - 1;
     if (position < last)
         return position;
@@ -132,10 +132,10 @@ int main(void)
     assert(cfw_ui_visibility_property(NULL, OSOS_PROPERTY_STRING, 0x890a, 4, &out));
     assert(native_index == 2 && out == 1);
     assert(cfw_ui_visibility_property(NULL, OSOS_RESOURCE_BMAP, 0x8909, 1, &out));
-    assert(native_index == 1 && out == OSOS_MENU_CHECKED_BITMAP);
+    assert(native_index == 1 && out == RES_Menu_Checked_Bitmap);
     selected_row = 4;
     assert(cfw_ui_visibility_property(NULL, OSOS_RESOURCE_BMAP, 0x8909, 4, &out));
-    assert(out == OSOS_MENU_RESET_BITMAP);
+    assert(out == RES_Menu_Chevron_Bitmap);
     assert(!cfw_ui_visibility_property(NULL, OSOS_PROPERTY_STRING, 0x8909, 5, &out));
 
     /* Extension rows toggle themselves; Reset Menu and rows past the end do nothing. */

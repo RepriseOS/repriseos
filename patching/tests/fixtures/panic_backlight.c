@@ -2,7 +2,7 @@
 /* Every backlight poll is bounded, also when the hardware stalls. */
 #include <assert.h>
 #include <stdint.h>
-#include "../../../payload/native/bindings.h"
+#include "../../../rvx-sdk/osos-2.0.5.h"
 
 static uint32_t i2c[9], clock_gates;
 static uint32_t ticks;
@@ -16,12 +16,12 @@ static uint32_t fake_clock(void)
     return clock_stopped ? ticks : ticks++;
 }
 
-#undef OSOS_I2C0_CONTROLLER
-#define OSOS_I2C0_CONTROLLER controller()
-#undef OSOS_CLOCK_GATES_1
-#define OSOS_CLOCK_GATES_1 ((uintptr_t)&clock_gates)
-#undef OSOS_CLOCK_GET_MICROSECONDS
-#define OSOS_CLOCK_GET_MICROSECONDS ((uintptr_t)fake_clock)
+#undef ADDR_I2C0Controller
+#define ADDR_I2C0Controller controller()
+#undef ADDR_ClockRegister_PowerGate1
+#define ADDR_ClockRegister_PowerGate1 ((uintptr_t)&clock_gates)
+#undef ADDR_Clock_GetMicroseconds
+#define ADDR_Clock_GetMicroseconds ((uintptr_t)fake_clock)
 #include "../../../payload/panic_backlight.c"
 
 static uintptr_t controller(void)

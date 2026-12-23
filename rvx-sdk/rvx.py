@@ -649,7 +649,7 @@ def warnings(toml, document):
         yield f"directory is not named {document.get('id')}"
     for site in document.get("site", []):
         yield (
-            f"raw site {site.get('name')} at {site.get('address', 0):#x};"
+            f"raw site {site.get('name')} at {manifest.site_value(site.get('address', 0), 'SITE_'):#x};"
             " ask for a core site so others can share it"
         )
 

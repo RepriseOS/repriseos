@@ -109,7 +109,7 @@ LDFLAGS += $(addprefix -Wl$(comma)-T$(comma),$(SCRIPTS))
 define module_rules
 $(1)_OBJECTS := $$(patsubst %,$(OUT)/$(1)/%.o,$$($(1)_SOURCES)) \
     $$(patsubst %,$(OUT)/$(1)-arm/%.o,$$($(1)_ARM_SOURCES))
-$(OUT)/$(1).elf: $$($(1)_OBJECTS) $(SDK_OBJECTS) $(SDK)/rvx.lds $(SDK)/rv.mk $(SCRIPTS) | $(OUT)
+$(OUT)/$(1).elf: $$($(1)_OBJECTS) $(SDK_OBJECTS) $(SDK)/rvx.lds $(SDK)/$(RV_FIRMWARE_LD) $(SDK)/rv.mk $(SCRIPTS) | $(OUT)
 	$(CC) $(CFLAGS) $$(filter %.o,$$^) $(LDFLAGS) -Wl,-Map,$$(@:.elf=.map) -o $$@
 $(OUT)/$(1)/%.o: % $(OPTIONAL_HEADER) $(TEXT_HEADER)
 	@mkdir -p $$(dir $$@)
@@ -134,7 +134,7 @@ $(foreach source,$(SDK_SOURCES),$(eval $(call sdk_rules,$(basename $(source)))))
 all: $(OUT)/$(ID).rvx
 
 ELVES := $(addprefix $(OUT)/,$(addsuffix .elf,$(MODULES)))
-$(OUT)/$(ID).rvx: manifest.toml $(ELVES) $(ASSETS) $(CREDITS_FILES) $(TRANSLATIONS) $(OUT)/translations.list \
+$(OUT)/$(ID).rvx: manifest.toml $(SDK)/osos-2.0.5.h $(SDK)/manifest.py $(ELVES) $(ASSETS) $(CREDITS_FILES) $(TRANSLATIONS) $(OUT)/translations.list \
     $(CORE_MANIFEST) $(LIBRARY_MANIFESTS)
 	$(PYTHON) $(SDK)/rvx-pack $@ $< $(ELVES) --prefix $(CROSS_COMPILE) \
 	    --api $(RV_API) --firmware $(RV_FIRMWARE_ID) \

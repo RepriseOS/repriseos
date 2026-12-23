@@ -169,18 +169,18 @@ static int fake_import_library(void *database_object, const struct osos_path *pa
 #define osos_file_close fake_close
 #define osos_import_alloc fake_alloc
 #define osos_import_free fake_free
-#undef OSOS_BUFFERED_FILE_POSITION
-#define OSOS_BUFFERED_FILE_POSITION ((uintptr_t)fake_position)
-#undef OSOS_ITUNESDB_IMPORT_LIBRARY
-#define OSOS_ITUNESDB_IMPORT_LIBRARY ((uintptr_t)fake_import_library)
-#undef OSOS_ITUNESDB_IMPORT_LOCATION
-#define OSOS_ITUNESDB_IMPORT_LOCATION ((uintptr_t)fake_import_location)
-#undef OSOS_SONG_STORE_LOCATION
-#define OSOS_SONG_STORE_LOCATION ((uintptr_t)fake_store)
-#undef OSOS_SONG_LOCATION_PATH
-#define OSOS_SONG_LOCATION_PATH ((uintptr_t)fake_location_path)
-#undef OSOS_UTF16_TO_NATIVE
-#define OSOS_UTF16_TO_NATIVE ((uintptr_t)fake_utf16)
+#undef ADDR_BufferedFile_GetPosition
+#define ADDR_BufferedFile_GetPosition ((uintptr_t)fake_position)
+#undef ADDR_ITunesDB_ImportLibrary
+#define ADDR_ITunesDB_ImportLibrary ((uintptr_t)fake_import_library)
+#undef ADDR_ITunesDB_ImportLocation
+#define ADDR_ITunesDB_ImportLocation ((uintptr_t)fake_import_location)
+#undef ADDR_SongRecord_StorePath
+#define ADDR_SongRecord_StorePath ((uintptr_t)fake_store)
+#undef ADDR_SongRecord_GetFullPath
+#define ADDR_SongRecord_GetFullPath ((uintptr_t)fake_location_path)
+#undef ADDR_String_ConvertCountedUtf16
+#define ADDR_String_ConvertCountedUtf16 ((uintptr_t)fake_utf16)
 #include "../../../payload/music_location.c"
 
 static int swapped_database;

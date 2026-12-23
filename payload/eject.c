@@ -9,10 +9,10 @@ int cfw_reprise_reload_database(void *database);
 static int flush_volume(unsigned volume)
 {
     uint32_t access[4];
-    ((void (*)(void *, unsigned))OSOS_VOLUME_ACCESS_INIT)(access, volume);
-    void *fs = ((void *(*)(void *, int))OSOS_VOLUME_ACCESS_GET)(access, 1);
-    int status = ((int (*)(void *))osos_method(fs, OSOS_VOLUME_FLUSH_SLOT))(fs);
-    ((void (*)(void *))OSOS_VOLUME_ACCESS_DESTROY)(access);
+    ((void (*)(void *, unsigned))ADDR_VolumeAccess_Init)(access, volume);
+    void *fs = ((void *(*)(void *, int))ADDR_FileVolumeRef_GetFileSystem)(access, 1);
+    int status = ((int (*)(void *))osos_method(fs, FatVolume_flush_method))(fs);
+    ((void (*)(void *))ADDR_VolumeAccess_Destroy)(access);
     return status;
 }
 
@@ -33,8 +33,8 @@ PATCH_ARM int cfw_disk_mode_reload(void *database)
                     read == sizeof(value) && value == 0x31524252; /* RBR1 */
     osos_file_close(file);
     if (requested && !osos_file_delete(&path) && !flush_volume(path.volume)) {
-        ((void (*)(void))OSOS_PREPARE_RESET)();
-        ((void (*)(void))OSOS_RESET_SOC_AND_WAIT)();
+        ((void (*)(void))ADDR_TaskMessage_PostKind4)();
+        ((void (*)(void))ADDR_ResetSocAndWait)();
     }
     return result;
 }

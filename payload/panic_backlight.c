@@ -7,17 +7,17 @@
  *
  * Only LEDENA is written: brightness, overvoltage protection, current limit
  * and power rails retain their values. */
-#include "native/bindings.h"
+#include "../rvx-sdk/osos-2.0.5.h"
 #include "panic.h"
 #include <stdint.h>
 
 #define REG32(address) (*(volatile uint32_t *)(address))
-#define I2C_CONTROL REG32(OSOS_I2C0_CONTROLLER)
-#define I2C_STATUS REG32(OSOS_I2C0_CONTROLLER + 0x04)
-#define I2C_DATA REG32(OSOS_I2C0_CONTROLLER + 0x0c)
-#define I2C_BUSY REG32(OSOS_I2C0_CONTROLLER + 0x10)
-#define I2C_TRANSFER_STATUS REG32(OSOS_I2C0_CONTROLLER + 0x20)
-#define CLOCK_GATES REG32(OSOS_CLOCK_GATES_1)
+#define I2C_CONTROL REG32(ADDR_I2C0Controller)
+#define I2C_STATUS REG32(ADDR_I2C0Controller + 0x04)
+#define I2C_DATA REG32(ADDR_I2C0Controller + 0x0c)
+#define I2C_BUSY REG32(ADDR_I2C0Controller + 0x10)
+#define I2C_TRANSFER_STATUS REG32(ADDR_I2C0Controller + 0x20)
+#define CLOCK_GATES REG32(ADDR_ClockRegister_PowerGate1)
 #define CLOCK_GATE_I2C0 0x10u
 #define I2C_CONTROL_ACK 0x80u
 #define I2C_CONTROL_INTERRUPTS 0x3f00u
@@ -61,7 +61,7 @@ static int completed(void)
 static int settle(void)
 {
     typedef uint32_t (*clock_fn)(void);
-    clock_fn microseconds = (clock_fn)OSOS_CLOCK_GET_MICROSECONDS;
+    clock_fn microseconds = (clock_fn)ADDR_Clock_GetMicroseconds;
     uint32_t start = microseconds();
     for (unsigned n = 0; n < POLL_LIMIT; n++)
         if ((uint32_t)(microseconds() - start) >= 5)

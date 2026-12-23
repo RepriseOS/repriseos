@@ -8,7 +8,7 @@ A named site's id is the 32-bit FNV-1a hash of its name, such as `Preferences_Lo
 
 ## Site rows
 
-`payload/rvx/site_table.inc` in the RepriseOS repository lists the named sites. Each row is `{id, address, stock word, kind, chain, argc, copy}`, with the site name in a comment.
+`payload/rvx/site_table.inc` in the RepriseOS repository lists the named sites. Each row is `{id, address, stock word, kind, chain, argc, copy}`. The id is the site's `RV_SITE_` name. The address is its `SITE_` or `ADDR_` name from `osos-2.0.5.h`.
 
 | Field | Meaning |
 |---|---|
@@ -57,6 +57,6 @@ A manifest declares up to eight [raw sites](raw-sites.md). They are exclusive. [
 
 Propose a named site to the RepriseOS repository when other extensions could use it too:
 
-1. Name the function and the patch site in `rvx-sdk/osos-2.0.5.h` and `osos-2.0.5.ld`.
-2. Add the row to `payload/rvx/site_table.inc` with the FNV-1a id and the name in its comment. The core has 265 hook vectors. The named sites take one each. Raw sites bind to the rest.
+1. Name the function and the patch site in [RepriseOS/reversing](https://github.com/RepriseOS/reversing). The SDK gets the names with the next [firmware symbols](firmware-symbols.md) update.
+2. Add the row to `payload/rvx/site_table.inc` with the `RV_SITE_` and `SITE_` names. The core has 265 hook vectors. The named sites take one each. Raw sites bind to the rest.
 3. Add `RV_SITE_<name>` with the same id to `rv_sites.h`.

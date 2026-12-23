@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "../../rvx-sdk/osos-2.0.5.h"
 #include "host.h"
 
 .syntax unified
@@ -90,7 +91,7 @@ rvx_insert_vector:
     pop {r2,r3}
     msr cpsr_f, r2
     pop {r0-r12,lr}
-    ldr pc, =0x0808a86c
+    ldr pc, =(SITE_TrackData_ArtworkId_word + 4)
 
 .section .rodata
 .balign 4

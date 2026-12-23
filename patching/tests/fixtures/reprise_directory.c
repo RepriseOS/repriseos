@@ -1,18 +1,18 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include <assert.h>
 #include <stdint.h>
-#include "../../../payload/native/bindings.h"
+#include "../../../rvx-sdk/osos-2.0.5.h"
 
 #define CFW_PATCH_H
 #define PATCH_ARM
-#undef OSOS_FAT_LOOKUP_FROM_SECTOR
-#undef OSOS_FAT_RELEASE_DIRECTORY
-#undef OSOS_FAT_INVALIDATE_VOLUME
-#undef OSOS_MEDIA_DATABASE_RELOAD
-#define OSOS_FAT_LOOKUP_FROM_SECTOR lookup_child
-#define OSOS_FAT_RELEASE_DIRECTORY release_child
-#define OSOS_FAT_INVALIDATE_VOLUME unmount
-#define OSOS_MEDIA_DATABASE_RELOAD reload
+#undef ADDR_Fat_LookupName
+#undef ADDR_Fat_ReleaseIterator
+#undef ADDR_Fat_InvalidateDriveBuffers
+#undef ADDR_Library_LoadDatabases
+#define ADDR_Fat_LookupName lookup_child
+#define ADDR_Fat_ReleaseIterator release_child
+#define ADDR_Fat_InvalidateDriveBuffers unmount
+#define ADDR_Library_LoadDatabases reload
 
 struct directory_ref;
 static struct directory_ref *lookup_child(void *, struct directory_ref *, const char *,

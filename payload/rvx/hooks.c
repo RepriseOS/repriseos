@@ -3,6 +3,7 @@
 #include "host.h"
 #include "patch.h"
 #include "osos.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 /* CALL: a BL to a function; VTABLE: a method slot; ENTRY: a function's first
  * word, or its first two beyond branch range (IRAM); WORD: a table entry or
@@ -70,7 +71,7 @@ static int locate(Pkg *p, u32 id, struct site *out)
     if (!p || index >= p->manifest->sites)
         return -1;
     const struct rvx_site *s = p->sites + index;
-    if (s->address < 0x08000000 || s->address >= 0x08b3b1b0 || (s->address & 3) ||
+    if (s->address < OSOS_RUNTIME_BASE || s->address >= OSOS_NATIVE_HEAP_BASE || (s->address & 3) ||
         s->argc > 4 || (s->kind != CALL && s->kind != VTABLE && s->kind != WORD) ||
         (s->kind == CALL && s->expected >> 24 != 0xeb) ||
         (s->kind == WORD && s->argc) || reserved(s->address))

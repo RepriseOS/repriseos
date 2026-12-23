@@ -65,6 +65,7 @@ def build_recipe(
         jobs,
         includes=(native, source / "patches"),
         thumb_symbols=True,
+        absolute_symbols=source.parent / "rvx-sdk/osos-2.0.5.ld",
     )
     patches = declarations.collect(directory, "payload", prefix)
     used = require(symbols, "__payload_end") - require(symbols, "__payload_start")
