@@ -30,8 +30,7 @@ Developers can build extensions for Apple 2.0.5 with the [RepriseOS RVX SDK](rvx
 
 - `payload/`: OSOS features, C patch declarations, and UI definitions.
 - [`rvx-sdk/`](rvx-sdk/README.md): headers, build tools, and an example for RVX extensions.
-- [`eapp-sdk/`](eapp-sdk/README.md): SDK for games and apps on Apple's eApp host; packages go to `/Reprise/Games/<id>/` and `/Reprise/Apps/<id>/` for the Homebrew extension.
-- [`nes/`](nes/README.md): InfoNES port on that SDK.
+- [eApp SDK](https://github.com/RepriseOS/eapp-sdk) ([releases](https://github.com/RepriseOS/eapp-sdk/releases)): SDK for games and apps on Apple's eApp host; packages go to `/Reprise/Games/<id>/` and `/Reprise/Apps/<id>/` for the Homebrew extension.
 - `patching/`: Python recipe builder, native UI generation, and framework tests.
 - `firmware/`: pinned Apple inputs, hardware eligibility and native UI metadata.
 - `loader/` and `patches/`: Apple companion loader and Rockbox bootloader patches.
