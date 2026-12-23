@@ -13,6 +13,7 @@
 | Extras | Stopwatch |
 | Settings | Legal |
 | Videos | Settings |
+| Photos | Settings |
 
 In Settings > Main Menu an entry takes its anchor's indentation. `RV_MAIN_AUDIOBOOKS`, for example, places a row under Music, between Audiobooks and Search.
 
@@ -37,6 +38,12 @@ static const struct rv_setting settings[] = {
 The keys must be distinct and nonzero. Settings > Main Menu and Music Menu list each row by the entry's label, so the settings take 0 as their label. `.preview = RV_PREVIEW_MUSIC` gives the Main row the stock Music pane (below).
 
 An Extras item on Main works the same way with matching anchors, such as `RV_EXTRAS_STOPWATCH` and `RV_MAIN_STOPWATCH`. `RV_MENU_VIDEOS` places a row in Main > Videos after an `RV_VIDEOS_*` anchor, by default after Settings. Video anchors on Main, such as `RV_MAIN_MOVIES`, place a Main Menu row.
+
+`RV_MENU_PHOTOS` (API 2.29) places a row in Main > Photos after Settings, before the albums. `RV_PHOTOS_SETTINGS` and 0 are its only anchors. The row keeps Apple's photo pane beside the list. The Photos menu shows while the library has photos. With no photos, Apple shows its own screen with Settings alone, and the row does not appear.
+
+## Apple's screen ids
+
+`osos-2.0.5.h` names the screens, layouts and row tables of the stock menus as `RES_*`. Photos is `RES_PhotosMenu_Screen` with `RES_PhotosMenu_Layout` and the row table `RES_PhotosMenu_Items`. With no photos it is `RES_No_Photos_Screen`. Podcasts is `RES_MediaLists_Podcasts_Screen` with `RES_MediaLists_Podcasts_WithEpisodeCount_Layout`. Podcasts is a media list and has no row table.
 
 ## The pane
 

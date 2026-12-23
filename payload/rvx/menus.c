@@ -6,12 +6,15 @@
 
 void *rvx_bank;
 
+/* Main, Music, Extras, Settings, Videos and Photos: the menus with a row table. */
+enum { MENU_SLOTS = 6, PHOTOS_SLOT = 5 };
+
 static struct installed {
     struct installed *next;
     const struct menu_entry *entry;
     Pkg *pkg;
     u32 item, source_id;
-    void *row[5];
+    void *row[MENU_SLOTS];
     char action[16];
     /* A hosted entry's place: the host, its main-module list screen and the
      * declared row the guest follows; host NULL while the row is in its stock
@@ -38,17 +41,24 @@ enum {
     MENU_MOVIE = 1u << 12,
     MENU_TV = 1u << 13,
     MENU_VIDEO_PLAYLIST = 1u << 14,
-    MENU_CONTEXT = 0x7fe0
+    MENU_PHOTOS = 1u << 15,
+    MENU_CONTEXT = 0x7fe0,
+    MENU_TABLES = MENU_MAIN | MENU_MUSIC | MENU_EXTRAS | MENU_SETTINGS | MENU_VIDEOS | MENU_PHOTOS
 };
 
 static const u32 tables[] = {RES_MainMenu_Items,     RES_MusicMenu_Items,
                              RES_ExtrasMenu_Items,   RES_SettingsMenu_Items,
-                             RES_VideosMenu_Items};
-/* The stock row an entry without `after` follows in each menu. */
+                             RES_VideosMenu_Items,   RES_PhotosMenu_Items};
+/* The stock row an entry without `after` follows in each menu. In Photos it is
+ * the only one: the album row repeats after it. */
 static const u32 anchors[] = {RES_MainMenu_Sleep_Item, RES_MusicMenu_Search_Item,
                               RES_ExtrasMenu_Stopwatch_Item,
                               RES_SettingsMenu_Legal_Item,
-                              RES_VideosMenu_Settings_Item};
+                              RES_VideosMenu_Settings_Item,
+                              RES_PhotosMenu_Settings_Item};
+/* Each slot's bit in an entry's `menus`. */
+static const uint16_t slot_bits[] = {MENU_MAIN,     MENU_MUSIC,  MENU_EXTRAS,
+                                     MENU_SETTINGS, MENU_VIDEOS, MENU_PHOTOS};
 static u32 menu_mask;
 const u32 rvx_clear_bitmap[] = {0x1888, 0x00200004, 0, 0, 1, 1, 4, 0};
 
@@ -135,9 +145,12 @@ static unsigned menu_events(const struct installed *i, unsigned slot, uint8_t *b
 {
     char name[48];
     struct core_writer w = {buffer, 0};
-    core_write_word(&w, 2);
+    /* The Photos menu keeps Apple's artwork pane for every row. */
+    core_write_word(&w, slot == PHOTOS_SLOT ? 1 : 2);
     core_row_event_name(name, sizeof name, i->item, ".chosen");
     core_write_event(&w, name, i->action, NULL, NULL, 0);
+    if (slot == PHOTOS_SLOT)
+        return w.at;
     core_row_event_name(name, sizeof name, i->item, ".delayedselected");
     const struct menu_entry *entry = i->entry;
     if (!entry->pane && !entry->extra &&
@@ -236,7 +249,9 @@ int rvx_entries_valid(const Pkg *p, const struct menu_entry *e, u32 count)
     for (u32 n = 0; n < count; n++, e++)
         if (e->host ? !e->host_screen || cfw_string_equal(e->host, p->id) ||
                           (e->menus & (e->menus - 1))
-                    : e->host_screen || e->host_after || !e->menus)
+                    : e->host_screen || e->host_after || !e->menus ||
+                          ((e->menus & MENU_PHOTOS) && e->after &&
+                           e->after != RES_PhotosMenu_Settings_Item))
             return 0;
     return 1;
 }
@@ -395,7 +410,7 @@ int rvx_menu_action(void *controller, const char *action, u32 arg, int stock)
         if (cfw_string_equal(i->action, action)) {
             if (arg != OSOS_ACTION_SUPPORT_QUERY) {
                 struct context ctx = {i->pkg, controller, NULL, NULL, -1, NULL};
-                if (stock && i->entry->menus & 0xffe0u &&
+                if (stock && i->entry->menus & MENU_CONTEXT &&
                     media.controller == controller) {
                     ctx.item = media.item;
                     ctx.row = media.row;
@@ -405,7 +420,7 @@ int rvx_menu_action(void *controller, const char *action, u32 arg, int stock)
                 rvx_origin = &ctx;
                 int result = rvx_act(&ctx, &i->entry->row, i->entry->pane);
                 rvx_origin = prior;
-                if (stock && i->entry->menus & 0xffe0u)
+                if (stock && i->entry->menus & MENU_CONTEXT)
                     context_pushed(controller, result == OK);
             }
             return 1;
@@ -712,6 +727,24 @@ int rvx_stock_rows_valid(const Pkg *p, const struct screen *screens, u32 count,
     return 1;
 }
 
+/* SelectionModel_GetCurrentIndex for the Photos menu's album handlers, which
+ * work by position: All Photos, Settings, then album row - 1. The extension
+ * rows after Settings answer Settings' index, which the handlers ignore, and
+ * the album rows their stock index. */
+static u32 photos_index(void *model, const void *next)
+{
+    int32_t index = (int32_t)rvx_next(next, (u32)model, 0, 0, 0, 0, 0);
+    int32_t rows = 0;
+    /* The rows Apple lists: built, and visible by their own data. */
+    for (struct installed *i = installed; i; i = i->next) {
+        const u32 *row = i->row[PHOTOS_SLOT];
+        rows += !i->host && row && row[MenuRow_visible / 4];
+    }
+    if (index < 2)
+        return (u32)index;
+    return (u32)(index < 2 + rows ? 1 : index - rows);
+}
+
 /* MenuItem_SetVisible: (item, visible). Apple's claimed row stays hidden. */
 static u32 set_visible(u32 item, u32 visible, const void *next)
 {
@@ -742,6 +775,10 @@ static const struct {
     MENU_HOOK(MUSIC, 0x49e85afc, action),
     MENU_HOOK(VIDEOS, 0x0fb2993d, action),
     MENU_HOOK(VIDEOS, 0x183a8f9b, action),
+    MENU_HOOK(PHOTOS, 0x6e6b58b4 /* Photos_Action_slot */, action),
+    MENU_HOOK(PHOTOS, 0x83d39a0e /* PhotosMenu_HiliteAlbum_Index_call */, photos_index),
+    MENU_HOOK(PHOTOS, 0x9098e593 /* PhotosMenu_BrowseAlbum_Index_call */, photos_index),
+    MENU_HOOK(PHOTOS, 0xb50d8c60 /* PhotosMenu_PlayPause_Index_call */, photos_index),
     MENU_HOOK(EXTRAS, 0x9c5686ee, action),
     MENU_HOOK(PLAYING, 0x9815797d, action),
     MENU_HOOK(PLAYING, 0x91f302df, action),
@@ -845,16 +882,16 @@ void cfw_rvx_menu_row(void *list, u32 table, u32 item, const void *row, u32 byte
     if (!installed || bytes != ROW_BYTES)
         return;
     unsigned slot = 0;
-    while (slot < 5 && tables[slot] != table)
+    while (slot < MENU_SLOTS && tables[slot] != table)
         slot++;
-    if (slot == 5) {
+    if (slot == MENU_SLOTS) {
         host_rows(list, table, item, metadata);
         return;
     }
     for (struct installed *i = installed; i; i = i->next) {
         const struct menu_entry *e = i->entry;
         /* A hosted row is in its host's list; its stock row is the fallback. */
-        if (i->host || !(e->menus & (1u << slot)) ||
+        if (i->host || !(e->menus & slot_bits[slot]) ||
             (e->after ? e->after : anchors[slot]) != item)
             continue;
         /* Under Settings a copy of the Legal row, or of Sound Check's for a
@@ -938,7 +975,7 @@ static void unbound_long_press(void *map, u32 layout)
 void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
 {
     static const u32 screens[] = {0x0dad076e, 0x0dad07c8, 0x0dad01cc, 0x0dad0c6a,
-                                  0x0dad0816};
+                                  0x0dad0816, RES_PhotosMenu_Screen};
 
     static const struct {
         u32 screen;
@@ -959,16 +996,19 @@ void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
         {0x0dad0812, 14}, /* MediaLists_MixedVideoTracks_Screen */
     };
 
-    unsigned slot = 0, found = 0;
+    /* A menu's slot, or MENU_SLOTS and the context menu's kind. */
+    unsigned slot = 0, found = 0, bit = 0;
     unbound_long_press(map, layout);
-    while (slot < 5 && screens[slot] != screen)
+    while (slot < MENU_SLOTS && screens[slot] != screen)
         slot++;
-    if (slot < 5)
+    if (slot < MENU_SLOTS) {
         found = 1;
+        bit = slot_bits[slot];
+    }
     for (unsigned j = 0;
          !found && j < sizeof context_screens / sizeof context_screens[0]; j++)
         if (context_screens[j].screen == screen) {
-            slot = context_screens[j].kind;
+            bit = 1u << context_screens[j].kind;
             found = 1;
         }
     int split = 0;
@@ -977,12 +1017,12 @@ void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
     if (!found && !host)
         return;
     for (struct installed *i = installed; i; i = i->next) {
-        if (host ? !guest_of(i, host) : !(i->entry->menus & (1u << slot)))
+        if (host ? !guest_of(i, host) : !(i->entry->menus & bit))
             continue;
         uint8_t event[256];
-        unsigned size = host       ? host_events(i, host, screen, split, event)
-                        : slot < 5 ? menu_events(i, slot, event)
-                                   : context_events(i, event);
+        unsigned size = host                ? host_events(i, host, screen, split, event)
+                        : slot < MENU_SLOTS ? menu_events(i, slot, event)
+                                            : context_events(i, event);
         read_events(map, event, size);
     }
 }
@@ -1100,14 +1140,14 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
             rvx_native_refresh(f);
     for (struct installed *i = installed; i; i = i->next)
         if (i->pkg == p) {
-            if (key == i->entry->shown && ((i->entry->menus & 0x1f) || i->host_row)) {
+            if (key == i->entry->shown && ((i->entry->menus & MENU_TABLES) || i->host_row)) {
                 /* Apple's menu registry was built before the row existed, so
                  * MenuItem_SetVisible cannot reach it: the row's own data
                  * carries the visibility on every table menu, and an open
                  * list rebuilds on the item notification. */
                 u32 visible = rvx_get_int(p, key) != 0;
                 int built = 0;
-                for (unsigned slot = 0; slot < 5; slot++)
+                for (unsigned slot = 0; slot < MENU_SLOTS; slot++)
                     if (i->row[slot]) {
                         ((u32 *)i->row[slot])[0x64 / 4] = visible;
                         built = 1;

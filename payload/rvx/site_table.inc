@@ -251,3 +251,7 @@
     {0xde5b8d97, 0x089929f8, 0x08193be4, VTABLE, 1, 1, 0x0}, /* PowerStatusView_OnNotify_slot */
     {0x2173aba8, 0x081c6334, 0xebfff59f, CALL, 1, 1, 0x0}, /* SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call */
     {0xee592ed7, 0x081c6364, 0xebfffaff, CALL, 1, 1, 0x0}, /* SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call */
+    {0x6e6b58b4, 0x0899f4d4, 0x081933d0, VTABLE, 1, 3, 0x0}, /* Photos_Action_slot */
+    {0x83d39a0e, 0x081936cc, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_HiliteAlbum_Index_call */
+    {0x9098e593, 0x08193650, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_BrowseAlbum_Index_call */
+    {0xb50d8c60, 0x08193560, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_PlayPause_Index_call */
