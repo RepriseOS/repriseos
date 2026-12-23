@@ -2188,6 +2188,28 @@ int AlarmsService_ToggleSelectedAlarm(void *service);
 void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
 int NativeString_Equals(const struct NativeString *left, const struct NativeString *right);
 int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8);
+int PreferencesService_GetAudiobookSpeed(void *service);
+void PreferencesService_SetAudiobookSpeed(void *service, int speed);
+int MediaPlayer_ApplyAudiobookSpeed(void *player, int8_t speed);
+void *RadioModel_Get(void);
+void RadioModel_SelectRegion(void *model, uint32_t row);
+int RadioModel_IsTunerAttached(void *model);
+uint32_t MenuItemPreference_Bit(uint32_t preference);
+int PreferencesService_IsMenuItemVisible(void *service, uint32_t preference);
+void PreferencesService_SetMenuItemVisible(void *service, uint32_t preference, int visible);
+int PreferencesService_IsMusicMenuItemVisible(void *service, uint32_t preference);
+void PreferencesService_SetMusicMenuItemVisible(void *service, uint32_t preference, int visible);
+int RTC_SetDateTime(const struct DateTime *date);
+void Preferences_StoreClockOffset(void *browser);
+uint32_t Preferences_GetTimeZoneId(void *browser);
+void TimeZone_BuildSortedList(void);
+void TimeZone_FreeSortedList(void);
+const void *TimeZone_GetSortedRecord(uint32_t row);
+void DateTimeSettings_SelectTimeZone(void *settings, uint32_t row);
+int AlarmsService_AdvancePastAlarms(void *service);
+int MenuItem_SetVisible_thunk(uint32_t item_id, uint32_t visible);
+extern const uint32_t RadioRegions[5][2];
+extern uint8_t *TimeZone_sorted_records;
 #endif
 
 #define ADDR_NativeString_Equals 0x082a1758
@@ -2227,6 +2249,28 @@ int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8
 #define ADDR_DateTimeSettings_ToggleTimeInTitle 0x081fa144
 #define ADDR_DateTimeSettings_ToggleDaylightSaving 0x081fa190
 #define ADDR_ScreenLockService_GetLockState 0x082760a0
+#define ADDR_PreferencesService_GetAudiobookSpeed 0x0816736c
+#define ADDR_PreferencesService_SetAudiobookSpeed 0x081673a0
+#define ADDR_MediaPlayer_ApplyAudiobookSpeed 0x0816fae0
+#define ADDR_RadioModel_Get 0x081105dc
+#define ADDR_RadioModel_SelectRegion 0x08110f64
+#define ADDR_RadioModel_IsTunerAttached 0x08110c78
+#define ADDR_MenuItemPreference_Bit 0x080c73c4
+#define ADDR_PreferencesService_IsMenuItemVisible 0x08167e80
+#define ADDR_PreferencesService_SetMenuItemVisible 0x08167f40
+#define ADDR_PreferencesService_IsMusicMenuItemVisible 0x0816804c
+#define ADDR_PreferencesService_SetMusicMenuItemVisible 0x081682ec
+#define ADDR_RTC_SetDateTime 0x0808d7bc
+#define ADDR_Preferences_StoreClockOffset 0x0805ae6c
+#define ADDR_Preferences_GetTimeZoneId 0x0804a144
+#define ADDR_TimeZone_BuildSortedList 0x080f4f10
+#define ADDR_TimeZone_FreeSortedList 0x080f5048
+#define ADDR_TimeZone_GetSortedRecord 0x080f4cc8
+#define ADDR_DateTimeSettings_SelectTimeZone 0x081f9ec8
+#define ADDR_AlarmsService_AdvancePastAlarms 0x080fde94
+#define ADDR_MenuItem_SetVisible_thunk 0x0827e3a8
+#define ADDR_RadioRegions 0x089d496c
+#define ADDR_TimeZone_sorted_records 0x089d3aa4
 #define ADDR_ArtworkDatabase_Import 0x08059000
 #define ADDR_ArtworkDatabase_ReadImageThumbs 0x0808b578
 #define ADDR_ArtworkDatabase_FindById 0x08045534
@@ -6658,6 +6702,12 @@ int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8
 #define Preference_TimeFormat 0x60a8
 #define Preference_TimeInTitle 0x60ac
 #define ScreenLockState_Locked 0x1
+#define PreferencesService_browser 0xa8
+#define RadioModel_region 0x2d
+#define RadioRegion_code 0x4
+#define RadioRegion_bytes 0x8
+#define SettingsModel_main_radio_row 0x18
+#define SettingsModel_music_radio_row 0x20
 #define Preference_EQMenuIndex 0x6063
 #define Preference_Language 0x6066
 #define Preference_LanguageFirst 0x6067

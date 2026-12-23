@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""The SDK's version numbers agree, and Apple's settings keep their ids."""
+
+import re
+import unittest
+from pathlib import Path
+
+import tomllib
+
+ROOT = Path(__file__).resolve().parents[2]
+
+# Extensions built since API 2.28 pass these numbers to the core.
+STOCK_SETTINGS = [
+    "SHUFFLE",
+    "REPEAT",
+    "SOUND_CHECK",
+    "EQ",
+    "VOLUME_LIMIT",
+    "VOLUME_CEILING",
+    "BACKLIGHT",
+    "BRIGHTNESS",
+    "CLICKER",
+    "CLOCK_24H",
+    "TIME_IN_TITLE",
+    "DAYLIGHT_SAVING",
+    "SORT_BY",
+    "LANGUAGE",
+    "AUDIOBOOK_SPEED",
+    "RADIO_REGION",
+    "TIME_ZONE",
+]
+
+
+def text(path):
+    return (ROOT / path).read_text(encoding="utf-8")
+
+
+def minor(pattern, path):
+    return int(re.search(pattern, text(path)).group(1))
+
+
+class SdkApiTests(unittest.TestCase):
+    def test_versions_agree(self):
+        api = minor(r"#define RV_API_MINOR (\d+)", "rvx-sdk/rv_api.h")
+        self.assertEqual(
+            minor(
+                r"RVX_API = \(RVX_API_MAJOR << 16\) \| (\d+),", "payload/rvx/internal.h"
+            ),
+            api,
+        )
+        self.assertEqual(minor(r"RV_API := 2\.(\d+)", "rvx-sdk/rv_firmware.mk"), api)
+        self.assertEqual(minor(r"RVX API 2\.(\d+)\.", "rvx-sdk/README.md"), api)
+        core = tomllib.loads(text("rvx-sdk/core.toml"))
+        for export in core["exports"]:
+            with self.subTest(export=export["name"]):
+                major, since = map(int, export["since"].split("."))
+                self.assertEqual(major, 2)
+                self.assertLessEqual(since, api)
+
+    def test_stock_settings_keep_their_ids(self):
+        body = re.search(
+            r"enum rv_stock_setting \{(.*?)\};", text("rvx-sdk/rv_api.h"), re.S
+        )
+        code = re.sub(r"/\*.*?\*/", "", body[1], flags=re.S)
+        names = re.findall(r"RV_STOCK_SETTING_(\w+)\s*,", code)
+        self.assertNotIn("=", code)
+        self.assertEqual(names[: len(STOCK_SETTINGS)], STOCK_SETTINGS)
+
+
+if __name__ == "__main__":
+    unittest.main()

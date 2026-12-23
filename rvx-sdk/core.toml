@@ -32,6 +32,11 @@ exports = [
     { name = "rv_sleep_timer_minutes", since = "2.30" },
     { name = "rv_sleep_timer_get", since = "2.30" },
     { name = "rv_sleep_timer_set", since = "2.30" },
+    { name = "rv_stock_menu_item_get", since = "2.31" },
+    { name = "rv_stock_menu_item_set", since = "2.31" },
+    { name = "rv_stock_date_time_get", since = "2.31" },
+    { name = "rv_stock_date_time_set", since = "2.31" },
+    { name = "rv_stock_time_zone", since = "2.31" },
     # Memory and interrupts
     { name = "rv_alloc", since = "2.0" },
     { name = "rv_free", since = "2.0" },

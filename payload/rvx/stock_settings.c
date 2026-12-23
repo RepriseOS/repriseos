@@ -3,7 +3,8 @@
 /* Apple's own settings for extensions (rv_stock_setting_get/set): each set
  * goes through the setter Apple's Settings screens use and notifies their
  * rows. A set marks Apple's preferences file dirty; the core writes it before
- * sleep (settings.c). */
+ * sleep (settings.c). Main Menu and Music Menu items repeat what Settings'
+ * toggle does; the clock and the time zone go through Apple's setters. */
 
 #include "screen.h"
 #include "patch.h"
@@ -61,6 +62,64 @@ set_language(void *model, u32 index)
 {
     NATIVE_CALL(SettingsModel_SetLanguage)(model, index);
     __asm__ volatile("" ::: "memory");
+}
+
+enum { RADIO_REGIONS = 5 };
+
+/* The row of a Settings > Radio Regions region code in Apple's table; -1 for
+ * another code. */
+static int radio_row(u32 code)
+{
+    const uint8_t *regions = (const uint8_t *)ADDR_RadioRegions;
+    for (int row = 0; row < RADIO_REGIONS; row++)
+        if (regions[row * RadioRegion_bytes + RadioRegion_code] == code)
+            return row;
+    return -1;
+}
+
+/* Settings > Time Zone's rows come from a list Apple sorts by map position
+ * and keeps while that screen is open. Outside it the core builds the list
+ * for one call and frees it after. */
+static int zones_open(void)
+{
+    uint8_t **records = (uint8_t **)ADDR_TimeZone_sorted_records;
+    if (*records)
+        return 0;
+    NATIVE_CALL(TimeZone_BuildSortedList)();
+    return *records != NULL;
+}
+
+static void zones_close(int built)
+{
+    if (built)
+        NATIVE_CALL(TimeZone_FreeSortedList)();
+}
+
+/* The record behind a row of the open list; NULL when the list could not be
+ * built. */
+static const uint8_t *zone_record(int32_t row)
+{
+    return NATIVE_CALL(TimeZone_GetSortedRecord)((u32)row);
+}
+
+static u32 zone_id(const uint8_t *record)
+{
+    return RV_FIELD(record, TimeZone_zone_id, uint16_t);
+}
+
+static void *browser(void *service)
+{
+    return RV_FIELD(service, PreferencesService_browser, void *);
+}
+
+/* Apple's commits of the clock and the time zone reschedule the alarms. */
+static void reschedule_alarms(void)
+{
+    void *alarms = NATIVE_CALL(AlarmsService_Get)();
+    if (alarms) {
+        NATIVE_CALL(AlarmsService_AdvancePastAlarms)(alarms);
+        NATIVE_CALL(AlarmsService_ScheduleNextAlarm)(alarms);
+    }
 }
 
 static int dst_on(void)
@@ -155,6 +214,39 @@ int rvx_stock_setting_get(u32 id, int32_t *out)
     case RV_STOCK_SETTING_SORT_BY:
         return choice(pref_get(service, Preference_SortBy), SortBy_First,
                       SortBy_First + 1, out);
+    case RV_STOCK_SETTING_AUDIOBOOK_SPEED: {
+        int speed = NATIVE_CALL(PreferencesService_GetAudiobookSpeed)(service);
+        if (speed < -1 || speed > 1)
+            return NOT_FOUND;
+        *out = speed;
+        return OK;
+    }
+    case RV_STOCK_SETTING_RADIO_REGION: {
+        void *radio = NATIVE_CALL(RadioModel_Get)();
+        int row = radio ? radio_row(RV_FIELD(radio, RadioModel_region, uint8_t)) : -1;
+        if (row < 0)
+            return NOT_FOUND;
+        *out = row;
+        return OK;
+    }
+    case RV_STOCK_SETTING_TIME_ZONE: {
+        u32 zone = NATIVE_CALL(Preferences_GetTimeZoneId)(browser(service));
+        int built = zones_open(), result = NOT_FOUND;
+        if (!zone_record(0))
+            result = NO_MEMORY;
+        for (int32_t row = 0; row < TimeZone_Count; row++) {
+            const uint8_t *record = zone_record(row);
+            if (!record)
+                break;
+            if (zone_id(record) == zone) {
+                *out = row;
+                result = OK;
+                break;
+            }
+        }
+        zones_close(built);
+        return result;
+    }
     }
     return BAD_ARGUMENT;
 }
@@ -251,6 +343,229 @@ int rvx_stock_setting_set(u32 id, int32_t value)
         pref_set(service, Preference_SortBy, SortBy_First + (u32)value);
         NATIVE_CALL(SettingsModel_NotifySortBy)(model);
         return OK;
+    case RV_STOCK_SETTING_AUDIOBOOK_SPEED: {
+        if (value < -1 || value > 1)
+            return BAD_ARGUMENT;
+        /* As Settings > Audiobooks: store, then apply to the playing track. */
+        NATIVE_CALL(PreferencesService_SetAudiobookSpeed)(service, value);
+        void *player = NATIVE_CALL(MediaPlayer_GetInstance)();
+        if (player)
+            NATIVE_CALL(MediaPlayer_ApplyAudiobookSpeed)(player, (int8_t)value);
+        return OK;
+    }
+    case RV_STOCK_SETTING_RADIO_REGION: {
+        void *radio = NATIVE_CALL(RadioModel_Get)();
+        if (value < 0 || value >= RADIO_REGIONS || !radio)
+            return BAD_ARGUMENT;
+        NATIVE_CALL(RadioModel_SelectRegion)(radio, (u32)value);
+        return OK;
+    }
+    case RV_STOCK_SETTING_TIME_ZONE: {
+        void *settings = NATIVE_CALL(DateTimeSettings_Get)();
+        if (value < 0 || value >= TimeZone_Count || !settings)
+            return BAD_ARGUMENT;
+        int built = zones_open();
+        if (!zone_record(value)) {
+            zones_close(built);
+            return NO_MEMORY;
+        }
+        NATIVE_CALL(DateTimeSettings_SelectTimeZone)(settings, (u32)value);
+        zones_close(built);
+        reschedule_alarms();
+        return OK;
+    }
     }
     return BAD_ARGUMENT;
+}
+
+/* Settings > Main Menu (0) and Music Menu (1): 0x14-byte rows of item,
+ * preference and the checkmark byte; the last row, Reset Menu, has none. */
+static uint8_t *menu_rows(unsigned menu)
+{
+    return (uint8_t *)(menu ? ADDR_MusicMenuSettingsRows : ADDR_MainMenuSettingsRows);
+}
+
+static unsigned menu_count(unsigned menu)
+{
+    return menu ? MusicMenuSettings_row_count : MainMenuSettings_row_count;
+}
+
+static uint8_t *menu_row(unsigned menu, unsigned index)
+{
+    return menu_rows(menu) + index * MenuSettingsRow_bytes;
+}
+
+static uint8_t *find_menu_item(u32 item, unsigned *menu)
+{
+    if (!item)
+        return NULL;
+    for (unsigned m = 0; m < 2; m++)
+        for (unsigned i = 0; i + 1 < menu_count(m); i++)
+            if (RV_FIELD(menu_row(m, i), MenuSettingsRow_item, u32) == item) {
+                *menu = m;
+                return menu_row(m, i);
+            }
+    return NULL;
+}
+
+static int menu_pref_get(void *service, unsigned menu, u32 preference)
+{
+    return menu ? NATIVE_CALL(PreferencesService_IsMusicMenuItemVisible)(service, preference)
+                : NATIVE_CALL(PreferencesService_IsMenuItemVisible)(service, preference);
+}
+
+static void menu_pref_set(void *service, unsigned menu, u32 preference, int shown)
+{
+    if (menu)
+        NATIVE_CALL(PreferencesService_SetMusicMenuItemVisible)(service, preference, shown);
+    else
+        NATIVE_CALL(PreferencesService_SetMenuItemVisible)(service, preference, shown);
+}
+
+/* Whether `row` is the Radio row of its menu, which Apple keeps in step with
+ * the other menu's Radio row and shows only while a tuner is attached. */
+static int radio_menu_row(void *model, unsigned menu, const uint8_t *row)
+{
+    u32 index = RV_FIELD(model, menu ? SettingsModel_music_radio_row
+                                     : SettingsModel_main_radio_row, u32);
+    return index + 1 < menu_count(menu) && row == menu_row(menu, index);
+}
+
+int rvx_stock_menu_item_get(u32 item, int32_t *shown)
+{
+    void *service = NATIVE_CALL(PreferencesService_Get)();
+    unsigned menu = 0;
+    uint8_t *row = find_menu_item(item, &menu);
+    if (!shown || !service || !row)
+        return BAD_ARGUMENT;
+    u32 preference = RV_FIELD(row, MenuSettingsRow_preference, u32);
+    if (!NATIVE_CALL(MenuItemPreference_Bit)(preference))
+        return RV_UNSUPPORTED;
+    *shown = menu_pref_get(service, menu, preference) != 0;
+    return OK;
+}
+
+/* What Settings' toggle does, for an absolute value and without Settings'
+ * list on screen: the checkmark, the item, the preference bit and the rows'
+ * notification. Rows that share the preference bit change with it, and both
+ * Radio rows change together. */
+int rvx_stock_menu_item_set(u32 item, int32_t shown)
+{
+    void *service = NATIVE_CALL(PreferencesService_Get)();
+    void *model = NATIVE_CALL(SettingsModel_GetInstance)();
+    unsigned menu = 0;
+    uint8_t *row = find_menu_item(item, &menu);
+    if (!service || !model || !row || shown < 0 || shown > 1)
+        return BAD_ARGUMENT;
+    u32 preference = RV_FIELD(row, MenuSettingsRow_preference, u32);
+    if (!NATIVE_CALL(MenuItemPreference_Bit)(preference))
+        return RV_UNSUPPORTED;
+    int radio = radio_menu_row(model, menu, row);
+    void *tuner = radio ? NATIVE_CALL(RadioModel_Get)() : NULL;
+    int attached = tuner && NATIVE_CALL(RadioModel_IsTunerAttached)(tuner);
+    for (unsigned m = 0; m < 2; m++) {
+        int changed = 0;
+        for (unsigned i = 0; i + 1 < menu_count(m); i++) {
+            uint8_t *r = menu_row(m, i);
+            int same = m == menu && RV_FIELD(r, MenuSettingsRow_preference, u32) == preference;
+            if (!same && !(radio && radio_menu_row(model, m, r)))
+                continue;
+            RV_FIELD(r, MenuSettingsRow_visible, uint8_t) = (uint8_t)shown;
+            /* Through the thunk Settings calls, the hook site extensions see. */
+            NATIVE_CALL(MenuItem_SetVisible_thunk)(RV_FIELD(r, MenuSettingsRow_item, u32),
+                                                   radio ? shown && attached : (u32)shown);
+            menu_pref_set(service, m, RV_FIELD(r, MenuSettingsRow_preference, u32), shown);
+            changed = 1;
+        }
+        if (changed)
+            NATIVE_CALL(Model_Notify)(model, Notify_All,
+                                      m ? RES_Settings_MusicMenu_Item : RES_Settings_MainMenu_Item);
+    }
+    return OK;
+}
+
+static int leap(unsigned year)
+{
+    return (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+}
+
+/* Whether `t` names a date and time the clock holds: years 2000 to 2099. */
+static int valid_date_time(const struct rv_date_time *t)
+{
+    static const uint8_t days[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    if (t->year < 2000 || t->year > 2099 || t->month < 1 || t->month > 12)
+        return 0;
+    unsigned last = days[t->month - 1] + (t->month == 2 && leap(t->year));
+    return t->day >= 1 && t->day <= last && t->hour < 24 && t->minute < 60 && t->second < 60;
+}
+
+int rvx_stock_date_time_get(struct rv_date_time *now)
+{
+    uint8_t date[DateTime_bytes] = {0};
+    if (!now)
+        return BAD_ARGUMENT;
+    NATIVE_CALL(RTC_ReadDateTime)((struct DateTime *)date);
+    now->year = RV_FIELD(date, DateTime_year, uint16_t);
+    now->month = date[DateTime_month];
+    now->day = date[DateTime_day];
+    now->hour = date[DateTime_hour];
+    now->minute = date[DateTime_minute];
+    now->second = date[DateTime_second];
+    now->weekday = date[DateTime_weekday];
+    return OK;
+}
+
+/* As Settings > Date & Time's commit: write the clock, reschedule the
+ * alarms. The clock's offset goes into Apple's preferences, which are saved
+ * before sleep. A date across the zone's daylight-saving change moves the
+ * clock an hour once Apple notices, as after Settings. */
+int rvx_stock_date_time_set(const struct rv_date_time *now)
+{
+    void *service = NATIVE_CALL(PreferencesService_Get)();
+    if (!now || !service || !valid_date_time(now))
+        return BAD_ARGUMENT;
+    uint8_t date[DateTime_bytes] = {0};
+    date[DateTime_second] = now->second;
+    date[DateTime_minute] = now->minute;
+    date[DateTime_hour] = now->hour;
+    date[DateTime_day] = now->day;
+    date[DateTime_month] = now->month;
+    RV_FIELD(date, DateTime_year, uint16_t) = now->year;
+    NATIVE_CALL(RTC_SetDateTime)((const struct DateTime *)date);
+    NATIVE_CALL(Preferences_StoreClockOffset)(browser(service));
+    reschedule_alarms();
+    return OK;
+}
+
+int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
+{
+    if (!zone || row < 0 || row >= TimeZone_Count)
+        return BAD_ARGUMENT;
+    int built = zones_open();
+    const uint8_t *record = zone_record(row);
+    if (!record) {
+        zones_close(built);
+        return NO_MEMORY;
+    }
+    u32 id = zone_id(record);
+    void *strings = NATIVE_CALL(UI_GetResourceService)();
+    const char *city =
+        strings ? NATIVE_CALL(ResourceService_GetString)(
+                      strings, RV_FIELD(record, TimeZone_city_name, u32))
+                : NULL;
+    /* Cut at a character boundary. */
+    unsigned n = 0;
+    if (city)
+        while (city[n] && n + 1 < sizeof zone->city)
+            n++;
+    while (n && city[n] && ((uint8_t)city[n] & 0xc0) == 0x80)
+        n--;
+    for (unsigned i = 0; i < n; i++)
+        zone->city[i] = city[i];
+    zone->city[n] = 0;
+    zone->minutes = (int16_t)NATIVE_CALL(TimeZone_GetOffsetMinutes)(id);
+    zone->daylight_saving = NATIVE_CALL(TimeZone_IsDSTActive)(id) != 0;
+    zone->region = (uint8_t)RV_FIELD(record, TimeZone_region, uint16_t);
+    zones_close(built);
+    return OK;
 }

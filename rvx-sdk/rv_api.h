@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 30
+#define RV_API_MINOR 31
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -787,6 +787,13 @@ enum rv_stock_setting {
     RV_STOCK_SETTING_DAYLIGHT_SAVING, /* 0 Off, 1 On; changing it moves the clock an hour */
     RV_STOCK_SETTING_SORT_BY,         /* Contacts: 0 First Name, 1 Last Name */
     RV_STOCK_SETTING_LANGUAGE,        /* the row of Settings > Language, 0 to 20 */
+    /* API 2.31 */
+    RV_STOCK_SETTING_AUDIOBOOK_SPEED, /* -1 Slower, 0 Normal, 1 Faster */
+    RV_STOCK_SETTING_RADIO_REGION,    /* 0 Americas, 1 Asia, 2 Australia, 3 Europe, 4 Japan */
+    RV_STOCK_SETTING_TIME_ZONE,       /* the row of Settings > Date & Time > Time Zone,
+                                         0 to 204; changing it moves the clock.
+                                         RV_NO_MEMORY when the heap cannot hold
+                                         Apple's zone list */
 };
 int (rv_stock_setting_get)(enum rv_stock_setting setting, int32_t *value);
 int (rv_stock_setting_set)(enum rv_stock_setting setting, int32_t value);
@@ -825,6 +832,41 @@ int (rv_sleep_timer_count)(void);
 int (rv_sleep_timer_minutes)(int choice);
 int (rv_sleep_timer_get)(int *choice, uint32_t *minutes_left);
 int (rv_sleep_timer_set)(int choice);
+
+/* Whether an item of Apple's Main Menu or Music Menu shows, by its RV_MAIN_ or
+ * RV_MUSIC_ id (rv_menus.h): 0 hidden, 1 shown (API 2.31). A set works as
+ * Settings > Main Menu or Music Menu does. RV_BAD_ARGUMENT for another id or
+ * a value other than 0 and 1; RV_UNSUPPORTED for an item this iPod keeps no
+ * saved setting for, such as Rentals. UI task. */
+int (rv_stock_menu_item_get)(uint32_t item, int32_t *shown);
+int (rv_stock_menu_item_set)(uint32_t item, int32_t shown);
+
+/* The iPod's local date and time (API 2.31). */
+struct rv_date_time {
+    uint16_t year;   /* 2000 to 2099 */
+    uint8_t month;   /* 1 to 12 */
+    uint8_t day;     /* 1 to 31 */
+    uint8_t hour;    /* 0 to 23 */
+    uint8_t minute;  /* 0 to 59 */
+    uint8_t second;  /* 0 to 59 */
+    uint8_t weekday; /* 0 Sunday to 6 Saturday; a set ignores it */
+};
+/* A set works as Settings > Date & Time does. RV_BAD_ARGUMENT for NULL or a
+ * date that does not exist. UI task. */
+int (rv_stock_date_time_get)(struct rv_date_time *now);
+int (rv_stock_date_time_set)(const struct rv_date_time *now);
+
+/* A row of Settings > Date & Time > Time Zone (API 2.31). */
+struct rv_time_zone {
+    char city[48];           /* the row's city as Settings shows it */
+    int16_t minutes;         /* standard time east of UTC */
+    uint8_t daylight_saving; /* 1 while the zone keeps daylight saving now */
+    uint8_t region;          /* 1 Africa, 2 Asia, 3 Australia, 4 Atlantic, 5 Europe,
+                                6 North America, 7 Pacific, 8 South America */
+};
+/* RV_BAD_ARGUMENT for NULL or a row outside 0 to 204; RV_NO_MEMORY when the
+ * heap cannot hold Apple's zone list. UI task. */
+int (rv_stock_time_zone)(int32_t row, struct rv_time_zone *zone);
 
 /* Zeroed memory from the Apple heap, counted against the extension. On a
  * core that turns extensions off while it runs, what is not freed when the
