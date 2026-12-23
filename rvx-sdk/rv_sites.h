@@ -259,3 +259,4 @@
 #define RV_SITE_PhotosMenu_HiliteAlbum_Index_call 0x83d39a0e
 #define RV_SITE_PhotosMenu_BrowseAlbum_Index_call 0x9098e593
 #define RV_SITE_PhotosMenu_PlayPause_Index_call 0xb50d8c60
+#define RV_SITE_AlarmsService_HoldSelectedAlarm_slot 0xd2f8d041

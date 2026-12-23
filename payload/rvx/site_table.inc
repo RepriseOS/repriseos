@@ -255,3 +255,4 @@
     {0x83d39a0e, 0x081936cc, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_HiliteAlbum_Index_call */
     {0x9098e593, 0x08193650, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_BrowseAlbum_Index_call */
     {0xb50d8c60, 0x08193560, 0xe12fff31, CALL, 1, 1, 0x0}, /* PhotosMenu_PlayPause_Index_call */
+    {0xd2f8d041, 0x089888c8, 0x080ff7bc, VTABLE, 1, 2, 0x0}, /* AlarmsService_HoldSelectedAlarm_slot */

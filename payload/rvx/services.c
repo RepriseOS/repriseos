@@ -556,6 +556,61 @@ int rv_stock_setting_set(enum rv_stock_setting setting, int32_t value)
     return rvx_stock_setting_set(setting, value);
 }
 
+int rv_alarm_count(void)
+{
+    return rvx_alarm_count();
+}
+
+int rv_alarm_get(int index, struct rv_alarm *alarm)
+{
+    return rvx_alarm_get(index, alarm);
+}
+
+int rv_alarm_set(int index, const struct rv_alarm *alarm)
+{
+    return rvx_alarm_set(index, alarm);
+}
+
+int rv_alarm_add(const struct rv_alarm *alarm)
+{
+    return rvx_alarm_add(alarm);
+}
+
+int rv_alarm_remove(int index)
+{
+    return rvx_alarm_remove(index);
+}
+
+int rv_alarm_tone_count(void)
+{
+    return rvx_alarm_tone_count();
+}
+
+uint32_t rv_alarm_tone_name(int index, char *out, uint32_t capacity)
+{
+    return rvx_alarm_tone_name(index, out, capacity);
+}
+
+int rv_sleep_timer_count(void)
+{
+    return rvx_sleep_timer_count();
+}
+
+int rv_sleep_timer_minutes(int choice)
+{
+    return rvx_sleep_timer_minutes(choice);
+}
+
+int rv_sleep_timer_get(int *choice, uint32_t *minutes_left)
+{
+    return rvx_sleep_timer_get(choice, minutes_left);
+}
+
+int rv_sleep_timer_set(int choice)
+{
+    return rvx_sleep_timer_set(choice);
+}
+
 void rv_setting_flush(void)
 {
     cfw_rvx_flush();

@@ -2168,8 +2168,48 @@ void DateTimeSettings_Toggle24HourClock(void *settings);
 void DateTimeSettings_ToggleTimeInTitle(void *settings);
 void DateTimeSettings_ToggleDaylightSaving(void *settings);
 int ScreenLockService_GetLockState(void *service);
+void AlarmTones_GetName(void *out_string, void *tones, int index);
+int AlarmsService_CreateAlarm(void *service);
+void AlarmsService_DeleteAlarmAt(void *service, int index);
+void *AlarmsService_GetAlarmAt(void *service, uint32_t index);
+void *AlarmsService_GetSelectedAlarm(void *service);
+int AlarmsService_GetSelectedIndex(void *service);
+int AlarmsService_HoldSelectedAlarm(void *service, int hold);
+int AlarmsService_ReleaseHeldAlarm(void *service);
+int AlarmsService_ScheduleNextAlarm(void *service);
+int AlarmsService_SelectAlarm(void *service, int index);
+void AlarmsService_SetSelectedLabel(void *service, uint32_t label);
+void AlarmsService_SetSelectedPlaylist(void *service, int playlist);
+void AlarmsService_SetSelectedRepeat(void *service, uint32_t frequency);
+int AlarmsService_SetSelectedTime(void *service, const struct DateTime *time);
+void AlarmsService_SetSelectedTone(void *service, int tone);
+int AlarmsService_SyncFile(void *service, int save);
+int AlarmsService_ToggleSelectedAlarm(void *service);
+void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
+int NativeString_Equals(const struct NativeString *left, const struct NativeString *right);
+int NativeString_CompareUtf8(const struct NativeString *string, const char *utf8);
 #endif
 
+#define ADDR_NativeString_Equals 0x082a1758
+#define ADDR_NativeString_CompareUtf8 0x0829bd78
+#define ADDR_AlarmTones_GetName 0x08198148
+#define ADDR_AlarmsService_CreateAlarm 0x080fda44
+#define ADDR_AlarmsService_DeleteAlarmAt 0x080fec50
+#define ADDR_AlarmsService_GetAlarmAt 0x080ff974
+#define ADDR_AlarmsService_GetSelectedAlarm 0x080fe918
+#define ADDR_AlarmsService_GetSelectedIndex 0x080fdf54
+#define ADDR_AlarmsService_HoldSelectedAlarm 0x080ff7bc
+#define ADDR_AlarmsService_ReleaseHeldAlarm 0x080fe17c
+#define ADDR_AlarmsService_ScheduleNextAlarm 0x080ff2cc
+#define ADDR_AlarmsService_SelectAlarm 0x080fdbb4
+#define ADDR_AlarmsService_SetSelectedLabel 0x080ff258
+#define ADDR_AlarmsService_SetSelectedPlaylist 0x080ff878
+#define ADDR_AlarmsService_SetSelectedRepeat 0x080ff8c4
+#define ADDR_AlarmsService_SetSelectedTime 0x080fef94
+#define ADDR_AlarmsService_SetSelectedTone 0x080ff03c
+#define ADDR_AlarmsService_SyncFile 0x080ffb18
+#define ADDR_AlarmsService_ToggleSelectedAlarm 0x080fee1c
+#define ADDR_DateTime_FromUnixSeconds 0x0808b694
 #define ADDR_SettingsModel_NotifyShuffle 0x081e2360
 #define ADDR_SettingsModel_NotifyRepeat 0x081e2120
 #define ADDR_SettingsModel_NotifySortBy 0x081e216c
@@ -4455,6 +4495,7 @@ int ScreenLockService_GetLockState(void *service);
 #define SITE_PhotosMenu_HiliteAlbum_Index_call 0x081936cc
 #define SITE_PhotosMenu_BrowseAlbum_Index_call 0x08193650
 #define SITE_PhotosMenu_PlayPause_Index_call 0x08193560
+#define SITE_AlarmsService_HoldSelectedAlarm_slot 0x089888c8
 #define SITE_Settings_SecondaryAction_slot 0x089a7c3c
 #define SITE_SettingsMainMenu_Action_slot 0x089a00f4
 #define SITE_SettingsMainMenu_SecondaryAction_slot 0x08996280
@@ -5717,6 +5758,22 @@ int ScreenLockService_GetLockState(void *service);
 #define ScreenController_deactivate_method 0xf0
 #define Service_interface_method 0x14
 #define AlarmsService_sleep_timer_choice 0x48
+#define Alarm_label 0x4
+#define Alarm_fire_time 0x8
+#define Alarm_state 0x14
+#define Alarm_repeat 0x18
+#define Alarm_playlist 0x1c
+#define Alarm_tone 0x20
+#define Alarm_user 0x2c
+#define Alarm_bytes 0x38
+#define AlarmsService_alarms 0x4c
+#define AlarmsService_alarm_count 0x50
+#define AlarmsService_selected_index 0x70
+#define AlarmsService_frequency_count 0x9c
+#define AlarmsService_label_count 0xa4
+#define AlarmsService_tones 0xc8
+#define AlarmsService_held_alarm 0xc0
+#define AlarmsService_dirty 0xcc
 #define AlarmsService_sleep_timer_choices 0x90
 #define AlarmsService_sleep_timer_choice_count 0x94
 #define SleepTimerChoice_label 0x0
