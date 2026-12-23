@@ -76,15 +76,6 @@ jobs:
           ref: main
           path: .extensions
           persist-credentials: false
-      # Extensions main pins SDK d665e35. While that pin is in place, this step
-      # builds the RepriseOS/extensions#117 branch.
-      - name: Use the migrated extension sources until extensions#117 merges
-        working-directory: .extensions
-        run: |
-          if grep -q 'ref: d665e35f64910047ba35ec4072575ca6d429cd62' .github/actions/rvx-sdk/action.yml; then
-            git fetch --depth=1 origin migration/firmware-bindings
-            git checkout --detach FETCH_HEAD
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: manz/x17
