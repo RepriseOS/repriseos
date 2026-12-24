@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 32,
+    RVX_API = (RVX_API_MAJOR << 16) | 33,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -223,6 +223,8 @@ int rvx_accessory_open(Pkg *, const struct rv_accessory_config *,
 void rvx_accessory_close(Pkg *, struct rv_accessory *);
 int rvx_accessory_send(Pkg *, struct rv_accessory *, const void *, u32, u32);
 int rvx_accessory_audio(Pkg *, struct rv_accessory *, int, u32);
+void rvx_accessory_claim_tx(Pkg *, struct rv_accessory *, int);
+int rvx_accessory_reconnect(Pkg *, struct rv_accessory *);
 void rvx_accessory_status(Pkg *, const struct rv_accessory *, struct rv_accessory_status *);
 /* Closes the session of `p` whose callbacks or argument lie in `m`. */
 void rvx_accessory_forget(Pkg *, const struct rvx_module *);

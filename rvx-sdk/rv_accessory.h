@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* A session with an accessory on the dock connector, such as a car head unit
- * that speaks iAP2 over USB. The core owns the connection and binds Apple's
- * USB sites while a session is open. It moves reports between the HID
- * interface and the extension. Disk mode, sync and Apple's iAP stay with the
+/* A session with an accessory on the USB cable, such as a car stereo, a home
+ * receiver or a dock, that exchanges messages with the iPod in Apple's HID
+ * reports: iAP2 or a protocol of the extension's own. The core owns the
+ * connection and binds Apple's USB sites while a session is open. It moves
+ * reports between the HID interface and the extension. Disk mode, sync and Apple's iAP stay with the
  * stock code. The extension implements the protocol.
  *
  * One extension holds the session at a time. Callbacks run on the core's
@@ -56,20 +57,32 @@ struct rv_accessory_vendor_reply {
     uint8_t data[30];
 };
 
-/* A report starts a claimed message when byte n of its payload ANDed with
- * mask[n] equals prefix[n], for each n below claim_length. Claimed messages
- * go to `received`, with their continuation reports. Other reports go to
- * Apple's iAP. An iAP2 link packet starts with FF 5A. */
+/* A report starts a claimed message when its payload starts with the bytes of
+ * a rule: byte n ANDed with mask[n] equals prefix[n] for each n below
+ * length. Claimed messages go to `received`, with their continuation reports.
+ * Other reports go to Apple's iAP. An iAP2 link packet starts with FF 5A, and
+ * the iAP2 detect is FF 55 02 00 EE 10. */
+struct rv_accessory_claim {
+    uint8_t length; /* 1 to 8; 0 leaves the rule unused */
+    uint8_t prefix[8];
+    uint8_t mask[8];
+};
+
+enum {
+    RV_ACCESSORY_CLAIMS = 2,
+    /* The longest claimed message; a longer one is dropped. An iAP2 link
+     * offers it as its longest packet. */
+    RV_ACCESSORY_MESSAGE_BYTES = 4096,
+};
+
 struct rv_accessory_config {
     uint32_t struct_size; /* sizeof(struct rv_accessory_config) */
     uint8_t transport;    /* rv_accessory_transport */
     uint8_t identity;     /* rv_accessory_identity */
     uint8_t flags;        /* rv_accessory_flag bits */
-    uint8_t claim_length; /* 1 to 4 */
-    uint8_t prefix[4];
-    uint8_t mask[4];
     uint8_t vendor_count; /* at most 4 */
-    uint8_t reserved[3];
+    struct rv_accessory_claim claims[RV_ACCESSORY_CLAIMS]; /* at least one used */
+    uint8_t reserved[2];
     struct rv_accessory_vendor_reply vendor[4];
 };
 
@@ -83,8 +96,11 @@ enum rv_accessory_event {
     RV_ACCESSORY_INACTIVE,
 };
 
-/* All three run on the accessory task with `arg` from rv_accessory_open.
+/* All four run on the accessory task with `arg` from rv_accessory_open.
  * `received` gets one whole message, and `data` is valid during the call.
+ * `tick` runs every RV_ACCESSORY_TICK_MS from ACTIVE to INACTIVE, for the
+ * protocol's timers. Ticks pause while a send waits for the host. `now_ms`
+ * measures time within a connection. Any callback may be NULL.
  * `sent` reports each rv_accessory_send with its token. Its result is RV_OK,
  * or RV_NOT_BOUND when the interface stopped first. Messages and sends belong
  * to the connection that was active when they started; after INACTIVE, those
@@ -93,7 +109,10 @@ struct rv_accessory_callbacks {
     void (*event)(void *arg, enum rv_accessory_event event, uint32_t value);
     void (*received)(void *arg, const uint8_t *data, uint32_t bytes);
     void (*sent)(void *arg, uint32_t token, int result);
+    void (*tick)(void *arg, uint32_t now_ms);
 };
+
+enum { RV_ACCESSORY_TICK_MS = 20 };
 
 /* audio says the extension switched digital audio on. streaming says the
  * host selected the audio interface's streaming setting. The stock interface
@@ -112,6 +131,7 @@ struct rv_accessory_status {
     uint32_t dropped;     /* messages too long, or left from an earlier connection */
     uint32_t sent;        /* sends that ended with RV_OK */
     uint32_t failed;      /* sends that ended with RV_NOT_BOUND */
+    uint32_t passed;      /* messages Apple's iAP received */
 };
 
 struct rv_accessory;
@@ -126,9 +146,10 @@ uint32_t (rv_accessory_capabilities)(void);
  * RV_ALREADY_BOUND while another extension has the session. RV_CONFLICT
  * while this extension has it, while the last session's callback or send
  * runs, or when another extension holds a site the session needs.
- * RV_UNSUPPORTED for a transport, identity or flag this core lacks.
+ * RV_UNSUPPORTED for a transport, identity or flag this core lacks, and for
+ * an extension built for an API below 2.33.
  * RV_BAD_ARGUMENT for a bad config. RV_NO_MEMORY. The first open takes
- * about 12.5 KiB of heap, which stays until the iPod restarts. UI task. */
+ * about 20.5 KiB of heap, which stays until the iPod restarts. UI task. */
 int (rv_accessory_open)(rv_extension_handle self, const struct rv_accessory_config *config,
                         const struct rv_accessory_callbacks *callbacks, void *arg,
                         struct rv_accessory **session);
@@ -155,6 +176,16 @@ int (rv_accessory_send)(rv_extension_handle self, struct rv_accessory *session,
  * rate. UI task. */
 int (rv_accessory_audio)(rv_extension_handle self, struct rv_accessory *session, int on,
                          uint32_t rate);
+
+/* Turns RV_ACCESSORY_CLAIM_TX on or off: with `on` set, Apple's iAP sends are
+ * dropped. Any task. */
+void (rv_accessory_claim_tx)(rv_extension_handle self, struct rv_accessory *session, int on);
+
+/* Restarts the USB connection, as a replug does: the host sees a disconnect
+ * of half a second and enumerates again. RV_NOT_BOUND without a cable, or
+ * while a computer holds the disk configuration. RV_CONFLICT while a restart
+ * runs. RV_BAD_ARGUMENT from a callback. UI task. */
+int (rv_accessory_reconnect)(rv_extension_handle self, struct rv_accessory *session);
 
 /* The session's state. Any task. */
 void (rv_accessory_status)(rv_extension_handle self, const struct rv_accessory *session,

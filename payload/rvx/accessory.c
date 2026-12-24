@@ -28,7 +28,7 @@
  * valid at any time. Close marks it closed. */
 enum {
     RX_SLOTS = 4,
-    RX_BYTES = 2048, /* the longest claimed message */
+    RX_BYTES = RV_ACCESSORY_MESSAGE_BYTES,
     TX_SLOTS = 4,
     TX_BYTES = 1024,
     EVENTS = 8,
@@ -37,6 +37,7 @@ enum {
     ACCESSORY_LEVEL = 1,
     /* How long the host sees the disconnect of a restart. */
     RESTART_MS = 500,
+    CLAIM_BYTES = 8,
     HID_INTERFACE = 3,
     /* The USB role manager's role of the USB device task. */
     USB_ROLE = 1,
@@ -86,13 +87,16 @@ struct rv_accessory {
     void *arg;
     void *volatile hid;
     volatile uint8_t open, active, high_speed, audio, restarting, paused, calling, busy;
+    volatile uint8_t claim_tx;
+    uint8_t ticking; /* the accessory task delivered ACTIVE and no INACTIVE since */
     uint8_t filling; /* the message a claimed report sequence fills; RX_SLOTS for none */
     uint8_t discarding; /* continuation reports of a dropped claimed message follow */
     u32 deactivations; /* HID deactivations, counted for open */
     uint8_t connection; /* counts ACTIVE events */
     uint16_t report_bytes;
     uint8_t rx_next, rx_take;
-    u32 received, dropped, sent, failed;
+    u32 received, dropped, sent, failed, passed;
+    u32 tick_ms; /* clock_ms at the last tick */
     struct message rx[RX_SLOTS];
     uint8_t events[EVENTS][2];
     volatile uint8_t event_head, event_tail;
@@ -102,6 +106,19 @@ struct rv_accessory {
 
 static struct rv_accessory *store;
 static void *accessory_work, *accessory_task, *accessory_thread;
+static u32 clock_us, clock_ms, clock_rest_us; /* the accessory task's clock */
+
+/* Milliseconds from the microsecond clock, which wraps after 71 minutes:
+ * the accessory task adds the time since its last read. */
+static u32 accessory_ms(void)
+{
+    u32 us = NATIVE_CALL(Clock_GetMicroseconds)();
+    clock_rest_us += us - clock_us;
+    clock_us = us;
+    clock_ms += clock_rest_us / 1000u;
+    clock_rest_us %= 1000u;
+    return clock_ms;
+}
 
 static void copy(void *to, const void *from, u32 bytes)
 {
@@ -221,14 +238,22 @@ static PATCH_ARM u32 on_deactivate(void *hid, const void *next)
     return result;
 }
 
-static int claims(const struct rv_accessory *s, const uint8_t *payload, u32 bytes)
+static int matches(const struct rv_accessory_claim *c, const uint8_t *payload, u32 bytes)
 {
-    if (bytes < s->config.claim_length)
+    if (!c->length || bytes < c->length)
         return 0;
-    for (u32 i = 0; i < s->config.claim_length; i++)
-        if ((payload[i] & s->config.mask[i]) != s->config.prefix[i])
+    for (u32 i = 0; i < c->length; i++)
+        if ((payload[i] & c->mask[i]) != c->prefix[i])
             return 0;
     return 1;
+}
+
+static int claims(const struct rv_accessory *s, const uint8_t *payload, u32 bytes)
+{
+    for (u32 i = 0; i < RV_ACCESSORY_CLAIMS; i++)
+        if (matches(s->config.claims + i, payload, bytes))
+            return 1;
+    return 0;
 }
 
 static void set_hid_paused(void *hid, uint8_t paused)
@@ -276,8 +301,12 @@ static PATCH_ARM u32 on_control_write(void *hid, const uint8_t *setup, u32 lengt
         s->filling = RX_SLOTS;
         s->discarding = 0;
         cfw_rvx_unlock(irq);
-        if (!claims(s, payload, bytes))
+        if (!claims(s, payload, bytes)) {
+            irq = cfw_rvx_lock();
+            s->passed++;
+            cfw_rvx_unlock(irq);
             return rvx_next(next, (u32)hid, (u32)setup, length, 0, 0, 0);
+        }
         irq = cfw_rvx_lock();
         m = s->rx + s->rx_next;
         int taken = m->state != MESSAGE_FREE;
@@ -335,7 +364,7 @@ static PATCH_ARM u32 on_send(void *hid, const uint8_t *data, u32 bytes, u32 mode
                              const void *next)
 {
     struct rv_accessory *s = open_session();
-    if (s && (s->config.flags & RV_ACCESSORY_CLAIM_TX))
+    if (s && s->claim_tx)
         return 0;
     return rvx_next(next, (u32)hid, (u32)data, bytes, mode, 0, 0);
 }
@@ -477,12 +506,22 @@ static void deliver_sent(struct rv_accessory *s, const void *arg)
         s->callbacks.sent(s->arg, d->token, d->result);
 }
 
+static void deliver_tick(struct rv_accessory *s, const void *arg)
+{
+    if (s->callbacks.tick)
+        s->callbacks.tick(s->arg, *(const u32 *)arg);
+}
+
 static void drain(struct rv_accessory *s)
 {
     while (s->event_tail != s->event_head) {
         uint8_t e[2] = {s->events[s->event_tail % EVENTS][0],
                         s->events[s->event_tail % EVENTS][1]};
         s->event_tail++;
+        /* Ticks follow the events the extension saw. */
+        s->ticking = e[0] == RV_ACCESSORY_ACTIVE;
+        if (s->ticking)
+            s->tick_ms = accessory_ms();
         call(s, deliver_event, e);
     }
     for (;;) {
@@ -539,6 +578,11 @@ static void send_one(struct rv_accessory *s)
     int more = s->tx_count != 0;
     cfw_rvx_unlock(irq);
     call(s, deliver_sent, &d);
+    /* A send fails at once while the USB task has yet to stop the interface.
+     * The task sleeps a tick, so an extension that sends again from `sent`
+     * leaves the USB task its time. */
+    if (d.result != RV_OK)
+        NATIVE_CALL(Scheduler_YieldOrDelay)(1);
     if (more)
         wake();
 }
@@ -548,14 +592,31 @@ static PATCH_ARM int accessory_main(int argc, char **argv)
     (void)argc;
     (void)argv;
     accessory_thread = NATIVE_CALL(Thread_GetCurrentPthread)();
+    clock_us = NATIVE_CALL(Clock_GetMicroseconds)();
     for (;;) {
-        NATIVE_CALL(Semaphore_Wait)(accessory_work);
         struct rv_accessory *s = store;
+        /* The wait ends at the next tick; the clock decides whether it is due. */
+        if (s && s->open && s->ticking && s->callbacks.tick) {
+            u32 since = accessory_ms() - s->tick_ms;
+            u32 left = since < RV_ACCESSORY_TICK_MS ? RV_ACCESSORY_TICK_MS - since : 1;
+            NATIVE_CALL(Semaphore_WaitTimeout)(accessory_work, left);
+        } else {
+            NATIVE_CALL(Semaphore_Wait)(accessory_work);
+        }
+        s = store;
         if (!s)
             continue;
         s->busy = 1;
         drain(s);
         send_one(s);
+        u32 ms = accessory_ms();
+        if (s->ticking && ms - s->tick_ms >= RV_ACCESSORY_TICK_MS) {
+            /* Steps of one period; a task held up longer starts again from now. */
+            s->tick_ms += RV_ACCESSORY_TICK_MS;
+            if (ms - s->tick_ms >= RV_ACCESSORY_TICK_MS)
+                s->tick_ms = ms;
+            call(s, deliver_tick, &ms);
+        }
         s->busy = 0;
     }
     return 0;
@@ -662,17 +723,32 @@ static int in_text(const Pkg *p, const void *fn)
     return 0;
 }
 
+/* The config, callbacks and status layouts of API 2.33. */
+static int current(const Pkg *p)
+{
+    return p && p->manifest->minimum_api >= ((RVX_API_MAJOR << 16) | 33);
+}
+
 static int valid(const Pkg *p, const struct rv_accessory_config *c,
                  const struct rv_accessory_callbacks *cb)
 {
-    if (!c->claim_length || c->claim_length > 4 || c->vendor_count > 4)
+    int used = 0;
+    for (u32 i = 0; i < RV_ACCESSORY_CLAIMS; i++) {
+        if (c->claims[i].length > CLAIM_BYTES)
+            return 0;
+        for (u32 n = 0; n < c->claims[i].length; n++)
+            if (c->claims[i].prefix[n] & ~c->claims[i].mask[n])
+                return 0;
+        used |= c->claims[i].length != 0;
+    }
+    if (!used || c->vendor_count > 4)
         return 0;
     for (u32 i = 0; i < c->vendor_count; i++)
         if (c->vendor[i].length > sizeof c->vendor[i].data)
             return 0;
     const void *fns[] = {(const void *)cb->event, (const void *)cb->received,
-                         (const void *)cb->sent};
-    for (u32 i = 0; i < 3; i++)
+                         (const void *)cb->sent, (const void *)cb->tick};
+    for (u32 i = 0; i < 4; i++)
         if (fns[i] && !in_text(p, fns[i]))
             return 0;
     return 1;
@@ -691,6 +767,8 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     if (!out)
         return BAD_ARGUMENT;
     *out = NULL;
+    if (!current(p))
+        return RV_UNSUPPORTED;
     if (!config || !callbacks || config->struct_size < sizeof *config)
         return BAD_ARGUMENT;
     if (config->transport != RV_ACCESSORY_USB_HID || (config->flags & ~FLAGS) ||
@@ -731,7 +809,9 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     s->rx_next = s->rx_take = 0;
     for (u32 i = 0; i < RX_SLOTS; i++)
         s->rx[i].state = MESSAGE_FREE;
-    s->received = s->dropped = s->sent = s->failed = 0;
+    s->received = s->dropped = s->sent = s->failed = s->passed = 0;
+    s->claim_tx = (s->config.flags & RV_ACCESSORY_CLAIM_TX) != 0;
+    s->ticking = 0;
     s->event_head = s->event_tail = 0;
     s->tx_head = s->tx_count = 0;
     s->open = 1;
@@ -836,10 +916,26 @@ int rvx_accessory_audio(Pkg *p, struct rv_accessory *s, int on, u32 rate)
     return OK;
 }
 
+void rvx_accessory_claim_tx(Pkg *p, struct rv_accessory *s, int on)
+{
+    if (owns(p, s))
+        s->claim_tx = on != 0;
+}
+
+int rvx_accessory_reconnect(Pkg *p, struct rv_accessory *s)
+{
+    /* UI task only: restart starts a UI event timer. */
+    if (!owns(p, s) || NATIVE_CALL(Thread_GetCurrentPthread)() == accessory_thread)
+        return BAD_ARGUMENT;
+    if (restart_pending)
+        return CONFLICT;
+    return restart(s) ? OK : NOT_BOUND;
+}
+
 void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
                           struct rv_accessory_status *out)
 {
-    if (!out)
+    if (!out || !current(p))
         return;
     zero(out, sizeof *out);
     if (!owns(p, s))
@@ -854,6 +950,7 @@ void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
     out->dropped = s->dropped;
     out->sent = s->sent;
     out->failed = s->failed;
+    out->passed = s->passed;
     cfw_rvx_unlock(irq);
     out->streaming = s->active && RV_FIELD(USB_AUDIO, USBAudioState_streaming, uint8_t);
     out->sample_rate = RV_FIELD(DIGITAL_AUDIO, IAPDigitalAudioState_sample_rate, u32);
@@ -870,8 +967,9 @@ void rvx_accessory_forget(Pkg *p, const struct rvx_module *m)
         return;
     int inside = m == p->modules;
     const void *refs[] = {(const void *)s->callbacks.event, (const void *)s->callbacks.received,
-                          (const void *)s->callbacks.sent, s->arg};
-    for (u32 i = 0; i < 4; i++)
+                          (const void *)s->callbacks.sent, (const void *)s->callbacks.tick,
+                          s->arg};
+    for (u32 i = 0; i < 5; i++)
         inside |= refs[i] && (uintptr_t)refs[i] - (uintptr_t)m->image < m->size;
     if (inside)
         rvx_accessory_close(p, s);

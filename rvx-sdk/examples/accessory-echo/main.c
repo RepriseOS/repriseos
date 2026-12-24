@@ -33,16 +33,14 @@ static void on_sent(void *arg, uint32_t token, int result)
     (void)result;
 }
 
-static const struct rv_accessory_callbacks callbacks = {on_event, on_received, on_sent};
+static const struct rv_accessory_callbacks callbacks = {on_event, on_received, on_sent, NULL};
 
 static const struct rv_accessory_config config = {
     .struct_size = sizeof config,
     .transport = RV_ACCESSORY_USB_HID,
     .identity = RV_ACCESSORY_IDENTITY_IPOD,
     .flags = RV_ACCESSORY_CLAIM_TX,
-    .claim_length = 2,
-    .prefix = {0xff, 0x5a},
-    .mask = {0xff, 0xff},
+    .claims = {{.length = 2, .prefix = {0xff, 0x5a}, .mask = {0xff, 0xff}}},
 };
 
 /* UI task: digital audio follows the interface. */
