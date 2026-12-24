@@ -77,7 +77,7 @@ panic_validate_frame:
     bne panic_render
     cmp r0, #OSOS_RUNTIME_BASE
     blo panic_render
-    ldr r2, =0x0c000000 - 56
+    ldr r2, =DRAM_END - 56
     cmp r0, r2
     bls panic_copy
     cmp r0, #IRAM_BASE
@@ -109,7 +109,7 @@ panic_stack:
 panic_stack_word:
     cmp r0, #OSOS_RUNTIME_BASE
     blo panic_render
-    ldr r2, =0x0c000000 - 4
+    ldr r2, =DRAM_END - 4
     cmp r0, r2
     bls panic_stack_copy
     cmp r0, #IRAM_BASE

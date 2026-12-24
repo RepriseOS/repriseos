@@ -3,6 +3,7 @@
 #include "runtime.h"
 #include "osos.h"
 #include "cfw.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 void *rvx_bank;
 
@@ -60,7 +61,7 @@ static const u32 anchors[] = {RES_MainMenu_Sleep_Item, RES_MusicMenu_Search_Item
 static const uint16_t slot_bits[] = {MENU_MAIN,     MENU_MUSIC,  MENU_EXTRAS,
                                      MENU_SETTINGS, MENU_VIDEOS, MENU_PHOTOS};
 static u32 menu_mask;
-const u32 rvx_clear_bitmap[] = {0x1888, 0x00200004, 0, 0, 1, 1, 4, 0};
+const u32 rvx_clear_bitmap[] = {BMapFormat_BGRA8888, 0x00200004, 0, 0, 1, 1, 4, 0};
 
 static struct context media;
 static struct osos_media_item media_item;
@@ -90,7 +91,7 @@ static void set_label(Pkg *p, const struct menu_entry *e, u32 id)
     unsigned len = 0;
     while (label[len])
         len++;
-    osos_resource_set(rvx_bank, 0x53747220, id + 2, label, len + 1);
+    osos_resource_set(rvx_bank, Resource_String, id + 2, label, len + 1);
 }
 
 void rvx_menus_relabel(void)
@@ -126,7 +127,7 @@ static void install(Pkg *p, const struct menu_entry *e, u32 id)
     if ((e->host || (e->menus & MENU_SETTINGS)) && value_row(e))
         source[0] = 2;
     set_label(p, e, id);
-    osos_resource_set(rvx_bank, 0x534f5243, i->source_id, source,
+    osos_resource_set(rvx_bank, Resource_SORC, i->source_id, source,
                       (1 + 5 * source[0]) * sizeof(u32));
     i->action[0] = 'R';
     i->action[1] = 'V';
@@ -768,42 +769,44 @@ static const struct {
 } actions[] = {
 
 #define MENU_HOOK(menu, site, handler) {MENU_##menu, {site, (u32)handler, -32768, 0, 0}}
-    MENU_HOOK(SETTINGS, 0x1a6513fc, action),
-    MENU_HOOK(MAIN, 0x76bd65fc, action),
-    MENU_HOOK(MUSIC, 0xde5a9f88, action),
-    MENU_HOOK(MAIN, 0x53b9c0f8, action),
-    MENU_HOOK(MUSIC, 0x49e85afc, action),
-    MENU_HOOK(VIDEOS, 0x0fb2993d, action),
-    MENU_HOOK(VIDEOS, 0x183a8f9b, action),
-    MENU_HOOK(PHOTOS, 0x6e6b58b4 /* Photos_Action_slot */, action),
-    MENU_HOOK(PHOTOS, 0x83d39a0e /* PhotosMenu_HiliteAlbum_Index_call */, photos_index),
-    MENU_HOOK(PHOTOS, 0x9098e593 /* PhotosMenu_BrowseAlbum_Index_call */, photos_index),
-    MENU_HOOK(PHOTOS, 0xb50d8c60 /* PhotosMenu_PlayPause_Index_call */, photos_index),
-    MENU_HOOK(EXTRAS, 0x9c5686ee, action),
-    MENU_HOOK(PLAYING, 0x9815797d, action),
-    MENU_HOOK(PLAYING, 0x91f302df, action),
-    MENU_HOOK(ARTIST, 0x403d833b, action),
-    MENU_HOOK(ALBUM, 0xc6434f3d, action),
-    MENU_HOOK(SONG, 0x509b4626, action),
-    MENU_HOOK(SONG, 0xc90851b9, action),
-    MENU_HOOK(SONG, 0x05db3232, action),
-    MENU_HOOK(PODCAST, 0x82cd107d, action),
-    MENU_HOOK(UNIVERSITY, 0x63559f18, action),
-    MENU_HOOK(BOOK, 0x14751dad, action),
-    MENU_HOOK(MOVIE, 0x4e0364e8, action),
-    MENU_HOOK(TV, 0xfeb04f69, action),
-    MENU_HOOK(VIDEO_PLAYLIST, 0x81c25998, action),
-    MENU_HOOK(SONG, 0x28d91140, song_cancel),
-    {MENU_SONG | MENU_VIDEO_PLAYLIST, {0x4a6e84ad, (u32)playlist_cancel, -32768, 0, 0}},
-    MENU_HOOK(SONG, 0xa7e35c24, genius_cancel),
-    MENU_HOOK(PLAYING, 0xf257ea9f, playing_cancel),
-    MENU_HOOK(ALBUM, 0x6213dc3d, album_cancel),
-    MENU_HOOK(ARTIST, 0x7d1d2afb, artist_cancel),
-    MENU_HOOK(PODCAST, 0x5289ae7d, episode_cancel),
-    MENU_HOOK(UNIVERSITY, 0x0226bcd8, itunes_cancel),
-    MENU_HOOK(BOOK, 0x887dcf8d, book_cancel),
-    MENU_HOOK(CONTEXT, 0x1e4c792e, compare),
-    MENU_HOOK(CONTEXT, 0x7cbb9c14 /* HandleShowContextualMenu_entry */, menu_opening),
+    MENU_HOOK(SETTINGS, RV_SITE_Settings_Action_slot, action),
+    MENU_HOOK(MAIN, RV_SITE_Main_Action_slot, action),
+    MENU_HOOK(MUSIC, RV_SITE_Music_Action_slot, action),
+    MENU_HOOK(MAIN, RV_SITE_Main_SecondaryAction_slot, action),
+    MENU_HOOK(MUSIC, RV_SITE_Music_SecondaryAction_slot, action),
+    MENU_HOOK(VIDEOS, RV_SITE_Videos_Action_slot, action),
+    MENU_HOOK(VIDEOS, RV_SITE_Videos_SecondaryAction_slot, action),
+    MENU_HOOK(PHOTOS, RV_SITE_Photos_Action_slot, action),
+    MENU_HOOK(PHOTOS, RV_SITE_PhotosMenu_HiliteAlbum_Index_call, photos_index),
+    MENU_HOOK(PHOTOS, RV_SITE_PhotosMenu_BrowseAlbum_Index_call, photos_index),
+    MENU_HOOK(PHOTOS, RV_SITE_PhotosMenu_PlayPause_Index_call, photos_index),
+    MENU_HOOK(EXTRAS, RV_SITE_Extras_Action_slot, action),
+    MENU_HOOK(PLAYING, RV_SITE_NowPlaying_SecondaryAction_slot, action),
+    MENU_HOOK(PLAYING, RV_SITE_NowPlaying_Action_slot, action),
+    MENU_HOOK(ARTIST, RV_SITE_Artists_Action_slot, action),
+    MENU_HOOK(ALBUM, RV_SITE_Albums_Action_slot, action),
+    MENU_HOOK(SONG, RV_SITE_SongList_DispatchAction_entry, action),
+    MENU_HOOK(SONG, RV_SITE_NestedPlaylists_DispatchAction_entry, action),
+    MENU_HOOK(SONG, RV_SITE_Genius_DispatchAction_entry, action),
+    MENU_HOOK(PODCAST, RV_SITE_PodcastEpisodes_Action_slot, action),
+    MENU_HOOK(UNIVERSITY, RV_SITE_ITunesUEpisodes_Action_slot, action),
+    MENU_HOOK(BOOK, RV_SITE_Audiobooks_Action_slot, action),
+    MENU_HOOK(MOVIE, RV_SITE_Movies_Action_slot, action),
+    MENU_HOOK(TV, RV_SITE_TVEpisodes_Action_slot, action),
+    MENU_HOOK(VIDEO_PLAYLIST, RV_SITE_NestedVideoPlaylists_Action_slot, action),
+    MENU_HOOK(SONG, RV_SITE_SongList_CancelAppend_call, song_cancel),
+    {MENU_SONG | MENU_VIDEO_PLAYLIST,
+     {RV_SITE_NestedPlaylists_CancelAppend_call, (u32)playlist_cancel, -32768, 0, 0}},
+    MENU_HOOK(SONG, RV_SITE_Genius_CancelAppend_call, genius_cancel),
+    MENU_HOOK(PLAYING, RV_SITE_NowPlaying_CancelAppend_call, playing_cancel),
+    MENU_HOOK(ALBUM, RV_SITE_Albums_CancelAppend_call, album_cancel),
+    MENU_HOOK(ARTIST, RV_SITE_Artists_CancelAppend_call, artist_cancel),
+    MENU_HOOK(PODCAST, RV_SITE_PodcastEpisodes_CancelAppend_call, episode_cancel),
+    MENU_HOOK(UNIVERSITY, RV_SITE_ITunesUEpisodes_CancelAppend_call, itunes_cancel),
+    MENU_HOOK(BOOK, RV_SITE_Audiobooks_CancelAppend_call, book_cancel),
+    MENU_HOOK(CONTEXT, RV_SITE_ContextMenu_ScreenActionCompare_call, compare),
+    MENU_HOOK(CONTEXT, RV_SITE_MediaListController_HandleShowContextualMenu_entry,
+              menu_opening),
 #undef MENU_HOOK
 };
 
@@ -1151,11 +1154,11 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
                 int built = 0;
                 for (unsigned slot = 0; slot < MENU_SLOTS; slot++)
                     if (i->row[slot]) {
-                        ((u32 *)i->row[slot])[0x64 / 4] = visible;
+                        ((u32 *)i->row[slot])[MenuRow_visible / 4] = visible;
                         built = 1;
                     }
                 if (i->host_row) {
-                    ((u32 *)i->host_row)[0x64 / 4] = visible;
+                    ((u32 *)i->host_row)[MenuRow_visible / 4] = visible;
                     built = 1;
                 }
                 if (built)

@@ -124,8 +124,6 @@ MODULE = struct.Struct("<HBBHBB")
 SITE = struct.Struct("<IIBBH")
 SITE_KINDS = {"call": 0, "vtable": 1, "word": 4}  # enum core_site_kind
 MAX_SITES = 8
-RUNTIME_BASE = 0x08000000
-NATIVE_HEAP_BASE = 0x08B3B1B0  # OSOS 2.0.5; raw sites lie below it
 TRIGGERS = {"always": 0, "screen": 1, "manual": 2}
 TEXT_FIELDS = (
     "id",
@@ -254,7 +252,12 @@ def compile_site(site, strings):
     if (
         not isinstance(address, int)
         or address % 4
-        or not (RUNTIME_BASE <= address < NATIVE_HEAP_BASE)
+        # Raw sites lie below the native heap.
+        or not (
+            site_value("OSOS_RUNTIME_BASE", "OSOS_")
+            <= address
+            < site_value("OSOS_NATIVE_HEAP_BASE", "OSOS_")
+        )
     ):
         raise ValueError(f"site {name}: address must be a word inside the OSOS image")
     if not isinstance(expected, int) or not 0 <= expected <= 0xFFFFFFFF:

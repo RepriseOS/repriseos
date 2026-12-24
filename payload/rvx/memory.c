@@ -252,8 +252,6 @@ static const struct rvx_hook showcase_hook = {
     RV_SITE_MediaArtworkProvider_LoadShowcases_entry, (u32)load_showcases, 0,
     RV_HOOK_MODE_FILTER, 0};
 
-#define ORDER_LIMIT 0x30 /* order slots in a MediaList */
-
 /* Replaces Apple's position lookup, which keeps an index of (entry, position)
  * pairs sorted by address beside each order it is asked about: 8 bytes per entry,
  * as large as a play-all queue, asked twice per track change. Scanning the order
@@ -268,7 +266,7 @@ static u32 entry_position(u32 entry, u32 order, u32 reverse_arg, const void *nex
         return UINT32_MAX;
     uint8_t reverse = (uint8_t)reverse_arg;
     NATIVE_CALL(MediaList_ResolveOrderMode)((struct MediaList *)list, &order, &reverse);
-    if (!order || order > ORDER_LIMIT ||
+    if (!order || order > MediaOrderMode_LastCached ||
         NATIVE_CALL(MediaList_BuildOrderIndex)((struct MediaList *)list, order))
         return UINT32_MAX;
     uint8_t *entries = RV_FIELD(list, MediaList_order_index + order * 4, uint8_t *);

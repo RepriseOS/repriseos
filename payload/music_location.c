@@ -4,7 +4,7 @@
 
 /* Plays tracks whose iTunesDB location is outside :iPod_Control:Music:.
  *
- * Apple's importer keeps a song's location in a 36-byte field at record +0xc0. It
+ * Apple's importer keeps a song's location in a 36-byte field at MediaRecord_path. It
  * drops the first 20 characters without comparing them (the length of
  * ":iPod_Control:Music:"), keeps the next 35 and sets the +0xe4 flag that makes
  * the converter at ADDR_SongRecord_GetFullPath prepend "iPod_Control\Music\". Any
@@ -31,9 +31,9 @@
 #define MHOD_MAGIC 0x646f686d /* "mhod" */
 #define MHOD_LOCATION 2
 
-/* The importer reads the library through a buffered file at reader +0x40000 and
+/* The importer reads the library through a buffered file at ITunesReader_file and
  * marks a byte-swapped (big-endian) database at +0x400e3. */
-#define READER_FILE 0x40000
+#define READER_FILE ITunesReader_file
 #define READER_SWAPPED 0x400e3
 
 struct song_location {

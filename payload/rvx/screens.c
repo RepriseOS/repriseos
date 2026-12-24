@@ -5,6 +5,7 @@
 #include "cfw.h"
 #include "osos.h"
 #include "patch.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 struct frame *rvx_top;
 struct frame *rvx_closing;
@@ -892,17 +893,18 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
         canvas_closed();
 }
 
-static uintptr_t view_table[(12 + 0x104) / 4], controller_table[(12 + 0x128) / 4];
+static uintptr_t view_table[(12 + 0x104) / 4],
+    controller_table[(12 + ResourceScreenController_vtable_bytes) / 4];
 
 static PATCH_ARM void *create_view(void *owner, void *parent, void *target,
                                    const void *desc)
 {
     (void)owner;
-    u32 opts[0x5c / 4];
+    u32 opts[View_options_bytes / 4];
     for (unsigned i = 0; i < sizeof opts / 4; i++)
         opts[i] = 0;
     osos_view_init_options(desc, opts);
-    void *v = osos_view_construct(osos_cpp_new(0xa4), parent, target, opts);
+    void *v = osos_view_construct(osos_cpp_new(View_bytes), parent, target, opts);
     if (v)
         *(uintptr_t **)v = view_table + 3;
     return v;
@@ -1079,8 +1081,8 @@ static u32 hold_changed(u32 system, u32 locked, const void *next)
     return result;
 }
 
-static const struct rvx_hook hold_hook = {
-    0x5fa8f8b9 /* SystemUI_HandleHoldChange_call */, (u32)hold_changed, 0, 0, 0};
+static const struct rvx_hook hold_hook = {RV_SITE_SystemUI_HandleHoldChange_call,
+                                          (u32)hold_changed, 0, 0, 0};
 
 void rvx_register_controller(void)
 {

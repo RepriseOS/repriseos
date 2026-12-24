@@ -3,6 +3,7 @@
  * Based on the UI resources by lgreitis.
  */
 #include "native_ui.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 static const void *stock(uint32_t type, uint32_t id, uint32_t *bytes)
 {
@@ -144,8 +145,8 @@ static u32 restyle(u32 manager, u32 layout, const void *next)
     return rvx_next(next, manager, layout, 0, 0, 0, 0);
 }
 
-static const struct rvx_hook restyle_hook = {
-    0xd21f3e6a /* UI_DisplayPreparedLayout_call */, (u32)restyle, 0, 0, 0};
+static const struct rvx_hook restyle_hook = {RV_SITE_UI_DisplayPreparedLayout_call,
+                                             (u32)restyle, 0, 0, 0};
 
 void core_templates_register(void)
 {

@@ -32,6 +32,7 @@ NAMES = {
     "DisplayPipe_video_scale": "VIDEO_SCALE",
     "DisplayPipe_video_position": "VIDEO_POSITION",
     "DisplayPipe_video_size": "VIDEO_SIZE",
+    "ADDR_SelectedRowTextView_vtable": "ADDR_SELECTED_ROW_TEXT_VIEW_VTABLE",
 }
 
 

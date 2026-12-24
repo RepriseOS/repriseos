@@ -13,12 +13,12 @@
 
 #define REG32(address) (*(volatile uint32_t *)(address))
 #define I2C_CONTROL REG32(ADDR_I2C0Controller)
-#define I2C_STATUS REG32(ADDR_I2C0Controller + 0x04)
-#define I2C_DATA REG32(ADDR_I2C0Controller + 0x0c)
-#define I2C_BUSY REG32(ADDR_I2C0Controller + 0x10)
-#define I2C_TRANSFER_STATUS REG32(ADDR_I2C0Controller + 0x20)
+#define I2C_STATUS REG32(ADDR_I2C0Controller + I2C0Controller_status)
+#define I2C_DATA REG32(ADDR_I2C0Controller + I2C0Controller_data)
+#define I2C_BUSY REG32(ADDR_I2C0Controller + I2C0Controller_busy)
+#define I2C_TRANSFER_STATUS REG32(ADDR_I2C0Controller + I2C0Controller_transfer_status)
 #define CLOCK_GATES REG32(ADDR_ClockRegister_PowerGate1)
-#define CLOCK_GATE_I2C0 0x10u
+#define CLOCK_GATE_I2C0 PowerGate1_I2C0
 #define I2C_CONTROL_ACK 0x80u
 #define I2C_CONTROL_INTERRUPTS 0x3f00u
 #define I2C_CONTROL_CONTINUE 0x10u

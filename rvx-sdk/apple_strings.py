@@ -69,8 +69,11 @@ from translations import beyond_bmp
 
 # The symbols header beside the script in rvx-sdk.
 SYMBOLS = Path(__file__).resolve().parent / "osos-2.0.5.h"
-DEFINE = re.compile(r"#define (ADDR_\w+|OSOS_RUNTIME_FILE_OFFSET) (0x[0-9a-fA-F]+)")
-BASE = 0x08000000
+DEFINE = re.compile(
+    r"#define (ADDR_\w+|OSOS_RUNTIME_(?:BASE|FILE_OFFSET)|Resource_String) (0x[0-9a-fA-F]+)"
+)
+DEFINES = {k: int(v, 16) for k, v in DEFINE.findall(SYMBOLS.read_text())}
+BASE = DEFINES["OSOS_RUNTIME_BASE"]
 BANK_VERSION = 3
 STR = "Str "
 LANGUAGE_TABLE = "language"
@@ -85,7 +88,7 @@ APPLE = (
 BANKS = sorted(set(APPLE) - {"en_US"})
 MAGIC = 0x32415652  # RVA2
 MAX_POOL = 256 << 10
-STR_TYPE = 0x53747220
+STR_TYPE = DEFINES["Resource_String"]
 MAX_NAME = 47  # bytes of an endonym
 MAX_LANGUAGES = 32  # LANGUAGES_MAX in the extension's languages.h
 # The Str ids of the endonyms Apple's Language rows show.
@@ -101,10 +104,9 @@ class Firmware:
     def __init__(self, inputs):
         path = Path(inputs)
         self.image = (path / "osos.bin" if path.is_dir() else path).read_bytes()
-        defines = {k: int(v, 16) for k, v in DEFINE.findall(SYMBOLS.read_text())}
-        self.load_offset = defines["OSOS_RUNTIME_FILE_OFFSET"]
-        self.english = self.strings(defines["ADDR_ResourceRomImage"])
-        self.first_bank = defines.get("ADDR_LanguageBankImages")
+        self.load_offset = DEFINES["OSOS_RUNTIME_FILE_OFFSET"]
+        self.english = self.strings(DEFINES["ADDR_ResourceRomImage"])
+        self.first_bank = DEFINES.get("ADDR_LanguageBankImages")
 
     def offset(self, address):
         offset = address - BASE + self.load_offset

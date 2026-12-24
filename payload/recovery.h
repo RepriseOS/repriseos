@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #ifndef CFW_RECOVERY_H
 #define CFW_RECOVERY_H
+#include "../rvx-sdk/osos-2.0.5.h"
 #include "panic.h"
 
 /* Only the top 512 bytes of IRAM0 are known to survive a warm reset.
  * Keep optional return addresses in the two cache lines immediately below. */
 #define CFW_RECOVERY_BYTES 512u
 #define CFW_TRACE_BYTES 64u
-#define CFW_RECOVERY_ADDRESS (0x22020000u - CFW_RECOVERY_BYTES)
+#define CFW_RECOVERY_ADDRESS (IRAM0_END - CFW_RECOVERY_BYTES)
 #define CFW_TRACE_ADDRESS (CFW_RECOVERY_ADDRESS - CFW_TRACE_BYTES)
 #define CFW_CRASH_TRACE ((volatile struct panic_trace *)CFW_TRACE_ADDRESS)
 #define CFW_FIRMWARE_ID 0x660eb6ffu

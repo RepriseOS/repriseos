@@ -27,3 +27,4 @@ pub(super) const VIDEO_PLANE3: usize = 0x44;
 pub(super) const VIDEO_SCALE: usize = 0x4c;
 pub(super) const VIDEO_POSITION: usize = 0x50;
 pub(super) const VIDEO_SIZE: usize = 0x54;
+pub(super) const ADDR_SELECTED_ROW_TEXT_VIEW_VTABLE: u32 = 0x08993504;

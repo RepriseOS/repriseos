@@ -86,7 +86,7 @@ static u32 init_and_open(u32 init_a, u32 init_b, const void *next)
 
 /* Legacy file I/O can power up the drive with no disk client to release it.
  * The disk manager publishes its pending client and any-active flag together
- * (OSOS 2.0.5, 0x08389b1c). Leave managed transfers to its own deadlines. */
+ * (OSOS 2.0.5, ADDR_DiskHoldTask_Run). Leave managed transfers to its own deadlines. */
 static int managed(void)
 {
     const volatile u32 *clients = (const volatile u32 *)ADDR_DiskHoldTask_status;

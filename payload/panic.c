@@ -11,10 +11,13 @@
 #define REG32(address) (*(volatile uint32_t *)(address))
 /* CONTROL bits 6..2 enable layers 0..4 and bit 7 enables the video window.
  * A menu transition can leave that window scanning over the panic screen. */
-#define DISP_CONTROL REG32(DISPLAY_PIPE_BASE + 8)
-#define DISP_LAYERS 0xfcu
-#define MAIN_HEAP_FREE_BYTES 0x0
-#define MAIN_HEAP_TOTAL_BYTES 0x4
+#define DISP_CONTROL REG32(DISPLAY_PIPE_BASE + DisplayPipe_control)
+#define DISP_LAYERS                                                                    \
+    (DisplayLayerEnable_Layer0 | DisplayLayerEnable_Layer1 |                           \
+     DisplayLayerEnable_Layer2 | DisplayLayerEnable_Layer3 |                           \
+     DisplayLayerEnable_Layer4 | DisplayLayerEnable_Video)
+#define MAIN_HEAP_FREE_BYTES MainHeap_free_bytes
+#define MAIN_HEAP_TOTAL_BYTES MainHeap_total_bytes
 /* Apple's DRAM text ends before its GameAPI data; its IRAM text ends here. */
 #define OSOS_TEXT_END ADDR_GameAPI_ModuleRegistry
 #define RETURN_SCAN_WORDS 256u
@@ -25,8 +28,8 @@
 #define EXCEPTION_BAD_ALLOC (2 + 1)
 #define EXCEPTION_UNKNOWN (3 + 1)
 #define LCD_CONFIG REG32(LCD_BASE)
-#define LCD_COMMAND REG32(LCD_BASE + 0x04)
-#define LCD_DATA REG32(LCD_BASE + 0x40)
+#define LCD_COMMAND REG32(LCD_BASE + LcdRegs_command)
+#define LCD_DATA REG32(LCD_BASE + LcdRegs_data)
 #define WIDTH 320u
 #define HEIGHT 240u
 #define WHITE 0xffffu
@@ -260,7 +263,7 @@ static int wait_bits(uintptr_t address, uint32_t mask, uint32_t expected)
 
 static int lcd_config(uint32_t value)
 {
-    if (!wait_bits(LCD_BASE + 0x1c, 2, 2))
+    if (!wait_bits(LCD_BASE + LcdRegs_status, 2, 2))
         return 0;
     for (volatile unsigned delay = 0; delay < 1000; delay++) {
     }
@@ -270,7 +273,7 @@ static int lcd_config(uint32_t value)
 
 static int lcd_command(uint32_t value)
 {
-    if (!wait_bits(LCD_BASE + 0x1c, 0x10, 0))
+    if (!wait_bits(LCD_BASE + LcdRegs_status, 0x10, 0))
         return 0;
     LCD_COMMAND = value;
     return 1;
@@ -278,7 +281,7 @@ static int lcd_command(uint32_t value)
 
 static int lcd_data(uint32_t value)
 {
-    if (!wait_bits(LCD_BASE + 0x1c, 0x10, 0))
+    if (!wait_bits(LCD_BASE + LcdRegs_status, 0x10, 0))
         return 0;
     LCD_DATA = value;
     return 1;
@@ -298,12 +301,12 @@ static int lcd_range(uint32_t command, unsigned end)
 static int stop_lcd_dma(void)
 {
     /* Only enabled DMAC0 channels targeting the LCD pixel port are stopped. */
-    if (REG32(0x3c500048) & (1u << 25))
+    if (REG32(ClockRegister_PowerGate0) & (1u << 25))
         return 1;
     for (unsigned channel = 0; channel < 8; channel++) {
         uintptr_t base = 0x38200100u + channel * 0x20;
         uint32_t config = REG32(base + 0x10);
-        if (!(config & 1) || REG32(base + 4) != LCD_BASE + 0x40)
+        if (!(config & 1) || REG32(base + 4) != LCD_BASE + LcdRegs_data)
             continue;
         REG32(base + 0x10) = config | (1u << 18);
         if (!wait_bits(base + 0x10, 1u << 17, 0))
@@ -317,8 +320,8 @@ static int stop_lcd_dma(void)
 static int show_pixels(const struct panic_frame *frame)
 {
     /* Reuse RetailOS panel initialization and the active backlight. */
-    REG32(0x3c500048) &= ~(1u << 1);  /* LCD clock */
-    REG32(0x3c50004c) &= ~(1u << 12); /* GPIO clock */
+    REG32(ClockRegister_PowerGate0) &= ~(1u << 1);       /* LCD clock */
+    REG32(ADDR_ClockRegister_PowerGate1) &= ~(1u << 12); /* GPIO clock */
     unsigned panel = (REG32(0x3cf000c4) >> 4) & 3;
     uint32_t timing = LCD_CONFIG & 0x80000007;
 
@@ -326,7 +329,7 @@ static int show_pixels(const struct panic_frame *frame)
      * command interface. */
     DISP_CONTROL &= ~DISP_LAYERS;
     REG32(LCD_BASE + 0x70) = 0;
-    if (!stop_lcd_dma() || !wait_bits(LCD_BASE + 0x8c, 3, 0))
+    if (!stop_lcd_dma() || !wait_bits(LCD_BASE + LcdRegs_frame_status, 3, 0))
         return 0;
     if (!lcd_config(timing | (panel < 2 ? 0xc20 : 0xda8)))
         return 0;
@@ -350,7 +353,7 @@ static int show_pixels(const struct panic_frame *frame)
                 return 0;
         }
     }
-    return wait_bits(LCD_BASE + 0x1c, 2, 2);
+    return wait_bits(LCD_BASE + LcdRegs_status, 2, 2);
 }
 
 static void register_field(unsigned x, unsigned y, unsigned index, uint32_t value)

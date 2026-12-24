@@ -5,6 +5,11 @@ import struct
 import zlib
 from pathlib import Path
 
+MASK8 = 8  # BMapFormat_Mask8
+RGB565 = 0x565  # BMapFormat_RGB565
+INDEXED8 = 0x64  # BMapFormat_Indexed8
+BGRA8888 = 0x1888  # BMapFormat_BGRA8888
+
 
 def paeth(a, b, c):
     p = a + b - c
@@ -129,7 +134,7 @@ def encode_bmap(width, height, rgba, *, rgb565=False, allow_indexed=True, gray8=
         content.extend(bytes(stride - width * (depth // 8)))
     header = struct.pack(
         "<HHHHiiiii",
-        8 if gray8 else 0x565 if rgb565 else 0x64 if indexed else 0x1888,
+        MASK8 if gray8 else RGB565 if rgb565 else INDEXED8 if indexed else BGRA8888,
         0,
         stride,
         depth,

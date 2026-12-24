@@ -10,6 +10,7 @@
 #include "patch.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
 #include "../../rvx-sdk/rv_api.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 /* The alarm code is ARM; calls from here need no interworking care. */
 #pragma GCC target("arm")
@@ -65,8 +66,8 @@ static u32 hold_selected(void *s, int hold, const void *next)
     return result;
 }
 
-static const struct rvx_hook hold_hook = {
-    0xd2f8d041 /* AlarmsService_HoldSelectedAlarm_slot */, (u32)hold_selected, 0, 0, 0};
+static const struct rvx_hook hold_hook = {RV_SITE_AlarmsService_HoldSelectedAlarm_slot,
+                                          (u32)hold_selected, 0, 0, 0};
 
 void rvx_alarms_bind(void)
 {

@@ -3,8 +3,8 @@
 
 /* Included through osos.h, after native bindings and integer types. */
 enum {
-    OSOS_RESOURCE_BMAP = 0x424d6170,
-    OSOS_RESOURCE_DRAW = 0x44726177,
+    OSOS_RESOURCE_BMAP = Property_Bitmap,
+    OSOS_RESOURCE_DRAW = Property_Drawable,
 };
 
 static inline void *osos_graphics_construct(void *context)
@@ -59,12 +59,13 @@ static inline void osos_surface_fill_rect(void *surface, const void *rect,
 static inline void osos_graphics_fill_rect_unmapped(void *context, const int32_t *rect)
 {
     const unsigned char *bytes = context;
-    int32_t x = *(const int32_t *)(bytes + 0x2c);
-    int32_t y = *(const int32_t *)(bytes + 0x30);
+    int32_t x = *(const int32_t *)(bytes + GraphicsContext_origin_x);
+    int32_t y = *(const int32_t *)(bytes + GraphicsContext_origin_y);
     int32_t translated[] = {rect[0] + y, rect[1] + x, rect[2] + y, rect[3] + x};
-    void *surface = *(unsigned char **)(bytes + 0x1c) + 4;
-    osos_surface_fill_rect(surface, translated, bytes + 0x11, bytes[0x10],
-                           (unsigned char *)context + 0x34);
+    void *surface = *(unsigned char **)(bytes + GraphicsContext_bitmap) + Bitmap_pixels;
+    osos_surface_fill_rect(surface, translated, bytes + GraphicsContext_color,
+                           bytes[GraphicsContext_mode],
+                           (unsigned char *)context + GraphicsContext_clip_top);
 }
 
 static inline void osos_graphics_set_color(void *context, const unsigned char *color)
@@ -136,7 +137,7 @@ static inline void osos_ui_invalidate(void)
     typedef void (*invalidate_fn)(void *, const void *);
     unsigned char *root = ((root_fn)ADDR_UI_GetRootView)();
     if (root)
-        ((invalidate_fn)ADDR_View_InvalidateRect)(root, root + 0x80);
+        ((invalidate_fn)ADDR_View_InvalidateRect)(root, root + View_bounds);
 }
 
 /* Invalidates one rectangle {top, left, bottom, right} in the root's space. */

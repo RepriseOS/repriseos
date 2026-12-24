@@ -3,6 +3,7 @@
 #include "osos.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
 #include "../../rvx-sdk/rv_api.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 static void *gc;
 static int left, top;
@@ -466,7 +467,7 @@ static u32 stock_text(u32 c)
 {
     u32 view[STAND_IN_WORDS];
     ((zero_fn)ADDR_Memory_Zero)(view, sizeof view);
-    return site_color(0x9aa6f322 /* TextView_DrawColor_call */, c, view);
+    return site_color(RV_SITE_TextView_DrawColor_call, c, view);
 }
 
 /* The stand-in's context holds a bitmap whose pixels are no stock bitmap's,
@@ -480,7 +481,7 @@ static u32 stock_tint(u32 c)
     *(void **)((uint8_t *)bitmap + Bitmap_pixels) = bitmap;
     *(void **)((uint8_t *)context + GraphicsContext_bitmap) = bitmap;
     *(void **)((uint8_t *)view + BitmapView_context) = context;
-    return site_color(0x3ea14f1a /* BitmapView_DrawColor_call */, c, view);
+    return site_color(RV_SITE_BitmapView_DrawColor_call, c, view);
 }
 
 /* The parts of RES_About_Top_Template: the band image across the canvas with
@@ -532,9 +533,9 @@ void rvx_paint_background(int screen_y)
 static const struct rect *clip(void)
 {
     static struct rect part;
-    const int32_t *c = (const int32_t *)gc + 0x34 / 4;
-    int dx = ((const int32_t *)gc)[0x2c / 4] + left,
-        dy = ((const int32_t *)gc)[0x30 / 4] + top;
+    const int32_t *c = (const int32_t *)gc + GraphicsContext_clip_top / 4;
+    int dx = ((const int32_t *)gc)[GraphicsContext_origin_x / 4] + left,
+        dy = ((const int32_t *)gc)[GraphicsContext_origin_y / 4] + top;
     int y0 = c[0] - dy, x0 = c[1] - dx, y1 = c[2] - dy, x1 = c[3] - dx;
     if (x0 < 0)
         x0 = 0;
