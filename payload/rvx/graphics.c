@@ -292,7 +292,8 @@ static int is_mask(const uint8_t *b)
 
 typedef void *(*bitmap_fn)(void *);
 typedef void *(*source_fn)(void *, void *, const void *);
-typedef void (*copy_fn)(void *, void *, const int32_t *, const int32_t *, u32, u32);
+typedef void (*copy_fn)(void *, void *, const int32_t *, const int32_t *, u32,
+                        const int32_t *);
 
 /* Copies the columns [0, columns) of the top `n` rows (all when 0) of a BMap
  * to (x, y) through a source context on it, at `alpha`/255 of its opacity; a
@@ -312,7 +313,7 @@ static void copy(int x, int y, const uint8_t *b, int n, int columns, u32 alpha)
         int part = columns - at < w ? columns - at : w;
         int32_t from[] = {bounds[0], bounds[1], bounds[0] + n, bounds[1] + part},
                 to[] = {top + y, left + x + at, top + y + n, left + x + at + part};
-        ((copy_fn)ADDR_GraphicsContext_CopyRect)(gc, src, from, to, alpha, 0);
+        ((copy_fn)ADDR_GraphicsContext_CopyRect)(gc, src, from, to, alpha, NULL);
     }
     ((bitmap_fn)ADDR_GraphicsContext_Destroy)(src);
     ((bitmap_fn)ADDR_Bitmap_Destroy)(bitmap);

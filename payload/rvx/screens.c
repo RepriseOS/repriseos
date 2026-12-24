@@ -1099,7 +1099,8 @@ void rvx_register_controller(void)
     view_table[VTABLE_PREFIX + View_draw_method / 4] = (uintptr_t)draw;
     controller_table[VTABLE_PREFIX + ScreenController_event_method / 4] =
         (uintptr_t)event;
-    controller_table[VTABLE_PREFIX + 1] = (uintptr_t)destroy;
+    controller_table[VTABLE_PREFIX + ScreenController_destroy_method / 4] =
+        (uintptr_t)destroy;
     controller_table[VTABLE_PREFIX + ScreenController_deactivate_method / 4] =
         (uintptr_t)deactivate;
     controller_table[VTABLE_PREFIX + ScreenController_activate_method / 4] =

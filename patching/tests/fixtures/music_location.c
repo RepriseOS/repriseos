@@ -262,7 +262,7 @@ static void import(struct record *song, uint32_t offset, const char *location,
     imported_record = song;
     reader_position = put_location(offset, location, encoding);
     reader->file = &reader_position;
-    *((uint8_t *)reader + READER_SWAPPED) = (uint8_t)swapped_database;
+    *((uint8_t *)reader + ITunesReader_swapped) = (uint8_t)swapped_database;
     assert(!cfw_music_import_location(reader, reader, 2, 2, song));
     assert(!pending.reader);
     assert(song->kind == 1 && song->location.in_music && song->location.created);

@@ -8,7 +8,7 @@
     {RV_CORE_SITE_USBHID_SendFramedBytes_slot, SITE_USBHID_SendFramedBytes_slot,
      ADDR_USBHID_SendFramedBytes, VTABLE, 0, 4, 0x0},
     {RV_CORE_SITE_USBHIDTransport_SendFramedBytes_slot, SITE_USBHIDTransport_SendFramedBytes_slot,
-     0x082a16a0, VTABLE, 0, 4, 0x0},
+     ADDR_USBHIDTransport_SendFramedBytes, VTABLE, 0, 4, 0x0},
     {RV_CORE_SITE_USB_HandleStandardDeviceRead_call, SITE_USB_HandleStandardDeviceRead_call,
      0xebfffcdf, CALL, 0, 2, 0x0},
     {RV_CORE_SITE_USB_SelectConfigurationOrder_call, SITE_USB_SelectConfigurationOrder_call,
