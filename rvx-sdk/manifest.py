@@ -17,7 +17,7 @@ manifest.toml:
     api = "2.12"                 # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
-                                 # codecs, system or other; Extension Info lists a
+                                 # codecs, system or other; Extensions lists a
                                  # category it does not know under Other. Not for a library
     library = true               # optional: functions other extensions call, listed under
                                  # Libraries: one module, no sites or content, nothing

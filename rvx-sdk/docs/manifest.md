@@ -20,7 +20,7 @@
 | `[[asset]]` | `name`, `file`, and optionally `kind`, `preload` and `compress`, see [Assets](assets.md) |
 | `[[site]]` | a raw hook site, see [Raw sites](raw-sites.md) |
 
-Extension Info lists a category it has no row for under Other.
+Extensions lists a category it has no row for under Other.
 
 ```toml
 id = "balance"

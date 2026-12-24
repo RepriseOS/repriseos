@@ -37,3 +37,17 @@ void cfw_store_set(uint32_t key, const void *data, uint32_t size);
 void cfw_store_clear(void);
 /* Preserves the last valid file in .bak before writing. Failed writes stay dirty. */
 void cfw_store_flush(void);
+
+/* Independent stores share the CFWP envelope, checksum and backup policy.
+ * Capacity is in words, including the four-word header. */
+enum {
+    CFW_RECORDS_PRIMARY = 0,
+    CFW_RECORDS_BACKUP = 1,
+    CFW_RECORDS_EMPTY = 2,
+    CFW_RECORDS_BLOCKED = 4,
+};
+
+int cfw_records_load(const char *primary, const char *bak, uint32_t *data,
+                     uint32_t capacity);
+int cfw_records_save(const char *primary, const char *bak, uint32_t *data,
+                     uint32_t *previous, uint32_t capacity);

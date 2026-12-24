@@ -231,8 +231,99 @@ static void check_read_failures(void)
     assert(migrating && !blocked);
 }
 
+#include <stdlib.h>
+#define _Static_assert(...)
+#include "../../../payload/rvx/internal.h"
+#include "../../../rvx-sdk/osos-2.0.5.h"
+#undef _Static_assert
+
+static int make_dir(const char *path, u32 volume)
+{
+    assert(!strcmp(path, "/Reprise/Data/Core") && !volume);
+    return 0;
+}
+
+#undef ADDR_Directory_CreateWithParents
+#define ADDR_Directory_CreateWithParents make_dir
+#define osos_import_alloc malloc
+#define osos_import_free free
+#include "../../../payload/rvx/startup.c"
+
+Pkg *rvx_packages;
+
+Pkg *rvx_extension_at(u32 index)
+{
+    Pkg *p = rvx_packages;
+    while (p && index--)
+        p = p->next;
+    return p;
+}
+
+int cfw_restart_device(void)
+{
+    abort();
+}
+
+static void check_startup(void)
+{
+    empty_disk();
+    struct rvx_manifest manifest = {.category = 1};
+    struct rvx_manifest library = {.flags = RVX_MANIFEST_LIBRARY};
+    Pkg manager = {.manifest = &manifest, .id = RVX_MANAGER_ID};
+    Pkg dsp = {.manifest = &library, .id = "dsp", .next = &manager};
+    Pkg second = {.manifest = &manifest, .id = "second", .next = &dsp};
+    Pkg first = {.manifest = &manifest, .id = "balance", .next = &second};
+    rvx_packages = &first;
+    cfw_rvx_refresh_startup();
+    assert(!fake_writes && !reprise_restart_pending() &&
+           reprise_extension_startup(0) == 2);
+    for (unsigned i = 2; i < 5; i++) {
+        assert(!reprise_extension_startup(i));
+        assert(reprise_extension_set_startup(i, 0) == BAD_ARGUMENT);
+    }
+    assert(reprise_extension_set_startup(0, 0) == OK && first.disabled);
+    assert(reprise_extension_pending(0) && reprise_restart_pending());
+    assert(!store_file());
+    fake_fail_write = 1;
+    assert(reprise_extension_set_startup(0, 1) != OK && first.disabled);
+    fake_fail_write = 0;
+    assert(reprise_extension_set_startup(0, 1) == OK && !reprise_restart_pending());
+    assert(reprise_extension_set_startup(0, 0) == OK);
+    assert(reprise_extension_set_startup(1, 0) == OK);
+    assert(reprise_extension_set_startup(0, 1) == OK);
+    second.disabled = 0;
+    cfw_rvx_refresh_startup();
+    assert(!first.disabled && second.disabled);
+    fake_find(PRIMARY, 0)->data[12] ^= 1;
+    cfw_rvx_refresh_startup();
+    assert(first.disabled && second.disabled);
+    second.state = 3;
+    second.failure = RVX_FAIL_CRASHED;
+    assert(!reprise_extension_pending(1) && reprise_restart_pending());
+    second.state = 0;
+    /* A read error on the primary still applies the backup and blocks saving. */
+    first.disabled = second.disabled = 0;
+    fake_fail_read = PRIMARY;
+    cfw_rvx_refresh_startup();
+    assert(first.disabled && second.disabled);
+    assert(reprise_extension_set_startup(0, 1) == CONFLICT && first.disabled);
+    fake_fail_read = NULL;
+    /* A valid envelope around an invalid list: a toggle and a reset repair it. */
+    uint32_t bad[8] = {MAGIC, VERSION, 32, 0, OFF1, 8};
+    memcpy(bad + 6, "Balance", 8);
+    bad[3] = checksum(bad);
+    fake_put(PRIMARY, bad, sizeof bad);
+    fake_put(BACKUP, bad, sizeof bad);
+    assert(reprise_extension_set_startup(1, 0) == OK && second.disabled);
+    fake_put(PRIMARY, bad, sizeof bad);
+    rvx_reset_startup();
+    assert(!reprise_restart_pending() && fake_find(PRIMARY, 0)->data[8] == 24);
+    rvx_packages = NULL;
+}
+
 int main(void)
 {
+    check_startup();
     check_records();
     check_recovery();
     check_read_failures();

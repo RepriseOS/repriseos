@@ -53,3 +53,7 @@ extern uint32_t cfw_rvx_running;
 struct panic_frame;
 struct cfw_crash_owner;
 int cfw_rvx_crash_owner(const struct panic_frame *frame, struct cfw_crash_owner *out);
+
+void cfw_rvx_refresh_startup(void);
+void rvx_reset_startup(void);
+int cfw_restart_device(void);

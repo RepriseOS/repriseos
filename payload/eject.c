@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "osos.h"
 #include "patch.h"
+#include "rvx/runtime.h"
 
 int cfw_reprise_reload_database(void *database);
 
@@ -16,11 +17,24 @@ static int flush_volume(unsigned volume)
     return status;
 }
 
+void cfw_settings_save(void);
+
+int cfw_restart_device(void)
+{
+    cfw_settings_save();
+    if (flush_volume(0))
+        return 0;
+    ((void (*)(void))ADDR_TaskMessage_PostKind4)();
+    ((void (*)(void))ADDR_ResetSocAndWait)();
+    return 0;
+}
+
 /* Only the disk-mode return caller is patched. Startup calls the same reload
  * routine directly and must never consume a reboot request. */
 PATCH_ARM int cfw_disk_mode_reload(void *database)
 {
     int result = cfw_reprise_reload_database(database);
+    cfw_rvx_refresh_startup();
     struct osos_path path;
     osos_path_init(&path, "iPod_Control\\Device\\RepriseReboot1.req");
     void *file;

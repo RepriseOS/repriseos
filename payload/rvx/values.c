@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "internal.h"
+#include "runtime.h"
 #include "osos.h"
 #include "../../rvx-sdk/rv_api.h"
 #include "../../rvx-sdk/rv_debug.h"
@@ -220,6 +221,7 @@ static void reset_record(const char *name, int folder, void *arg)
  * then show the rows and values the fallbacks give. */
 void cfw_rvx_reset(void)
 {
+    rvx_reset_startup();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         rvx_folder_list(p, ".settings", reset_record, p);
         while (p->settings) {

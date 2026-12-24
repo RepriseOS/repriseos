@@ -118,8 +118,13 @@ The core answers the library id `reprise` itself. List it under `optional`. `rep
 | `reprise_core_bytes()` | the heap of the runtime image and its own screens |
 | `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: 0 when it declares none or is not running, 1 off, 2 on |
 | `reprise_extension_set_logging(index, on)` | stores the switch in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full |
+| `reprise_extension_startup(index)` | whether extension `index` starts at the next boot (API 2.34): 0 for a library, a refused file or the Extensions manager, 1 off, 2 on |
+| `reprise_extension_set_startup(index, on)` | saves the choice in `/Reprise/Data/Core/Extensions`: `RV_OK`; `RV_BAD_ARGUMENT` when the extension has no startup switch; `RV_CONFLICT` when the file cannot be read or written; `RV_NO_MEMORY` when it is full |
+| `reprise_extension_pending(index)` | 1 if the saved choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |
+| `reprise_restart_pending()` | 1 if any extension has a pending choice |
+| `reprise_restart()` | saves the settings and restarts the iPod while a change is pending; otherwise `RV_CONFLICT` |
 
-The Extension Info extension shows these in Settings > Extensions.
+Only `extension-management` can import `reprise_extension_set_startup` and `reprise_restart`. The Extensions extension shows these functions in Settings > Extensions.
 
 ## Build rules
 

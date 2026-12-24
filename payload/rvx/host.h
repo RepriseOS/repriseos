@@ -26,6 +26,7 @@ struct rvx_host {
     int (*indexed_property)(uint32_t, uint32_t, uint32_t, uintptr_t *);
     uint32_t (*stock_view)(uint32_t);
     uint32_t (*visible_locate)(unsigned, uint32_t, uint32_t *);
+    void (*refresh_startup)(void);
     int (*crash_owner)(const struct panic_frame *, struct cfw_crash_owner *);
 };
 #endif
