@@ -37,16 +37,17 @@ static uint32_t displayed_index(unsigned menu, uint32_t row)
 
 void cfw_ui_visibility_adjust_property(uint32_t type, uint32_t property, uintptr_t *out)
 {
-    if (type == OSOS_PROPERTY_COUNT && (property == 0x8909 || property == 0x890a))
-        *out += cfw_rvx_visible_rows(property == 0x890a);
+    if (type == OSOS_PROPERTY_COUNT &&
+        (property == SettingsProperty_MainMenuRows || property == SettingsProperty_MusicMenuRows))
+        *out += cfw_rvx_visible_rows(property == SettingsProperty_MusicMenuRows);
 }
 
 int cfw_ui_visibility_property(void *model, uint32_t type, uint32_t property,
                                uint32_t index, uintptr_t *out)
 {
-    if (property != 0x8909 && property != 0x890a)
+    if (property != SettingsProperty_MainMenuRows && property != SettingsProperty_MusicMenuRows)
         return osos_settings_indexed_property(model, type, property, index, out);
-    unsigned menu = property == 0x890a;
+    unsigned menu = property == SettingsProperty_MusicMenuRows;
     const uint32_t *rows = native_rows(menu);
     uint32_t anchor = 0, original = locate(menu, index, &anchor);
     if (original == UINT32_MAX)

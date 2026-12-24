@@ -6,7 +6,7 @@
  *
  * Apple's importer keeps a song's location in a 36-byte field at MediaRecord_path. It
  * drops the first 20 characters without comparing them (the length of
- * ":iPod_Control:Music:"), keeps the next 35 and sets the +0xe4 flag that makes
+ * ":iPod_Control:Music:"), keeps the next 35 and sets the MediaRecord_path_in_music flag that makes
  * the converter at ADDR_SongRecord_GetFullPath prepend "iPod_Control\Music\". Any
  * other location becomes a wrong 35-character path.
  *
@@ -31,13 +31,8 @@
 #define MHOD_MAGIC 0x646f686d /* "mhod" */
 #define MHOD_LOCATION 2
 
-/* The importer reads the library through a buffered file at ITunesReader_file and
- * marks a byte-swapped (big-endian) database at +0x400e3. */
-#define READER_FILE ITunesReader_file
-#define READER_SWAPPED 0x400e3
-
 struct song_location {
-    char text[36];
+    char text[MediaRecord_path_in_music - MediaRecord_path];
     uint8_t in_music;
 };
 
@@ -174,13 +169,13 @@ static __attribute__((noinline)) void begin_location(void *reader)
 {
     /* The position getter stores with strd, so it needs an 8-byte-aligned target. */
     uint64_t position;
-    void *file = *(void **)((uint8_t *)reader + READER_FILE);
+    void *file = *(void **)((uint8_t *)reader + ITunesReader_file);
     pending.reader = 0;
     if (!((int (*)(void *, uint64_t *))ADDR_BufferedFile_GetPosition)(file, &position) &&
         position <= UINT32_MAX) {
         pending.reader = reader;
         pending.offset = (uint32_t)position;
-        pending.tag = *((uint8_t *)reader + READER_SWAPPED) ? TAG_SWAPPED : TAG_LITTLE;
+        pending.tag = *((uint8_t *)reader + ITunesReader_swapped) ? TAG_SWAPPED : TAG_LITTLE;
     }
 }
 
@@ -305,7 +300,7 @@ PATCH_ARM int cfw_music_location_path(const struct song_location *location,
     return location_path(location, out);
 }
 
-/* TrackData_FindSongByPath (0x080da1ac) converts every candidate's location to
+/* TrackData_FindSongByPath converts every candidate's location to
  * compare it with the path it looks for, which it keeps at sp+0x104, beside the
  * output at sp. A marked candidate is read back only when its stored file name
  * ends that path, so a search never reads the iTunesDB once per track. */

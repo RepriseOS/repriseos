@@ -16,8 +16,6 @@
 #pragma GCC target("arm")
 #pragma GCC optimize("no-optimize-sibling-calls")
 
-enum { TONES_COUNT = 0x1c };
-
 static void *service(void)
 {
     return NATIVE_CALL(AlarmsService_Get)();
@@ -98,7 +96,7 @@ int rvx_alarm_tone_count(void)
 {
     void *s = service();
     void *t = s ? tones(s) : NULL;
-    return t ? (int)RV_FIELD(t, TONES_COUNT, u32) : 0;
+    return t ? (int)RV_FIELD(t, AlarmTones_count, u32) : 0;
 }
 
 /* The tone's name into a NativeString the caller destroys; AlarmTones_GetName

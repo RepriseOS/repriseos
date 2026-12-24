@@ -230,7 +230,7 @@ static inline int osos_file_open(const struct osos_path *path, uint32_t mode,
                                  void **handle)
 {
     typedef int (*fn)(const struct osos_path *, uint32_t, uint32_t, void **);
-    return ((fn)ADDR_File_OpenLegacyPath)(path, 0x64617461, mode, handle);
+    return ((fn)ADDR_File_OpenLegacyPath)(path, FileFork_Data, mode, handle);
 }
 
 static inline int osos_file_read(void *handle, void *data, uint32_t bytes,
@@ -360,7 +360,9 @@ static inline void osos_ui_list_select(uint32_t index)
     typedef void *(*interface_fn)(void *, uint32_t);
     typedef void (*select_fn)(void *, uint32_t);
     void *selection = osos_ui_selection();
-    void *view = selection ? ((view_fn)osos_method(selection, 0xe4))(selection) : 0;
+    void *view = selection ? ((view_fn)osos_method(
+                                 selection, SelectionModel_focused_view_method))(selection)
+                           : 0;
     void *list =
         view ? ((interface_fn)ADDR_Object_GetInterface)(view, Interface_List) : 0;
     if (list)

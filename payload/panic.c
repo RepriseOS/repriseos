@@ -303,16 +303,18 @@ static int stop_lcd_dma(void)
     /* Only enabled DMAC0 channels targeting the LCD pixel port are stopped. */
     if (REG32(ClockRegister_PowerGate0) & (1u << 25))
         return 1;
-    for (unsigned channel = 0; channel < 8; channel++) {
-        uintptr_t base = 0x38200100u + channel * 0x20;
-        uint32_t config = REG32(base + 0x10);
-        if (!(config & 1) || REG32(base + 4) != LCD_BASE + LcdRegs_data)
+    for (unsigned channel = 0; channel < DMA_ChannelCount; channel++) {
+        uintptr_t base = DMA_Controller1 + DMA_ChannelRegsStart +
+                         channel * DMA_ChannelRegsStride;
+        uint32_t config = REG32(base + DmaChannelRegs_config);
+        if (!(config & DmaChannelConfig_Enable) ||
+            REG32(base + DmaChannelRegs_destination) != LCD_BASE + LcdRegs_data)
             continue;
-        REG32(base + 0x10) = config | (1u << 18);
-        if (!wait_bits(base + 0x10, 1u << 17, 0))
+        REG32(base + DmaChannelRegs_config) = config | (1u << 18);
+        if (!wait_bits(base + DmaChannelRegs_config, 1u << 17, 0))
             return 0;
-        REG32(base + 0x10) = config & ~1u;
-        REG32(base + 8) = 0;
+        REG32(base + DmaChannelRegs_config) = config & ~DmaChannelConfig_Enable;
+        REG32(base + DmaChannelRegs_next) = 0;
     }
     return 1;
 }
@@ -322,13 +324,13 @@ static int show_pixels(const struct panic_frame *frame)
     /* Reuse RetailOS panel initialization and the active backlight. */
     REG32(ClockRegister_PowerGate0) &= ~(1u << 1);       /* LCD clock */
     REG32(ADDR_ClockRegister_PowerGate1) &= ~(1u << 12); /* GPIO clock */
-    unsigned panel = (REG32(0x3cf000c4) >> 4) & 3;
+    unsigned panel = (REG32(ADDR_GPIO_PDAT6) >> 4) & 3;
     uint32_t timing = LCD_CONFIG & 0x80000007;
 
     /* Stop Apple's frame engine and layer scan-out before taking over the
      * command interface. */
     DISP_CONTROL &= ~DISP_LAYERS;
-    REG32(LCD_BASE + 0x70) = 0;
+    REG32(LCD_BASE + LcdRegs_pipe_open) = 0;
     if (!stop_lcd_dma() || !wait_bits(LCD_BASE + LcdRegs_frame_status, 3, 0))
         return 0;
     if (!lcd_config(timing | (panel < 2 ? 0xc20 : 0xda8)))
@@ -503,7 +505,7 @@ static void render_line(const struct panic_frame *frame)
 
 void cfw_panic_screen(struct panic_frame *frame)
 {
-    REG32(0x3c800000) = 0;
+    REG32(ADDR_WatchdogRegister_Control) = 0;
     static struct panic_trace trace;
     complete_frame(frame, &trace);
     /* The record is committed before the runtime's lookup runs. A fault in the

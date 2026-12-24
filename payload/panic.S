@@ -131,7 +131,7 @@ panic_render:
     ldr r0, =cfw_panic_frame
     bl cfw_panic_screen
 panic_halt:
-    ldr r0, =0x3c800000
+    ldr r0, =ADDR_WatchdogRegister_Control
     mov r1, #0
     str r1, [r0]
 2:
