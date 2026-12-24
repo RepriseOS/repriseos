@@ -94,11 +94,13 @@ exports = [
     { name = "rv_media_library_reload_offer", since = "2.0" },
     # Accessories
     { name = "rv_accessory_capabilities", since = "2.32" },
-    { name = "rv_accessory_open", since = "2.32" },
+    { name = "rv_accessory_open", since = "2.33" },
     { name = "rv_accessory_close", since = "2.32" },
     { name = "rv_accessory_send", since = "2.32" },
     { name = "rv_accessory_audio", since = "2.32" },
-    { name = "rv_accessory_status", since = "2.32" },
+    { name = "rv_accessory_status", since = "2.33" },
+    { name = "rv_accessory_claim_tx", since = "2.33" },
+    { name = "rv_accessory_reconnect", since = "2.33" },
     # Debugging
     { name = "rv_log", since = "2.0" },
     { name = "rv_log_write", since = "2.25" },

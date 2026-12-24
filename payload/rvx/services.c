@@ -793,6 +793,16 @@ int rv_accessory_audio(rv_extension_handle self, struct rv_accessory *session, i
     return rvx_accessory_audio(PKG, session, on, rate);
 }
 
+void rv_accessory_claim_tx(rv_extension_handle self, struct rv_accessory *session, int on)
+{
+    rvx_accessory_claim_tx(PKG, session, on);
+}
+
+int rv_accessory_reconnect(rv_extension_handle self, struct rv_accessory *session)
+{
+    return rvx_accessory_reconnect(PKG, session);
+}
+
 void rv_accessory_status(rv_extension_handle self, const struct rv_accessory *session,
                          struct rv_accessory_status *status)
 {
