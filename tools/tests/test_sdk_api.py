@@ -57,6 +57,13 @@ class SdkApiTests(unittest.TestCase):
                 self.assertEqual(major, 2)
                 self.assertLessEqual(since, api)
 
+    def test_accessory_layouts_require_api_2_33(self):
+        core = tomllib.loads(text("rvx-sdk/core.toml"))
+        since = {entry["name"]: entry["since"] for entry in core["exports"]}
+        for name in ("rv_accessory_open", "rv_accessory_status"):
+            with self.subTest(export=name):
+                self.assertEqual(since[name], "2.33")
+
     def test_stock_settings_keep_their_ids(self):
         body = re.search(
             r"enum rv_stock_setting \{(.*?)\};", text("rvx-sdk/rv_api.h"), re.S

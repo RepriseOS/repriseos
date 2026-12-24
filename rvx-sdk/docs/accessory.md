@@ -1,8 +1,10 @@
 # Accessories
 
-`rv_accessory.h` (API 2.32, claim rules, ticks, send control and reconnect in 2.33) connects an extension to an accessory on the USB cable: a car stereo, a home receiver, a dock or a device of the developer's own. The accessory exchanges messages with the iPod in Apple's HID reports. The extension implements the protocol, such as iAP2 or a protocol of its own. The core owns the USB connection, the HID interface, the descriptors and Apple's digital audio switch.
+`rv_accessory.h` connects an extension to an accessory on the USB cable: a car stereo, a home receiver, a dock or a device of the developer's own. The accessory exchanges messages with the iPod in Apple's HID reports. The extension implements the protocol, such as iAP2 or a protocol of its own. The core owns the USB connection, the HID interface, the descriptors and Apple's digital audio switch.
 
 ## Session
+
+Set `api = "2.33"` or later in `manifest.toml` to open a session and read its status.
 
 | Call | Does | Task |
 |---|---|---|
