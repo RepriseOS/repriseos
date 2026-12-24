@@ -48,7 +48,7 @@ cfw_rvx_write:
     bne 2f
     mcr p15, 0, r0, c7, c14, 1
     mcr p15, 0, r0, c7, c10, 4
-    orr r2, r0, #0x80000000
+    orr r2, r0, #DRAM_UNCACHED_ALIAS
     str r1, [r2]
     b 3f
 2:  str r1, [r0]

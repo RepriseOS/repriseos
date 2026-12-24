@@ -12,17 +12,17 @@
 #define WHEEL_PIN_E4_PARKED 0x000e0200u
 #define WHEEL_CONTROL REG32(ADDR_WheelController)
 #define WHEEL_GO REG32(ADDR_WheelController + 0x04)
-#define WHEEL_STATUS REG32(ADDR_WheelController + 0x0c)
-#define WHEEL_ACKNOWLEDGE REG32(ADDR_WheelController + 0x14)
-#define WHEEL_PACKET REG32(ADDR_WheelController + 0x18)
+#define WHEEL_STATUS REG32(ADDR_WheelController + WheelController_status)
+#define WHEEL_ACKNOWLEDGE REG32(ADDR_WheelController + WheelController_acknowledge)
+#define WHEEL_PACKET REG32(ADDR_WheelController + WheelController_packet)
 #define WHEEL_TX REG32(ADDR_WheelController + 0x1c)
 #define WHEEL_ENABLE 0x200000u
-#define WHEEL_READY 0x1u
-#define WHEEL_ACK 0x7u
-#define WHEEL_PACKET_MASK 0xbc0000ffu
-#define WHEEL_PACKET_VALUE 0x8000001au
-#define WHEEL_BUTTONS_MASK 0x8000ffffu
-#define WHEEL_BUTTONS_VALUE 0x8000023au
+#define WHEEL_READY WheelController_Ready
+#define WHEEL_ACK WheelController_Acknowledge
+#define WHEEL_PACKET_MASK WheelPacket_Mask
+#define WHEEL_PACKET_VALUE WheelPacket_Value
+#define WHEEL_BUTTONS_MASK WheelPacket_ButtonsMask
+#define WHEEL_BUTTONS_VALUE WheelPacket_ButtonsValue
 #define WHEEL_CENTER 0x1u
 #define WARM_BOOT_NONE 0u
 #define COMMIT 0x31524352u /* RCR1 */

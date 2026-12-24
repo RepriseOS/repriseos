@@ -4,7 +4,7 @@
 
 /* Output format fields of the native audio effects context. */
 enum {
-    OSOS_AUDIO_OUTPUT_RATE_OFFSET = 0x2a184,
-    OSOS_AUDIO_OUTPUT_BITS_OFFSET = 0x2a188,
-    OSOS_AUDIO_OUTPUT_CHANNELS_OFFSET = 0x2a18c,
+    OSOS_AUDIO_OUTPUT_RATE_OFFSET = AudioEffectsContext_output_rate,
+    OSOS_AUDIO_OUTPUT_BITS_OFFSET = AudioEffectsContext_output_bits,
+    OSOS_AUDIO_OUTPUT_CHANNELS_OFFSET = AudioEffectsContext_output_channels,
 };

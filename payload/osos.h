@@ -61,17 +61,17 @@ static inline uintptr_t osos_settings_on_off(int enabled)
 }
 
 enum {
-    OSOS_PROPERTY_STRING = 0x53747220, /* Str  */
-    OSOS_PROPERTY_COUNT = 0x564d6178,  /* VMax */
-    OSOS_NOTIFY_NONE = 0x4e6f6e65,     /* None */
-    OSOS_NOTIFY_ALL = 0x2a2a2a2a,      /* **** */
+    OSOS_PROPERTY_STRING = Property_String,
+    OSOS_PROPERTY_COUNT = Property_Count,
+    OSOS_NOTIFY_NONE = Notify_None,
+    OSOS_NOTIFY_ALL = Notify_All,
 };
 
 static inline void osos_model_notify(void *model, uint32_t type, uint32_t property)
 {
     typedef void (*fn)(void *, uint32_t, uint32_t);
     uintptr_t *vtable = *(uintptr_t **)model;
-    ((fn)vtable[0x58 / 4])(model, type, property);
+    ((fn)vtable[Model_notify_method / 4])(model, type, property);
 }
 
 static inline void *osos_ui_service_get(uint32_t id)
@@ -83,16 +83,18 @@ static inline void *osos_ui_service_get(uint32_t id)
 static inline void *osos_now_playing_model(void)
 {
     typedef void *(*interface_fn)(void *, uint32_t);
-    void *service = osos_ui_service_get(0x7f00);
+    void *service = osos_ui_service_get(Service_NowPlaying);
     if (!service)
         return 0;
     uintptr_t *vtable = *(uintptr_t **)service;
-    return ((interface_fn)vtable[0x14 / 4])(service, 5);
+    return ((interface_fn)vtable[Service_interface_method / 4])(service,
+                                                                Interface_Model);
 }
 
 static inline void *osos_settings_model(void *controller)
 {
-    return *(void **)((unsigned char *)controller + 0xb0);
+    return *(void **)((unsigned char *)controller +
+                      SettingsMenuListController_settings_model);
 }
 
 static inline int osos_settings_property(void *model, uint32_t type, uint32_t property,
@@ -125,8 +127,9 @@ struct osos_player;
 
 struct osos_context_menu;
 
-_Static_assert(offsetof(struct osos_media_item, record) == 8, "Media item record");
-_Static_assert(sizeof(struct osos_media_item) == 24, "Media item layout");
+_Static_assert(offsetof(struct osos_media_item, record) == MediaItem_record,
+               "Media item record");
+_Static_assert(sizeof(struct osos_media_item) == MediaItem_bytes, "Media item layout");
 
 static inline uintptr_t osos_method(void *object, unsigned int offset)
 {
@@ -189,13 +192,15 @@ static inline void osos_genius_get_item(void *genius, int row,
 static inline int osos_song_controller_map_row(void *controller, int row)
 {
     typedef int (*fn)(void *, int);
-    return ((fn)osos_method(controller, 0x130))(controller, row);
+    return ((fn)osos_method(controller, MediaListController_map_visible_row_method))(
+        controller, row);
 }
 
 static inline void *osos_song_controller_model(void *controller)
 {
     typedef void *(*fn)(void *);
-    return ((fn)ADDR_LibraryModelRef_Get)((uint8_t *)controller + 0xb4);
+    return ((fn)ADDR_LibraryModelRef_Get)((uint8_t *)controller +
+                                          MediaListController_model);
 }
 
 static inline void osos_song_model_get_item(void *model, int row,
@@ -359,7 +364,7 @@ static inline void osos_ui_list_select(uint32_t index)
     void *list =
         view ? ((interface_fn)ADDR_Object_GetInterface)(view, Interface_List) : 0;
     if (list)
-        ((select_fn)osos_method(list, 0x174))(list, index);
+        ((select_fn)osos_method(list, ListInterface_select_method))(list, index);
 }
 
 static inline int osos_settings_indexed_property(void *model, uint32_t type,
@@ -440,7 +445,7 @@ static inline void osos_ui_register_controllers(void *registry, const char *name
 static inline uint32_t osos_selection_index(void *selection)
 {
     typedef uint32_t (*fn)(void *);
-    return ((fn)osos_method(selection, 0x168))(selection);
+    return ((fn)osos_method(selection, SelectionModel_current_index_method))(selection);
 }
 
 static inline void osos_menu_toggle(void *model, unsigned menu, uint32_t index)
@@ -455,7 +460,7 @@ static inline void osos_menu_toggle(void *model, unsigned menu, uint32_t index)
 static inline void osos_controller_push(void *controller, void *screen)
 {
     typedef void (*fn)(void *, void *);
-    ((fn)osos_method(controller, 0xd0))(controller, screen);
+    ((fn)osos_method(controller, ScreenController_push_method))(controller, screen);
 }
 
 #include "native/player.h"

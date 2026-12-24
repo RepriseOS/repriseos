@@ -3,6 +3,7 @@
 
 import struct
 from dataclasses import dataclass
+from pathlib import Path
 
 from .. import core_assets, declarations, rvx_runtime, rvx_texts
 from ..declarations import Kind
@@ -10,7 +11,12 @@ from ..symbols import require
 from ..toolchain import compile_payload
 from .segments import Input, Recipe
 
-BASE = 0x08000000
+HEADER = Path(__file__).resolve().parents[2] / "rvx-sdk" / "osos-2.0.5.h"
+BASE = next(
+    int(line.split()[2], 0)
+    for line in HEADER.read_text().splitlines()
+    if line.startswith("#define OSOS_RUNTIME_BASE ")
+)
 IMAGE_HEADER_SIZE = 0x800
 IMAGE_SIZE_FIELDS = (0xC, 0x10, 0x14)
 

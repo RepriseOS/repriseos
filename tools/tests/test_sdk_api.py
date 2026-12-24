@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The SDK's version numbers agree, and Apple's settings keep their ids."""
+"""The SDK's version numbers agree, and Apple's settings and menu rows keep their ids."""
 
 import re
 import unittest
@@ -65,6 +65,16 @@ class SdkApiTests(unittest.TestCase):
         names = re.findall(r"RV_STOCK_SETTING_(\w+)\s*,", code)
         self.assertNotIn("=", code)
         self.assertEqual(names[: len(STOCK_SETTINGS)], STOCK_SETTINGS)
+
+    def test_menu_rows_name_their_items(self):
+        header = set(
+            re.findall(r"^#define (RES_\w+_Item) ", text("rvx-sdk/osos-2.0.5.h"), re.M)
+        )
+        rows = re.findall(r"^#define (RV_\w+) (.*)$", text("rvx-sdk/rv_menus.h"), re.M)
+        self.assertTrue(rows)
+        for name, value in rows:
+            with self.subTest(row=name):
+                self.assertIn(value, header)
 
 
 if __name__ == "__main__":

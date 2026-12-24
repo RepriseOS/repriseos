@@ -12,6 +12,7 @@
 
 #include "native_ui.h"
 #include "patch.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 static int chosen(const struct context *ctx, u32 index);
 
@@ -115,10 +116,8 @@ static u32 handover(const void *next)
 }
 
 static const struct rvx_hook handover_hooks[] = {
-    {0x77e6e334 /* System_PrepareDiskMode_FontCacheCloseAll_call */, (u32)handover, 0,
-     0, 0},
-    {0x6dd16ff8 /* System_PrepareDiskMode_ReleaseVolumes_call */, (u32)handover, 0, 0,
-     0},
+    {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, (u32)handover, 0, 0, 0},
+    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)handover, 0, 0, 0},
 };
 
 static void *app(void)

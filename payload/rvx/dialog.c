@@ -57,7 +57,8 @@ static PATCH_ARM int event(void *controller, void *e)
     if (!f) /* not Apple's handler: its apply would set the volume limit */
         return osos_controller_handle_event(controller, e);
     const u32 *w = e;
-    if (w[1] != 0xd || osos_button_ui_key(e) != 0x6f)
+    if (w[InputEvent_kind / 4] != InputEvent_ButtonUp ||
+        osos_button_ui_key(e) != UIKey_Center)
         return ((int (*)(void *, void *))stock_event)(controller, e);
     int pop = 1;
     if (f->screen->dialog.chosen)

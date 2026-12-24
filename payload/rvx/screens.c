@@ -5,6 +5,7 @@
 #include "cfw.h"
 #include "osos.h"
 #include "patch.h"
+#include "../../rvx-sdk/rv_sites.h"
 
 struct frame *rvx_top;
 struct frame *rvx_closing;
@@ -892,19 +893,23 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
         canvas_closed();
 }
 
-static uintptr_t view_table[(12 + 0x104) / 4], controller_table[(12 + 0x128) / 4];
+/* Copies of Apple's vtables with their C++ prefix; objects point past it. */
+#define VTABLE_PREFIX (CxxVtable_prefix_bytes / 4)
+static uintptr_t view_table[(CxxVtable_prefix_bytes + View_vtable_bytes) / 4],
+    controller_table[(CxxVtable_prefix_bytes + ResourceScreenController_vtable_bytes) /
+                     4];
 
 static PATCH_ARM void *create_view(void *owner, void *parent, void *target,
                                    const void *desc)
 {
     (void)owner;
-    u32 opts[0x5c / 4];
+    u32 opts[View_options_bytes / 4];
     for (unsigned i = 0; i < sizeof opts / 4; i++)
         opts[i] = 0;
     osos_view_init_options(desc, opts);
-    void *v = osos_view_construct(osos_cpp_new(0xa4), parent, target, opts);
+    void *v = osos_view_construct(osos_cpp_new(View_bytes), parent, target, opts);
     if (v)
-        *(uintptr_t **)v = view_table + 3;
+        *(uintptr_t **)v = view_table + VTABLE_PREFIX;
     return v;
 }
 
@@ -1055,7 +1060,7 @@ static PATCH_ARM void *create_controller(const char *name, u32 screen, u32 layou
 {
     void *c = osos_controller_create_screen(name, screen, layout, transition);
     if (c)
-        *(uintptr_t **)c = controller_table + 3;
+        *(uintptr_t **)c = controller_table + VTABLE_PREFIX;
     return c;
 }
 
@@ -1079,22 +1084,25 @@ static u32 hold_changed(u32 system, u32 locked, const void *next)
     return result;
 }
 
-static const struct rvx_hook hold_hook = {
-    0x5fa8f8b9 /* SystemUI_HandleHoldChange_call */, (u32)hold_changed, 0, 0, 0};
+static const struct rvx_hook hold_hook = {RV_SITE_SystemUI_HandleHoldChange_call,
+                                          (u32)hold_changed, 0, 0, 0};
 
 void rvx_register_controller(void)
 {
-    copy_methods(view_table, (const uintptr_t *)(ADDR_View_vtable - 12),
+    copy_methods(view_table,
+                 (const uintptr_t *)(ADDR_View_vtable - CxxVtable_prefix_bytes),
                  sizeof view_table / sizeof *view_table);
     copy_methods(controller_table,
-                 (const uintptr_t *)(ADDR_ResourceScreenController_vtable - 12),
+                 (const uintptr_t *)(ADDR_ResourceScreenController_vtable -
+                                     CxxVtable_prefix_bytes),
                  sizeof controller_table / sizeof *controller_table);
-    view_table[3 + View_draw_method / 4] = (uintptr_t)draw;
-    controller_table[3 + ScreenController_event_method / 4] = (uintptr_t)event;
-    controller_table[4] = (uintptr_t)destroy;
-    controller_table[3 + ScreenController_deactivate_method / 4] =
+    view_table[VTABLE_PREFIX + View_draw_method / 4] = (uintptr_t)draw;
+    controller_table[VTABLE_PREFIX + ScreenController_event_method / 4] =
+        (uintptr_t)event;
+    controller_table[VTABLE_PREFIX + 1] = (uintptr_t)destroy;
+    controller_table[VTABLE_PREFIX + ScreenController_deactivate_method / 4] =
         (uintptr_t)deactivate;
-    controller_table[3 + ScreenController_activate_method / 4] =
+    controller_table[VTABLE_PREFIX + ScreenController_activate_method / 4] =
         (uintptr_t)canvas_activate;
     osos_register_view_factory(CORE_VIEW_CANVAS, create_view);
     osos_ui_register_controllers(osos_controller_registry(), CORE_CANVAS_FACTORY, NULL,

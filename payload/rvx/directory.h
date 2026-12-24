@@ -10,11 +10,11 @@ struct osos_native_path_string {
 };
 
 struct osos_directory_iterator {
-    uint32_t state[0x44 / 4];
+    uint32_t state[DirectoryIterator_bytes / 4];
 };
 
 _Static_assert(sizeof(struct osos_native_path_string) == 8, "native path string size");
-_Static_assert(sizeof(struct osos_directory_iterator) == 0x44,
+_Static_assert(sizeof(struct osos_directory_iterator) == DirectoryIterator_bytes,
                "directory iterator size");
 
 static inline void osos_directory_init(struct osos_directory_iterator *iterator,
