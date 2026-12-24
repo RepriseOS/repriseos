@@ -871,7 +871,11 @@ int (rv_stock_time_zone)(int32_t row, struct rv_time_zone *zone);
 /* Zeroed memory from the Apple heap, counted against the extension. On a
  * core that turns extensions off while it runs, what is not freed when the
  * extension unloads is freed after its unload callbacks, so nothing outside
- * it may point there by then. */
+ * it may point there by then. Any task, outside an interrupt and outside
+ * rv_irq_save: the heap takes a blocking lock. A block that holds colour
+ * roles (rv_ui_set_colors), an asset provider (rv_asset_set_provider) or
+ * the text of a reload offer (rv_media_library_reload_offer) is freed on the
+ * UI task. */
 void *(rv_alloc)(rv_extension_handle self, uint32_t bytes);
 void (rv_free)(rv_extension_handle self, void *block);
 /* Bytes free on the Apple heap at the call, across all its free blocks.

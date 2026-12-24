@@ -61,7 +61,7 @@ The iAP2 Accessories extension in RepriseOS/extensions serves iAP2 and iAP1 acce
 
 `event`, `received`, `sent` and `tick` run on the core's accessory task, with `arg` from `rv_accessory_open`. The task runs above the UI task and apart from the USB and audio tasks. A disk that spins up holds the UI task and leaves the accessory task running.
 
-A callback may block briefly. Screen and player services, `rv_accessory_audio` among them, belong on the UI task. A callback sets a flag, and a timer the extension started on the UI task with `rv_timer_start` acts on it.
+A callback may block briefly. `rv_alloc` and `rv_free` work in a callback. Screen and player services, `rv_accessory_audio` among them, belong on the UI task. A callback sets a flag, and a timer the extension started on the UI task with `rv_timer_start` acts on it.
 
 | Event | When |
 |---|---|
