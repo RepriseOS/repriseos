@@ -92,14 +92,14 @@ When an option changes the descriptors and a cable is in, open and close restart
 |---|---|
 | `active`, `high_speed`, `report_bytes` | The HID interface: active, its speed and its largest IN report |
 | `restarting` | The core restarts the USB connection |
-| `audio`, `sample_rate` | Digital audio as `rv_accessory_audio` set it |
+| `audio`, `sample_rate` | Digital audio is on, and the rate of its playback |
 | `streaming`, `host_rate` | The host selected the audio interface's streaming setting, and the rate it set |
 | `received`, `dropped`, `sent`, `failed` | Message and send counts for the session |
 | `passed` | Messages Apple's iAP received during the session |
 
 ## Digital audio
 
-`rv_accessory_audio` switches on Apple's USB audio interface, as an iAP1 accessory does after it authenticated for digital audio. The stock audio interface then streams playback to the host. The extension tells the host the rate through its protocol. The host selects the streaming setting and sets its rate. The stock interface sends playback while the rate `rv_accessory_audio` set equals `host_rate`; otherwise it sends silence. `streaming` reports the host's selection, not the packets it takes. Digital audio stays on across `RV_ACCESSORY_INACTIVE` and a reconnect. Close switches it off.
+`rv_accessory_audio` switches on Apple's USB audio interface, as an iAP1 accessory does after it authenticated for digital audio. The stock audio interface then streams playback to the host. Playback runs at 32, 44.1 or 48 kHz. A track at another rate plays resampled: 8 and 16 kHz at 32 kHz, 11.025 and 22.05 kHz at 44.1 kHz, 12 and 24 kHz at 48 kHz. While digital audio is on, `sample_rate` reports the rate of the playback. The extension tells the host that rate through its protocol. The host selects the streaming setting and sets its rate. The stock interface sends playback while `sample_rate` equals `host_rate`; otherwise it sends silence. `streaming` reports the host's selection, not the packets it takes. Digital audio stays on across `RV_ACCESSORY_INACTIVE` and a reconnect. Close switches it off.
 
 ## Example
 

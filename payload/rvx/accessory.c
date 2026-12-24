@@ -54,8 +54,10 @@ enum {
     VENDOR_IN = 0xc0,
     IPHONE_PRODUCT = 0x12a8,
     IPHONE_RELEASE = 0x0701,
-    /* Every rate IAPDigitalAudio_IsRateSupported knows. */
-    AUDIO_RATES = 0x1ff,
+    /* The 32000, 44100 and 48000 bits of IAPDigitalAudioState_supported_rates.
+     * The stock digital audio needs all three. For a track at another rate it
+     * picks the multiple among them, and the player resamples to it. */
+    AUDIO_RATES = 0x1c0,
     FLAGS = RV_ACCESSORY_CLAIM_TX | RV_ACCESSORY_USB_210 | RV_ACCESSORY_ACCESSORY_ONLY,
 };
 
