@@ -122,7 +122,7 @@
     {.key = (key_), .type = RV_SETTING_TYPE_BOOL, .fallback = (fallback_), .maximum = 1,       \
      .label = (label_)}
 /* The core's Logging switch (RV_SETTING_KEY_LOGGING), on by default when
- * `fallback_` is 1; Extension Info shows it. */
+ * `fallback_` is 1; Extensions shows it. */
 #define RV_SETTING_LOGGING(fallback_) RV_SETTING_BOOL(RV_SETTING_KEY_LOGGING, 0, fallback_)
 #define RV_SETTING_INT(key_, label_, fallback_, minimum_, maximum_)                             \
     {.key = (key_), .type = RV_SETTING_TYPE_INT, .fallback = (fallback_),                     \

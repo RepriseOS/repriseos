@@ -91,7 +91,7 @@ name = "main"
 trigger = "always"
 ```
 
-The core starts every extension in `/Reprise/Extensions/` at boot. The Extension Info extension lists them in Settings > Extensions.
+The core starts every extension in `/Reprise/Extensions/` at boot, except the ones turned off in Settings > Extensions. The Extensions extension lists them there.
 
 `credits.toml` names who holds the extension's work. [Credits](credits.md) shows how to credit the outside works an extension contains.
 

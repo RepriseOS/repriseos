@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 33,
+    RVX_API = (RVX_API_MAJOR << 16) | 34,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -79,6 +79,7 @@ enum {
 
 /* rvx_manifest flags: bits 0-1 hold the stability. A library has category 0.
  * An SDK before API 2.6 packed a library as category 5 without the flag. */
+#define RVX_MANAGER_ID "extension-management"
 #define RVX_MANIFEST_LIBRARY (1u << 2)
 #define RVX_CATEGORY_OLD_LIBRARY 5
 
@@ -135,6 +136,7 @@ struct rvx_package {
     /* Its Logging switch as reprise_extension_logging reports it, kept here so
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
+    uint8_t disabled, boot_disabled;
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
 };
@@ -153,9 +155,11 @@ enum rvx_failure {
     RVX_FAIL_INCOMPATIBLE,  /* packed for another API layout or firmware */
     RVX_FAIL_TOO_NEW,       /* needs a newer API than this core's */
     RVX_FAIL_UNREADABLE,    /* damaged, or a manifest the runtime refuses */
-    RVX_FAIL_DUPLICATE      /* an earlier file has the same id */
+    RVX_FAIL_DUPLICATE,     /* an earlier file has the same id */
+    RVX_FAIL_DISABLED       /* turned off for this boot in Settings > Extensions */
 };
 
+Pkg *rvx_extension_at(u32 index);
 extern Pkg *rvx_packages, *rvx_rejected;
 
 /* Counts an Apple heap block of `bytes` to `p`, or to the core for NULL. */

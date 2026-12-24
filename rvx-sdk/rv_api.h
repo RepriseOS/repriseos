@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 33
+#define RV_API_MINOR 34
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -111,7 +111,7 @@ enum rv_setting_type {
 #define RV_SETTING_KEY_ENABLED 0
 #define RV_SETTING_KEY_ALL 0xffff
 /* The core's Logging switch of an extension (docs/logging.md): declaring it
- * with RV_SETTING_LOGGING gives the extension a Logging row in Extension Info.
+ * with RV_SETTING_LOGGING gives the extension a Logging row in Extensions.
  * The extension may read it; only the core writes it. */
 #define RV_SETTING_KEY_LOGGING 0xfffe
 

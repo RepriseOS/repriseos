@@ -20,7 +20,7 @@ uint32_t (reprise_legacy_preference)(uint32_t key, void *data, uint32_t capacity
  * reprise_extension_loaded for the actual load state. A file
  * it refuses has no manifest. Its category is NONE, its kind is EXTENSION, it
  * has a path and at most an id, and its state is NO_MEMORY or one from
- * INCOMPATIBLE on. */
+ * INCOMPATIBLE to DUPLICATE. */
 enum reprise_extension_state {
     REPRISE_EXTENSION_RUNNING,
     REPRISE_EXTENSION_CONFLICT,       /* `holder` (NULL: the core) holds a content
@@ -35,6 +35,7 @@ enum reprise_extension_state {
     REPRISE_EXTENSION_TOO_NEW,       /* needs a newer RepriseOS */
     REPRISE_EXTENSION_UNREADABLE,    /* damaged, or a manifest the core refuses */
     REPRISE_EXTENSION_DUPLICATE,     /* an earlier file has the same id */
+    REPRISE_EXTENSION_DISABLED,      /* skipped by user preference */
 };
 
 /* The manifest's category. Values are never reused. A library reports NONE
@@ -98,5 +99,15 @@ uint32_t (reprise_core_bytes)(void);
  * none or is not running; RV_NO_MEMORY when the store is full. */
 int (reprise_extension_logging)(uint32_t index);
 int (reprise_extension_set_logging)(uint32_t index, int on);
+
+/* Startup switch: 0 unavailable, 1 off, 2 on. Pending compares the saved
+ * choice with the state the extension booted with. It is 0 for a crashed
+ * extension, which stays quarantined. The setter returns RV_OK after saving.
+ * Restart returns only on failure. */
+int (reprise_extension_startup)(uint32_t index);
+int (reprise_extension_set_startup)(uint32_t index, int on);
+int (reprise_extension_pending)(uint32_t index);
+int (reprise_restart_pending)(void);
+int (reprise_restart)(void);
 
 #endif

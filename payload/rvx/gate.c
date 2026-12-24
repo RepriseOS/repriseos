@@ -176,3 +176,9 @@ uint32_t rvx_dispatch(uint32_t *registers, unsigned slot)
 {
     return host->dispatch(registers, slot);
 }
+
+void cfw_rvx_refresh_startup(void)
+{
+    if (host)
+        host->refresh_startup();
+}

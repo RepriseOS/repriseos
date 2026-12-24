@@ -40,11 +40,11 @@ static uint32_t find(uint32_t key)
     return i;
 }
 
-static int valid(const uint32_t *record)
+static int valid(const uint32_t *record, uint32_t capacity)
 {
     uint32_t end = record[2] / 4;
     if (record[0] != MAGIC || record[1] != VERSION || record[2] % 4 || end < HEADER ||
-        end > CAPACITY || record[3] != checksum(record))
+        end > capacity || record[3] != checksum(record))
         return 0;
     for (uint32_t i = HEADER; i < end; i += 2 + words(record[i + 1]))
         if (end - i < 2 || record[i + 1] > (end - i - 2) * 4)
@@ -52,35 +52,42 @@ static int valid(const uint32_t *record)
     return 1;
 }
 
-static int read_store(const char *name, uint32_t *record)
+static int read_store(const char *name, uint32_t *record, uint32_t capacity)
 {
     int status = cfw_preferences_read_status(name, record, HEADER * 4);
     if (status != CFW_PREFERENCES_OK)
         return status;
-    if (record[2] < HEADER * 4 || record[2] > CAPACITY * 4)
+    if (record[2] < HEADER * 4 || record[2] > capacity * 4)
         return CFW_PREFERENCES_SHORT;
     status = cfw_preferences_read_status(name, record, record[2]);
-    return status == CFW_PREFERENCES_OK && !valid(record) ? CFW_PREFERENCES_SHORT
-                                                          : status;
+    return status == CFW_PREFERENCES_OK && !valid(record, capacity)
+               ? CFW_PREFERENCES_SHORT
+               : status;
+}
+
+int cfw_records_load(const char *primary, const char *bak, uint32_t *data,
+                     uint32_t capacity)
+{
+    int first = read_store(primary, data, capacity);
+    if (first == CFW_PREFERENCES_OK)
+        return CFW_RECORDS_PRIMARY;
+    int second = read_store(bak, data, capacity);
+    int error = first == CFW_PREFERENCES_IO_ERROR || second == CFW_PREFERENCES_IO_ERROR;
+    if (second == CFW_PREFERENCES_OK)
+        return CFW_RECORDS_BACKUP | (error ? CFW_RECORDS_BLOCKED : 0);
+    data[0] = MAGIC;
+    data[1] = VERSION;
+    data[2] = HEADER * 4;
+    data[3] = checksum(data);
+    return CFW_RECORDS_EMPTY | (error ? CFW_RECORDS_BLOCKED : 0);
 }
 
 void cfw_store_load(void)
 {
-    dirty = migrating = blocked = 0;
-    int status = read_store(file, store);
-    if (status == CFW_PREFERENCES_OK)
-        return;
-    blocked = status == CFW_PREFERENCES_IO_ERROR;
-    status = read_store(backup, store);
-    blocked |= status == CFW_PREFERENCES_IO_ERROR;
-    if (status == CFW_PREFERENCES_OK) {
-        dirty = 1;
-        return;
-    }
-    store[0] = MAGIC;
-    store[1] = VERSION;
-    store[2] = HEADER * 4;
-    migrating = dirty = 1;
+    int status = cfw_records_load(file, backup, store, CAPACITY);
+    dirty = status != CFW_RECORDS_PRIMARY;
+    migrating = !!(status & CFW_RECORDS_EMPTY);
+    blocked = !!(status & CFW_RECORDS_BLOCKED);
 }
 
 uint32_t cfw_store_get(uint32_t key, void *data, uint32_t capacity)
@@ -135,21 +142,25 @@ void cfw_store_clear(void)
     store[2] = HEADER * 4;
 }
 
+int cfw_records_save(const char *primary, const char *bak, uint32_t *data,
+                     uint32_t *previous, uint32_t capacity)
+{
+    int status = read_store(primary, previous, capacity);
+    if (status == CFW_PREFERENCES_IO_ERROR)
+        return 0;
+    /* A torn primary leaves the backup intact until recovery succeeds. */
+    if (status == CFW_PREFERENCES_OK &&
+        !cfw_preferences_write(bak, previous, previous[2]))
+        return 0;
+    data[3] = checksum(data);
+    return cfw_preferences_write(primary, data, data[2]);
+}
+
 void cfw_store_flush(void)
 {
     if (!dirty || blocked)
         return;
     uint32_t previous[CAPACITY];
-    int status = read_store(file, previous);
-    if (status == CFW_PREFERENCES_IO_ERROR)
-        return;
-    /* A torn primary leaves the backup intact until recovery succeeds. */
-    if (status == CFW_PREFERENCES_OK &&
-        !cfw_preferences_write(backup, previous, previous[2]))
-        return;
-    store[3] = checksum(store);
-    if (!cfw_preferences_write(file, store, store[2]))
-        return;
-    dirty = 0;
-    migrating = 0;
+    if (cfw_records_save(file, backup, store, previous, CAPACITY))
+        dirty = migrating = 0;
 }

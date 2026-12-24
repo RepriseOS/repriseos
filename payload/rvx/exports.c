@@ -6,6 +6,7 @@ const struct rvx_host rvx_exports __attribute__((used, section(".rvx.exports")))
     .boot = cfw_rvx_boot,
     .register_ui = cfw_rvx_register_ui,
     .flush = cfw_rvx_flush,
+    .refresh_startup = cfw_rvx_refresh_startup,
     .reset = cfw_rvx_reset,
     .row = cfw_rvx_menu_row,
     .events = cfw_rvx_menu_events,

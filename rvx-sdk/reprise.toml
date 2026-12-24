@@ -15,4 +15,9 @@ exports = [
     "reprise_extension_loaded",
     "reprise_extension_logging",
     "reprise_extension_set_logging",
+    "reprise_extension_startup",
+    "reprise_extension_set_startup",
+    "reprise_extension_pending",
+    "reprise_restart_pending",
+    "reprise_restart",
 ]

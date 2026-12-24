@@ -397,6 +397,17 @@ mod tests {
     }
 
     #[test]
+    fn listing_fields_keep_the_deprecation_and_replacement() {
+        let mut doc = document(1);
+        doc["extensions"][0]["deprecated"] = json!("Renamed.");
+        doc["extensions"][0]["replacement"] = json!("lib");
+        let catalog = Catalog::parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
+        let fields = &catalog.extensions[0].fields;
+        assert_eq!(fields["deprecated"], "Renamed.");
+        assert_eq!(fields["replacement"], "lib");
+    }
+
+    #[test]
     fn selects_latest_compatible_stable_and_library() {
         let mut doc = document(1);
         let resolve = |d: &Value| {

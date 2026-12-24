@@ -177,7 +177,7 @@ static int inspect(Pkg *p, void *f)
         return RVX_FAIL_INCOMPATIBLE;
     if (m->minimum_api > RVX_API)
         return RVX_FAIL_TOO_NEW;
-    /* Any category loads: Extension Info lists one it does not know under
+    /* Any category loads: Extensions lists one it does not know under
      * Other. A library has the flag and category 0. */
     if (!m->category == !(m->flags & RVX_MANIFEST_LIBRARY) || !m->modules ||
         m->modules > RVX_MODULES || m->modules > h.entries || m->sites > RVX_RAW_MAX ||
@@ -275,7 +275,7 @@ static Pkg *library(u32 hash)
 static int optional(const Pkg *p, unsigned index);
 
 /* Installed packages, including idle libraries, then rejected files. */
-static Pkg *extension_at(u32 index)
+Pkg *rvx_extension_at(u32 index)
 {
     for (Pkg *p = rvx_packages; p; p = p->next)
         if (!index--)
@@ -289,7 +289,7 @@ static Pkg *extension_at(u32 index)
 uint32_t reprise_extension_count(void)
 {
     u32 count = 0;
-    while (extension_at(count))
+    while (rvx_extension_at(count))
         count++;
     return count;
 }
@@ -320,7 +320,7 @@ static const char *library_id(const Pkg *p, u32 index, int *is_optional)
 
 int reprise_extension(uint32_t index, struct reprise_extension *out)
 {
-    Pkg *p = extension_at(index);
+    Pkg *p = rvx_extension_at(index);
     if (!p || !out)
         return 0;
     int failed = p->state == 3;
@@ -331,7 +331,7 @@ int reprise_extension(uint32_t index, struct reprise_extension *out)
     out->version = manifest_text(p, 3);
     out->author = manifest_text(p, 4);
     out->note = manifest_text(p, 7);
-    /* A category past a byte reads as 255, one Extension Info does not know. */
+    /* A category past a byte reads as 255, one Extensions does not know. */
     u32 category = p->manifest && !is_library(p->manifest) ? p->manifest->category : 0;
     out->category = category > 0xff ? 0xff : (uint8_t)category;
     out->stability = p->manifest ? (uint8_t)(p->manifest->flags & 3) : 0;
@@ -351,12 +351,12 @@ int reprise_extension(uint32_t index, struct reprise_extension *out)
 
 const char *reprise_extension_library(uint32_t index, uint32_t n, int *is_optional)
 {
-    return library_id(extension_at(index), n, is_optional);
+    return library_id(rvx_extension_at(index), n, is_optional);
 }
 
 int reprise_extension_loaded(uint32_t index)
 {
-    Pkg *p = extension_at(index);
+    Pkg *p = rvx_extension_at(index);
     return p && p->state == 2;
 }
 
@@ -367,13 +367,13 @@ uint32_t reprise_core_bytes(void)
 
 int reprise_extension_logging(uint32_t index)
 {
-    Pkg *p = extension_at(index);
+    Pkg *p = rvx_extension_at(index);
     return p && p->state == 2 ? p->logging : 0;
 }
 
 int reprise_extension_set_logging(uint32_t index, int on)
 {
-    Pkg *p = extension_at(index);
+    Pkg *p = rvx_extension_at(index);
     return p && p->state == 2 ? rvx_set_logging(p, on) : NOT_FOUND;
 }
 
@@ -451,6 +451,10 @@ static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
                 *value = find_export(reprise_exports,
                                      sizeof reprise_exports / sizeof *reprise_exports,
                                      imp->symbol);
+                if ((*value == (u32)reprise_restart ||
+                     *value == (u32)reprise_extension_set_startup) &&
+                    !cfw_string_equal(p->id, RVX_MANAGER_ID))
+                    *value = 0;
                 return *value || unresolved(p, i);
             }
             Pkg *lib = library(imp->library);
@@ -698,7 +702,7 @@ static int start(Pkg *p)
     p->state = 1;
     p->failure = RVX_RUNNING;
     p->holder = NULL;
-    /* The pool stays when the start fails: Extension Info names the package
+    /* The pool stays when the start fails: Extensions names the package
      * from it. */
     if (!rvx_text_load(p))
         goto failed;
@@ -821,6 +825,14 @@ static void load_extensions(void)
         rejected = &p->next;
     }
     rvx_quarantine();
+    cfw_rvx_refresh_startup();
+    for (Pkg *p = rvx_packages; p; p = p->next) {
+        p->boot_disabled = p->disabled;
+        if (p->disabled && !p->state) {
+            p->state = 3;
+            p->failure = RVX_FAIL_DISABLED;
+        }
+    }
     /* A library starts with the first extension that lists it, and stops
      * again when every such extension failed. */
     for (Pkg *p = rvx_packages; p; p = p->next)
