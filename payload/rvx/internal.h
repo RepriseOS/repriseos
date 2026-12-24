@@ -194,6 +194,7 @@ void rvx_memory_bind(void);
 void rvx_artwork_bind(void);
 /* Drive wake retries and the UI grace timer for unclaimed transfers. */
 void rvx_disk_bind(void);
+void rvx_timers_bind(void);
 int rvx_disk_idle_tick(void);
 
 u32 rvx_hash(const char *);

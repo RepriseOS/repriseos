@@ -32,6 +32,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_push",
                 "rvx_log",
                 "rvx_reads",
+                "rvx_timers",
                 "rvx_stock_settings",
             ):
                 with self.subTest(fixture=name):

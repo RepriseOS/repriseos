@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "screen.h"
+#include "timers.h"
+#include "../../rvx-sdk/rv_sites.h"
 #include "native_ui.h"
 #include "cfw.h"
 #include "osos.h"
@@ -97,20 +99,6 @@ void rvx_free(Pkg *p, void *data)
     osos_import_free(b);
 }
 
-/* Extension timers: each is its own recipient, a native timer and the
- * callback. A stopped timer stays allocated for two grace ticks, because an
- * event it posted before the stop may still be in the queue; the grace timer
- * also handles deferred disk standby. */
-struct rvx_timer {
-    const void *vtable; /* the recipient's: only the event slot */
-    u32 native[EventTimer_bytes / 4];
-    struct rvx_timer *next;
-    Pkg *pkg;
-    void (*callback)(void *); /* NULL once stopped */
-    void *arg;
-    uint8_t repeat, retiring; /* grace ticks left before it is freed */
-};
-
 typedef void (*TimerOp)(void *);
 typedef void (*TimerInit)(void *, void *, u32, void *);
 
@@ -120,6 +108,22 @@ static struct {
 } grace;
 static u32 grace_timer[EventTimer_bytes / 4];
 static uint8_t grace_ready, grace_armed;
+
+static u32 sleep_request(u32 mode, const void *next)
+{
+    u32 flags = rvx_next(next, mode, 0, 0, 0, 0, 0);
+    if (mode == 1) /* Hibernate_Enter returns through Hibernate_Resume */
+        resume_timers(rvx_packages, grace_armed ? grace_timer : NULL);
+    return flags;
+}
+
+void rvx_timers_bind(void)
+{
+    /* Resume before extension filters schedule new work on wake. */
+    static const struct rvx_hook hook = {RV_SITE_Sleep_Request_call, (u32)sleep_request,
+                                         INT16_MAX, RV_HOOK_MODE_FILTER, 0};
+    rvx_bind_core(&hook);
+}
 
 static void arm_grace(void)
 {
