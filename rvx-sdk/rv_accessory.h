@@ -115,8 +115,11 @@ struct rv_accessory_callbacks {
 enum { RV_ACCESSORY_TICK_MS = 20 };
 
 /* audio says the extension switched digital audio on. streaming says the
- * host selected the audio interface's streaming setting. The stock interface
- * sends playback while sample_rate equals host_rate, and silence otherwise. */
+ * host selected the audio interface's streaming setting. While audio is 1,
+ * sample_rate is the rate of the playback: 32000, 44100 or 48000. A track at another rate plays
+ * resampled: 8000 and 16000 at 32000, 11025 and 22050 at 44100, 12000 and
+ * 24000 at 48000. The stock interface sends playback while sample_rate
+ * equals host_rate, and silence otherwise. */
 struct rv_accessory_status {
     uint8_t active;        /* 1 between ACTIVE and INACTIVE */
     uint8_t high_speed;    /* 1 at high speed */
@@ -125,7 +128,7 @@ struct rv_accessory_status {
     uint16_t report_bytes; /* the size of the largest IN report */
     uint8_t streaming;     /* 1 while the host streams from the audio interface */
     uint8_t reserved;
-    uint32_t sample_rate; /* the rate rv_accessory_audio set, in Hz */
+    uint32_t sample_rate; /* the rate of the playback while audio is 1, in Hz */
     uint32_t host_rate;   /* the rate the host set on the audio interface, in Hz */
     uint32_t received;    /* messages delivered to `received` */
     uint32_t dropped;     /* messages too long, or left from an earlier connection */
@@ -172,6 +175,7 @@ int (rv_accessory_send)(rv_extension_handle self, struct rv_accessory *session,
 /* Switches Apple's USB digital audio on at `rate` (44100 or 48000), or off
  * for `on` 0. While it is on, the stock audio interface streams playback to
  * the host, as for an iAP1 accessory that authenticated for digital audio.
+ * The player then sets the sample rate of each track's playback.
  * RV_NOT_BOUND while the interface is inactive. RV_BAD_ARGUMENT for another
  * rate. UI task. */
 int (rv_accessory_audio)(rv_extension_handle self, struct rv_accessory *session, int on,
