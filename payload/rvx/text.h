@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* The texts behind rv_text_id (rvx-sdk/rv_text.h). A package holds the pool of
- * the iPod's language from its start, read from its file (struct rvx_texts).
+ * the iPod's language from its start, read from its file (struct rvx_texts);
+ * one turned off at startup holds its name and description from boot.
  * The runtime's own pools follow its bitmaps in the asset trailer of
  * reprise.bin. A switch to a language the holder has no pool for reads one
  * and keeps the old ones: a package keeps its main module until the iPod
@@ -28,7 +29,8 @@ struct rvx_texts {
  * RV_TEXT_STOCK_BIT, else the package's. "" for 0, for an id past the pool
  * and while the package has no pool. */
 const char *rvx_text(const Pkg *, uint16_t id);
-/* Reads the pool of `p` in the locale, else the language, else English. 0
+/* Reads the pool of `p` in the locale, else the language, else English; for
+ * a package turned off at startup only its name and description. 0
  * when the file has none it can read; RVX_FAIL_NO_MEMORY in p->failure when
  * memory ran out. */
 int rvx_text_load(Pkg *p);

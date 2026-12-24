@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Text pools; see text.h. A pool is one heap block counted to its holder:
- * this header, then struct rvx_texts as stored. The front pool of a holder
+ * this header, then struct rvx_texts as stored, or its first three ids for a
+ * package turned off at startup. The front pool of a holder
  * answers lookups; the others stay chained behind it, since rows and panes
  * may point into them. A switch to a language whose pool is in the chain
  * moves that pool to the front.
@@ -32,8 +33,8 @@
 
 struct rvx_pool {
     struct rvx_pool *older;
-    u32 bytes;  /* of the rvx_texts that follows */
-    u32 offset; /* of its entry in the file */
+    u32 bytes;  /* of its entry in the file */
+    u32 offset; /* of that entry */
 };
 
 static struct rvx_pool *core_pool;
@@ -136,9 +137,44 @@ static int valid(const struct rvx_texts *t, u32 bytes)
     return 1;
 }
 
+/* Ids 0 to 2 of `full`, the name and the description, as a pool of their own;
+ * `full` is freed. A package turned off at startup shows only these. NULL
+ * without memory, *memory set then; *held the bytes of the new pool. */
+static struct rvx_pool *manifest_only(struct rvx_pool *full, u32 *held, int *memory)
+{
+    const struct rvx_texts *t = texts_of(full);
+    u32 count = t->count < 3 ? t->count : 3, bytes = sizeof *t + 2 * count;
+    for (u32 id = 0; id < count; id++)
+        for (const char *c = (const char *)t + t->offsets[id];; c++) {
+            bytes++;
+            if (!*c)
+                break;
+        }
+    struct rvx_pool *pool = osos_import_alloc(sizeof *pool + bytes);
+    if (pool) {
+        pool->bytes = full->bytes;
+        pool->offset = full->offset;
+        struct rvx_texts *out = (struct rvx_texts *)(pool + 1);
+        out->count = count;
+        char *to = (char *)out + sizeof *out + 2 * count;
+        for (u32 id = 0; id < count; id++) {
+            out->offsets[id] = (uint16_t)(to - (char *)out);
+            const char *c = (const char *)t + t->offsets[id];
+            while ((*to++ = *c++)) {
+            }
+        }
+        *held = sizeof *pool + bytes;
+    } else {
+        *memory = 1;
+    }
+    osos_import_free(full);
+    return pool;
+}
+
 /* Pool entry `e`, counted to `p`: from the package's file, or for NULL from
- * the open reprise.bin. NULL without a readable one or memory, *memory set
- * when the allocation failed. */
+ * the open reprise.bin; only ids 0 to 2 for a package turned off at startup.
+ * NULL without a readable one or memory, *memory set when the allocation
+ * failed. */
 static struct rvx_pool *read_pool(Pkg *p, void *file, const struct entry *e, int *memory)
 {
     *memory = 0;
@@ -169,7 +205,10 @@ static struct rvx_pool *read_pool(Pkg *p, void *file, const struct entry *e, int
         osos_import_free(pool);
         return NULL;
     }
-    rvx_count_alloc(p, sizeof *pool + e->size);
+    u32 held = sizeof *pool + e->size;
+    if (p && p->boot_disabled && !(pool = manifest_only(pool, &held, memory)))
+        return NULL;
+    rvx_count_alloc(p, held);
     return pool;
 }
 
