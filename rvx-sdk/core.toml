@@ -101,6 +101,7 @@ exports = [
     { name = "rv_accessory_status", since = "2.33" },
     { name = "rv_accessory_claim_tx", since = "2.33" },
     { name = "rv_accessory_reconnect", since = "2.33" },
+    { name = "rv_accessory_power", since = "2.35" },
     # Debugging
     { name = "rv_log", since = "2.0" },
     { name = "rv_log_write", since = "2.25" },

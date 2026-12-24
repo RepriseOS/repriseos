@@ -803,6 +803,11 @@ int rv_accessory_reconnect(rv_extension_handle self, struct rv_accessory *sessio
     return rvx_accessory_reconnect(PKG, session);
 }
 
+int rv_accessory_power(rv_extension_handle self, struct rv_accessory *session, int on)
+{
+    return rvx_accessory_power(PKG, session, on);
+}
+
 void rv_accessory_status(rv_extension_handle self, const struct rv_accessory *session,
                          struct rv_accessory_status *status)
 {

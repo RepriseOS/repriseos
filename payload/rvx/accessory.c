@@ -7,24 +7,28 @@
 
 enum {
     ACCESSORY_STACK = 0x1000,
-    /* The core reader's level, above the UI task. */
+    /* The core reader's level, below the UI task. */
     ACCESSORY_LEVEL = 1,
 };
 
 /* By rv_accessory_transport, from 1. */
-static const struct accessory_transport *const transports[ACCESSORY_TRANSPORTS] = {
+static const struct accessory_transport *const transports[] = {
     [RV_ACCESSORY_USB_HID - 1] = &accessory_usb,
+    [RV_ACCESSORY_SERIAL - 1] = &accessory_serial,
+    [RV_ACCESSORY_SERIAL_RAW - 1] = &accessory_serial,
 };
-static struct rv_accessory *stores[ACCESSORY_TRANSPORTS];
+static struct rv_accessory *stores[ACCESSORY_STORES];
 
 static const struct accessory_transport *transport_of(u32 transport)
 {
-    return transport - 1 < ACCESSORY_TRANSPORTS ? transports[transport - 1] : NULL;
+    return transport - 1 < sizeof transports / sizeof transports[0] ? transports[transport - 1]
+                                                                     : NULL;
 }
 
 struct rv_accessory *accessory_store(u32 transport)
 {
-    return transport - 1 < ACCESSORY_TRANSPORTS ? stores[transport - 1] : NULL;
+    const struct accessory_transport *t = transport_of(transport);
+    return t ? stores[t->store] : NULL;
 }
 
 struct rv_accessory *accessory_session(u32 transport)
@@ -65,7 +69,7 @@ void accessory_wake(struct rv_accessory *s)
 
 static int owns(const Pkg *p, const struct rv_accessory *s)
 {
-    for (u32 i = 0; s && i < ACCESSORY_TRANSPORTS; i++)
+    for (u32 i = 0; s && i < ACCESSORY_STORES; i++)
         if (s == stores[i])
             return s->open && s->pkg == p;
     return 0;
@@ -76,21 +80,33 @@ static int owns(const Pkg *p, const struct rv_accessory *s)
 static int on_accessory_task(void)
 {
     void *thread = NATIVE_CALL(Thread_GetCurrentPthread)();
-    for (u32 i = 0; i < ACCESSORY_TRANSPORTS; i++)
+    for (u32 i = 0; i < ACCESSORY_STORES; i++)
         if (stores[i] && stores[i]->thread == thread)
             return 1;
     return 0;
 }
 
+void accessory_queue_event(struct rv_accessory *s, u32 event, u32 value)
+{
+    uint8_t head = s->event_head;
+    /* ACTIVE and INACTIVE alternate. In a full ring, an event takes the
+     * opposite one before it along: the last event stays true. An ACTIVE
+     * leaves its value in the ACTIVE before that. */
+    if ((uint8_t)(head - s->event_tail) == EVENTS) {
+        if (event == RV_ACCESSORY_ACTIVE)
+            s->events[(uint8_t)(head - 2) % EVENTS].value = value;
+        s->event_head = head - 1;
+        return;
+    }
+    s->events[head % EVENTS].kind = (uint8_t)event;
+    s->events[head % EVENTS].value = value;
+    s->event_head = head + 1;
+}
+
 void accessory_post_event(struct rv_accessory *s, u32 event, u32 value)
 {
     u32 irq = cfw_rvx_lock();
-    uint8_t head = s->event_head;
-    if ((uint8_t)(head - s->event_tail) < EVENTS) {
-        s->events[head % EVENTS].kind = (uint8_t)event;
-        s->events[head % EVENTS].value = value;
-        s->event_head = head + 1;
-    }
+    accessory_queue_event(s, event, value);
     cfw_rvx_unlock(irq);
     accessory_wake(s);
 }
@@ -162,7 +178,7 @@ static void deliver_tick(struct rv_accessory *s, const void *arg)
         s->callbacks.tick(s->arg, *(const u32 *)arg);
 }
 
-static void drain(struct rv_accessory *s)
+static void deliver_events(struct rv_accessory *s)
 {
     while (s->event_tail != s->event_head) {
         struct accessory_event e = s->events[s->event_tail % EVENTS];
@@ -173,8 +189,22 @@ static void drain(struct rv_accessory *s)
             s->tick_ms = accessory_ms(s);
         call(s, deliver_event, &e);
     }
+}
+
+/* Delivers the waiting messages. A transport that holds the accessory back
+ * while the slots are full gets them all empty before a send. The serial pins
+ * have no flow control: one message is delivered, so sends and ticks take
+ * turns with a steady input. 1 when more may wait. The events that came in go
+ * first: a message follows its connection's ACTIVE. */
+static int drain(struct rv_accessory *s)
+{
     for (;;) {
+        deliver_events(s);
         u32 irq = cfw_rvx_lock();
+        if (s->event_tail != s->event_head) {
+            cfw_rvx_unlock(irq);
+            continue;
+        }
         struct message *m = s->rx + s->rx_take;
         int ready = m->state == MESSAGE_READY;
         int current = ready && s->active && m->connection == s->connection;
@@ -182,7 +212,7 @@ static void drain(struct rv_accessory *s)
             m->state = MESSAGE_DELIVERING;
         cfw_rvx_unlock(irq);
         if (!ready)
-            return;
+            return 0;
         if (current)
             call(s, deliver_message, m);
         irq = cfw_rvx_lock();
@@ -198,6 +228,8 @@ static void drain(struct rv_accessory *s)
         cfw_rvx_unlock(irq);
         if (resume && link && s->transport->resume)
             s->transport->resume(link);
+        if (!s->transport->resume)
+            return 1;
     }
 }
 
@@ -248,7 +280,7 @@ static void run(struct rv_accessory *s)
             NATIVE_CALL(Semaphore_Wait)(s->work);
         }
         s->busy = 1;
-        drain(s);
+        int more = drain(s);
         send_one(s);
         u32 ms = accessory_ms(s);
         if (s->ticking && ms - s->tick_ms >= RV_ACCESSORY_TICK_MS) {
@@ -259,6 +291,8 @@ static void run(struct rv_accessory *s)
             call(s, deliver_tick, &ms);
         }
         s->busy = 0;
+        if (more)
+            accessory_wake(s);
     }
 }
 
@@ -266,20 +300,24 @@ static PATCH_ARM int usb_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
-    run(stores[RV_ACCESSORY_USB_HID - 1]);
+    run(stores[0]);
     return 0;
 }
 
-static int (*const mains[ACCESSORY_TRANSPORTS])(int, char **) = {
-    [RV_ACCESSORY_USB_HID - 1] = usb_main,
-};
+static PATCH_ARM int serial_main(int argc, char **argv)
+{
+    (void)argc;
+    (void)argv;
+    run(stores[1]);
+    return 0;
+}
+
+/* By storage. */
+static int (*const mains[ACCESSORY_STORES])(int, char **) = {usb_main, serial_main};
 
 u32 rvx_accessory_capabilities(void)
 {
-    u32 capabilities = 0;
-    for (u32 i = 0; i < ACCESSORY_TRANSPORTS; i++)
-        capabilities |= transports[i]->capabilities;
-    return capabilities;
+    return accessory_usb.capabilities | accessory_serial.capabilities;
 }
 
 /* A module may open the session from its entry: a failed load releases it
@@ -294,26 +332,28 @@ static int in_text(const Pkg *p, const void *fn)
     return 0;
 }
 
+static int at_least(const Pkg *p, u32 minor)
+{
+    return p && p->manifest->minimum_api >= ((RVX_API_MAJOR << 16) | minor);
+}
+
 /* The config, callbacks and status layouts of API 2.33. */
 static int current(const Pkg *p)
 {
-    return p && p->manifest->minimum_api >= ((RVX_API_MAJOR << 16) | 33);
+    return at_least(p, 33);
 }
 
+/* Which claims a transport needs is the transport's check. */
 static int valid(const Pkg *p, const struct rv_accessory_config *c,
                  const struct rv_accessory_callbacks *cb)
 {
-    int used = 0;
     for (u32 i = 0; i < RV_ACCESSORY_CLAIMS; i++) {
         if (c->claims[i].length > CLAIM_BYTES)
             return 0;
         for (u32 n = 0; n < c->claims[i].length; n++)
             if (c->claims[i].prefix[n] & ~c->claims[i].mask[n])
                 return 0;
-        used |= c->claims[i].length != 0;
     }
-    if (!used)
-        return 0;
     const void *fns[] = {(const void *)cb->event, (const void *)cb->received,
                          (const void *)cb->sent, (const void *)cb->tick};
     for (u32 i = 0; i < 4; i++)
@@ -340,26 +380,29 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     if (!config || !callbacks || config->struct_size < sizeof *config)
         return BAD_ARGUMENT;
     const struct accessory_transport *t = transport_of(config->transport);
-    if (!t)
+    if (!t || (config->transport != RV_ACCESSORY_USB_HID && !at_least(p, 35)))
         return RV_UNSUPPORTED;
     int checked = t->check(config);
     if (checked != OK)
         return checked;
     if (!valid(p, config, callbacks))
         return BAD_ARGUMENT;
-    u32 index = config->transport - 1;
+    u32 index = t->store;
     struct rv_accessory *s = stores[index];
     if (s && s->open)
         return s->pkg == p ? CONFLICT : ALREADY_BOUND;
     if (s && (s->sending || s->busy || s->calling))
         return CONFLICT;
     if (!s) {
-        s = osos_import_alloc(sizeof *s);
+        u32 bytes = sizeof *s + RX_SLOTS * t->message_bytes + t->state_bytes;
+        s = osos_import_alloc(bytes);
         if (!s)
             return NO_MEMORY;
-        rvx_count_alloc(NULL, sizeof *s);
-        accessory_zero(s, sizeof *s);
-        s->transport = t;
+        rvx_count_alloc(NULL, bytes);
+        accessory_zero(s, bytes);
+        for (u32 i = 0; i < RX_SLOTS; i++)
+            s->rx[i].data = s->buffers + i * t->message_bytes;
+        s->state = s->buffers + RX_SLOTS * t->message_bytes;
         stores[index] = s;
     }
     if (!s->work && !(s->work = NATIVE_CALL(Semaphore_Create)()))
@@ -369,6 +412,7 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
         return NO_MEMORY;
     /* Nothing is bound and the accessory task is idle: the bookkeeping resets
      * outside the lock. The buffers keep their bytes. */
+    s->transport = t;
     s->pkg = p;
     accessory_copy(&s->config, config, sizeof s->config);
     s->config.struct_size = sizeof s->config;
@@ -379,6 +423,7 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     s->filling = RX_SLOTS;
     s->discarding = 0;
     s->report_bytes = 0;
+    s->rate = 0;
     s->rx_next = s->rx_take = 0;
     for (u32 i = 0; i < RX_SLOTS; i++)
         s->rx[i].state = MESSAGE_FREE;
@@ -387,6 +432,8 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     s->ticking = 0;
     s->event_head = s->event_tail = 0;
     s->tx_head = s->tx_count = 0;
+    if (t->prepare)
+        t->prepare(s);
     s->open = 1;
     *out = s;
     for (u32 i = 0; i < t->hook_count; i++) {
@@ -413,6 +460,8 @@ void rvx_accessory_close(Pkg *p, struct rv_accessory *s)
         t->closing(s);
     u32 irq = cfw_rvx_lock();
     s->open = 0;
+    /* The send that runs stays; the others go. */
+    s->tx_count = s->sending;
     int resume = s->paused && s->active;
     s->paused = 0;
     void *link = s->link;
@@ -456,9 +505,7 @@ int rvx_accessory_audio(Pkg *p, struct rv_accessory *s, int on, u32 rate)
 {
     if (!owns(p, s))
         return BAD_ARGUMENT;
-    if (s->transport->audio)
-        return s->transport->audio(s, on, rate);
-    return on ? RV_UNSUPPORTED : OK;
+    return s->transport->audio ? s->transport->audio(s, on, rate) : RV_UNSUPPORTED;
 }
 
 void rvx_accessory_claim_tx(Pkg *p, struct rv_accessory *s, int on)
@@ -475,12 +522,21 @@ int rvx_accessory_reconnect(Pkg *p, struct rv_accessory *s)
     return s->transport->reconnect ? s->transport->reconnect(s) : RV_UNSUPPORTED;
 }
 
+int rvx_accessory_power(Pkg *p, struct rv_accessory *s, int on)
+{
+    if (!owns(p, s))
+        return BAD_ARGUMENT;
+    return s->transport->power ? s->transport->power(s, on) : RV_UNSUPPORTED;
+}
+
+/* Before API 2.35 the status ends after `passed`. */
 void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
                           struct rv_accessory_status *out)
 {
     if (!out || !current(p))
         return;
-    accessory_zero(out, sizeof *out);
+    int full = at_least(p, 35);
+    accessory_zero(out, full ? sizeof *out : offsetof(struct rv_accessory_status, rate));
     if (!owns(p, s))
         return;
     u32 irq = cfw_rvx_lock();
@@ -492,6 +548,12 @@ void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
     out->passed = s->passed;
     if (s->transport->status)
         s->transport->status(s, out);
+    if (full) {
+        out->transport = s->config.transport;
+        out->rate = s->rate;
+        out->message_bytes = s->transport->message_bytes;
+        out->send_bytes = TX_BYTES;
+    }
     cfw_rvx_unlock(irq);
 }
 
@@ -500,7 +562,7 @@ void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
  * module's image goes. */
 void rvx_accessory_forget(Pkg *p, const struct rvx_module *m)
 {
-    for (u32 n = 0; n < ACCESSORY_TRANSPORTS; n++) {
+    for (u32 n = 0; n < ACCESSORY_STORES; n++) {
         struct rv_accessory *s = stores[n];
         if (!s || !s->open || s->pkg != p)
             continue;

@@ -81,10 +81,11 @@ static void mark_active(struct rv_accessory *s, void *hid, u32 deactivations)
         s->link = hid;
         s->connection++;
         s->active = 1;
+        accessory_queue_event(s, RV_ACCESSORY_ACTIVE, s->high_speed);
     }
     cfw_rvx_unlock(irq);
     if (start)
-        accessory_post_event(s, RV_ACCESSORY_ACTIVE, s->high_speed);
+        accessory_wake(s);
 }
 
 static PATCH_ARM u32 on_activate(void *hid, u32 high_speed, const void *next)
@@ -198,14 +199,14 @@ static PATCH_ARM u32 on_control_write(void *hid, const uint8_t *setup, u32 lengt
     }
     m = s->rx + s->filling;
     int last = link == LINK_WHOLE || link == LINK_LAST;
-    if (m->bytes + bytes <= RX_BYTES) {
+    if (m->bytes + bytes <= RV_ACCESSORY_MESSAGE_BYTES) {
         accessory_copy(m->data + m->bytes, payload, bytes);
         m->bytes += bytes;
     } else if (last) {
         /* A report is padded to its size; the message's own length ends it.
-         * The bytes past RX_BYTES are cut. */
-        accessory_copy(m->data + m->bytes, payload, RX_BYTES - m->bytes);
-        m->bytes = RX_BYTES;
+         * The bytes past RV_ACCESSORY_MESSAGE_BYTES are cut. */
+        accessory_copy(m->data + m->bytes, payload, RV_ACCESSORY_MESSAGE_BYTES - m->bytes);
+        m->bytes = RV_ACCESSORY_MESSAGE_BYTES;
     } else {
         m->overflow = 1;
     }
@@ -418,6 +419,8 @@ static int check(const struct rv_accessory_config *c)
 {
     if ((c->flags & ~FLAGS) || c->identity > RV_ACCESSORY_IDENTITY_IPHONE)
         return RV_UNSUPPORTED;
+    if (!c->claims[0].length && !c->claims[1].length)
+        return BAD_ARGUMENT;
     if (c->vendor_count > 4)
         return BAD_ARGUMENT;
     for (u32 i = 0; i < c->vendor_count; i++)
@@ -514,6 +517,8 @@ const struct accessory_transport accessory_usb = {
     .capabilities = RV_ACCESSORY_HAS_USB_HID | RV_ACCESSORY_HAS_IDENTITY |
                     RV_ACCESSORY_HAS_USB_210 | RV_ACCESSORY_HAS_ACCESSORY_ONLY |
                     RV_ACCESSORY_HAS_VENDOR_READS | RV_ACCESSORY_HAS_DIGITAL_AUDIO,
+    .store = 0,
+    .message_bytes = RV_ACCESSORY_MESSAGE_BYTES,
     .check = check,
     .opened = opened,
     .closing = audio_off,

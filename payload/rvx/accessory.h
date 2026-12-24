@@ -12,9 +12,9 @@
  * for the boot. Filters and sends find it valid at any time. Close marks it
  * closed. */
 enum {
-    ACCESSORY_TRANSPORTS = 1,
+    /* Storages: USB, and the serial pins for both serial transports. */
+    ACCESSORY_STORES = 2,
     RX_SLOTS = 4,
-    RX_BYTES = RV_ACCESSORY_MESSAGE_BYTES,
     TX_SLOTS = 4,
     TX_BYTES = 1024,
     EVENTS = 8,
@@ -30,7 +30,7 @@ struct message {
     volatile uint8_t state;
     uint8_t overflow, connection;
     uint16_t bytes;
-    uint8_t data[RX_BYTES];
+    uint8_t *data; /* the transport's message_bytes */
 };
 
 struct send {
@@ -54,9 +54,15 @@ struct accessory_transport {
     const struct rvx_hook *hooks;
     u32 hook_count;
     u32 capabilities; /* RV_ACCESSORY_HAS_* */
+    uint8_t store;         /* index of the storage */
+    uint16_t message_bytes; /* the longest message the session receives */
+    uint16_t state_bytes;  /* the transport's own state in the storage */
     /* OK, RV_UNSUPPORTED or BAD_ARGUMENT for the transport's part of the
      * config. */
     int (*check)(const struct rv_accessory_config *);
+    /* UI task, before the session opens: the filters then find the new
+     * config's state. */
+    void (*prepare)(struct rv_accessory *);
     /* UI task, after the hooks bound. */
     void (*opened)(struct rv_accessory *);
     /* UI task, before the session closes. */
@@ -70,6 +76,8 @@ struct accessory_transport {
     /* UI task, outside the accessory tasks. */
     int (*reconnect)(struct rv_accessory *);
     int (*audio)(struct rv_accessory *, int on, u32 rate);
+    /* UI task. */
+    int (*power)(struct rv_accessory *, int on);
     /* Fills the transport's fields after the counters, under cfw_rvx_lock. */
     void (*status)(const struct rv_accessory *, struct rv_accessory_status *);
 };
@@ -96,21 +104,29 @@ struct rv_accessory {
     void *work, *task, *thread; /* the accessory task */
     u32 clock_us, clock_ms, clock_rest_us; /* the accessory task's clock */
     u32 tick_ms; /* clock_ms at the last tick */
+    u32 rate;    /* the serial line's rate for status, in Hz */
+    void *state; /* the transport's state_bytes */
     struct message rx[RX_SLOTS];
     struct accessory_event events[EVENTS];
     volatile uint8_t event_head, event_tail;
     struct send tx[TX_SLOTS];
     volatile uint8_t tx_head, tx_count, sending;
+    /* RX_SLOTS messages of message_bytes, then the transport's state. Word
+     * aligned: the ARM926 rotates an unaligned word load. */
+    uint8_t buffers[] __attribute__((aligned(4)));
 };
 
-extern const struct accessory_transport accessory_usb;
+extern const struct accessory_transport accessory_usb, accessory_serial;
 
-/* The transport's storage, open or closed; NULL before its first open. */
+/* The storage of a transport's session, open or closed; NULL before its
+ * first open. */
 struct rv_accessory *accessory_store(u32 transport);
-/* The transport's open session, or NULL. */
+/* The open session on the transport's storage, or NULL. */
 struct rv_accessory *accessory_session(u32 transport);
 void accessory_wake(struct rv_accessory *);
 void accessory_post_event(struct rv_accessory *, u32 event, u32 value);
+/* Under cfw_rvx_lock; accessory_wake follows outside it. */
+void accessory_queue_event(struct rv_accessory *, u32 event, u32 value);
 /* The payload starts a claimed message. */
 int accessory_claims(const struct rv_accessory *, const uint8_t *payload, u32 bytes);
 void accessory_copy(void *to, const void *from, u32 bytes);
