@@ -33,7 +33,7 @@ The config's two `claims` pick the messages the extension receives. Each rule ho
 
 | Limit | Value |
 |---|---|
-| Claimed message | 4096 bytes (`RV_ACCESSORY_MESSAGE_BYTES`); a longer one is dropped |
+| Claimed message | 4096 bytes (`RV_ACCESSORY_MESSAGE_BYTES`). A message is dropped when its middle reports pass that size, and arrives cut to it when only its last report does |
 | Waiting messages | 4; while all four wait, the report that filled the last one waits for its status stage |
 | Send | 1024 bytes, 4 queued; `RV_CONFLICT` when the queue is full |
 

@@ -70,8 +70,10 @@ struct rv_accessory_claim {
 
 enum {
     RV_ACCESSORY_CLAIMS = 2,
-    /* The longest claimed message; a longer one is dropped. An iAP2 link
-     * offers it as its longest packet. */
+    /* The longest claimed message. A message whose middle reports pass it
+     * is dropped. When only its last report passes it, the message arrives
+     * cut to this size, and the protocol's own length tells its padding
+     * from a cut. An iAP2 link offers it as its longest packet. */
     RV_ACCESSORY_MESSAGE_BYTES = 4096,
 };
 
@@ -131,7 +133,8 @@ struct rv_accessory_status {
     uint32_t sample_rate; /* the rate of the playback while audio is 1, in Hz */
     uint32_t host_rate;   /* the rate the host set on the audio interface, in Hz */
     uint32_t received;    /* messages delivered to `received` */
-    uint32_t dropped;     /* messages too long, or left from an earlier connection */
+    uint32_t dropped;     /* messages too long in their middle reports, or left from an
+                             earlier connection */
     uint32_t sent;        /* sends that ended with RV_OK */
     uint32_t failed;      /* sends that ended with RV_NOT_BOUND */
     uint32_t passed;      /* messages Apple's iAP received */

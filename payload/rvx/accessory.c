@@ -335,13 +335,19 @@ static PATCH_ARM u32 on_control_write(void *hid, const uint8_t *setup, u32 lengt
         return 0;
     }
     m = s->rx + s->filling;
-    if (m->bytes + bytes > RX_BYTES)
-        m->overflow = 1;
-    else {
+    int last = link == LINK_WHOLE || link == LINK_LAST;
+    if (m->bytes + bytes <= RX_BYTES) {
         copy(m->data + m->bytes, payload, bytes);
         m->bytes += bytes;
+    } else if (last) {
+        /* A report is padded to its size; the message's own length ends it.
+         * The bytes past RX_BYTES are cut. */
+        copy(m->data + m->bytes, payload, RX_BYTES - m->bytes);
+        m->bytes = RX_BYTES;
+    } else {
+        m->overflow = 1;
     }
-    if (link != LINK_WHOLE && link != LINK_LAST)
+    if (!last)
         return 0;
     u32 irq = cfw_rvx_lock();
     s->filling = RX_SLOTS;
