@@ -370,7 +370,8 @@ static int present(struct frame *f, void *parent)
                 f->native_methods = *(const uintptr_t **)c;
                 for (unsigned i = 0; i < (12 + 0x200) / 4; i++)
                     f->stock_methods[i] = (f->native_methods - 3)[i];
-                f->stock_methods[4] = (uintptr_t)destroy;
+                f->stock_methods[3 + ScreenController_destroy_method / 4] =
+                    (uintptr_t)destroy;
                 f->stock_methods[3 + ScreenController_deactivate_method / 4] =
                     (uintptr_t)deactivate;
                 if (native && f->screen->kind != RV_SCREEN_KIND_TEXT &&
@@ -917,9 +918,11 @@ static PATCH_ARM u32 destroy(void *controller, u32 mode)
 {
     struct frame *f = lookup(controller);
     typedef u32 (*Destroy)(void *, u32);
-    Destroy orig = ((const Destroy *)ADDR_ResourceScreenController_vtable)[1];
+    Destroy orig =
+        ((const Destroy *)
+             ADDR_ResourceScreenController_vtable)[ScreenController_destroy_method / 4];
     if (f && f->stock_methods)
-        orig = (Destroy)f->native_methods[1];
+        orig = (Destroy)f->native_methods[ScreenController_destroy_method / 4];
     if (f)
         f->push_wait = 0;
     /* A popped canvas draws once more: its `closed` waits for that draw or
