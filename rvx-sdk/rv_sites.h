@@ -263,3 +263,13 @@
 #define RV_SITE_PhotosMenu_BrowseAlbum_Index_call 0x9098e593 /* API 2.29 */
 #define RV_SITE_PhotosMenu_PlayPause_Index_call 0xb50d8c60 /* API 2.29 */
 #define RV_SITE_AlarmsService_HoldSelectedAlarm_slot 0xd2f8d041 /* API 2.30 */
+#define RV_SITE_NowPlaying_ClearEvents_call 0x044386a9 /* API 2.42 */
+#define RV_SITE_BacklightDriver_SetLevel_slot 0x30eb95f8 /* API 2.42 */
+#define RV_SITE_BacklightDriver_Enable_slot 0x3516de0f /* API 2.42 */
+#define RV_SITE_IdleClock_Create_literal 0x9a52a5e0 /* API 2.42 */
+#define RV_SITE_IdleClock_Destroy_slot 0x419b121b /* API 2.42 */
+#define RV_SITE_IdleClock_Delete_slot 0xc18186c8 /* API 2.42 */
+#define RV_SITE_SleepService_HandleTimer_call 0xf30f6e94 /* API 2.42 */
+#define RV_SITE_ArtworkReflection_PixelCountDown_word 0xd7dcf575 /* API 2.42 */
+#define RV_SITE_ArtworkReflection_PixelCountShiftLeft_word 0x3e341e9e /* API 2.42 */
+#define RV_SITE_ArtworkReflection_PixelCountShiftRight_word 0xe836df8b /* API 2.42 */
