@@ -23,6 +23,13 @@
 enum {
     /* How long the host sees the disconnect of a restart. */
     RESTART_MS = 500,
+    /* From the vendor request to the switch. The answer goes out in this time.
+     * A host that selects the HID configuration in it keeps its connection. */
+    SWITCH_MS = 300,
+    STEP_MS = 20,
+    /* The USB device task picks the configurations within this time of a
+     * restart's start. */
+    KEEP_US = 1000000,
     HID_INTERFACE = 3,
     /* The USB role manager's role of the USB device task. */
     USB_ROLE = 1,
@@ -43,8 +50,15 @@ enum {
      * The stock digital audio needs all three. For a track at another rate it
      * picks the multiple among them, and the player resamples to it. */
     AUDIO_RATES = 0x1c0,
-    FLAGS = RV_ACCESSORY_CLAIM_TX | RV_ACCESSORY_USB_210 | RV_ACCESSORY_ACCESSORY_ONLY,
+    FLAGS = RV_ACCESSORY_CLAIM_TX | RV_ACCESSORY_USB_210 | RV_ACCESSORY_ACCESSORY_ONLY |
+            RV_ACCESSORY_SWITCH_ON_VENDOR,
 };
+
+/* The start of a restart keeps `switched`; a plug clears it. */
+static volatile uint8_t keep_switch;
+static u32 keep_us;
+/* The SCSI context whose request for the data volume waits. */
+static void *volatile disk_waiting;
 
 static struct rv_accessory *open_session(void)
 {
@@ -92,8 +106,10 @@ static PATCH_ARM u32 on_activate(void *hid, u32 high_speed, const void *next)
 {
     u32 result = rvx_next(next, (u32)hid, high_speed, 0, 0, 0, 0);
     struct rv_accessory *s = open_session();
-    if (s && result)
+    if (s && result) {
+        disk_waiting = NULL; /* the host left the disk configuration */
         mark_active(s, hid, s->deactivations);
+    }
     return result;
 }
 
@@ -288,6 +304,24 @@ static PATCH_ARM void *on_standard_read(void *usb, u32 *inout_length, const void
     return answer;
 }
 
+static int hid_active(void)
+{
+    void *hid = device_hid();
+    return hid && RV_FIELD(hid, USBHID_active, uint8_t);
+}
+
+/* USB task. The accessory task switches: a disk that spins up holds the UI
+ * task. */
+static void want_switch(struct rv_accessory *s)
+{
+    if (!(s->config.flags & RV_ACCESSORY_SWITCH_ON_VENDOR) ||
+        (s->config.flags & RV_ACCESSORY_ACCESSORY_ONLY) || s->switched || s->switching ||
+        hid_active())
+        return;
+    s->switching = 1;
+    accessory_wake(s);
+}
+
 static PATCH_ARM void *on_vendor_read(void *usb, u32 *inout_length, const void *next)
 {
     struct rv_accessory *s = open_session();
@@ -301,6 +335,7 @@ static PATCH_ARM void *on_vendor_read(void *usb, u32 *inout_length, const void *
                 continue;
             accessory_copy(buffer, r->data, r->length);
             *inout_length = wanted < r->length ? wanted : r->length;
+            want_switch(s);
             return buffer;
         }
     }
@@ -309,13 +344,54 @@ static PATCH_ARM void *on_vendor_read(void *usb, u32 *inout_length, const void *
 
 /* USB_SelectConfigurationOrder offers one configuration, with the audio and
  * HID interfaces, for a nonzero mode. A set DebugOptions_usb_swap_configs
- * turns mode 0 into 1 and others into 0 first. */
+ * turns mode 0 into 1 and others into 0 first. The USB device task calls it
+ * at each start, from a plug or a restart. */
 static PATCH_ARM u32 on_configuration_order(void *usb, u32 mode, const void *next)
 {
     struct rv_accessory *s = open_session();
-    if (s && (s->config.flags & RV_ACCESSORY_ACCESSORY_ONLY))
+    int keep = keep_switch && NATIVE_CALL(Clock_GetMicroseconds)() - keep_us < KEEP_US;
+    keep_switch = 0;
+    if (s && !keep)
+        s->switching = s->switched = 0;
+    if (s && ((s->config.flags & RV_ACCESSORY_ACCESSORY_ONLY) || s->switched))
         mode = DEBUG_OPTIONS[DebugOptions_usb_swap_configs] ? 0 : 1;
     return rvx_next(next, (u32)usb, mode, 0, 0, 0, 0);
+}
+
+/* The mass storage task requests the data volume when the host selects the
+ * disk configuration, and the UI enters disk mode. With
+ * RV_ACCESSORY_SWITCH_ON_VENDOR the request waits for the first disk command.
+ * A 2023 Ram 1500 sends that 0.9 s after its vendor request, and the switch
+ * comes before it. */
+static PATCH_ARM u32 on_disk_request(void *scsi, const void *next)
+{
+    /* One step with close, which passes a waiting request on. */
+    u32 irq = cfw_rvx_lock();
+    struct rv_accessory *s = open_session();
+    int wait = s && (s->config.flags & RV_ACCESSORY_SWITCH_ON_VENDOR);
+    if (wait)
+        disk_waiting = scsi;
+    cfw_rvx_unlock(irq);
+    return wait ? 0 : rvx_next(next, (u32)scsi, 0, 0, 0, 0, 0);
+}
+
+static void request_disk(void)
+{
+    u32 irq = cfw_rvx_lock();
+    void *scsi = disk_waiting;
+    disk_waiting = NULL;
+    cfw_rvx_unlock(irq);
+    if (scsi)
+        NATIVE_CALL(SCSI_RequestMedium)(scsi);
+}
+
+/* A command during the switch finds no medium. */
+static PATCH_ARM u32 on_disk_command(void *msc, uint8_t *cbw, const void *next)
+{
+    struct rv_accessory *s = open_session();
+    if (!s || !(s->switching || s->switched))
+        request_disk();
+    return rvx_next(next, (u32)msc, (u32)cbw, 0, 0, 0, 0);
 }
 
 static const struct rvx_hook hooks[] = {
@@ -330,6 +406,9 @@ static const struct rvx_hook hooks[] = {
     {RV_CORE_SITE_USB_SelectConfigurationOrder_call, (u32)on_configuration_order, 0,
      RV_HOOK_MODE_FILTER, 0},
     {RV_SITE_USB_HandleVendorDeviceRead_call, (u32)on_vendor_read, 0, RV_HOOK_MODE_FILTER, 0},
+    {RV_CORE_SITE_SCSI_RequestMedium_call, (u32)on_disk_request, 0, RV_HOOK_MODE_FILTER, 0},
+    {RV_CORE_SITE_USBMSC_ProcessCommandBlockWrapper_call, (u32)on_disk_command, 0,
+     RV_HOOK_MODE_FILTER, 0},
 };
 
 /* The USB device task: the role 1 client of the USB role manager. */
@@ -366,23 +445,56 @@ static struct {
 } restart_recipient = {restart_vtable};
 
 static u32 restart_timer[EventTimer_bytes / 4];
-static uint8_t restart_timer_ready, restart_pending;
+static uint8_t restart_timer_ready;
+static volatile uint8_t restart_pending;
 
-/* UI task: the second half of a restart, RESTART_MS after the stop. A cable
- * pulled meanwhile left the USB role, and the next plug starts the task. */
+/* The first half of a restart: stops the connection. The UI task and the
+ * accessory task may both ask, and one gets it. */
+static int stop_connection(struct rv_accessory *s)
+{
+    void *task = device_task();
+    if (!task || !cable_in())
+        return 0;
+    u32 irq = cfw_rvx_lock();
+    int taken = !restart_pending;
+    restart_pending = 1;
+    cfw_rvx_unlock(irq);
+    if (!taken)
+        return 0;
+    s->restarting = 1;
+    NATIVE_CALL(USBDeviceTask_RequestStop)(task);
+    return 1;
+}
+
+/* The second half, RESTART_MS after the stop. A cable pulled meanwhile left
+ * the USB role, and the next plug starts the task. */
+static void start_connection(void)
+{
+    restart_pending = 0;
+    void *task = device_task();
+    if (task && usb_role()) {
+        keep_us = NATIVE_CALL(Clock_GetMicroseconds)();
+        keep_switch = 1;
+        NATIVE_CALL(USBDeviceTask_Start)(task);
+    }
+    struct rv_accessory *s = accessory_store(RV_ACCESSORY_USB_HID);
+    if (s)
+        s->restarting = 0;
+}
+
 static PATCH_ARM u32 restart_event(void *self, const uint8_t *event)
 {
     (void)self;
     if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
         return 0;
-    restart_pending = 0;
-    void *task = device_task();
-    if (task && usb_role())
-        NATIVE_CALL(USBDeviceTask_Start)(task);
-    struct rv_accessory *s = accessory_store(RV_ACCESSORY_USB_HID);
-    if (s)
-        s->restarting = 0;
+    start_connection();
     return 1;
+}
+
+/* The host selected the disk configuration. */
+static int disk_selected(void)
+{
+    return RV_FIELD(device(), USBDevice_configuration, u32) && !hid_active();
 }
 
 /* Restarts a connection a car holds, or one no host has configured, so the
@@ -390,11 +502,7 @@ static PATCH_ARM u32 restart_event(void *self, const uint8_t *event)
  * configuration keeps its connection. UI task. */
 static int restart(struct rv_accessory *s)
 {
-    void *usb = device(), *task = device_task(), *hid = device_hid();
-    if (!task || restart_pending || !cable_in())
-        return 0;
-    int hid_active = hid && RV_FIELD(hid, USBHID_active, uint8_t);
-    if (RV_FIELD(usb, USBDevice_configuration, u32) && !hid_active)
+    if (!cable_in() || disk_selected())
         return 0;
     if (!restart_timer_ready) {
         NATIVE_CALL(UI_InitializeEventTimer)(&restart_recipient, restart_timer, RESTART_MS,
@@ -402,11 +510,33 @@ static int restart(struct rv_accessory *s)
         NATIVE_CALL(Timer_SetPeriod)(restart_timer, RESTART_MS);
         restart_timer_ready = 1;
     }
-    restart_pending = 1;
-    s->restarting = 1;
-    NATIVE_CALL(USBDeviceTask_RequestStop)(task);
+    if (!stop_connection(s))
+        return 0;
     NATIVE_CALL(Timer_Start)(restart_timer);
     return 1;
+}
+
+/* Accessory task: carries out the switch SWITCH_MS after the vendor request.
+ * A new plug clears `switching`. */
+static void work(struct rv_accessory *s)
+{
+    if (!s->switching)
+        return;
+    for (u32 ms = 0; ms < SWITCH_MS; ms += STEP_MS) {
+        NATIVE_CALL(Scheduler_YieldOrDelay)(STEP_MS);
+        if (!s->open || !s->switching || hid_active()) {
+            s->switching = 0;
+            return;
+        }
+    }
+    s->switched = 1;
+    s->switching = 0;
+    if (stop_connection(s)) {
+        NATIVE_CALL(Scheduler_YieldOrDelay)(RESTART_MS);
+        start_connection();
+    } else if (!restart_pending) {
+        s->switched = 0;
+    }
 }
 
 static int changes_descriptors(const struct rv_accessory_config *c)
@@ -456,7 +586,10 @@ static void audio_off(struct rv_accessory *s)
 
 static void closed(struct rv_accessory *s)
 {
-    if (changes_descriptors(&s->config))
+    if (cable_in() && disk_selected() && !s->switched)
+        request_disk();
+    disk_waiting = NULL;
+    if (changes_descriptors(&s->config) || s->switched)
         restart(s);
 }
 
@@ -516,7 +649,8 @@ const struct accessory_transport accessory_usb = {
     .hook_count = sizeof hooks / sizeof hooks[0],
     .capabilities = RV_ACCESSORY_HAS_USB_HID | RV_ACCESSORY_HAS_IDENTITY |
                     RV_ACCESSORY_HAS_USB_210 | RV_ACCESSORY_HAS_ACCESSORY_ONLY |
-                    RV_ACCESSORY_HAS_VENDOR_READS | RV_ACCESSORY_HAS_DIGITAL_AUDIO,
+                    RV_ACCESSORY_HAS_VENDOR_READS | RV_ACCESSORY_HAS_DIGITAL_AUDIO |
+                    RV_ACCESSORY_HAS_SWITCH_ON_VENDOR,
     .store = 0,
     .message_bytes = RV_ACCESSORY_MESSAGE_BYTES,
     .check = check,
@@ -524,6 +658,7 @@ const struct accessory_transport accessory_usb = {
     .closing = audio_off,
     .closed = closed,
     .transmit = transmit,
+    .work = work,
     .resume = resume,
     .reconnect = reconnect,
     .audio = audio,

@@ -71,6 +71,8 @@ struct accessory_transport {
     void (*closed)(struct rv_accessory *);
     /* Accessory task. RV_OK when every byte went out, RV_NOT_BOUND otherwise. */
     int (*transmit)(struct rv_accessory *, void *link, const uint8_t *data, u32 bytes);
+    /* Accessory task, once per pass. */
+    void (*work)(struct rv_accessory *);
     /* Lets held input continue once a message slot is free. */
     void (*resume)(void *link);
     /* UI task, outside the accessory tasks. */
@@ -93,6 +95,9 @@ struct rv_accessory {
     void *volatile link; /* the transport's connection; USB: the HID interface */
     volatile uint8_t open, active, high_speed, audio, restarting, paused, calling, busy;
     volatile uint8_t claim_tx;
+    /* USB, for RV_ACCESSORY_SWITCH_ON_VENDOR: a vendor request asked for the
+     * switch, and the plug offers the accessory configuration alone. */
+    volatile uint8_t switching, switched;
     uint8_t ticking; /* the accessory task delivered ACTIVE and no INACTIVE since */
     uint8_t filling; /* the message a claimed sequence fills; RX_SLOTS for none */
     uint8_t discarding; /* the rest of a dropped claimed message follows */

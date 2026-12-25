@@ -39,6 +39,7 @@ enum rv_accessory_capability {
     RV_ACCESSORY_HAS_SERIAL = 1u << 6,         /* RV_ACCESSORY_SERIAL */
     RV_ACCESSORY_HAS_SERIAL_RAW = 1u << 7,     /* RV_ACCESSORY_SERIAL_RAW */
     RV_ACCESSORY_HAS_ACCESSORY_POWER = 1u << 8, /* rv_accessory_power */
+    RV_ACCESSORY_HAS_SWITCH_ON_VENDOR = 1u << 9, /* RV_ACCESSORY_SWITCH_ON_VENDOR */
 };
 
 /* How the iPod presents itself while the session is open. A computer syncs
@@ -58,6 +59,13 @@ enum rv_accessory_flag {
     /* One configuration with the HID and audio interfaces and no disk. A
      * computer finds no disk to sync while it is set. */
     RV_ACCESSORY_ACCESSORY_ONLY = 1u << 2,
+    /* A host that sends one of the config's `vendor` requests without the HID
+     * configuration selected gets RV_ACCESSORY_ACCESSORY_ONLY until the cable
+     * goes. The core answers the request and restarts the USB connection
+     * after 0.3 seconds. A host that selects the HID configuration by then
+     * keeps its connection. The iPod enters disk mode at a computer's first
+     * disk command. API 2.36. */
+    RV_ACCESSORY_SWITCH_ON_VENDOR = 1u << 3,
 };
 
 /* The answer to a vendor IN request (bmRequestType 0xc0) with this bRequest,

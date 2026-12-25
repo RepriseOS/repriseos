@@ -281,6 +281,8 @@
      0xebff4bb3, CALL, 1, 4, 0x0},
     {RV_SITE_USB_HandleVendorDeviceRead_call, SITE_USB_HandleVendorDeviceRead_call,
      0xebfffe95, CALL, 1, 2, 0x0},
+    {RV_SITE_USB_DispatchControlRead_call, SITE_USB_DispatchControlRead_call,
+     0xeb0000d0, CALL, 1, 2, 0x0},
     {RV_SITE_USB_DispatchNoDataRequest_call, SITE_USB_DispatchNoDataRequest_call,
      0xeb0000c8, CALL, 1, 1, 0x0},
     {RV_SITE_DiskClient_Yield_slot, SITE_DiskClient_Yield_slot,

@@ -1359,6 +1359,7 @@ int MainMediaMenu_DispatchCommonAction(void *controller, const char *action, uin
 void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
 int MainMenu_Activate(void *controller, int entering);
 void MarqueeTextView_SetText(void *view, const char *text);
+int MarqueeTextView_UpdateText(void *view, const char *text);
 void MeCCADecoder_Close(void *decoder);
 int MeCCADecoder_CommitEmptyBlock(void *decoder, uint32_t flags);
 int MeCCADecoder_Configure(void *decoder, const uint8_t *format);
@@ -2058,6 +2059,7 @@ void *Runtime_Realloc(void *allocation, uint32_t byte_count);
 void Runtime_ReportUncaughtException(int kind, const char *what);
 uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor);
 void SCSI_AcquireMedium(void *out_result, void *context, int set_sense);
+void SCSI_RequestMedium(void *context);
 uint32_t SbitFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetBuiltGlyph(void *font, uint32_t character);
 uint32_t ScalableFont_GetGlyphIndex(void *font, uint32_t character);
@@ -2296,6 +2298,9 @@ void *TextMenuRow_Initialize(void *row, int submenu);
 void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor);
 void TextView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void TextView_DrawString(void *view, const char *text, void *argument);
+void TextView_LoadText(void *view);
+void TextView_Refresh(void *view);
+void TextView_SizeToText(void *view);
 void ThreadRecord_Destroy(void *record);
 void *Thread_Create(void (*entry)(void *argument), uint32_t priority_class, uint32_t stack_bytes, void *argument, const char *name);
 void *Thread_GetCurrentPthread(void);
@@ -2423,6 +2428,7 @@ void *USBHID_Init(void *hid);
 int USBHID_ReceiveReport(void *hid, const uint8_t *report, uint32_t length);
 void USBHID_ResumeReceive(void *hid, int resume);
 uint32_t USBHID_SendFramedBytes(void *hid, const uint8_t *data, uint32_t byte_count, int transfer_mode);
+int USBMSC_ProcessCommandBlockWrapper(void *msc, uint8_t *cbw);
 uint16_t USBReportMap_FindInReport(void *map, uint32_t bytes, uint32_t *out_size);
 uint32_t USBReportMap_GetLargestReport(void *map, int in);
 void USBReportMap_SetSpeed(void *map, uint32_t high_speed);
@@ -2870,6 +2876,7 @@ extern uint32_t LcdPanel_state[4];
 extern uint32_t LcdPanel_type;
 extern uint32_t Lcd_powered_off;
 extern void *const LibraryBrowser_vtable[];
+extern int32_t ListRow_TextHeights[18];
 extern void *LoadProgress_Instance;
 extern const uint32_t MP3Parser_BitrateTableMPEG1[45];
 extern const uint32_t MP3Parser_BitrateTableMPEG2[45];
@@ -4572,6 +4579,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MainMenu_Activate 0x08226fb0
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
 #define ADDR_MarqueeTextView_SetText 0x081a8a14
+#define ADDR_MarqueeTextView_UpdateText 0x081a8d4c
 #define ADDR_MeCCADecodeTask_Run 0x22002f9c
 #define ADDR_MeCCADecoder_Close 0x220065c8
 #define ADDR_MeCCADecoder_CommitEmptyBlock 0x2200604c
@@ -5355,6 +5363,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Runtime_ReportUncaughtException 0x0825de34
 #define ADDR_Runtime_UDiv64 0x08024024
 #define ADDR_SCSI_AcquireMedium 0x080ed98c
+#define ADDR_SCSI_RequestMedium 0x080f30e8
 #define ADDR_SbitFont_GetBuiltGlyph 0x0829d848
 #define ADDR_ScalableFont_BuildGlyphs 0x08291240
 #define ADDR_ScalableFont_Close 0x08123670
@@ -5631,8 +5640,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_DrawString 0x082883f8
 #define ADDR_TextView_DrawTextLayout 0x082872f8
 #define ADDR_TextView_DrawTextWithColor 0x08287218
+#define ADDR_TextView_LoadText 0x082881f8
 #define ADDR_TextView_PreloadDateFormatGlyphs 0x0819cf64
 #define ADDR_TextView_PreloadGlyphs 0x0817b3c0
+#define ADDR_TextView_Refresh 0x08288054
+#define ADDR_TextView_SizeToText 0x08287a64
 #define ADDR_ThreadRecord_Destroy 0x080a9e20
 #define ADDR_Thread_Create 0x0804b4f4
 #define ADDR_Thread_GetCurrentPthread 0x08099044
@@ -5786,6 +5798,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBHID_ReceiveReport 0x081d7660
 #define ADDR_USBHID_ResumeReceive 0x081d7898
 #define ADDR_USBHID_SendFramedBytes 0x081d7b4c
+#define ADDR_USBMSC_ProcessCommandBlockWrapper 0x08156174
+#define ADDR_USBMSC_Run 0x081565f4
 #define ADDR_USBReportMap_FindInReport 0x0815b7b4
 #define ADDR_USBReportMap_GetLargestReport 0x0815b758
 #define ADDR_USBReportMap_SetSpeed 0x0815b82c
@@ -6253,6 +6267,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_type 0x089d31b0
 #define ADDR_Lcd_powered_off 0x089d2c28
 #define ADDR_LibraryBrowser_vtable 0x0898ca84
+#define ADDR_ListRow_TextHeights 0x08a12568
 #define ADDR_LoadProgress_Instance 0x089d2c14
 #define ADDR_MP3Parser_BitrateTableMPEG1 0x0897f5dc
 #define ADDR_MP3Parser_BitrateTableMPEG2 0x0897f690
@@ -6834,6 +6849,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_RuntimeHeapBase_literal 0x0807c048
 #define SITE_Runtime_ReportUncaughtException_entry 0x0825de34
 #define SITE_Runtime_ReportUncaughtException_slot 0x08a18260
+#define SITE_SCSI_RequestMedium_call 0x08156610
 #define SITE_ScalableFont_GetGlyphIndex_slot 0x0898baf4
 #define SITE_ScalableFont_GetGlyphMetrics_slot 0x0898baf8
 #define SITE_ScalableFont_RenderGlyph_slot 0x0898bb28
@@ -7007,6 +7023,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_USBHID_Deactivate_slot 0x08996b3c
 #define SITE_USBHID_HandleControlWrite_slot 0x08996b4c
 #define SITE_USBHID_SendFramedBytes_slot 0x08996b54
+#define SITE_USBMSC_ProcessCommandBlockWrapper_call 0x08156640
 #define SITE_USB_ContinueControlWrite_call 0x0828b1e0
 #define SITE_USB_DispatchControlRead_call 0x0828a48c
 #define SITE_USB_DispatchNoDataRequest_call 0x0828a458
@@ -8241,6 +8258,8 @@ extern const uint8_t tt_driver_class[];
 #define MarqueeLine_scroll 0x68
 #define MarqueeLine_bytes 0x6c
 #define MarqueeTextView_text 0x220
+#define MarqueeTextView_measured_for 0x228
+#define MarqueeTextView_update_text_method 0x130
 #define MarqueeTextView_gap 0x238
 #define MarqueeTextView_padding 0x23c
 #define MarqueeTextView_text_width 0x240
@@ -9052,6 +9071,7 @@ extern const uint8_t tt_driver_class[];
 #define ScalableFont_glyph_set 0x8c
 #define ScalableFont_bytes 0x90
 #define ScaledFontEntry_family 0x2
+#define ScaledFontEntry_file_family 0x44
 #define ScaledFontEntry_style 0x84
 #define ScaledFontEntry_height 0x86
 #define ScaledFontEntry_size 0x88
@@ -9152,6 +9172,7 @@ extern const uint8_t tt_driver_class[];
 #define SettingsMenuListScreenController_bytes 0xfc
 #define SettingsModel_main_radio_row 0x18
 #define SettingsModel_music_radio_row 0x20
+#define SilverBridgeView_state 0x109
 #define SilverBridgeView_font_index 0x11c
 #define SilverBridgeView_build_count 0x120
 #define SleepService_second_timer 0x60
@@ -9242,6 +9263,9 @@ extern const uint8_t tt_driver_class[];
 #define TextView_text_flags 0xf0
 #define TextView_color 0xf4
 #define TextView_text 0xf8
+#define TextView_wrapped_lines 0x1e0
+#define TextView_text_changed 0x1f0
+#define TextView_size_to_text_method 0x11c
 #define TextViewDescriptor_source 0x64
 #define TextViewDescriptor_font 0x68
 #define TextViewDescriptor_color 0x70

@@ -113,7 +113,7 @@ Apple's iAP keeps the dock's 3.3 V accessory supply on. `rv_accessory_power` swi
 |---|---|
 | `rv_accessory_audio` | `RV_UNSUPPORTED`; audio leaves through the line-out pins |
 | `rv_accessory_reconnect` | Ends the connection with INACTIVE. Autobaud locks on the accessory's next `FF`; a fixed line starts again at once |
-| identity, `RV_ACCESSORY_USB_210`, `RV_ACCESSORY_ACCESSORY_ONLY`, `vendor` | `RV_BAD_ARGUMENT` |
+| identity, `RV_ACCESSORY_USB_210`, `RV_ACCESSORY_ACCESSORY_ONLY`, `RV_ACCESSORY_SWITCH_ON_VENDOR`, `vendor` | `RV_BAD_ARGUMENT` |
 
 ## Callbacks
 
@@ -138,11 +138,20 @@ A computer selects the disk configuration, and no `RV_ACCESSORY_ACTIVE` follows.
 | `RV_ACCESSORY_IDENTITY_IPHONE` | Product id 0x12a8, device release 7.01 and the product string "iPhone" |
 | `RV_ACCESSORY_USB_210` | USB 2.10 and a BOS descriptor with the USB 2.0 extension capability, LPM off |
 | `RV_ACCESSORY_ACCESSORY_ONLY` | One configuration with the HID and audio interfaces and no disk |
+| `RV_ACCESSORY_SWITCH_ON_VENDOR` | Apple's configurations, and `RV_ACCESSORY_ACCESSORY_ONLY` once the host sent one of the `vendor` requests |
 | `vendor` | Up to four answers to vendor IN requests (bmRequestType 0xc0), 30 bytes each |
 
 A computer syncs with the iPod identity and with the disk configuration. Keep the other options for the hosts that need them.
 
 When an option changes the descriptors and a cable is in, open and close restart the USB connection. `rv_accessory_reconnect` restarts it on request. The host sees a disconnect of half a second and enumerates again. A computer that selected the disk configuration keeps its connection; the options apply at the next plug.
+
+Some cars select the disk configuration first and then send a vendor request that asks for a phone. `RV_ACCESSORY_SWITCH_ON_VENDOR` serves these cars. A computer that never sends the request gets the disk as usual. A host that sends one of the `vendor` requests gets its answer. The core restarts the USB connection 0.3 seconds later, and the iPod offers the HID and audio configuration alone. It stays that way until the cable goes, also across `rv_accessory_reconnect`. A host that selects the HID configuration within the 0.3 seconds keeps its connection.
+
+With the flag, the iPod enters disk mode at the computer's first disk command. In a car that gets the switch, Now Playing stays up.
+
+Close restarts the USB connection after a switch, and the iPod offers the disk again. An open within half a second of a close during the switch can return `RV_CONFLICT`.
+
+The flag needs a core of API 2.36. Set it when `rv_accessory_capabilities` has `RV_ACCESSORY_HAS_SWITCH_ON_VENDOR`; an older core refuses the open with `RV_UNSUPPORTED`.
 
 ## Status
 

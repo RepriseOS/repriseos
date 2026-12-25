@@ -23,3 +23,7 @@
      0xeb0a96e5, CALL, 0, 1, 0x0},
     {RV_CORE_SITE_ResistorAccessoryTask_Run_StartAutobaud_call,
      SITE_ResistorAccessoryTask_Run_StartAutobaud_call, 0xeb0a970d, CALL, 0, 1, 0x0},
+    {RV_CORE_SITE_SCSI_RequestMedium_call, SITE_SCSI_RequestMedium_call,
+     0xebfe72b4, CALL, 0, 1, 0x0},
+    {RV_CORE_SITE_USBMSC_ProcessCommandBlockWrapper_call,
+     SITE_USBMSC_ProcessCommandBlockWrapper_call, 0xebfffecb, CALL, 0, 2, 0x0},
