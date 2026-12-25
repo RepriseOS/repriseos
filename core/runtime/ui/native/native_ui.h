@@ -387,7 +387,7 @@ uint32_t rvx_guest_count(const struct core_screen *s);
 int rvx_guest_other_needed(const struct core_screen *s, int main_plain);
 /* Whether the pane of guest `i` leaves out the box. */
 int rvx_guest_plain(const struct installed *i);
-/* Stock Settings rows moved into list screens (menus.c): whether Apple shows
+/* Stock Settings rows moved into list screens (stock_rows.c): whether Apple shows
  * row `item`. */
 int rvx_stock_shown(uint32_t item);
 /* Sets the visibility byte of `row`, a row of an ITEM table whose id is
