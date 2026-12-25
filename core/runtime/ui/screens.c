@@ -286,13 +286,16 @@ static int present(struct frame *f, void *parent)
      * again each time it opens. */
     if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog || progress)
         rvx_native_refresh(f);
-    if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial) {
+    int initial =
+        f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial;
+    if (initial)
         f->selected = f->screen->dynamic.initial(&f->ctx);
-        if (f->selected < rvx_row_count(f))
-            NATIVE_CALL(UI_SetScreenState)(NATIVE_CALL(UI_GetLayoutManager)(),
-                                          core_lists_screen_id(f->native, f->split),
-                                          0, 0, f->selected, UINT32_MAX);
-    }
+    /* The list restores this row as it opens, before it slides in. */
+    if ((initial || f->screen->kind == RV_SCREEN_KIND_CHOICE) &&
+        f->selected < rvx_row_count(f))
+        NATIVE_CALL(UI_SetScreenState)(NATIVE_CALL(UI_GetLayoutManager)(),
+                                       core_lists_screen_id(f->native, f->split), 0, 0,
+                                       f->selected, UINT32_MAX);
     if (f->screen->kind == RV_SCREEN_KIND_TEXT) {
         rvx_native_build_glyphs(f);
         /* The page opens at its top. */
@@ -301,8 +304,6 @@ static int present(struct frame *f, void *parent)
     osos_controller_push(parent, c);
     if (rvx_frame_of(c) != f || f->leaving)
         return OK;
-    if (f->screen->kind == RV_SCREEN_KIND_CHOICE && f->selected < rvx_row_count(f))
-        osos_ui_list_select(f->selected);
     int track_push = f->push_wait & PUSH_OPENED;
     if (f->screen->opened)
         f->screen->opened(&f->ctx);
