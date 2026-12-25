@@ -264,7 +264,7 @@ static char *fake_ResourceService_GetString(void *s, uint32_t id)
     return id == 0x77 ? long_city : "Calgary";
 }
 
-#include "../../../payload/rvx/stock_settings.c"
+#include "../../../payload/rvx/libraries/settings/settings.c"
 
 static void row(uint8_t *rows, unsigned index, uint32_t item, uint32_t preference)
 {

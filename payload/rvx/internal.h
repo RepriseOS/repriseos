@@ -280,7 +280,7 @@ int rvx_open_entry(Pkg *, const struct entry *, File **);
 /* reprise.bin open on its asset trailer (files.c), its entries in `catalog`
  * with file offsets and their number in *count; NULL without a valid trailer.
  * Close it with osos_file_close. */
-enum { RVX_CORE_ASSETS_MAX = 16 };
+enum { RVX_CORE_ASSETS_MAX = 20 };
 void *rvx_core_assets(struct entry *catalog, u32 *count);
 /* A core overlay (overlay.c): runtime screens kept in the asset trailer as a
  * module. Its image starts with this descriptor. */
@@ -346,17 +346,23 @@ int rvx_sleep_timer_count(void);
 int rvx_sleep_timer_minutes(int);
 int rvx_sleep_timer_get(int *, u32 *);
 int rvx_sleep_timer_set(int);
-/* Apple's settings (stock_settings.c). */
-struct rv_date_time;
-struct rv_time_zone;
-int rvx_stock_setting_get(u32, int32_t *);
-int rvx_stock_setting_set(u32, int32_t);
-int rvx_stock_menu_item_get(u32, int32_t *);
-int rvx_stock_menu_item_set(u32, int32_t);
-int rvx_stock_date_time_get(struct rv_date_time *);
-int rvx_stock_date_time_set(const struct rv_date_time *);
-int rvx_stock_time_zone(int32_t, struct rv_time_zone *);
-u32 rvx_copy_text(char *, u32, const char *);
+/* Copies `text` (NULL reads as "") into `out`, cut at a character boundary
+ * and NUL-terminated within `capacity`; the bytes written before the NUL. */
+static inline u32 rvx_copy_text(char *out, u32 capacity, const char *text)
+{
+    u32 n = 0;
+    if (!capacity)
+        return 0;
+    if (text)
+        while (text[n] && n + 1 < capacity)
+            n++;
+    while (n && text[n] && ((uint8_t)text[n] & 0xc0) == 0x80)
+        n--;
+    for (u32 i = 0; i < n; i++)
+        out[i] = text[i];
+    out[n] = 0;
+    return n;
+}
 /* The extension log (log.c). rvx_log_refresh reads the Logging switch into
  * p->logging after a start or a settings change (UI task); rvx_log_drain
  * writes the buffer to the file and returns OK when nothing is left, on a

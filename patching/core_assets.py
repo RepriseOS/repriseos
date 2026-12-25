@@ -20,7 +20,7 @@ import rvx
 
 MAGIC = 0x41435652  # RVCA
 HEADER = struct.Struct("<4I")  # magic, count, bytes, reserved
-MAX_COUNT = 16  # RVX_CORE_ASSETS_MAX in payload/rvx/internal.h
+MAX_COUNT = 20  # RVX_CORE_ASSETS_MAX in payload/rvx/internal.h
 # The runtime's licence. credits.toml beside the assets folder gives the
 # Licence page Settings > RepriseOS Info shows for RepriseOS.
 LICENSE = "GPL-3.0-only"

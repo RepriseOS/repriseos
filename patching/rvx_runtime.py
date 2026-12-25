@@ -10,6 +10,9 @@ from .symbols import read, require
 from .toolchain import FLAGS, run
 
 RUNTIME_CFLAGS = ("-flto", "-fno-inline-functions-called-once")
+# libgcc's switch helpers are reached by a short call, which a module outside
+# the runtime cannot make.
+LIBRARY_CFLAGS = (*RUNTIME_CFLAGS, "-fno-jump-tables")
 WORD = struct.Struct("<I")
 
 
@@ -266,7 +269,7 @@ def compile_library(folder, out, source, directory, prefix, defines):
         [
             prefix + "gcc",
             *FLAGS,
-            *RUNTIME_CFLAGS,
+            *LIBRARY_CFLAGS,
             "-mthumb",
             "-mlong-calls",
             "-nostdlib",
@@ -337,7 +340,7 @@ def compile_overlay(path, out, source, directory, prefix, defines, library=None)
         [
             prefix + "gcc",
             *FLAGS,
-            *(RUNTIME_CFLAGS if library else ()),
+            *(LIBRARY_CFLAGS if library else ()),
             *defines,
             "-mthumb",
             "-mlong-calls",

@@ -3,13 +3,13 @@
 /* Apple's own settings for extensions (rv_stock_setting_get/set): each set
  * goes through the setter Apple's Settings screens use and notifies their
  * rows. A set marks Apple's preferences file dirty; the core writes it before
- * sleep (settings.c). Main Menu and Music Menu items repeat what Settings'
+ * sleep (cfw_rvx_flush). Main Menu and Music Menu items repeat what Settings'
  * toggle does; the clock and the time zone go through Apple's setters. */
 
-#include "screen.h"
+#include "../../screen.h"
 #include "patch.h"
-#include "../../rvx-sdk/osos-2.0.5.h"
-#include "../../rvx-sdk/rv_api.h"
+#include "../../../../rvx-sdk/osos-2.0.5.h"
+#include "../../../../rvx-sdk/rv_api.h"
 
 /* Settings > Backlight's choices in seconds, and the 15 s Apple keeps without
  * a row; -1 is Always On. */
@@ -145,7 +145,7 @@ static int locked(void)
            NATIVE_CALL(ScreenLockService_GetLockState)(lock) == ScreenLockState_Locked;
 }
 
-int rvx_stock_setting_get(u32 id, int32_t *out)
+static int rvx_stock_setting_get(u32 id, int32_t *out)
 {
     void *service = NATIVE_CALL(PreferencesService_Get)();
     void *model = NATIVE_CALL(SettingsModel_GetInstance)();
@@ -254,7 +254,7 @@ int rvx_stock_setting_get(u32 id, int32_t *out)
     return BAD_ARGUMENT;
 }
 
-int rvx_stock_setting_set(u32 id, int32_t value)
+static int rvx_stock_setting_set(u32 id, int32_t value)
 {
     void *service = NATIVE_CALL(PreferencesService_Get)();
     void *model = NATIVE_CALL(SettingsModel_GetInstance)();
@@ -434,7 +434,7 @@ static int radio_menu_row(void *model, unsigned menu, const uint8_t *row)
     return index + 1 < menu_count(menu) && row == menu_row(menu, index);
 }
 
-int rvx_stock_menu_item_get(u32 item, int32_t *shown)
+static int rvx_stock_menu_item_get(u32 item, int32_t *shown)
 {
     void *service = NATIVE_CALL(PreferencesService_Get)();
     unsigned menu = 0;
@@ -452,7 +452,7 @@ int rvx_stock_menu_item_get(u32 item, int32_t *shown)
  * list on screen: the checkmark, the item, the preference bit and the rows'
  * notification. Rows that share the preference bit change with it, and both
  * Radio rows change together. */
-int rvx_stock_menu_item_set(u32 item, int32_t shown)
+static int rvx_stock_menu_item_set(u32 item, int32_t shown)
 {
     void *service = NATIVE_CALL(PreferencesService_Get)();
     void *model = NATIVE_CALL(SettingsModel_GetInstance)();
@@ -502,7 +502,7 @@ static int valid_date_time(const struct rv_date_time *t)
     return t->day >= 1 && t->day <= last && t->hour < 24 && t->minute < 60 && t->second < 60;
 }
 
-int rvx_stock_date_time_get(struct rv_date_time *now)
+static int rvx_stock_date_time_get(struct rv_date_time *now)
 {
     uint8_t date[DateTime_bytes] = {0};
     if (!now)
@@ -522,7 +522,7 @@ int rvx_stock_date_time_get(struct rv_date_time *now)
  * alarms. The clock's offset goes into Apple's preferences, which are saved
  * before sleep. A date across the zone's daylight-saving change moves the
  * clock an hour once Apple notices, as after Settings. */
-int rvx_stock_date_time_set(const struct rv_date_time *now)
+static int rvx_stock_date_time_set(const struct rv_date_time *now)
 {
     void *service = NATIVE_CALL(PreferencesService_Get)();
     if (!now || !service || !valid_date_time(now))
@@ -540,25 +540,7 @@ int rvx_stock_date_time_set(const struct rv_date_time *now)
     return OK;
 }
 
-/* Copies `text` (NULL reads as "") into `out`, cut at a character boundary
- * and NUL-terminated within `capacity`; the bytes written before the NUL. */
-u32 rvx_copy_text(char *out, u32 capacity, const char *text)
-{
-    u32 n = 0;
-    if (!capacity)
-        return 0;
-    if (text)
-        while (text[n] && n + 1 < capacity)
-            n++;
-    while (n && text[n] && ((uint8_t)text[n] & 0xc0) == 0x80)
-        n--;
-    for (u32 i = 0; i < n; i++)
-        out[i] = text[i];
-    out[n] = 0;
-    return n;
-}
-
-int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
+static int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 {
     if (!zone || row < 0 || row >= TimeZone_Count)
         return BAD_ARGUMENT;
@@ -580,4 +562,41 @@ int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
     zone->region = (uint8_t)RV_FIELD(record, TimeZone_region, uint16_t);
     zones_close(built);
     return OK;
+}
+
+/* The core's exports (rvx-sdk/core.toml). */
+
+int rv_stock_setting_get(enum rv_stock_setting setting, int32_t *value)
+{
+    return rvx_stock_setting_get(setting, value);
+}
+
+int rv_stock_setting_set(enum rv_stock_setting setting, int32_t value)
+{
+    return rvx_stock_setting_set(setting, value);
+}
+
+int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
+{
+    return rvx_stock_menu_item_get(item, shown);
+}
+
+int rv_stock_menu_item_set(uint32_t item, int32_t shown)
+{
+    return rvx_stock_menu_item_set(item, shown);
+}
+
+int rv_stock_date_time_get(struct rv_date_time *now)
+{
+    return rvx_stock_date_time_get(now);
+}
+
+int rv_stock_date_time_set(const struct rv_date_time *now)
+{
+    return rvx_stock_date_time_set(now);
+}
+
+int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
+{
+    return rvx_stock_time_zone(row, zone);
 }
