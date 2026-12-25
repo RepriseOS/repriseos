@@ -1,15 +1,28 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+import json
+import sys
 import unittest
 from pathlib import Path
 
 from patching import core_assets, rvx_texts
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "rvx-sdk"))
+import assets  # noqa: E402
+
 SOURCE = ROOT / "payload"
 
 
 class CoreAssetsTests(unittest.TestCase):
+    def test_sdk_lists_every_core_icon(self):
+        listed = (ROOT / "rvx-sdk/assets.json").read_text().splitlines()
+        self.assertEqual(
+            [json.loads(line) for line in listed],
+            assets.core_catalog(SOURCE / "rvx/assets"),
+            "run rvx-sdk/assets.py --core payload/rvx/assets > rvx-sdk/assets.json",
+        )
+
     def test_trailer_holds_the_icons_the_text_pools_then_the_licence(self):
         pools = list(rvx_texts.catalog(SOURCE).entries())
         trailer = core_assets.build(SOURCE / "rvx/assets", pools)
