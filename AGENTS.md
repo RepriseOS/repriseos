@@ -7,6 +7,7 @@
 - `python3 rvx-sdk/names.py --header rvx-sdk/osos-2.0.5.h --allow names.allow core boot tools rvx-sdk host usb-helper` lists values written as numbers. CI runs it. `names.allow` lists test fixtures, generated ids, the BootROM and DFU host code, and values the header has no name for. Addresses of Apple's NOR loader and the BootROM go in `boot/companion/layout.h` and `usb-helper/memory.h`.
 - Third-party extensions may use raw addresses and raw sites. `rvx-sdk/docs/firmware-symbols.md` asks them to add names to reversing.
 - A feature is an extension. Code goes in the core when the loader, the SDK or recovery needs it.
+- A fix to Apple's firmware goes in the core or in the Firmware Fixes extension, as [docs/fixes.md](docs/fixes.md) describes.
 - `core/resident/` holds the code that stays in memory at a fixed address. It takes memory in steps of 4 KiB. `core/runtime/` holds the code that loads to the heap. `core/apple/` declares Apple's functions and layouts.
 - A new runtime file goes in the folder of the part it belongs to. SDK functions that few extensions use go in a library under `core/runtime/libraries/`. A screen that is rarely open goes in an overlay under `core/runtime/overlays/`.
 - Keep a C, header or assembly file in `core/`, `boot/` and `usb-helper/` at 800 lines or fewer. 1,000 is the maximum. `CEILINGS` in `tools/check_tree.py` lists the larger files with their line counts. Lower the count when such a file shrinks.

@@ -71,14 +71,6 @@ PATCH_POINTER_PAIR(SITE_Movies_ShowContextMenu_slot, SITE_Movies_SecondaryContex
 PATCH_POINTER_PAIR(SITE_TVEpisodes_ShowContextMenu_slot, SITE_TVEpisodes_SecondaryContextMenu_slot,
                    ADDR_MediaListController_ShowContextMenuDefault, cfw_tv_episode_menu);
 
-/* The reflection row starts with a uint16_t width and skips an empty row.
- * Count down directly. Each subsequent pixel can reuse the row's 1.0 stack
- * constant and still passes through Apple's blend call. */
-PATCH_WORD(SITE_ArtworkReflection_PixelCountDown_word, 0xe2470001, 0xe2577001); /* subs r7, r7, #1 */
-PATCH_WORD(SITE_ArtworkReflection_PixelCountDown_word + 4, 0xe1a07800,
-           0x1afffff8); /* bne pixel load */
-PATCH_WORD(SITE_ArtworkReflection_PixelCountDown_word + 8, 0xe1a07827, 0xea000001); /* b row end */
-
 /* Codec entries can push SysInfoExtended past 0x3500 bytes. Reserve 16 KiB
  * up front to cover the full retry range without replacing the XML buffer. */
 PATCH_WORD(SITE_SysInfo_XmlCapacity_word, 0xe3a01c35, 0xe3a01901);
