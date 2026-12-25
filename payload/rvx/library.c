@@ -47,8 +47,9 @@ u32 rvx_library_export(u32 index, u32 symbol)
             return 0;
         const struct rvx_library *l = rvx_library_at(index);
         if (stored < sizeof *l || l->magic != RVX_LIBRARY_MAGIC ||
-            !inside(index, l->exports, stored) || !inside(index, l->forget, stored) ||
-            !inside(index, l->idle, stored)) {
+            !inside(index, l->exports, stored) ||
+            (l->forget && !inside(index, l->forget, stored)) ||
+            (l->idle && !inside(index, l->idle, stored))) {
             unload(index);
             return 0;
         }
@@ -63,7 +64,7 @@ void rvx_libraries_forget(Pkg *p, const struct rvx_module *m)
 {
     /* The USB function closes before the PCM output it feeds. */
     for (u32 i = RVX_LIBRARIES; i--;)
-        if (loaded[i].image)
+        if (loaded[i].image && rvx_library_at(i)->forget)
             rvx_library_at(i)->forget(p, m);
 }
 
@@ -75,7 +76,7 @@ void rvx_libraries_settle(void)
         int used = 0;
         for (const Pkg *p = rvx_packages; p && !used; p = p->next)
             used = p->state == 2 && (p->core_libraries >> i & 1);
-        if (!used && rvx_library_at(i)->idle())
+        if (!used && (!rvx_library_at(i)->idle || rvx_library_at(i)->idle()))
             unload(i);
     }
 }

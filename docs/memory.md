@@ -48,10 +48,11 @@ difference.
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,328 |
+| `alarms` | `rv_alarm_*` | 1,768 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,744 |
 
-With none of them loaded the runtime keeps 18,236 bytes off the heap. The
+With none of them loaded the runtime keeps 19,988 bytes off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
 `rv_usb_hold_disk`) stay in the runtime.
 

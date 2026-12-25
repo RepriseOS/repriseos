@@ -314,9 +314,11 @@ struct rvx_library {
         u32 name;
         const void *function;
     } *exports;
-    /* release() of package.c: `m` of `p` unloads. */
+    /* release() of package.c: `m` of `p` unloads. NULL for a library that
+     * keeps nothing of an extension's. */
     void (*forget)(Pkg *, const struct rvx_module *);
-    /* 1 when it started no task and holds nothing that outlives its image. */
+    /* 1 when it started no task and holds nothing that outlives its image.
+     * NULL for a library that is always so. */
     int (*idle)(void);
     /* The library's functions for the runtime, a struct of its own. */
     const void *calls;
@@ -337,17 +339,9 @@ int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
 void cfw_rvx_flush(void);
-/* Apple's alarms and Sleep Timer (alarms.c). */
+/* The saving of Apple's alarms, and Sleep Timer (alarms.c). */
 void rvx_alarms_bind(void);
 void rvx_alarms_flush(void);
-struct rv_alarm;
-int rvx_alarm_count(void);
-int rvx_alarm_get(int, struct rv_alarm *);
-int rvx_alarm_set(int, const struct rv_alarm *);
-int rvx_alarm_add(const struct rv_alarm *, int *);
-int rvx_alarm_remove(int);
-int rvx_alarm_tone_count(void);
-u32 rvx_alarm_tone_name(int, char *, u32);
 int rvx_sleep_timer_count(void);
 int rvx_sleep_timer_minutes(int);
 int rvx_sleep_timer_get(int *, u32 *);
