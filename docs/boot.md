@@ -67,13 +67,14 @@ The companion adapts Apple's startup and image-loading path to the decrypted
 firmware. Its Apple code patches live in RAM. Compatible companion, OSOS, and
 bootloader builds share the file-loading and memory interface.
 
-## Current memory layout
+## Memory layout
 
-The payload starts at `0x08b3c000` and takes up to 960 KiB. The OSOS patch
+The payload starts at `CFW_PAYLOAD_BASE` (`payload/native/layout.h`) and takes up to 960 KiB. The OSOS patch
 starts Apple's heap at the end of the linked payload, rounded up to 4 KiB. The
 companion copies the appended payload into that reservation.
 
 Native driver initialization matters: Rockbox disk reads do not establish
 that Apple's ATA and OSOS state are initialized. The companion resumes DXE
-dispatch, then intercepts the transition to Bds selection. See [NOR drivers](nor.md)
-and [OSOS relocation](osos.md).
+dispatch, then intercepts the transition to Bds selection. Apple's side is
+described in the reversing repository: [NOR loader](https://github.com/RepriseOS/reversing/blob/main/docs/2.0.5/nor.md)
+and [OSOS startup](https://github.com/RepriseOS/reversing/blob/main/docs/2.0.5/startup.md).
