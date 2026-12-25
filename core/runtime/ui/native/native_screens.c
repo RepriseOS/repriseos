@@ -486,8 +486,14 @@ void rvx_native_refresh(struct frame *f)
         for (u32 i = 0; i < f->screen->text.count; i++)
             notify(first + i);
     else {
+        int choice = f->screen->kind == RV_SCREEN_KIND_CHOICE ||
+                     f->screen->kind == RV_SCREEN_KIND_MULTI_CHOICE;
+        int32_t row = choice && hiding(f) ? rvx_highlighted(f) : -1;
         notify(first);
         notify(first + 1);
+        /* Apple's list goes to its first row when the number of rows changes. */
+        if (row >= 0)
+            rvx_highlight(f, (u32)row);
         if (f->screen->kind == RV_SCREEN_KIND_STATUS && f->screen->status.bar &&
             CORE_PROGRESS_DETAIL(f->screen))
             rvx_follow_bar(f);
