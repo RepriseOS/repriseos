@@ -48,6 +48,7 @@ jobs:
           python -m unittest discover -s tools/tests
           python -m unittest discover -s usb-helper/tests -p '*test.py'
           python tools/firmware_symbols.py rvx-sdk/reversing.lock check
+          python tools/check_tree.py
           python rvx-sdk/names.py --header rvx-sdk/osos-2.0.5.h --allow names.allow core boot tools rvx-sdk host usb-helper
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: toolchain
