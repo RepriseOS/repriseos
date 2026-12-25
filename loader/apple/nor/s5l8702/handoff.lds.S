@@ -4,11 +4,11 @@
 
 ENTRY(run_payload)
 SECTIONS {
-    . = 0x0bb20000;
+    . = HANDOFF_BASE;
     image_start = .;
     .text : { *(.text.entry) *(.text*) *(.rodata*) }
-    ASSERT(execution_gate == 0x0bb20008, "Bds BLX target moved")
-    ASSERT(bds_execution_patch == 0x0bb244ce, "Bds BLX source moved")
+    ASSERT(execution_gate == EXECUTION_GATE, "Bds BLX target moved")
+    ASSERT(bds_execution_patch == APPLE_BDS_BASE + APPLE_BDS_CPU_MODE_CALL, "Bds BLX source moved")
     .data : { *(.data*) }
     .bss (NOLOAD) : { *(.bss*) *(COMMON) }
     ASSERT(SIZEOF(.bss) == 0, "Extension requires initialized data")
@@ -22,15 +22,15 @@ SECTIONS {
     .versioncheck : { *(.versioncheck) }
     ASSERT(SIZEOF(.versioncheck) == 0x44, "Version predicate changed")
 
-    . = 0x0bb25900;
+    . = STAGED_SYSINFO;
     .sysinfo : { *(.sysinfo) }
-    ASSERT(SIZEOF(.sysinfo) == 0x120, "SysInfo length changed")
+    ASSERT(SIZEOF(.sysinfo) == SYSINFO_BYTES, "SysInfo length changed")
 
-    . = 0x0bb26000;
+    . = STAGED_HEADER;
     .ososheader : { *(.ososheader) }
-    ASSERT(SIZEOF(.ososheader) == 0x800, "OSOS header length changed")
+    ASSERT(SIZEOF(.ososheader) == OSOS_HEADER_BYTES, "OSOS header length changed")
 
-    image_limit = 0x0bb28000;
+    image_limit = NATIVE_HELPER_BASE;
     .cfw.native 0 : { *(.cfw.native) }
 
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }

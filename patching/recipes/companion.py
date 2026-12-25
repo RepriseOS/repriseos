@@ -48,7 +48,7 @@ def compile_helper(source, directory, prefix, jobs):
         directory / "native",
         source / "native",
         [(name, []) for name in ("resume.S", "../nor/s5l8702/dispatch.S", "hook.c")],
-        "native.lds",
+        "native.lds.S",
         "native",
         prefix,
         jobs,

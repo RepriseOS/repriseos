@@ -3,7 +3,6 @@
 .syntax unified
 .cpu arm926ej-s
 #include "common/recipe.inc"
-#include "nor/bindings.h"
 #include "layout.h"
 .section .text.entry,"ax",%progbits
 .thumb
@@ -51,15 +50,15 @@ execution_gate_end:
 
 .global bds_image
 bds_image:
-native_module Bds, 0x1500, 53
-native_copy Bds, 0, 0x4ce
-native_expect Bds, 0x4ce, 0x00, 0xf0, 0xa6, 0xee
+native_module Bds, APPLE_BDS_BYTES, 53
+native_copy Bds, 0, APPLE_BDS_CPU_MODE_CALL
+native_expect Bds, APPLE_BDS_CPU_MODE_CALL, 0x00, 0xf0, 0xa6, 0xee
 .thumb
 .global bds_execution_patch
 bds_execution_patch:
     /* Fixed-layout Thumb-1 BLX avoids an interworking veneer in the Apple image. */
-    .hword 0xf000 | (((0x0bb20008 - 0x0bb244d0) >> 12) & 0x7ff)
-    .hword 0xe800 | (((0x0bb20008 - 0x0bb244d0) >> 1) & 0x7fe)
+    .hword 0xf000 | (((EXECUTION_GATE - (APPLE_BDS_BASE + APPLE_BDS_CPU_MODE_CALL + 2)) >> 12) & 0x7ff)
+    .hword 0xe800 | (((EXECUTION_GATE - (APPLE_BDS_BASE + APPLE_BDS_CPU_MODE_CALL + 2)) >> 1) & 0x7fe)
 native_copy Bds, 0x4d2, 0xd4a
 .arm
 .global original_cpu_mode
@@ -76,6 +75,6 @@ native_copy SoftwareVersion, 0x220, APPLE_VERSION_CODE_BYTES
 native_copy SoftwareVersion, 0x260, 4
 
 .section .sysinfo,"a",%progbits
-.space 0x120
+.space SYSINFO_BYTES
 .section .ososheader,"a",%progbits
-native_copy osos, 0, 0x800
+native_copy osos, 0, OSOS_HEADER_BYTES

@@ -20,7 +20,7 @@ static inline void osos_prepare_entry(void)
         probe_finish(3);
     /* Install code, initialized data and zero-filled BSS before OSOS starts. */
     copy((void *)CFW_PAYLOAD_BASE,
-         (const void *)((OSOS_STAGE | 0x80000000u) + CFW_PAYLOAD_FILE_OFFSET -
+         (const void *)((OSOS_STAGE | DRAM_UNCACHED_ALIAS) + CFW_PAYLOAD_FILE_OFFSET -
                         OSOS_HEADER_BYTES),
          body_bytes - offset);
 }

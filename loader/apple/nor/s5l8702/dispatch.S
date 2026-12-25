@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
+#include "layout.h"
+
 .syntax unified
 .cpu arm926ej-s
 .thumb
@@ -20,7 +22,7 @@ native_image_entry:
     ldr r2, [r4, #0x10]
     ldr r1, [r4, #0x20]
     ldr r0, [sp, #8]
-    ldr r3, =0x0bb3001c
+    ldr r3, =(DXE_STATE + DXE_STATE_resume)
     ldr r3, [r3]
     bx r3
 .ltorg

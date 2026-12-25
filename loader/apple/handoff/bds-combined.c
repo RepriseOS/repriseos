@@ -5,8 +5,8 @@
 #include "nor/dxe.h"
 #include "handoff/osos.h"
 
-#define HEADER ((unsigned char *)0x22036000u)
-#define SYSINFO ((unsigned char *)0x22034000u)
+#define HEADER ((unsigned char *)LOADED_HEADER)
+#define SYSINFO ((unsigned char *)LOADED_SYSINFO)
 #define VERSION 0x00015000u
 extern void probe_finish(uint32_t) __attribute__((noreturn));
 extern void probe_flush(void);
@@ -17,7 +17,7 @@ struct context {
     uint32_t dxe, position;
 };
 
-#define C ((struct context *)0x22037000u)
+#define C ((struct context *)BDS_CONTEXT)
 typedef char context_fits[sizeof(struct context) <= 0x1000 ? 1 : -1];
 
 static uint32_t unsupported(void)
@@ -89,7 +89,7 @@ static uint32_t info(void *self, const void *guid, uint32_t *size, void *output)
 {
     (void)self;
     (void)guid;
-    uint32_t metadata[] = {0, VERSION, 0x200, 0x08000000,
+    uint32_t metadata[] = {0, VERSION, 0x200, OSOS_RUNTIME_BASE,
                            OSOS_HEADER_BYTES + BOOT_BODY_BYTES};
     if (*size < sizeof(metadata))
         return 0x80000005u;
@@ -116,9 +116,10 @@ static uint32_t read_file(void *self, uint32_t *size, void *dest)
     unsigned char *out = dest;
     for (unsigned i = 0; i < *size; i++) {
         uint32_t pos = C->position + i;
-        uint32_t source = pos < OSOS_HEADER_BYTES
-                              ? (STAGED_HEADER | 0x80000000u) + pos
-                              : (OSOS_STAGE | 0x80000000u) + pos - OSOS_HEADER_BYTES;
+        uint32_t source =
+            pos < OSOS_HEADER_BYTES
+                ? (STAGED_HEADER | DRAM_UNCACHED_ALIAS) + pos
+                : (OSOS_STAGE | DRAM_UNCACHED_ALIAS) + pos - OSOS_HEADER_BYTES;
         out[i] = *(const volatile unsigned char *)source;
     }
     C->position += *size;
@@ -179,7 +180,7 @@ void load_osos(uint32_t dxe_base)
     C->file[0x20 / 4] = (uint32_t)seek;
     C->file[0x24 / 4] = (uint32_t)info;
     C->sys[0] = (uint32_t)SYSINFO;
-    C->sys[1] = 0x120;
+    C->sys[1] = SYSINFO_BYTES;
     C->version[0] = (uint32_t)version;
     C->allocator[3] = (uint32_t)header_alloc;
     C->allocator[4] = (uint32_t)unsupported;
@@ -189,7 +190,7 @@ void load_osos(uint32_t dxe_base)
     C->rom[0] = (uint32_t)unsupported;
     C->rom[1] = (uint32_t)body_ready;
     C->rom[2] = (uint32_t)header_check;
-    copy(SYSINFO, (const void *)0x8bb25900, 0x120);
+    copy(SYSINFO, (const void *)(STAGED_SYSINFO | DRAM_UNCACHED_ALIAS), SYSINFO_BYTES);
     apple_bds_bind(C->bs);
     probe_flush();
     apple_bds_load(C->file);

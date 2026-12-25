@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#include <stdint.h>
+#include "layout.h"
 #include "map-check.h"
 #include "nor/startup.h"
-#define RECORD ((volatile uint32_t *)0x2203c000u)
-#define MAP ((unsigned char *)0x22030000u)
+#define RECORD ((volatile uint32_t *)STARTUP_RECORD)
+#define MAP ((unsigned char *)STARTUP_MAP)
 extern void probe_finish(uint32_t status) __attribute__((noreturn));
 extern void probe_flush(void);
 extern void import_capture(void);
@@ -23,8 +23,9 @@ void after_dxe(uint32_t import_status)
     RECORD[3] = 6;
     RECORD[28] = import_status;
     require(import_status == 0);
-    uint32_t base = RECORD[24];
-    require(base >= 0x08000000 && base <= STAGE_START - 0xa000 && !(base & 0xfff));
+    uint32_t base = RECORD[STARTUP_RECORD_dxe_base / 4];
+    require(base >= DRAM_BASE && base <= OSOS_STAGE - APPLE_DXE_ROOM &&
+            !(base & 0xfff));
     uint32_t bytes = MAP_CAPACITY, key = 0, stride = 0, version = 0;
     uint32_t status = apple_get_memory_map(base, &bytes, MAP, &key, &stride, &version);
     RECORD[29] = status;
@@ -43,7 +44,7 @@ void before_dxe(uint32_t entry, uint32_t hob, uint32_t stack, uint32_t zero)
 {
     RECORD[3] = 5;
     uint32_t base = apple_validate_dxe(entry, hob, stack, zero);
-    RECORD[24] = base;
+    RECORD[STARTUP_RECORD_dxe_base / 4] = base;
     RECORD[25] = entry;
     RECORD[26] = hob;
     RECORD[27] = stack;
