@@ -491,6 +491,15 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
             rvx_overlay_retire();
         return result;
     }
+    /* A screen waiting to close stays instead of opening a second copy. */
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        if (f->ctx.self == p && f->pop_pending && !f->leaving &&
+            cfw_string_equal(f->screen->id, id)) {
+            f->pop_pending = 0;
+            f->ctx.arg = arg;
+            rvx_native_refresh(f);
+            return OK;
+        }
     for (unsigned i = 0; i < p->manifest->modules; i++) {
         struct rvx_module *m = p->modules + i;
         if (!m->image && p->records[i].trigger == 1) {
@@ -526,11 +535,64 @@ int rvx_push(Pkg *p, const char *id, void *arg)
     return open_id(p, id, arg, rvx_origin ? rvx_origin->controller : NULL);
 }
 
+/* A covered screen pops from a timer once it is on top again. Apple defers a
+ * covered controller's PopSelf to its next ScreenController_Enter, and a
+ * Navigator_PopControllers pass that enters it, as on backlight on, then pops
+ * twice and faults. */
+enum { POP_POLL_MS = 250 };
+static struct {
+    const void *vtable;
+} popper;
+static u32 pop_timer[EventTimer_bytes / 4];
+static uint8_t pop_ready;
+
+static void arm_pop(void)
+{
+    if (!pop_ready) {
+        typedef void (*TimerInit)(void *, void *, u32, void *);
+        ((TimerInit)ADDR_UI_InitializeEventTimer)(&popper, pop_timer, POP_POLL_MS, NULL);
+        ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(pop_timer, POP_POLL_MS);
+        pop_ready = 1;
+    }
+    if (!((int (*)(void *))ADDR_Timer_IsRunning)(pop_timer))
+        ((TimerOp)ADDR_Timer_Start)(pop_timer);
+}
+
+static PATCH_ARM u32 pop_tick(void *self, const uint8_t *event)
+{
+    (void)self;
+    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
+        return 0;
+    int waiting = 0;
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        waiting |= f->pop_pending && !f->leaving;
+    struct frame *f = rvx_shown();
+    if (f && f->pop_pending && f->ctx.controller == top_controller()) {
+        f->pop_pending = 0;
+        ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
+    }
+    if (waiting)
+        arm_pop();
+    return 1;
+}
+
+static const void *const pop_vtable[EventRecipient_event_method / 4 + 1] = {
+    [EventRecipient_event_method / 4] = pop_tick};
+
 void rvx_pop(Pkg *p)
 {
     struct frame *f = rvx_shown();
-    if (f && f->ctx.self == p)
+    while (f && f->ctx.self != p)
+        f = f->parent;
+    if (!f || f->leaving)
+        return;
+    if (f->ctx.controller == top_controller() && f == rvx_shown()) {
         ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
+        return;
+    }
+    f->pop_pending = 1;
+    popper.vtable = pop_vtable;
+    arm_pop();
 }
 
 /* ui_select: a dynamic list's row, clamped to its count; on a covered list it

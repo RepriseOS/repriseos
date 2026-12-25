@@ -939,8 +939,10 @@ void (rv_timer_stop)(rv_extension_handle self, struct rv_timer *timer);
 /* Screens by id, from code on the UI task: rows, timers, hooks there.
  * rv_ui_push opens one above the top screen, loading the screen's module
  * first; `arg` reaches the screen's callbacks as ctx->arg. RV_NOT_FOUND
- * for an unknown id. rv_ui_pop closes the top screen when it is the
- * extension's. */
+ * for an unknown id. rv_ui_pop closes the extension's top screen; a screen
+ * another one covers closes when it is on top again, unless rv_ui_push asks
+ * for it again first: it then stays open with the new `arg`, and `opened`
+ * does not run again. */
 int (rv_ui_push)(rv_extension_handle self, const char *screen, void *arg);
 void (rv_ui_pop)(rv_extension_handle self);
 /* Redraws the rows of screen `screen` whose text changed and asks a list's

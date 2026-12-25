@@ -186,6 +186,7 @@ struct frame {
     uint8_t push_wait;      /* outstanding push milestones for a slider or canvas */
     uint8_t leaving;        /* popped: its controller is deactivated until destroyed */
     uint8_t select_pending; /* ui_select while covered: `selected` on the next show */
+    uint8_t pop_pending;    /* ui_pop while covered: pops once on top again */
     uint8_t bar_layout;     /* a progress screen on its bar layout */
     uint8_t retiring;       /* closing: grace ticks left before it is freed */
     uint8_t settled;        /* a canvas whose open transition ended */
