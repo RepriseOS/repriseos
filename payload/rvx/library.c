@@ -5,8 +5,9 @@
  * turns: at boot, or behind the read of the module's own file. Nothing later
  * reads it again. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
- * imports from. The indicators library has no importer: see
- * rvx_indicators_bind. */
+ * imports from. The indicators and log libraries have no importer: see
+ * rvx_indicators_bind and rvx_log_library. The log library is the one a
+ * Logging switch reads after the boot. */
 
 #include "internal.h"
 #include "osos.h"
@@ -32,9 +33,9 @@ static void unload(u32 index)
     loaded[index].image = NULL;
 }
 
-static int inside(u32 index, const void *pointer, u32 stored)
+static int inside(const uint8_t *image, const void *pointer, u32 stored)
 {
-    return (uintptr_t)pointer - (uintptr_t)loaded[index].image < stored;
+    return (uintptr_t)pointer - (uintptr_t)image < stored;
 }
 
 /* Library `index`, read from the trailer when it is new; NULL on failure. */
@@ -43,19 +44,23 @@ static const struct rvx_library *load(u32 index)
     if (index >= RVX_LIBRARIES)
         return NULL;
     if (!loaded[index].image) {
-        u32 stored;
-        loaded[index].image = rvx_trailer_module(names[index], &loaded[index].bytes, &stored);
-        if (!loaded[index].image)
+        u32 bytes, stored;
+        uint8_t *image = rvx_trailer_module(names[index], &bytes, &stored);
+        if (!image)
             return NULL;
-        const struct rvx_library *l = rvx_library_at(index);
+        const struct rvx_library *l = (const struct rvx_library *)image;
         if (stored < sizeof *l || l->magic != RVX_LIBRARY_MAGIC ||
-            !inside(index, l->exports, stored) ||
-            (l->forget && !inside(index, l->forget, stored)) ||
-            (l->idle && !inside(index, l->idle, stored)) ||
-            (l->calls && !inside(index, l->calls, stored))) {
-            unload(index);
+            !inside(image, l->exports, stored) ||
+            (l->forget && !inside(image, l->forget, stored)) ||
+            (l->idle && !inside(image, l->idle, stored)) ||
+            (l->calls && !inside(image, l->calls, stored))) {
+            rvx_count_free(NULL, bytes);
+            osos_import_free(image);
             return NULL;
         }
+        /* Another task may ask for the library from here on (rvx_log_drain). */
+        loaded[index].bytes = bytes;
+        loaded[index].image = image;
     }
     return rvx_library_at(index);
 }
@@ -114,4 +119,12 @@ void rvx_indicators_refresh(Pkg *p)
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_INDICATORS);
     if (l && l->calls)
         ((const struct rvx_indicators_calls *)l->calls)->refresh(p);
+}
+
+/* The log library has no importer either: rvx_log_refresh (log.c) loads it
+ * for a Logging switch that is on, and its idle answers 0. */
+const struct rvx_log_calls *rvx_log_library(int load_it)
+{
+    const struct rvx_library *l = load_it ? load(RVX_LIBRARY_LOG) : rvx_library_at(RVX_LIBRARY_LOG);
+    return l ? l->calls : NULL;
 }

@@ -43,21 +43,27 @@ is a module in the asset trailer like an overlay, built from the files of
 extension that imports one of them loads (`payload/rvx/library.c`). It stays
 until the restart, unless no extension that imports from it started. The read
 happens at boot or behind the read of the importing module, so a hard disk
-never spins up for it. An extension sees no difference.
+never spins up for it. `log` is the exception described below. An extension
+sees no difference.
 
 No extension imports from `indicators`. It loads at boot when a started
 extension declares Now Playing indicators.
+
+`log` holds the extension log behind `rv_log_write`, `rv_log_start` and
+`rv_log_flush`. It loads when the Logging switch of an extension is on: at
+boot, or when the switch turns on, which reads the disk.
 
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,328 |
 | `alarms` | `rv_alarm_*` | 1,848 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
+| `log` | none: the extension log | 2,732 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,744 |
 
-With none of them loaded the runtime keeps 24,972 bytes off the heap. The
+With none of them loaded the runtime keeps 27,416 bytes off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
 `rv_usb_hold_disk`) stay in the runtime.
 

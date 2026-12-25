@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "assets.h"
@@ -304,7 +305,8 @@ void rvx_overlay_retire(void);
  * first module that imports one of them. After the boot started the
  * extensions it is freed when none that started imports from it and it is
  * idle; from then on it stays. The indicators library loads for a
- * descriptor instead (rvx_indicators_bind). Its image starts with this
+ * descriptor instead (rvx_indicators_bind), the log library for a Logging
+ * switch (rvx_log_library). Its image starts with this
  * descriptor. The libraries and their indices come from the folders of
  * payload/rvx/libraries (rvx_libraries.inc). */
 #define RVX_LIBRARY_MAGIC 0x42494c52u /* RLIB */
@@ -370,6 +372,17 @@ static inline u32 rvx_copy_text(char *out, u32 capacity, const char *text)
  * task that may use the disk. */
 void rvx_log_refresh(Pkg *);
 int rvx_log_drain(Pkg *);
+/* The calls of the core library log, which no extension imports from.
+ * rvx_log_library (library.c) gives them, NULL while it is unloaded; with
+ * `load` it reads the library first (UI task). */
+struct rvx_log_calls {
+    u32 (*write)(Pkg *, u32 level, const char *format, va_list);
+    void (*start)(Pkg *);
+    int (*drain)(Pkg *);
+    void (*resume)(Pkg *);
+};
+extern const struct rvx_log_calls rvx_log_calls;
+const struct rvx_log_calls *rvx_log_library(int load);
 int rvx_set_logging(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
 /* The calls rv_ui_post queued for the UI task (services.c). */
