@@ -20,13 +20,13 @@
  * - Transfers: a worker task submits bulk and interrupt transfers without
  *   waiting and polls for their end while any is in flight. */
 
-#include "internal.h"
+#include "../../internal.h"
 #include "osos.h"
 #include "patch.h"
-#include "core_sites.h"
-#include "../../rvx-sdk/rv_usb.h"
-#include "../../rvx-sdk/rv_sites.h"
-#include "../../rvx-sdk/osos-2.0.5.h"
+#include "../../core_sites.h"
+#include "../../../../rvx-sdk/rv_usb.h"
+#include "../../../../rvx-sdk/rv_sites.h"
+#include "../../../../rvx-sdk/osos-2.0.5.h"
 
 enum {
     ENDPOINTS = 2, ISO = 1, BULK = 2, INTERRUPT = 3, METHODS = 12,
@@ -347,7 +347,7 @@ static PATCH_ARM void usb_interrupt(void (*apple)(void))
  * after STALL_TICKS ticks without one the tick disables it and arms it for
  * the other parity. A disable the controller has yet to finish waits for
  * the next tick. */
-void rvx_usb_function_tick(void)
+static void function_tick(void)
 {
     u32 irq = cfw_rvx_lock();
     if (f.streaming && f.rx && !(REG(DOEPINT) & XFER_DONE)) {
@@ -746,7 +746,7 @@ static unsigned bound;
  * `reconnect` starts Apple's loop, after a running function loop or once
  * that has ended. The hooks of a running loop stay bound and pass through;
  * the next connect reuses them. */
-void rvx_usb_function_disconnect(int reconnect)
+static void function_disconnect(int reconnect)
 {
     u32 irq = cfw_rvx_lock();
     f.pending = 0;
@@ -773,7 +773,7 @@ void rvx_usb_function_disconnect(int reconnect)
         rvx_usb_restart_local();
 }
 
-int rvx_usb_function_connect(void)
+static int function_connect(void)
 {
     if (!f.fn)
         return NOT_FOUND;
@@ -788,7 +788,7 @@ int rvx_usb_function_connect(void)
     fill_methods();
     while (bound < sizeof hooks / sizeof hooks[0]) {
         if (rvx_bind_core(hooks + bound) != OK) {
-            rvx_usb_function_disconnect(0);
+            function_disconnect(0);
             return CONFLICT;
         }
         ++bound;
@@ -802,7 +802,7 @@ int rvx_usb_function_connect(void)
         f.raw_rx = osos_import_alloc(2 * RX_STRIDE + 32);
         int result = f.raw_rx ? rvx_irq_attach(USB_Interrupt, usb_interrupt) : NO_MEMORY;
         if (result != OK) {
-            rvx_usb_function_disconnect(0);
+            function_disconnect(0);
             return result;
         }
         f.rx = (uint8_t *)(((u32)f.raw_rx + 31) & ~31u);
@@ -810,11 +810,11 @@ int rvx_usb_function_connect(void)
     f.pending = 1;
     if (rvx_usb_restart_local())
         return OK;
-    rvx_usb_function_disconnect(0);
+    function_disconnect(0);
     return CONFLICT;
 }
 
-int rvx_usb_function_connected(void)
+static int function_connected(void)
 {
     return f.active || f.pending;
 }
@@ -834,7 +834,7 @@ int rv_usb_open(rv_extension_handle self, const struct rv_usb_function *fn, void
             return BAD_ARGUMENT;
     if (f.owner)
         return f.owner == p ? CONFLICT : ALREADY_BOUND;
-    if (rvx_usb_function_connected())
+    if (function_connected())
         return CONFLICT;
     if (!parse(fn))
         return BAD_ARGUMENT;
@@ -870,7 +870,7 @@ void rv_usb_close(rv_extension_handle self)
 }
 
 /* Closes the function when `m` holds it, its callbacks or its argument. */
-void rvx_usb_function_forget(Pkg *p, const struct rvx_module *m)
+static void function_forget(Pkg *p, const struct rvx_module *m)
 {
     const struct rv_usb_function *fn = f.fn;
     if (f.owner != p || !fn)
@@ -883,3 +883,14 @@ void rvx_usb_function_forget(Pkg *p, const struct rvx_module *m)
     if (inside)
         rv_usb_close((rv_extension_handle)p);
 }
+
+static int idle(void)
+{
+    return !f.owner && !worker_task && !worker_work && !bound && !f.raw_rx;
+}
+
+static const struct rvx_usb_function_calls calls = {function_connect, function_connected,
+                                                    function_disconnect, function_tick};
+
+const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
+    RVX_LIBRARY_MAGIC, rvx_library_exports, function_forget, idle, &calls};

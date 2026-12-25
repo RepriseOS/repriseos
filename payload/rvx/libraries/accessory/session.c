@@ -2,8 +2,8 @@
 #include "accessory.h"
 #include "osos.h"
 #include "patch.h"
-#include "../../rvx-sdk/osos-2.0.5.h"
-#include "../../rvx-sdk/rv_api.h"
+#include "../../../../rvx-sdk/osos-2.0.5.h"
+#include "../../../../rvx-sdk/rv_api.h"
 
 enum {
     /* rv_accessory.h gives the callbacks 4 KiB of it. */
@@ -318,7 +318,7 @@ static PATCH_ARM int serial_main(int argc, char **argv)
 /* By storage. */
 static int (*const mains[ACCESSORY_STORES])(int, char **) = {usb_main, serial_main};
 
-u32 rvx_accessory_capabilities(void)
+static u32 rvx_accessory_capabilities(void)
 {
     return accessory_usb.capabilities | accessory_serial.capabilities;
 }
@@ -360,7 +360,7 @@ static void unbind(const struct accessory_transport *t, u32 count)
         rvx_unbind_core(t->hooks + i);
 }
 
-int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
+static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
                        const struct rv_accessory_callbacks *callbacks, void *arg,
                        struct rv_accessory **out)
 {
@@ -442,7 +442,7 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     return OK;
 }
 
-void rvx_accessory_close(Pkg *p, struct rv_accessory *s)
+static void rvx_accessory_close(Pkg *p, struct rv_accessory *s)
 {
     /* UI task only. */
     if (!owns(p, s) || on_accessory_task())
@@ -469,7 +469,7 @@ void rvx_accessory_close(Pkg *p, struct rv_accessory *s)
     accessory_wake(s);
 }
 
-int rvx_accessory_send(Pkg *p, struct rv_accessory *s, const void *data, u32 bytes,
+static int rvx_accessory_send(Pkg *p, struct rv_accessory *s, const void *data, u32 bytes,
                        u32 token)
 {
     if (!owns(p, s) || !data || !bytes || bytes > TX_BYTES)
@@ -493,20 +493,20 @@ int rvx_accessory_send(Pkg *p, struct rv_accessory *s, const void *data, u32 byt
     return OK;
 }
 
-int rvx_accessory_audio(Pkg *p, struct rv_accessory *s, int on, u32 rate)
+static int rvx_accessory_audio(Pkg *p, struct rv_accessory *s, int on, u32 rate)
 {
     if (!owns(p, s))
         return BAD_ARGUMENT;
     return s->transport->audio ? s->transport->audio(s, on, rate) : RV_UNSUPPORTED;
 }
 
-void rvx_accessory_claim_tx(Pkg *p, struct rv_accessory *s, int on)
+static void rvx_accessory_claim_tx(Pkg *p, struct rv_accessory *s, int on)
 {
     if (owns(p, s))
         s->claim_tx = on != 0;
 }
 
-int rvx_accessory_reconnect(Pkg *p, struct rv_accessory *s)
+static int rvx_accessory_reconnect(Pkg *p, struct rv_accessory *s)
 {
     /* UI task only: a transport's restart may start a UI event timer. */
     if (!owns(p, s) || on_accessory_task())
@@ -514,7 +514,7 @@ int rvx_accessory_reconnect(Pkg *p, struct rv_accessory *s)
     return s->transport->reconnect ? s->transport->reconnect(s) : RV_UNSUPPORTED;
 }
 
-int rvx_accessory_power(Pkg *p, struct rv_accessory *s, int on)
+static int rvx_accessory_power(Pkg *p, struct rv_accessory *s, int on)
 {
     if (!owns(p, s))
         return BAD_ARGUMENT;
@@ -522,7 +522,7 @@ int rvx_accessory_power(Pkg *p, struct rv_accessory *s, int on)
 }
 
 /* Writes the caller's struct_size bytes, at most the whole status. */
-void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
+static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
                           struct rv_accessory_status *out)
 {
     if (!out)
@@ -553,7 +553,7 @@ void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
 /* Closes `p`'s sessions whose extension stops, which is when `m` is its main
  * module, or whose callbacks or argument lie in `m`. UI task, before the
  * module's image goes. */
-void rvx_accessory_forget(Pkg *p, const struct rvx_module *m)
+static void rvx_accessory_forget(Pkg *p, const struct rvx_module *m)
 {
     for (u32 n = 0; n < ACCESSORY_STORES; n++) {
         struct rv_accessory *s = stores[n];
@@ -570,3 +570,68 @@ void rvx_accessory_forget(Pkg *p, const struct rvx_module *m)
             rvx_accessory_close(p, s);
     }
 }
+
+/* The core's exports (rvx-sdk/core.toml). A handle is the extension's
+ * package. */
+#define PKG ((Pkg *)self)
+
+uint32_t rv_accessory_capabilities(void)
+{
+    return rvx_accessory_capabilities();
+}
+
+int rv_accessory_open(rv_extension_handle self, const struct rv_accessory_config *config,
+                      const struct rv_accessory_callbacks *callbacks, void *arg,
+                      struct rv_accessory **session)
+{
+    return rvx_accessory_open(PKG, config, callbacks, arg, session);
+}
+
+void rv_accessory_close(rv_extension_handle self, struct rv_accessory *session)
+{
+    rvx_accessory_close(PKG, session);
+}
+
+int rv_accessory_send(rv_extension_handle self, struct rv_accessory *session,
+                      const void *data, uint32_t bytes, uint32_t token)
+{
+    return rvx_accessory_send(PKG, session, data, bytes, token);
+}
+
+int rv_accessory_audio(rv_extension_handle self, struct rv_accessory *session, int on,
+                       uint32_t rate)
+{
+    return rvx_accessory_audio(PKG, session, on, rate);
+}
+
+void rv_accessory_claim_tx(rv_extension_handle self, struct rv_accessory *session, int on)
+{
+    rvx_accessory_claim_tx(PKG, session, on);
+}
+
+int rv_accessory_reconnect(rv_extension_handle self, struct rv_accessory *session)
+{
+    return rvx_accessory_reconnect(PKG, session);
+}
+
+int rv_accessory_power(rv_extension_handle self, struct rv_accessory *session, int on)
+{
+    return rvx_accessory_power(PKG, session, on);
+}
+
+void rv_accessory_status(rv_extension_handle self, const struct rv_accessory *session,
+                         struct rv_accessory_status *status)
+{
+    rvx_accessory_status(PKG, session, status);
+}
+
+static int idle(void)
+{
+    for (u32 i = 0; i < ACCESSORY_STORES; i++)
+        if (stores[i])
+            return 0;
+    return 1;
+}
+
+const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
+    RVX_LIBRARY_MAGIC, rvx_library_exports, rvx_accessory_forget, idle, NULL};

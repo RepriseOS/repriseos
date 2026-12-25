@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "assets.h"
@@ -138,6 +139,7 @@ struct rvx_package {
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
     uint8_t disabled, boot_disabled;
+    uint8_t core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
 };
@@ -223,42 +225,47 @@ void rvx_file_close(Pkg *, File *);
 typedef void (*ReadDone)(void *, int, u32);
 /* Reads on the reader task; `done` runs on the UI task (files.c). */
 int rvx_file_read_async(Pkg *, File *, void *, u32, ReadDone, void *);
-struct rv_accessory;
-struct rv_accessory_config;
-struct rv_accessory_callbacks;
-struct rv_accessory_status;
-u32 rvx_accessory_capabilities(void);
-int rvx_accessory_open(Pkg *, const struct rv_accessory_config *,
-                       const struct rv_accessory_callbacks *, void *, struct rv_accessory **);
-void rvx_accessory_close(Pkg *, struct rv_accessory *);
-int rvx_accessory_send(Pkg *, struct rv_accessory *, const void *, u32, u32);
-int rvx_accessory_audio(Pkg *, struct rv_accessory *, int, u32);
-void rvx_accessory_claim_tx(Pkg *, struct rv_accessory *, int);
-int rvx_accessory_reconnect(Pkg *, struct rv_accessory *);
-int rvx_accessory_power(Pkg *, struct rv_accessory *, int);
-void rvx_accessory_status(Pkg *, const struct rv_accessory *, struct rv_accessory_status *);
-/* Closes the session of `p` whose callbacks or argument lie in `m`. */
-void rvx_accessory_forget(Pkg *, const struct rvx_module *);
-/* Core interrupt handlers (irq.c). */
+/* Core interrupt handlers, for the files of the core library usb
+ * (libraries/usb/irq.c). */
 int rvx_irq_attach(u32 number, void (*core)(void (*apple)(void)));
 void rvx_irq_detach(u32 number);
-/* The USB connection and its restart (accessory_usb.c). */
+/* The USB connection and its restart (usb.c). */
+enum {
+    /* How long the host sees the disconnect of a restart. */
+    RVX_USB_RESTART_MS = 500,
+};
 int rvx_usb_connected(void);
 int rvx_usb_cable_in(void);
 int rvx_usb_hid_active(void);
 int rvx_usb_restart_local(void);
 int rvx_usb_restarting(void);
-/* An extension's USB function (usb_function.c). */
-int rvx_usb_function_connect(void);
+/* The two halves of a restart, RVX_USB_RESTART_MS apart. The UI task and an
+ * accessory task may both ask to stop, and one gets it. An accessory session
+ * passes its flag, which is set until the start, and needs a connected host.
+ * The picker passes NULL and needs only the cable, as a host that went quiet
+ * leaves no session on the controller. */
+int rvx_usb_stop_connection(volatile uint8_t *restarting);
+void rvx_usb_start_connection(void);
+/* Both halves on the UI task, the start from a timer. */
+int rvx_usb_restart(volatile uint8_t *restarting);
+/* The start of a restart keeps an accessory session's switch for the device
+ * task's next configuration pick; a plug clears it. */
+extern volatile uint8_t rvx_usb_keep_switch;
+extern u32 rvx_usb_keep_us;
+/* An extension's USB function, the core library usb
+ * (libraries/usb/function.c): its functions for the picker, the `calls` of
+ * its descriptor. */
+struct rvx_usb_function_calls {
+    int (*connect)(void);
+    int (*connected)(void);
+    void (*disconnect)(int reconnect);
+    void (*tick)(void);
+};
+/* 0 while the library is not loaded (usb.c). */
 int rvx_usb_function_connected(void);
-void rvx_usb_function_disconnect(int reconnect);
-void rvx_usb_function_tick(void);
-void rvx_usb_function_forget(Pkg *, const struct rvx_module *);
 /* The USB connection picker and the disk holder (usb.c). */
 void rvx_usb_function_ended(void);
 void rvx_usb_forget(Pkg *, const struct rvx_module *);
-/* PCM output (pcm.c). */
-void rvx_pcm_forget(Pkg *, const struct rvx_module *);
 /* Wait for running reads and discard callbacks matching the file or module. */
 void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
 int rvx_file_delete(Pkg *, const char *);
@@ -274,7 +281,7 @@ int rvx_open_entry(Pkg *, const struct entry *, File **);
 /* reprise.bin open on its asset trailer (files.c), its entries in `catalog`
  * with file offsets and their number in *count; NULL without a valid trailer.
  * Close it with osos_file_close. */
-enum { RVX_CORE_ASSETS_MAX = 16 };
+enum { RVX_CORE_ASSETS_MAX = 20 };
 void *rvx_core_assets(struct entry *catalog, u32 *count);
 /* A core overlay (overlay.c): runtime screens kept in the asset trailer as a
  * module. Its image starts with this descriptor. */
@@ -285,48 +292,97 @@ struct rvx_overlay {
     const struct screen *screens;
     u32 count;
 };
+/* The module `name` of the asset trailer in a heap block of *bytes, counted
+ * to the core: its words point into itself and into the runtime. NULL for a
+ * missing one, one linked against another runtime or without memory. */
+uint8_t *rvx_trailer_module(u32 name, u32 *bytes, u32 *stored);
 /* The overlay screen `id`, its overlay loaded; NULL when no overlay has it. */
 const struct screen *rvx_overlay_screen(const char *id);
 /* Frees the overlay once no core frame shows one of its screens. */
 void rvx_overlay_retire(void);
+/* A core library (library.c): functions of the library core that few
+ * extensions import, kept in the asset trailer as a module. It loads with the
+ * first module that imports one of them. After the boot started the
+ * extensions it is freed when none that started imports from it and it is
+ * idle; from then on it stays. The indicators library loads for a
+ * descriptor instead (rvx_indicators_bind), the log library for a Logging
+ * switch (rvx_log_library). Its image starts with this
+ * descriptor. The libraries and their indices come from the folders of
+ * payload/rvx/libraries (rvx_libraries.inc). */
+#define RVX_LIBRARY_MAGIC 0x42494c52u /* RLIB */
+struct rvx_library {
+    u32 magic;
+    /* By name hash, ended by a zero entry. The build writes the table. */
+    const struct rvx_library_export {
+        u32 name;
+        const void *function;
+    } *exports;
+    /* release() of package.c: `m` of `p` unloads. NULL for a library that
+     * keeps nothing of an extension's. */
+    void (*forget)(Pkg *, const struct rvx_module *);
+    /* 1 when it started no task and holds nothing that outlives its image.
+     * NULL for a library that is always so. */
+    int (*idle)(void);
+    /* The library's functions for the runtime, a struct of its own. */
+    const void *calls;
+};
+extern const struct rvx_library_export rvx_library_exports[];
+/* The loaded library `index`, or NULL. */
+const struct rvx_library *rvx_library_at(u32 index);
+/* The export of name hash `symbol` in library `index`, which loads for it;
+ * 0 when the library does not load or lacks it. */
+u32 rvx_library_export(u32 index, u32 symbol);
+void rvx_libraries_forget(Pkg *, const struct rvx_module *);
+/* Frees the idle libraries no started package imports from. After the boot
+ * started the extensions. */
+void rvx_libraries_settle(void);
 int rvx_read_exact(Pkg *, File *, void *, u32);
 int32_t rvx_get_int(Pkg *, uint16_t);
 int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
 void cfw_rvx_flush(void);
-/* Apple's alarms and Sleep Timer (alarms.c). */
+/* The saving of Apple's alarms, and Sleep Timer (alarms.c). */
 void rvx_alarms_bind(void);
 void rvx_alarms_flush(void);
-struct rv_alarm;
-int rvx_alarm_count(void);
-int rvx_alarm_get(int, struct rv_alarm *);
-int rvx_alarm_set(int, const struct rv_alarm *);
-int rvx_alarm_add(const struct rv_alarm *, int *);
-int rvx_alarm_remove(int);
-int rvx_alarm_tone_count(void);
-u32 rvx_alarm_tone_name(int, char *, u32);
 int rvx_sleep_timer_count(void);
 int rvx_sleep_timer_minutes(int);
 int rvx_sleep_timer_get(int *, u32 *);
 int rvx_sleep_timer_set(int);
-/* Apple's settings (stock_settings.c). */
-struct rv_date_time;
-struct rv_time_zone;
-int rvx_stock_setting_get(u32, int32_t *);
-int rvx_stock_setting_set(u32, int32_t);
-int rvx_stock_menu_item_get(u32, int32_t *);
-int rvx_stock_menu_item_set(u32, int32_t);
-int rvx_stock_date_time_get(struct rv_date_time *);
-int rvx_stock_date_time_set(const struct rv_date_time *);
-int rvx_stock_time_zone(int32_t, struct rv_time_zone *);
-u32 rvx_copy_text(char *, u32, const char *);
+/* Copies `text` (NULL reads as "") into `out`, cut at a character boundary
+ * and NUL-terminated within `capacity`; the bytes written before the NUL. */
+static inline u32 rvx_copy_text(char *out, u32 capacity, const char *text)
+{
+    u32 n = 0;
+    if (!capacity)
+        return 0;
+    if (text)
+        while (text[n] && n + 1 < capacity)
+            n++;
+    while (n && text[n] && ((uint8_t)text[n] & 0xc0) == 0x80)
+        n--;
+    for (u32 i = 0; i < n; i++)
+        out[i] = text[i];
+    out[n] = 0;
+    return n;
+}
 /* The extension log (log.c). rvx_log_refresh reads the Logging switch into
  * p->logging after a start or a settings change (UI task); rvx_log_drain
  * writes the buffer to the file and returns OK when nothing is left, on a
  * task that may use the disk. */
 void rvx_log_refresh(Pkg *);
 int rvx_log_drain(Pkg *);
+/* The calls of the core library log, which no extension imports from.
+ * rvx_log_library (library.c) gives them, NULL while it is unloaded; with
+ * `load` it reads the library first (UI task). */
+struct rvx_log_calls {
+    u32 (*write)(Pkg *, u32 level, const char *format, va_list);
+    void (*start)(Pkg *);
+    int (*drain)(Pkg *);
+    void (*resume)(Pkg *);
+};
+extern const struct rvx_log_calls rvx_log_calls;
+const struct rvx_log_calls *rvx_log_library(int load);
 int rvx_set_logging(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
 /* The calls rv_ui_post queued for the UI task (services.c). */
@@ -339,9 +395,16 @@ _Static_assert(sizeof(struct rvx_descriptor) == 56 &&
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
 void rvx_install_menus(void);
-/* Binds the filter that adds the running extensions' status indicators to Now
- * Playing's shuffle image, when any declares some. Once, after the boot starts
- * them. */
+/* The status indicators on Now Playing are the core library indicators, and
+ * these its calls. No extension imports from it: rvx_indicators_bind
+ * (library.c) loads it when a started extension declares indicators. */
+struct rvx_indicators_calls {
+    /* Binds the filter that adds the indicators to Now Playing's shuffle
+     * image. */
+    void (*bind)(void);
+    void (*refresh)(Pkg *p);
+};
+/* Once, after the boot starts the extensions. */
 void rvx_indicators_bind(void);
 /* Now Playing asks for its shuffle image again: `p`'s indicators changed, or
  * for NULL every extension's, as after an asset provider change. */

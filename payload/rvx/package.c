@@ -6,9 +6,9 @@
 #include "osos.h"
 #include "store.h"
 #include "directory.h"
+#include "rvx_libraries.inc"
 #include "../../rvx-sdk/rv_api.h"
 #include "../../rvx-sdk/rv_debug.h"
-#include "../../rvx-sdk/rv_accessory.h"
 #include "../../rvx-sdk/rv_usb.h"
 #include "../../rvx-sdk/reprise.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
@@ -390,6 +390,9 @@ struct export {
     const void *function;
 };
 #define CORE_EXPORT(hash, function) {hash, (const void *)function},
+/* An export of core library `index` (library.c): the index from 1 in place
+ * of the function. */
+#define CORE_LIBRARY_EXPORT(hash, index) {hash, (const void *)(index + 1)},
 #define REPRISE_EXPORT CORE_EXPORT
 static const struct export core_exports[] = {
 #include "rvx_core_exports.inc"
@@ -398,6 +401,7 @@ static const struct export reprise_exports[] = {
 #include "rvx_reprise_exports.inc"
 };
 #undef CORE_EXPORT
+#undef CORE_LIBRARY_EXPORT
 #undef REPRISE_EXPORT
 
 uint32_t reprise_legacy_preference(uint32_t key, void *data, uint32_t capacity)
@@ -439,13 +443,21 @@ static int unresolved(Pkg *p, unsigned index)
     return 0;
 }
 
-/* An import of the library core, which no manifest lists, never fails: an
- * export this core lacks stays 0. */
+/* An import of the library core, which no manifest lists, stays 0 for an
+ * export this core lacks. One from a core library fails the package when the
+ * library does not load. */
 static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
 {
     if (imp->library == CORE_LIBRARY_HASH) {
         *value = find_export(core_exports, sizeof core_exports / sizeof *core_exports,
                              imp->symbol);
+        if (*value - 1 < RVX_LIBRARIES) {
+            u32 index = *value - 1;
+            *value = rvx_library_export(index, imp->symbol);
+            if (!*value)
+                return 0;
+            p->core_libraries |= (uint8_t)(1u << index);
+        }
         return 1;
     }
     const char *s = p->strings + p->manifest->libraries;
@@ -612,9 +624,7 @@ static void release(Pkg *p, struct rvx_module *m)
      * no new ones while it unloads. */
     rvx_drop_reads(p, NULL, m);
     rvx_usb_forget(p, m);
-    rvx_usb_function_forget(p, m);
-    rvx_pcm_forget(p, m);
-    rvx_accessory_forget(p, m);
+    rvx_libraries_forget(p, m);
     if (m->desc && m->desc->unload) {
         u32 outer = rvx_enter(p);
         m->desc->unload();
@@ -868,6 +878,7 @@ static void load_extensions(void)
             stop(p);
             p->state = 0;
         }
+    rvx_libraries_settle();
 }
 
 void cfw_rvx_boot(const void *preferences)

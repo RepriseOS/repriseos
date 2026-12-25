@@ -9,12 +9,12 @@
  * volume reach Apple on the UI task: AudioMixer_SetOutputRate and
  * Volume_Apply keep Apple's limits. */
 
-#include "internal.h"
+#include "../../internal.h"
 #include "osos.h"
 #include "patch.h"
-#include "../../rvx-sdk/rv_api.h"
-#include "../../rvx-sdk/rv_pcm.h"
-#include "../../rvx-sdk/osos-2.0.5.h"
+#include "../../../../rvx-sdk/rv_api.h"
+#include "../../../../rvx-sdk/rv_pcm.h"
+#include "../../../../rvx-sdk/osos-2.0.5.h"
 
 enum { TICK_MS = 50, BAND = 256 };
 
@@ -264,7 +264,7 @@ int rv_pcm_status(rv_extension_handle self, struct rv_pcm_status *out)
 
 /* Closes the output when `m` holds its source, its ring, its pull or its
  * argument. */
-void rvx_pcm_forget(Pkg *p, const struct rvx_module *m)
+static void forget(Pkg *p, const struct rvx_module *m)
 {
     if (pcm.owner != p)
         return;
@@ -276,3 +276,11 @@ void rvx_pcm_forget(Pkg *p, const struct rvx_module *m)
     if (inside)
         rv_pcm_close((rv_extension_handle)p);
 }
+
+static int idle(void)
+{
+    return !pcm.owner;
+}
+
+const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
+    RVX_LIBRARY_MAGIC, rvx_library_exports, forget, idle, NULL};

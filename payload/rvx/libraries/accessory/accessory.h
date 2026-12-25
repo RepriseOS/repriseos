@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
-#include "internal.h"
-#include "../../rvx-sdk/rv_accessory.h"
+#include "../../internal.h"
+#include "../../../../rvx-sdk/rv_accessory.h"
 
 /* The accessory session (rv_accessory.h), shared by its transports. A
  * transport's filters on Apple's code fill rx and events; the session's

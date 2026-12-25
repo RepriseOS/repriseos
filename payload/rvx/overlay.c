@@ -5,7 +5,8 @@
  * An overlay named `info` holds the screens `info` and `info.*`. It loads
  * when one of them opens and is freed once no core frame shows one of them.
  * Its words point into itself or into the runtime: each list of word offsets
- * adds its base. An overlay starts no timers, binds no hooks and keeps no
+ * adds its base. The core libraries (library.c) are modules of the same form.
+ * An overlay starts no timers, binds no hooks and keeps no
  * pointer the runtime calls after its screens closed. */
 
 #include "screen.h"
@@ -35,7 +36,7 @@ static int read_exact(void *f, void *out, u32 n)
 }
 
 /* Adds `base` to each word the next `count` offsets name. */
-static int relocate(void *f, u32 count, u32 base, u32 stored, u32 limit)
+static int relocate(void *f, uint8_t *image, u32 count, u32 base, u32 stored, u32 limit)
 {
     u32 previous = 0;
     for (u32 done = 0; done < count;) {
@@ -58,6 +59,48 @@ static int relocate(void *f, u32 count, u32 base, u32 stored, u32 limit)
     return 1;
 }
 
+uint8_t *rvx_trailer_module(u32 name, u32 *bytes, u32 *stored)
+{
+    struct entry catalog[RVX_CORE_ASSETS_MAX];
+    struct overlay_header h;
+    u32 count;
+    void *f = rvx_core_assets(catalog, &count);
+    const struct entry *e = NULL;
+    uint8_t *image = NULL;
+    if (!f)
+        return NULL;
+    for (u32 i = 0; i < count && !e; i++)
+        if (catalog[i].name == name && catalog[i].kind == 0 && !catalog[i].codec)
+            e = catalog + i;
+    if (!e || osos_file_seek(f, e->offset, 0) || !read_exact(f, &h, sizeof h) ||
+        h.magic != OVERLAY_FILE_MAGIC || h.runtime_hash != rvx_trailer.hash ||
+        (h.stored | h.memory) & 3 ||
+        h.stored < sizeof(struct rvx_overlay) || h.stored > h.memory ||
+        h.memory > OVERLAY_MAX_BYTES ||
+        h.own > h.stored / 4 || h.runtime > h.stored / 4 - h.own ||
+        e->size != sizeof h + h.stored + 2 * (h.own + h.runtime))
+        goto failed;
+    image = osos_import_alloc(h.memory);
+    if (!image)
+        goto failed;
+    if (!read_exact(f, image, h.stored) ||
+        !relocate(f, image, h.own, (uintptr_t)image, h.stored, h.memory) ||
+        !relocate(f, image, h.runtime, (uintptr_t)&rvx_exports, h.stored, rvx_trailer.memory)) {
+        osos_import_free(image);
+        image = NULL;
+        goto failed;
+    }
+    for (u32 i = h.stored; i < h.memory; i++)
+        image[i] = 0;
+    cfw_rvx_sync(image, image + h.stored);
+    rvx_count_alloc(NULL, h.memory);
+    *bytes = h.memory;
+    *stored = h.stored;
+failed:
+    osos_file_close(f);
+    return image;
+}
+
 static void unload(void)
 {
     if (!image)
@@ -75,50 +118,19 @@ static const struct rvx_overlay *overlay(void)
 
 static int load(u32 name)
 {
-    struct entry catalog[RVX_CORE_ASSETS_MAX];
-    struct overlay_header h;
-    u32 count;
-    void *f = rvx_core_assets(catalog, &count);
-    const struct entry *e = NULL;
-    if (!f)
-        return 0;
-    for (u32 i = 0; i < count && !e; i++)
-        if (catalog[i].name == name && catalog[i].kind == 0 && !catalog[i].codec)
-            e = catalog + i;
-    if (!e || osos_file_seek(f, e->offset, 0) || !read_exact(f, &h, sizeof h) ||
-        h.magic != OVERLAY_FILE_MAGIC || h.runtime_hash != rvx_trailer.hash ||
-        (h.stored | h.memory) & 3 ||
-        h.stored < sizeof(struct rvx_overlay) || h.stored > h.memory ||
-        h.memory > OVERLAY_MAX_BYTES ||
-        h.own > h.stored / 4 || h.runtime > h.stored / 4 - h.own ||
-        e->size != sizeof h + h.stored + 2 * (h.own + h.runtime))
-        goto failed;
-    image = osos_import_alloc(h.memory);
+    u32 stored;
+    image = rvx_trailer_module(name, &image_bytes, &stored);
     if (!image)
-        goto failed;
-    image_bytes = h.memory;
-    rvx_count_alloc(NULL, image_bytes);
-    if (!read_exact(f, image, h.stored) ||
-        !relocate(f, h.own, (uintptr_t)image, h.stored, h.memory) ||
-        !relocate(f, h.runtime, (uintptr_t)&rvx_exports, h.stored, rvx_trailer.memory))
-        goto failed;
-    osos_file_close(f);
-    for (u32 i = h.stored; i < h.memory; i++)
-        image[i] = 0;
-    cfw_rvx_sync(image, image + h.stored);
+        return 0;
     const struct rvx_overlay *o = overlay();
     u32 at = (uintptr_t)o->screens - (uintptr_t)image;
-    if (o->magic != RVX_OVERLAY_MAGIC || (at & 3) || at > h.stored ||
-        o->count > (h.stored - at) / sizeof(struct screen)) {
+    if (o->magic != RVX_OVERLAY_MAGIC || (at & 3) || at > stored ||
+        o->count > (stored - at) / sizeof(struct screen)) {
         unload();
         return 0;
     }
     loaded_name = name;
     return 1;
-failed:
-    osos_file_close(f);
-    unload();
-    return 0;
 }
 
 /* Whether a core frame, open or closing, shows a screen of the overlay. */

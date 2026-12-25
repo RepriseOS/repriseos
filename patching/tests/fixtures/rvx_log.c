@@ -232,6 +232,16 @@ uint32_t rv_vformat(char *out, uint32_t capacity, const char *format, va_list ar
     return n < 0 ? 0 : (uint32_t)n < capacity ? (uint32_t)n : capacity - 1;
 }
 
+#include "../../../payload/rvx/libraries/log/log.c"
+
+static unsigned library_loads;
+
+const struct rvx_log_calls *rvx_log_library(int load)
+{
+    library_loads += load && !library_loads;
+    return library_loads ? &rvx_log_calls : NULL;
+}
+
 #include "../../../payload/rvx/log.c"
 
 #define H(p) ((rv_extension_handle)(p))
@@ -305,6 +315,7 @@ static void off_path(void)
     assert(rv_log_info(H(p), "x") == 0);
     assert(rv_log_flush(H(p)) == NOT_FOUND);
     assert(!allocations && !p->log && !text(1) && !folders_made);
+    assert(!library_loads);
     destroy(p);
 }
 

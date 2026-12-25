@@ -5,7 +5,6 @@
 #include "osos.h"
 #include "patch.h"
 #include "../../rvx-sdk/rv_debug.h"
-#include "../../rvx-sdk/rv_accessory.h"
 #include "runtime.h"
 
 /* A block an extension holds: linked both ways on its owner's list, so a free
@@ -659,51 +658,6 @@ int rv_setting_write(rv_extension_handle self, uint16_t key, uint8_t type,
     return rvx_write_setting(PKG, key, type, data, bytes);
 }
 
-int rv_stock_setting_get(enum rv_stock_setting setting, int32_t *value)
-{
-    return rvx_stock_setting_get(setting, value);
-}
-
-int rv_stock_setting_set(enum rv_stock_setting setting, int32_t value)
-{
-    return rvx_stock_setting_set(setting, value);
-}
-
-int rv_alarm_count(void)
-{
-    return rvx_alarm_count();
-}
-
-int rv_alarm_get(int index, struct rv_alarm *alarm)
-{
-    return rvx_alarm_get(index, alarm);
-}
-
-int rv_alarm_set(int index, const struct rv_alarm *alarm)
-{
-    return rvx_alarm_set(index, alarm);
-}
-
-int rv_alarm_add(const struct rv_alarm *alarm, int *index)
-{
-    return rvx_alarm_add(alarm, index);
-}
-
-int rv_alarm_remove(int index)
-{
-    return rvx_alarm_remove(index);
-}
-
-int rv_alarm_tone_count(void)
-{
-    return rvx_alarm_tone_count();
-}
-
-uint32_t rv_alarm_tone_name(int index, char *out, uint32_t capacity)
-{
-    return rvx_alarm_tone_name(index, out, capacity);
-}
-
 int rv_sleep_timer_count(void)
 {
     return rvx_sleep_timer_count();
@@ -722,31 +676,6 @@ int rv_sleep_timer_get(int *choice, uint32_t *minutes_left)
 int rv_sleep_timer_set(int choice)
 {
     return rvx_sleep_timer_set(choice);
-}
-
-int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
-{
-    return rvx_stock_menu_item_get(item, shown);
-}
-
-int rv_stock_menu_item_set(uint32_t item, int32_t shown)
-{
-    return rvx_stock_menu_item_set(item, shown);
-}
-
-int rv_stock_date_time_get(struct rv_date_time *now)
-{
-    return rvx_stock_date_time_get(now);
-}
-
-int rv_stock_date_time_set(const struct rv_date_time *now)
-{
-    return rvx_stock_date_time_set(now);
-}
-
-int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
-{
-    return rvx_stock_time_zone(row, zone);
 }
 
 void rv_setting_flush(void)
@@ -879,56 +808,6 @@ int rv_file_read_async(rv_extension_handle self, struct rv_file *file, void *out
                        void *arg)
 {
     return rvx_file_read_async(PKG, (File *)file, out, bytes, done, arg);
-}
-
-uint32_t rv_accessory_capabilities(void)
-{
-    return rvx_accessory_capabilities();
-}
-
-int rv_accessory_open(rv_extension_handle self, const struct rv_accessory_config *config,
-                      const struct rv_accessory_callbacks *callbacks, void *arg,
-                      struct rv_accessory **session)
-{
-    return rvx_accessory_open(PKG, config, callbacks, arg, session);
-}
-
-void rv_accessory_close(rv_extension_handle self, struct rv_accessory *session)
-{
-    rvx_accessory_close(PKG, session);
-}
-
-int rv_accessory_send(rv_extension_handle self, struct rv_accessory *session,
-                      const void *data, uint32_t bytes, uint32_t token)
-{
-    return rvx_accessory_send(PKG, session, data, bytes, token);
-}
-
-int rv_accessory_audio(rv_extension_handle self, struct rv_accessory *session, int on,
-                       uint32_t rate)
-{
-    return rvx_accessory_audio(PKG, session, on, rate);
-}
-
-void rv_accessory_claim_tx(rv_extension_handle self, struct rv_accessory *session, int on)
-{
-    rvx_accessory_claim_tx(PKG, session, on);
-}
-
-int rv_accessory_reconnect(rv_extension_handle self, struct rv_accessory *session)
-{
-    return rvx_accessory_reconnect(PKG, session);
-}
-
-int rv_accessory_power(rv_extension_handle self, struct rv_accessory *session, int on)
-{
-    return rvx_accessory_power(PKG, session, on);
-}
-
-void rv_accessory_status(rv_extension_handle self, const struct rv_accessory *session,
-                         struct rv_accessory_status *status)
-{
-    rvx_accessory_status(PKG, session, status);
 }
 
 int rv_file_write(rv_extension_handle self, struct rv_file *file, const void *data,

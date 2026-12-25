@@ -34,6 +34,39 @@ writes two lists of word offsets. One adds the overlay's address, the other
 the runtime's. The Info row and its pane stay in the runtime. The overlay
 keeps 5,792 bytes of the runtime off the heap while Info is closed.
 
+## Core libraries
+
+Functions of the SDK that few extensions import are core libraries. A library
+is a module in the asset trailer like an overlay, built from the files of
+`payload/rvx/libraries/<name>/`. Its exports are the functions of
+`rvx-sdk/core.toml` those files define. The runtime reads it while the first
+extension that imports one of them loads (`payload/rvx/library.c`). It stays
+until the restart, unless no extension that imports from it started. The read
+happens at boot or behind the read of the importing module, so a hard disk
+never spins up for it. `log` is the exception described below. An extension
+sees no difference.
+
+No extension imports from `indicators`. It loads at boot when a started
+extension declares Now Playing indicators.
+
+`log` holds the extension log behind `rv_log_write`, `rv_log_start` and
+`rv_log_flush`. It loads when the Logging switch of an extension is on: at
+boot, or when the switch turns on, which reads the disk.
+
+| Library | Functions | Bytes in memory when loaded |
+| --- | --- | --- |
+| `accessory` | `rv_accessory_*` | 11,328 |
+| `alarms` | `rv_alarm_*` | 1,848 |
+| `indicators` | none: the indicators an extension declares | 2,448 |
+| `log` | none: the extension log | 2,732 |
+| `pcm` | `rv_pcm_*` | 1,700 |
+| `settings` | `rv_stock_*` | 2,816 |
+| `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,744 |
+
+With none of them loaded the runtime keeps 27,416 bytes off the heap. The
+picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
+`rv_usb_hold_disk`) stay in the runtime.
+
 ## Measurements
 
 Emulator, 64 MB model, 54.3 MB main heap, a synthetic library of 20,000 tracks
