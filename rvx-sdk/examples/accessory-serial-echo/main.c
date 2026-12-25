@@ -18,7 +18,10 @@ static void on_received(void *arg, const uint8_t *data, uint32_t bytes)
         rv_accessory_send(self, session, data, bytes, 0);
 }
 
-static const struct rv_accessory_callbacks callbacks = {NULL, on_received, NULL, NULL};
+static const struct rv_accessory_callbacks callbacks = {
+    .struct_size = sizeof callbacks,
+    .received = on_received,
+};
 
 /* Rate 0: Apple's autobaud locks on the accessory's first FF. */
 static const struct rv_accessory_config config = {

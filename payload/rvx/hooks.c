@@ -30,15 +30,24 @@ enum {
     CORE_NAMED = sizeof core_named / sizeof core_named[0],
     FIRST_RAW = NAMED + CORE_NAMED,
     SLOTS = RVX_HOOK_SLOTS,
-    BINDINGS = 256,
+    RAW_POOL = 16,
+    BINDINGS = 512,
 };
 
-/* Every raw site of a manifest needs a free vector. */
-_Static_assert(FIRST_RAW + 8 <= SLOTS, "RVX vectors");
+/* The raw sites of all extensions share the vectors past the named sites. A
+ * new named row that leaves fewer than RAW_POOL needs a higher RVX_HOOK_SLOTS
+ * (host.h). */
+_Static_assert(FIRST_RAW + RAW_POOL <= SLOTS, "RVX vectors");
 
+/* A slot is free when `hook` is NULL and `retired` is 0. A retired binding
+ * left its chain while a walk of that chain ran: it keeps `next` and `fn` for
+ * that walk and names the chain in `left`. */
 struct binding {
     struct binding *next;
-    Pkg *pkg;
+    union {
+        Pkg *pkg;
+        struct chain *left;
+    };
     const struct rvx_hook *hook;
     u32 fn;
     int16_t priority;
@@ -51,13 +60,16 @@ struct chain {
     u32 address, kind : 3, argc : 8, copy : 20, far : 1;
     struct binding *head;
     u32 original, previous, replay[4], patched;
+    /* The walks inside this chain, and whether one of them may still hold a
+     * retired binding of it. */
+    uint16_t walkers;
+    uint8_t retired;
 };
 
 enum { BINDING_PAGE = 8 };
 
 static void *binding_pages[BINDINGS / BINDING_PAGE];
 
-static unsigned active;
 extern void rvx_insert_vector(void);
 extern const u32 rvx_vectors[][2], __rvx_reserved_start[], __rvx_reserved_end[];
 
@@ -311,7 +323,7 @@ retry:;
             return NO_MEMORY;
         }
         for (unsigned i = 0; i < BINDING_PAGE; i++)
-            if (!first[i].hook && (!active || !first[i].retired)) {
+            if (!first[i].hook && !first[i].retired) {
                 b = first + i;
                 break;
             }
@@ -327,7 +339,7 @@ retry:;
         result = CONFLICT;
         goto done;
     }
-    *b = (struct binding){*insert, p, h, h->value, h->priority, h->mode, 0};
+    *b = (struct binding){*insert, {p}, h, h->value, h->priority, h->mode, 0};
     *insert = b;
     if (first && c->far)
         write_far(s.address, 0xe51ff004, c->patched);
@@ -367,8 +379,11 @@ static void remove_binding(struct chain *c, struct binding **it)
 {
     struct binding *b = *it;
     *it = b->next;
-    b->retired = 1;
     b->hook = NULL;
+    if (c->walkers) {
+        b->retired = c->retired = 1;
+        b->left = c;
+    }
     if (c->head)
         return;
     volatile u32 *w = (volatile u32 *)c->address;
@@ -481,13 +496,34 @@ u32 rvx_next(const void *ctx, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f)
     return invoke(ctx, args);
 }
 
-/* Runs a chain begun under the lock with `active` raised. A binding retired
- * during the walk stays reserved while `active` is raised. */
-static u32 walk(const struct continuation *ctx, u32 args[8])
+/* Runs a walk of `c` that began under the lock with `c->walkers` raised; `c`
+ * is NULL for a site without bindings.
+ *
+ * Only a walk of `c` can hold a pointer to a binding of `c`: in its
+ * continuations, or through the `next` of a binding retired from `c` earlier.
+ * Bindings never link across chains. A binding removed while `c` has no walk
+ * is free at once. One removed during a walk stays retired until the last
+ * walk of `c` leaves, which frees every retired binding of `c` together, so
+ * no retired `next` outlives the slot it names. A task that stays inside
+ * another chain keeps nothing of `c` reserved: the UI task inside
+ * UI_ProcessMessage, the USB task inside USB_RunDeviceLoop for a whole
+ * connection, a task blocked in a disk or audio filter. A walk that never
+ * returns reserves only the bindings later removed from its own chain. */
+static u32 walk(const struct continuation *ctx, u32 args[8], struct chain *c)
 {
     u32 result = invoke(ctx, args);
+    if (!c)
+        return result;
     u32 irq = cfw_rvx_lock();
-    active--;
+    if (!--c->walkers && c->retired) {
+        c->retired = 0;
+        for (unsigned page = 0; page < BINDINGS / BINDING_PAGE; page++) {
+            struct binding *first = binding_pages[page];
+            for (unsigned i = 0; first && i < BINDING_PAGE; i++)
+                if (first[i].retired && first[i].left == c)
+                    first[i].retired = 0;
+        }
+    }
     cfw_rvx_unlock(irq);
     return result;
 }
@@ -505,13 +541,13 @@ u32 rvx_dispatch(u32 *regs, unsigned slot)
     for (unsigned i = 0; i < stack; i++)
         args[4 + i] = regs[14 + i];
     u32 irq = cfw_rvx_lock();
-    active++;
+    c->walkers++;
     struct continuation ctx = {c->head, copy >> 16 ? regs[copy >> 16] : 0, c->original,
                                argc};
     if (c->kind == CALL && (c->previous & 0xfffffff0) == 0xe12fff30)
         ctx.original = regs[c->previous & 15];
     cfw_rvx_unlock(irq);
-    return walk(&ctx, args);
+    return walk(&ctx, args, c);
 }
 
 u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c)
@@ -524,12 +560,13 @@ u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c)
         cfw_rvx_unlock(irq);
         return 0;
     }
-    active++;
     struct chain *chain = rvx_chains[slot];
+    if (chain)
+        chain->walkers++;
     struct continuation ctx = {chain ? chain->head : NULL, 0,
                                s.address + 8 + ((int32_t)(s.word << 8) >> 6), s.argc & 15};
     cfw_rvx_unlock(irq);
-    return walk(&ctx, args);
+    return walk(&ctx, args, chain);
 }
 
 int rvx_site_argc(u32 id)

@@ -19,9 +19,18 @@ static int flush_volume(unsigned volume)
 
 void cfw_settings_save(void);
 
+/* Apple's full save before the reset: play counts, the On-The-Go list, the
+ * preferences with the core's stores (cfw_settings_flush, through the patched
+ * call), alarms, world clock, games and the event log. System_SaveAll and
+ * the routines it tail-calls return with pop {pc}. */
 int cfw_restart_device(void)
 {
-    cfw_settings_save();
+    void *app = *(void **)ADDR_App;
+    void *browser = app ? *(void **)((uint8_t *)app + App_browser) : NULL;
+    if (browser)
+        ((void (*)(void *))ADDR_System_SaveAll)(browser);
+    else
+        cfw_settings_save();
     if (flush_volume(0))
         return 0;
     ((void (*)(void))ADDR_TaskMessage_PostKind4)();

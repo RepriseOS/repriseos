@@ -53,7 +53,12 @@ static int choice(u32 id, u32 base, u32 last, int32_t *out)
     return OK;
 }
 
-enum { LANGUAGES = 21 };
+_Static_assert(RV_STOCK_EQ_COUNT == EQ_PresetCount &&
+                   RV_STOCK_LANGUAGE_COUNT == SettingsLanguage_row_count &&
+                   RV_STOCK_TIME_ZONE_COUNT == TimeZone_Count &&
+                   RV_STOCK_RADIO_REGION_COUNT ==
+                       sizeof RadioRegions / sizeof RadioRegions[0],
+               "rv_api.h counts of Apple's lists");
 
 /* SettingsModel_SetLanguage returns through ARM code that ends in `mov pc,
  * lr`, so its caller has to be ARM and must not tail-call it. */
@@ -64,14 +69,12 @@ set_language(void *model, u32 index)
     __asm__ volatile("" ::: "memory");
 }
 
-enum { RADIO_REGIONS = 5 };
-
 /* The row of a Settings > Radio Regions region code in Apple's table; -1 for
  * another code. */
 static int radio_row(u32 code)
 {
     const uint8_t *regions = (const uint8_t *)ADDR_RadioRegions;
-    for (int row = 0; row < RADIO_REGIONS; row++)
+    for (int row = 0; row < RV_STOCK_RADIO_REGION_COUNT; row++)
         if (regions[row * RadioRegion_bytes + RadioRegion_code] == code)
             return row;
     return -1;
@@ -210,7 +213,7 @@ int rvx_stock_setting_get(u32 id, int32_t *out)
         return OK;
     case RV_STOCK_SETTING_LANGUAGE:
         return choice((u32)NATIVE_CALL(SettingsModel_GetLanguageIndex)(model), 0,
-                      LANGUAGES - 1, out);
+                      RV_STOCK_LANGUAGE_COUNT - 1, out);
     case RV_STOCK_SETTING_SORT_BY:
         return choice(pref_get(service, Preference_SortBy), SortBy_First,
                       SortBy_First + 1, out);
@@ -333,7 +336,7 @@ int rvx_stock_setting_set(u32 id, int32_t value)
         }
         return OK;
     case RV_STOCK_SETTING_LANGUAGE:
-        if (value < 0 || value >= LANGUAGES)
+        if (value < 0 || value >= RV_STOCK_LANGUAGE_COUNT)
             return BAD_ARGUMENT;
         set_language(model, (u32)value);
         return OK;
@@ -355,7 +358,7 @@ int rvx_stock_setting_set(u32 id, int32_t value)
     }
     case RV_STOCK_SETTING_RADIO_REGION: {
         void *radio = NATIVE_CALL(RadioModel_Get)();
-        if (value < 0 || value >= RADIO_REGIONS || !radio)
+        if (value < 0 || value >= RV_STOCK_RADIO_REGION_COUNT || !radio)
             return BAD_ARGUMENT;
         NATIVE_CALL(RadioModel_SelectRegion)(radio, (u32)value);
         return OK;
@@ -537,6 +540,24 @@ int rvx_stock_date_time_set(const struct rv_date_time *now)
     return OK;
 }
 
+/* Copies `text` (NULL reads as "") into `out`, cut at a character boundary
+ * and NUL-terminated within `capacity`; the bytes written before the NUL. */
+u32 rvx_copy_text(char *out, u32 capacity, const char *text)
+{
+    u32 n = 0;
+    if (!capacity)
+        return 0;
+    if (text)
+        while (text[n] && n + 1 < capacity)
+            n++;
+    while (n && text[n] && ((uint8_t)text[n] & 0xc0) == 0x80)
+        n--;
+    for (u32 i = 0; i < n; i++)
+        out[i] = text[i];
+    out[n] = 0;
+    return n;
+}
+
 int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 {
     if (!zone || row < 0 || row >= TimeZone_Count)
@@ -553,16 +574,7 @@ int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
         strings ? NATIVE_CALL(ResourceService_GetString)(
                       strings, RV_FIELD(record, TimeZone_city_name, u32))
                 : NULL;
-    /* Cut at a character boundary. */
-    unsigned n = 0;
-    if (city)
-        while (city[n] && n + 1 < sizeof zone->city)
-            n++;
-    while (n && city[n] && ((uint8_t)city[n] & 0xc0) == 0x80)
-        n--;
-    for (unsigned i = 0; i < n; i++)
-        zone->city[i] = city[i];
-    zone->city[n] = 0;
+    rvx_copy_text(zone->city, sizeof zone->city, city);
     zone->minutes = (int16_t)NATIVE_CALL(TimeZone_GetOffsetMinutes)(id);
     zone->daylight_saving = NATIVE_CALL(TimeZone_IsDSTActive)(id) != 0;
     zone->region = (uint8_t)RV_FIELD(record, TimeZone_region, uint16_t);

@@ -116,8 +116,8 @@ static int strings_valid(Pkg *p, unsigned off, unsigned count)
  * none of the runtime's own folders under /Reprise. */
 static int content_valid(Pkg *p, unsigned off, unsigned count)
 {
-    static const char *const own[] = {"Extensions", "Data", "Settings", "Firmware",
-                                      "Crashes"};
+    static const char *const own[] = {"Extensions", "Data",    "Settings",
+                                      "Firmware",   "Crashes", "Logs"};
     while (count--) {
         const char *folder = p->strings + off;
         unsigned n = 0;
@@ -372,10 +372,13 @@ int reprise_extension_logging(uint32_t index)
     return p && p->state == 2 ? p->logging : 0;
 }
 
-int reprise_extension_set_logging(uint32_t index, int on)
+int reprise_extension_set_logging(uint32_t index, int state)
 {
     Pkg *p = rvx_extension_at(index);
-    return p && p->state == 2 ? rvx_set_logging(p, on) : NOT_FOUND;
+    if (state != REPRISE_SWITCH_OFF && state != REPRISE_SWITCH_ON)
+        return BAD_ARGUMENT;
+    return p && p->state == 2 ? rvx_set_logging(p, state == REPRISE_SWITCH_ON)
+                              : NOT_FOUND;
 }
 
 /* The exports of the libraries core (rvx-sdk/core.toml) and reprise
@@ -577,7 +580,8 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
         return 0;
     const struct screen *screens = d->screens;
     for (u32 i = 0; i < d->screen_count; i++)
-        if ((screens[i].kind == RV_SCREEN_KIND_LIST &&
+        if (screens[i].kind > RV_SCREEN_KIND_STATUS ||
+            (screens[i].kind == RV_SCREEN_KIND_LIST &&
              !within(m, screens[i].list.rows, screens[i].list.count,
                      sizeof(struct row))) ||
             (screens[i].kind == RV_SCREEN_KIND_CANVAS &&
@@ -617,6 +621,7 @@ static void release(Pkg *p, struct rvx_module *m)
         rvx_leave(outer);
     }
     rvx_stop_timers(p, m);
+    rvx_drop_posts(p, m);
     rvx_remove_hooks(p, m);
     rvx_forget_colors(p, m->image, m->size);
     rvx_forget_provider(p, m->image, m->size);
@@ -664,16 +669,29 @@ int rvx_load(Pkg *p, u32 i)
     return rvx_load_module(p, i);
 }
 
-void rvx_unload(Pkg *p, u32 i)
+void rvx_unload(Pkg *p, u32 i, u32 caller)
 {
     if (i && i < p->manifest->modules && p->records[i].trigger == 2 &&
         p->records[i].preload != 0 && !p->modules[i].loading) {
-        if (rvx_module_open(p, i)) {
-            p->modules[i].pending_unload = 1;
+        struct rvx_module *m = p->modules + i;
+        /* The module's own code returns into its image after the call. */
+        int own = caller - (u32)(uintptr_t)m->image < m->size;
+        if (own || rvx_module_open(p, i)) {
+            m->pending_unload = 1;
+            if (own)
+                rvx_retire_later();
             return;
         }
-        release(p, p->modules + i);
+        release(p, m);
     }
+}
+
+void rvx_unload_pending(void)
+{
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        for (u32 i = 1; p->state == 2 && i < p->manifest->modules; i++)
+            if (p->modules[i].pending_unload && !rvx_module_open(p, i))
+                release(p, p->modules + i);
 }
 
 const void *rvx_service(Pkg *p, u32 i)
@@ -863,6 +881,7 @@ void cfw_rvx_boot(const void *preferences)
     rvx_artwork_bind();
     rvx_disk_bind();
     rvx_alarms_bind();
+    rvx_posts_bind();
     /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
      * held at start boots without extensions. */
     if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous))

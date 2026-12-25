@@ -155,7 +155,8 @@ static uint8_t lower(uint8_t c)
     return c >= 'A' && c <= 'Z' ? (uint8_t)(c + 32) : c;
 }
 
-/* `size` bytes at `from` up to a NUL into `out`, NUL-terminated. */
+/* `size` bytes at `from` up to a NUL into `out`, NUL-terminated. A text that
+ * does not fit ends after its last whole character. */
 static void copy_field(char *out, u32 size, const void *from)
 {
     const char *in = from;
@@ -164,6 +165,8 @@ static void copy_field(char *out, u32 size, const void *from)
         out[i] = in[i];
         i++;
     }
+    while (i && (in[i] & 0xc0) == 0x80)
+        i--;
     out[i] = 0;
 }
 

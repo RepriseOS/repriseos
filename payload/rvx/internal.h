@@ -60,7 +60,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 37,
+    RVX_API = (RVX_API_MAJOR << 16) | 38,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -203,7 +203,11 @@ int rvx_disk_idle_tick(void);
 
 u32 rvx_hash(const char *);
 int rvx_load(Pkg *, u32);
-void rvx_unload(Pkg *, u32);
+/* `caller` is the address rv_module_unload returns to. */
+void rvx_unload(Pkg *, u32, u32 caller);
+/* Releases the modules whose unload waited for their own code to return. On
+ * the grace tick. */
+void rvx_unload_pending(void);
 const void *rvx_service(Pkg *, u32);
 const void *rvx_extension_service(const char *);
 void *rvx_alloc(Pkg *, u32);
@@ -214,6 +218,7 @@ int rvx_file_open(Pkg *, const char *, int, File **);
 int rvx_file_read(Pkg *, File *, void *, u32, u32 *);
 int rvx_file_write(Pkg *, File *, const void *, u32);
 int rvx_file_seek(Pkg *, File *, u32);
+int rvx_file_size(Pkg *, File *, u32 *);
 void rvx_file_close(Pkg *, File *);
 typedef void (*ReadDone)(void *, int, u32);
 /* Reads on the reader task; `done` runs on the UI task (files.c). */
@@ -261,6 +266,7 @@ int rvx_folder_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_open(Pkg *, const char *, File **);
 int rvx_firmware_open(Pkg *, File **);
+int rvx_volume_open(Pkg *, const char *, File **);
 int rvx_asset_open(Pkg *, const char *, File **);
 void *rvx_asset_load(Pkg *, const char *, u32 *);
 int rvx_asset_read(Pkg *, const char *, u32, void *, u32, u32 *);
@@ -296,7 +302,7 @@ struct rv_alarm;
 int rvx_alarm_count(void);
 int rvx_alarm_get(int, struct rv_alarm *);
 int rvx_alarm_set(int, const struct rv_alarm *);
-int rvx_alarm_add(const struct rv_alarm *);
+int rvx_alarm_add(const struct rv_alarm *, int *);
 int rvx_alarm_remove(int);
 int rvx_alarm_tone_count(void);
 u32 rvx_alarm_tone_name(int, char *, u32);
@@ -314,6 +320,7 @@ int rvx_stock_menu_item_set(u32, int32_t);
 int rvx_stock_date_time_get(struct rv_date_time *);
 int rvx_stock_date_time_set(const struct rv_date_time *);
 int rvx_stock_time_zone(int32_t, struct rv_time_zone *);
+u32 rvx_copy_text(char *, u32, const char *);
 /* The extension log (log.c). rvx_log_refresh reads the Logging switch into
  * p->logging after a start or a settings change (UI task); rvx_log_drain
  * writes the buffer to the file and returns OK when nothing is left, on a
@@ -322,6 +329,9 @@ void rvx_log_refresh(Pkg *);
 int rvx_log_drain(Pkg *);
 int rvx_set_logging(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
+/* The calls rv_ui_post queued for the UI task (services.c). */
+void rvx_posts_bind(void);
+void rvx_drop_posts(Pkg *, const struct rvx_module *);
 
 
 _Static_assert(sizeof(struct rvx_descriptor) == 56 &&
@@ -337,19 +347,14 @@ void rvx_indicators_bind(void);
  * for NULL every extension's, as after an asset provider change. */
 void rvx_indicators_refresh(Pkg *p);
 
-/* The running marker names the extension whose code the runtime calls directly;
- * a crash there is attributed to it before any address lookup. */
+/* The running marker names the extension whose code the runtime calls
+ * directly, with the task that makes the call (crash.c). A crash on that task
+ * outside every extension image is attributed to it. One task holds the
+ * marker at a time: rvx_enter on another task leaves it alone. Pass
+ * rvx_enter's result to rvx_leave on the same task. */
 extern u32 cfw_rvx_running;
-static inline u32 rvx_enter(const Pkg *p)
-{
-    u32 outer = cfw_rvx_running;
-    cfw_rvx_running = p->owner;
-    return outer;
-}
-static inline void rvx_leave(u32 outer)
-{
-    cfw_rvx_running = outer;
-}
+u32 rvx_enter(const Pkg *p);
+void rvx_leave(u32 outer);
 struct panic_frame;
 struct cfw_crash_owner;
 int rvx_crash_owner(const struct panic_frame *, struct cfw_crash_owner *);

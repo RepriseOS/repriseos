@@ -71,7 +71,8 @@
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_DIALOG,                             \
      .dialog.message = (message_), .dialog.detail = (detail_), .dialog.buttons = (buttons_),     \
      .dialog.count = RV_COUNT(buttons_), .dialog.chosen = (chosen_) __VA_OPT__(, ) __VA_ARGS__}
-/* `.progress.cancel = fn` lets Menu stop the work. */
+/* `.progress.cancel = fn` lets Menu stop the work. `.progress.keep_awake`
+ * keeps the iPod awake while the screen is open (rv_keep_awake). */
 #define RV_SCREEN_PROGRESS(id_, title_, message_, detail_, bar_, ...)                           \
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_PROGRESS,                           \
      .progress.message = (message_), .progress.detail = (detail_), .progress.bar = (bar_)        \

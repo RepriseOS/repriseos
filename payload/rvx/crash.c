@@ -2,6 +2,35 @@
 #include "internal.h"
 #include "recovery.h"
 #include "store.h"
+#include "../../rvx-sdk/osos-2.0.5.h"
+
+#define CURRENT_TASK (*(void *volatile *)ADDR_Kernel_current_task)
+/* rvx_enter's result on a task that found the marker held by another. */
+#define NOT_HELD (~0u)
+
+/* The task that set cfw_rvx_running. */
+static void *running_task;
+
+u32 rvx_enter(const Pkg *p)
+{
+    void *task = CURRENT_TASK;
+    u32 irq = cfw_rvx_lock();
+    u32 outer = cfw_rvx_running;
+    if (outer && running_task != task)
+        outer = NOT_HELD;
+    else {
+        cfw_rvx_running = p->owner;
+        running_task = task;
+    }
+    cfw_rvx_unlock(irq);
+    return outer;
+}
+
+void rvx_leave(u32 outer)
+{
+    if (outer != NOT_HELD)
+        cfw_rvx_running = outer;
+}
 
 /* The lookups run inside the exception handler over a heap the crash may have
  * damaged; the walk stops after this many packages. */
@@ -23,9 +52,12 @@ static Pkg *owner_of(u32 address)
     return NULL;
 }
 
+/* The marked package when the crash is on the task that set the marker. */
 static Pkg *running(void)
 {
     unsigned walked = 0;
+    if (running_task != CURRENT_TASK)
+        return NULL;
     for (Pkg *p = rvx_packages; cfw_rvx_running && p && walked < WALK_LIMIT;
          p = p->next, walked++)
         if (p->owner == cfw_rvx_running && p->manifest)
@@ -52,9 +84,9 @@ static const char *manifest_text(const Pkg *p, u32 offset)
 
 int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
 {
-    Pkg *p = running();
+    Pkg *p = owner_of(f->exception_lr);
     if (!p)
-        p = owner_of(f->exception_lr);
+        p = running();
     if (!p)
         p = owner_of(f->caller);
     for (u32 i = 0; !p && f->valid && i < 13; i++)

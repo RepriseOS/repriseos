@@ -155,6 +155,7 @@ static PATCH_ARM u32 grace_event(void *self, const uint8_t *event)
         }
     if (rvx_retire_frames())
         waiting = 1;
+    rvx_unload_pending();
     if (waiting)
         arm_grace();
     return 1;
@@ -236,9 +237,120 @@ void rvx_stop_timers(Pkg *p, const struct rvx_module *m)
     }
 }
 
+/* Calls for the UI task (rv_ui_post). The queue and `post_armed` change under
+ * cfw_rvx_lock. The task that sets `post_armed` starts the timer, and the
+ * flag stays set until the timer's event has run the calls, so one task at a
+ * time is in Timer_Start: TimeManager_Arm tests the timer's armed flag before
+ * it takes its lock. Timer_Start takes Apple's timer locks with Lock_Acquire,
+ * which may wait: any task, no interrupt handler. */
+enum { POSTS = 8, POST_MS = 1 };
+static struct post {
+    Pkg *pkg;
+    void (*callback)(void *);
+    void *arg;
+} posts[POSTS];
+static u32 post_count;
+static uint8_t post_armed;
+static struct {
+    const void *vtable;
+} poster;
+static u32 post_timer[EventTimer_bytes / 4];
+
+/* Runs the calls that waited when the event arrived, the oldest first, each
+ * out of the queue and outside the lock: a call may post again, itself too,
+ * and that call runs on the next event. */
+static PATCH_ARM u32 post_event(void *self, const uint8_t *event)
+{
+    (void)self;
+    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
+        return 0;
+    u32 left = post_count;
+    int more;
+    for (;;) {
+        struct post call = {0};
+        u32 irq = cfw_rvx_lock();
+        /* An unload inside a call may have dropped the rest. */
+        if (!post_count)
+            left = 0;
+        more = post_count != 0;
+        if (left) {
+            call = posts[0];
+            post_count--;
+            for (u32 i = 0; i < post_count; i++)
+                posts[i] = posts[i + 1];
+        } else {
+            post_armed = more;
+        }
+        cfw_rvx_unlock(irq);
+        if (!left)
+            break;
+        left--;
+        u32 outer = rvx_enter(call.pkg);
+        call.callback(call.arg);
+        rvx_leave(outer);
+    }
+    if (more)
+        ((TimerOp)ADDR_Timer_Start)(post_timer);
+    return 1;
+}
+
+static const void *const post_vtable[EventRecipient_event_method / 4 + 1] = {
+    [EventRecipient_event_method / 4] = post_event};
+
+/* Binds the timer to the calling task's event queue: on the UI task, at boot,
+ * where the extensions' own timers start too. */
+void rvx_posts_bind(void)
+{
+    poster.vtable = post_vtable;
+    ((TimerInit)ADDR_UI_InitializeEventTimer)(&poster, post_timer, POST_MS, NULL);
+    ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(post_timer, POST_MS);
+}
+
+int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
+{
+    Pkg *p = (Pkg *)self;
+    if (!p || !callback)
+        return BAD_ARGUMENT;
+    int result = OK, start = 0;
+    u32 irq = cfw_rvx_lock();
+    u32 i = 0;
+    while (i < post_count &&
+           (posts[i].pkg != p || posts[i].callback != callback || posts[i].arg != arg))
+        i++;
+    if (i == POSTS)
+        result = NO_MEMORY;
+    else if (i == post_count)
+        posts[post_count++] = (struct post){p, callback, arg};
+    if (result == OK && !post_armed)
+        start = post_armed = 1;
+    cfw_rvx_unlock(irq);
+    if (start)
+        ((TimerOp)ADDR_Timer_Start)(post_timer);
+    return result;
+}
+
+/* Drops `p`'s waiting calls whose callback or argument lies in `m`, or all of
+ * them for NULL. */
+void rvx_drop_posts(Pkg *p, const struct rvx_module *m)
+{
+    u32 irq = cfw_rvx_lock();
+    u32 kept = 0;
+    for (u32 i = 0; i < post_count; i++) {
+        const struct post *c = posts + i;
+        if (c->pkg == p &&
+            (!m || (uintptr_t)c->callback - (uintptr_t)m->image < m->text ||
+             (uintptr_t)c->arg - (uintptr_t)m->image < m->size))
+            continue;
+        posts[kept++] = *c;
+    }
+    post_count = kept;
+    cfw_rvx_unlock(irq);
+}
+
 void rvx_cleanup(Pkg *p)
 {
     rvx_stop_timers(p, NULL);
+    rvx_drop_posts(p, NULL);
     while (p->files)
         rvx_file_close(p, p->files);
     p->resource_texts = NULL;
@@ -572,9 +684,9 @@ int rv_alarm_set(int index, const struct rv_alarm *alarm)
     return rvx_alarm_set(index, alarm);
 }
 
-int rv_alarm_add(const struct rv_alarm *alarm)
+int rv_alarm_add(const struct rv_alarm *alarm, int *index)
 {
-    return rvx_alarm_add(alarm);
+    return rvx_alarm_add(alarm, index);
 }
 
 int rv_alarm_remove(int index)
@@ -674,7 +786,7 @@ int rv_module_load(rv_extension_handle self, uint32_t module)
 
 void rv_module_unload(rv_extension_handle self, uint32_t module)
 {
-    rvx_unload(PKG, module);
+    rvx_unload(PKG, module, (u32)__builtin_return_address(0));
 }
 
 const void *rv_module_service(rv_extension_handle self, uint32_t module)
@@ -706,6 +818,11 @@ int rv_ui_push(rv_extension_handle self, const char *screen, void *arg)
 void rv_ui_pop(rv_extension_handle self)
 {
     rvx_pop(PKG);
+}
+
+int rv_ui_close(rv_extension_handle self, const char *screen)
+{
+    return rvx_close(PKG, screen);
 }
 
 void rv_ui_select(rv_extension_handle self, const char *screen, uint32_t row)
@@ -855,6 +972,16 @@ int rv_content_list(rv_extension_handle self, const char *name,
 int rv_firmware_open(rv_extension_handle self, struct rv_file **file)
 {
     return rvx_firmware_open(PKG, (File **)file);
+}
+
+int rv_file_open_path(rv_extension_handle self, const char *path, struct rv_file **file)
+{
+    return rvx_volume_open(PKG, path, (File **)file);
+}
+
+int rv_file_size(rv_extension_handle self, struct rv_file *file, uint32_t *bytes)
+{
+    return rvx_file_size(PKG, (File *)file, bytes);
 }
 
 const char *rv_text(rv_extension_handle self, rv_text_id id)

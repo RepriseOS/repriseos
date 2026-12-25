@@ -8,7 +8,7 @@ Settings are declared in the descriptor. The core stores them under the extensio
 | `rv_setting_set_int(self, key, value)` | clamps to the declared range and stores; when the value changed, redraws the rows that show the setting and calls `setting_changed(key)` |
 | `rv_setting_read(self, key, out, capacity)` | copies at most `capacity` bytes and returns how many, 0 when absent |
 | `rv_setting_write(self, key, type, data, bytes)` | stores up to 255 bytes, for strings and blobs; more returns `RV_BAD_ARGUMENT` |
-| `rv_setting_flush()` | writes unsaved settings to disk now |
+| `rv_setting_flush()` | writes the extensions' unsaved settings and logs and Apple's alarms to disk now; [Apple's settings](#apples-settings) are saved before sleep |
 
 `rv_setting_read` and `rv_setting_write` apply no fallback.
 
@@ -17,7 +17,7 @@ Settings are declared in the descriptor. The core stores them under the extensio
 | Macro | Declares |
 |---|---|
 | `RV_SETTING_BOOL(key, label, fallback)` | an on/off setting |
-| `RV_SETTING_INT(key, label, fallback, minimum, maximum)` | an int setting |
+| `RV_SETTING_INT(key, label, fallback, minimum, maximum)` | an int setting; an `RV_ROW_SETTING` row shows it as On or Off and flips it between 0 and 1 |
 | `RV_SETTING_LABELLED(key, label, fallback, labels)` | an int setting with named values and no screen; its `RV_ROW_SETTING` row shows the chosen label and steps to the next one when chosen, after the last back to the first, as Settings > Shuffle does |
 | `RV_SETTING_CHOICE` | a labelled setting with a choice screen, which the row opens |
 | `RV_SETTING_SLIDER` | a labelled setting with a slider screen, which the row opens |
@@ -75,14 +75,14 @@ A setting read in the main module's entry gets no fallback, because the declarat
 
 ## Apple's settings
 
-`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(setting, value)` changes it (API 2.28). A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps.
+`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(setting, value)` changes it (API 2.28). A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps. `rv_setting_flush()` leaves them unwritten.
 
 | Setting | Values |
 |---|---|
 | `RV_STOCK_SETTING_SHUFFLE` | 0 Off, 1 Songs, 2 Albums |
 | `RV_STOCK_SETTING_REPEAT` | 0 Off, 1 One, 2 All |
 | `RV_STOCK_SETTING_SOUND_CHECK` | 0 Off, 1 On |
-| `RV_STOCK_SETTING_EQ` | the row of Settings > EQ, 0 (Off) to 22 |
+| `RV_STOCK_SETTING_EQ` | the row of Settings > EQ, 0 (Off) and up; `RV_STOCK_EQ_COUNT` rows |
 | `RV_STOCK_SETTING_VOLUME_LIMIT` | a volume level up to `RV_STOCK_SETTING_VOLUME_CEILING`, which means Off |
 | `RV_STOCK_SETTING_VOLUME_CEILING` | the loudest volume level, read only |
 | `RV_STOCK_SETTING_BACKLIGHT` | seconds: 0 Always Off, 2, 5, 10, 15, 20 or 30; -1 Always On |
@@ -92,10 +92,10 @@ A setting read in the main module's entry gets no fallback, because the declarat
 | `RV_STOCK_SETTING_TIME_IN_TITLE` | 0 Off, 1 On |
 | `RV_STOCK_SETTING_DAYLIGHT_SAVING` | 0 Off, 1 On |
 | `RV_STOCK_SETTING_SORT_BY` | how Contacts sorts: 0 First Name, 1 Last Name |
-| `RV_STOCK_SETTING_LANGUAGE` | the row of Settings > Language, 0 to 20 |
+| `RV_STOCK_SETTING_LANGUAGE` | the row of Settings > Language; `RV_STOCK_LANGUAGE_COUNT` rows |
 | `RV_STOCK_SETTING_AUDIOBOOK_SPEED` | -1 Slower, 0 Normal, 1 Faster (API 2.31) |
-| `RV_STOCK_SETTING_RADIO_REGION` | 0 Americas, 1 Asia, 2 Australia, 3 Europe, 4 Japan (API 2.31) |
-| `RV_STOCK_SETTING_TIME_ZONE` | the row of Settings > Date & Time > Time Zone, 0 to 204 (API 2.31) |
+| `RV_STOCK_SETTING_RADIO_REGION` | 0 Americas, 1 Asia, 2 Australia, 3 Europe, 4 Japan; `RV_STOCK_RADIO_REGION_COUNT` rows (API 2.31) |
+| `RV_STOCK_SETTING_TIME_ZONE` | the row of Settings > Date & Time > Time Zone; `RV_STOCK_TIME_ZONE_COUNT` rows (API 2.31) |
 
 - A value outside the list returns `RV_BAD_ARGUMENT`, as does a set of `RV_STOCK_SETTING_VOLUME_CEILING`.
 - A get returns `RV_NOT_FOUND` when Apple holds a value outside the list.
@@ -109,6 +109,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 - Settings shows Radio Regions only while Apple detects a radio tuner, such as a radio remote. The region is kept without one.
 - Changing the time zone moves the clock to the new zone's time. Daylight saving follows the zone's rules, and `RV_STOCK_SETTING_DAYLIGHT_SAVING` can change it afterwards.
 - `RV_STOCK_SETTING_TIME_ZONE` reads `RV_NOT_FOUND` while no zone is chosen.
+- The `_COUNT` constants give the rows of each list (API 2.38). The SDK has no call for the rows' names. The firmware gives them through `Settings_LanguageTable`, `SettingsModel_GetEQPresetName` and `RadioRegions` (`osos-2.0.5.h`).
 
 ### Main Menu and Music Menu items
 
@@ -136,7 +137,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 - The iPod reschedules its alarms for the new time, as after Settings.
 - When the new date lies across the zone's daylight-saving change, the iPod moves the clock by an hour, as after Settings.
 
-`rv_stock_time_zone(row, &zone)` describes a row of Settings > Date & Time > Time Zone, 0 to 204 (API 2.31). Apple orders the rows by their place on the map, the same in every language.
+`rv_stock_time_zone(row, &zone)` describes a row of Settings > Date & Time > Time Zone, below `RV_STOCK_TIME_ZONE_COUNT` (API 2.31). Apple orders the rows by their place on the map, the same in every language.
 
 | Field | Values |
 |---|---|
@@ -145,5 +146,5 @@ A setting read in the main module's entry gets no fallback, because the declarat
 | `daylight_saving` | 1 while the zone keeps daylight saving now |
 | `region` | 1 Africa, 2 Asia, 3 Australia, 4 Atlantic, 5 Europe, 6 North America, 7 Pacific, 8 South America |
 
-- NULL, or a row outside 0 to 204, returns `RV_BAD_ARGUMENT`.
+- NULL, or a row of `RV_STOCK_TIME_ZONE_COUNT` and up, returns `RV_BAD_ARGUMENT`.
 - While Settings > Time Zone is closed, each time zone call builds Apple's zone list on the heap and frees it before it returns. When the heap cannot hold it, the call returns `RV_NO_MEMORY`.

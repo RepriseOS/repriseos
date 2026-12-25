@@ -6,7 +6,8 @@
 #include "../../rvx-sdk/rv_api.h"
 
 enum {
-    ACCESSORY_STACK = 0x1000,
+    /* rv_accessory.h gives the callbacks 4 KiB of it. */
+    ACCESSORY_STACK = 0x2000,
     /* The core reader's level, below the UI task. */
     ACCESSORY_LEVEL = 1,
 };
@@ -334,17 +335,6 @@ static int in_text(const Pkg *p, const void *fn)
     return 0;
 }
 
-static int at_least(const Pkg *p, u32 minor)
-{
-    return p && p->manifest->minimum_api >= ((RVX_API_MAJOR << 16) | minor);
-}
-
-/* The config, callbacks and status layouts of API 2.33. */
-static int current(const Pkg *p)
-{
-    return at_least(p, 33);
-}
-
 /* Which claims a transport needs is the transport's check. */
 static int valid(const Pkg *p, const struct rv_accessory_config *c,
                  const struct rv_accessory_callbacks *cb)
@@ -377,12 +367,11 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     if (!out)
         return BAD_ARGUMENT;
     *out = NULL;
-    if (!current(p))
-        return RV_UNSUPPORTED;
-    if (!config || !callbacks || config->struct_size < sizeof *config)
+    if (!p || !config || !callbacks || config->struct_size < sizeof *config ||
+        callbacks->struct_size < sizeof *callbacks)
         return BAD_ARGUMENT;
     const struct accessory_transport *t = transport_of(config->transport);
-    if (!t || (config->transport != RV_ACCESSORY_USB_HID && !at_least(p, 35)))
+    if (!t)
         return RV_UNSUPPORTED;
     int checked = t->check(config);
     if (checked != OK)
@@ -532,32 +521,33 @@ int rvx_accessory_power(Pkg *p, struct rv_accessory *s, int on)
     return s->transport->power ? s->transport->power(s, on) : RV_UNSUPPORTED;
 }
 
-/* Before API 2.35 the status ends after `passed`. */
+/* Writes the caller's struct_size bytes, at most the whole status. */
 void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
                           struct rv_accessory_status *out)
 {
-    if (!out || !current(p))
+    if (!out)
         return;
-    int full = at_least(p, 35);
-    accessory_zero(out, full ? sizeof *out : offsetof(struct rv_accessory_status, rate));
-    if (!owns(p, s))
-        return;
-    u32 irq = cfw_rvx_lock();
-    out->active = s->active;
-    out->received = s->received;
-    out->dropped = s->dropped;
-    out->sent = s->sent;
-    out->failed = s->failed;
-    out->passed = s->passed;
-    if (s->transport->status)
-        s->transport->status(s, out);
-    if (full) {
-        out->transport = s->config.transport;
-        out->rate = s->rate;
-        out->message_bytes = s->transport->message_bytes;
-        out->send_bytes = TX_BYTES;
+    struct rv_accessory_status status;
+    accessory_zero(&status, sizeof status);
+    status.struct_size = out->struct_size;
+    if (owns(p, s)) {
+        u32 irq = cfw_rvx_lock();
+        status.active = s->active;
+        status.received = s->received;
+        status.dropped = s->dropped;
+        status.sent = s->sent;
+        status.failed = s->failed;
+        status.passed = s->passed;
+        if (s->transport->status)
+            s->transport->status(s, &status);
+        status.transport = s->config.transport;
+        status.rate = s->rate;
+        status.message_bytes = s->transport->message_bytes;
+        status.send_bytes = TX_BYTES;
+        cfw_rvx_unlock(irq);
     }
-    cfw_rvx_unlock(irq);
+    accessory_copy(out, &status,
+                   status.struct_size < sizeof status ? status.struct_size : sizeof status);
 }
 
 /* Closes `p`'s sessions whose extension stops, which is when `m` is its main

@@ -579,11 +579,10 @@ static PATCH_ARM u32 pop_tick(void *self, const uint8_t *event)
 static const void *const pop_vtable[EventRecipient_event_method / 4 + 1] = {
     [EventRecipient_event_method / 4] = pop_tick};
 
-void rvx_pop(Pkg *p)
+/* Closes `f`: at once when it is the shown screen, else once it is on top
+ * again. */
+void rvx_pop_frame(struct frame *f)
 {
-    struct frame *f = rvx_shown();
-    while (f && f->ctx.self != p)
-        f = f->parent;
     if (!f || f->leaving)
         return;
     if (f->ctx.controller == top_controller() && f == rvx_shown()) {
@@ -593,6 +592,25 @@ void rvx_pop(Pkg *p)
     f->pop_pending = 1;
     popper.vtable = pop_vtable;
     arm_pop();
+}
+
+void rvx_pop(Pkg *p)
+{
+    struct frame *f = rvx_shown();
+    while (f && f->ctx.self != p)
+        f = f->parent;
+    rvx_pop_frame(f);
+}
+
+/* ui_close: `p`'s newest open screen `id`. */
+int rvx_close(Pkg *p, const char *id)
+{
+    for (struct frame *f = rvx_top; id && f; f = f->parent)
+        if (f->ctx.self == p && !f->leaving && cfw_string_equal(f->screen->id, id)) {
+            rvx_pop_frame(f);
+            return OK;
+        }
+    return NOT_FOUND;
 }
 
 /* ui_select: a dynamic list's row, clamped to its count; on a covered list it
@@ -670,8 +688,10 @@ int rvx_act(const struct context *ctx, const struct row *r, const struct pane *p
         const struct rvx_setting *s = rvx_declaration(p, r->key);
         unsigned module = 0;
         const struct screen *declared = declared_setting_screen(p, r->key, &module);
-        int generated = s && s->type == RV_SETTING_TYPE_INT && s->labels &&
-                        s->label_count && s->screen;
+        int generated =
+            s && s->type == RV_SETTING_TYPE_INT && s->labels && s->label_count &&
+            (s->screen == RV_SCREEN_KIND_CHOICE || s->screen == RV_SCREEN_KIND_SLIDER ||
+             s->screen == RV_SCREEN_KIND_MULTI_CHOICE);
         if (!declared && !generated) {
             int32_t v = rvx_shown_value(p, r->key);
             if (s && s->labels && s->label_count) {
@@ -683,7 +703,11 @@ int rvx_act(const struct context *ctx, const struct row *r, const struct pane *p
             } else {
                 v = !v;
             }
-            rvx_write_setting(p, r->key, RV_SETTING_TYPE_INT, &v, sizeof v);
+            /* A declared int without labels stays in its range. */
+            if (s && s->type == RV_SETTING_TYPE_INT && !s->labels)
+                rvx_set_int(p, r->key, v);
+            else
+                rvx_write_setting(p, r->key, RV_SETTING_TYPE_INT, &v, sizeof v);
         } else {
             struct frame *f = frame(p, NULL);
             if (!f)

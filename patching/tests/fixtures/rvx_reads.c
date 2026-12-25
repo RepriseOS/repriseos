@@ -14,7 +14,16 @@
 #define NATIVE_CALL(name) name
 #include "../../../payload/rvx/reads.c"
 
-u32 cfw_rvx_running;
+u32 rvx_enter(const Pkg *p)
+{
+    (void)p;
+    return 0;
+}
+
+void rvx_leave(u32 outer)
+{
+    (void)outer;
+}
 
 u32 cfw_rvx_lock(void)
 {

@@ -7,7 +7,11 @@
  * A function is the extension's interfaces on Apple's controller. The core
  * owns endpoint 0, the device and configuration descriptors, the bus speeds
  * and the endpoints. The extension owns the class: its interface
- * descriptors, its class and vendor requests and its data. */
+ * descriptors, its class and vendor requests and its data.
+ *
+ * A function's callbacks run on Apple's USB device task and on the core's USB
+ * worker task. Screen and player services belong on the UI task: a callback
+ * hands that work over with rv_ui_post. */
 
 #ifndef RV_USB_H
 #define RV_USB_H
@@ -52,7 +56,8 @@ enum {
 
 /* Little-endian halves of a 16-bit descriptor field: RV_USB_U16(196). */
 #define RV_USB_U16(v) ((v) & 0xff), (((v) >> 8) & 0xff)
-/* A standard endpoint descriptor, at high speed. */
+/* A standard endpoint descriptor, at high speed. rv_usb_open also takes the
+ * 9-byte form of the Audio 1.0 and MIDI 1.0 classes (API 2.38). */
 #define RV_USB_ENDPOINT(address, attributes, max_packet, interval)                      \
     7, 5, (address), (attributes), RV_USB_U16(max_packet), (interval)
 
@@ -91,7 +96,8 @@ struct rv_usb_transfer {
     /* On the core's USB worker task when the transfer ended: `result` is RV_OK
      * with `actual` bytes moved, RV_NOT_BOUND when the function went inactive
      * first, or RV_CONFLICT when the controller refused it. It may submit
-     * again, this transfer too. */
+     * again, this transfer too. The task's stack is 8 KiB (API 2.38): keep
+     * transfer-sized buffers static. */
     void (*done)(struct rv_usb_transfer *transfer);
     int16_t result;
     uint16_t actual;
@@ -107,8 +113,8 @@ struct rv_usb_function {
      * that one (configuration 1, bus powered, 500 mA) and the full-speed set:
      * a bulk endpoint gets 64 bytes, an interrupt endpoint the same period in
      * frames and an isochronous one bInterval - 3. Bulk packets are at most
-     * 512 bytes, interrupt packets 64, and the isochronous endpoint has
-     * bInterval 4: one packet per millisecond. */
+     * 512 bytes, interrupt packets 64 and isochronous packets 1023, and the
+     * isochronous endpoint has bInterval 4: one packet per millisecond. */
     const uint8_t *descriptors;
     uint16_t descriptor_bytes;
     /* Added to Apple's serial number, 'A' to 'Z', so hosts keep this
@@ -120,11 +126,14 @@ struct rv_usb_function {
     /* Where the isochronous OUT endpoint's packets land, whole frames of four
      * bytes; the bytes after a packet's last whole frame are dropped. A packet
      * that finds the ring short of room is dropped. Required with an
-     * isochronous endpoint. */
+     * isochronous endpoint: `frames` is allocated before rv_usb_open, and
+     * `size` is a power of two that holds at least one packet. The USB
+     * interrupt writes through it until rv_usb_close returns. */
     struct rv_pcm_ring *iso_ring;
     /* Both run on Apple's USB device task between the host's packets: no
-     * waits, no disk and no screens. Of the core's services they may call
-     * rv_usb_submit, rv_pcm_rate and rv_pcm_volume. May be NULL. */
+     * waits, no disk and no screens. The stack is Apple's: keep buffers
+     * static. Of the core's services they may call rv_usb_submit,
+     * rv_pcm_rate, rv_pcm_volume and rv_ui_post. May be NULL. */
     void (*event)(void *arg, enum rv_usb_function_event event, uint32_t value);
     /* The requests the core leaves to the function: IN requests other than
      * the device's standard ones (class, vendor, a HID report descriptor),
@@ -147,11 +156,14 @@ uint32_t (rv_usb_capabilities)(void);
 
 /* The picker: one extension at a time. RV_ALREADY_BOUND while another
  * extension watches, RV_CONFLICT while this one does or while a computer has
- * the disk. `event` runs on the UI task and selects at once or after asking.
- * A choice lasts until RV_USB_DISCONNECTED or the end of the watch. NULL ends
- * the watch: a waiting computer gets the disk, unless a holder keeps it, and
- * a function connection reconnects as Apple's. UI task. */
-int (rv_usb_watch)(rv_extension_handle self, void (*event)(enum rv_usb_event));
+ * the disk. `event` runs on the UI task with `arg` and selects at once or
+ * after asking. A choice lasts until RV_USB_DISCONNECTED or the end of the
+ * watch. A NULL `event` ends the watch: a waiting computer gets the disk,
+ * unless a holder keeps it, and a function connection reconnects as Apple's.
+ * The core ends the watch when the module that holds `event` or `arg`
+ * unloads. UI task. API 2.38. */
+int (rv_usb_watch)(rv_extension_handle self,
+                   void (*event)(void *arg, enum rv_usb_event event), void *arg);
 /* After RV_USB_COMPUTER, for the current cable. RV_NOT_BOUND without a
  * pending question. RV_CONFLICT for DISK or FUNCTION while a holder keeps
  * the disk, or when the reconnect is refused. RV_NOT_FOUND for FUNCTION
@@ -169,12 +181,13 @@ int (rv_usb_hold_disk)(rv_extension_handle self, int hold);
 /* Opens the function, one at a time: open it for a connection and close it
  * when the cable comes out. It connects nothing: the picker's
  * RV_USB_FUNCTION does. The core checks the descriptors: each fits its
- * bLength, interfaces run below RV_USB_INTERFACES, each endpoint is one of
- * rv_usb_endpoint for its direction and type within the limits above, and
- * the string indices of interface and association descriptors name
- * `strings`. RV_ALREADY_BOUND while another extension has a function,
- * RV_CONFLICT while this one has it or while the last one still
- * disconnects, RV_BAD_ARGUMENT for bad descriptors. UI task. */
+ * bLength, interfaces run below RV_USB_INTERFACES, each endpoint descriptor
+ * has 7 or 9 bytes and is one of rv_usb_endpoint for its direction and type
+ * within the limits above, and the string indices of interface and
+ * association descriptors name `strings`. RV_ALREADY_BOUND while another
+ * extension has a function, RV_CONFLICT while this one has it or while the
+ * last one still disconnects, RV_BAD_ARGUMENT for bad descriptors, a NULL
+ * string or a bad iso_ring. UI task. */
 int (rv_usb_open)(rv_extension_handle self, const struct rv_usb_function *function,
                   void *arg);
 /* Closes the function. A connected function reconnects as Apple's, and the
@@ -186,9 +199,9 @@ void (rv_usb_close)(rv_extension_handle self);
 
 /* Queues a transfer behind the others of its endpoint. RV_NOT_BOUND while the
  * function is inactive, RV_CONFLICT while the transfer is busy,
- * RV_BAD_ARGUMENT for an endpoint the function lacks, data off its alignment,
- * an OUT size other than whole packets and lines, 0 bytes or more than
- * RV_USB_TRANSFER_BYTES. Any task. */
+ * RV_BAD_ARGUMENT for an endpoint the function lacks, NULL data, data off its
+ * alignment, an OUT size other than whole packets and lines, 0 bytes or more
+ * than RV_USB_TRANSFER_BYTES. Any task. */
 int (rv_usb_submit)(rv_extension_handle self, struct rv_usb_transfer *transfer);
 
 #endif

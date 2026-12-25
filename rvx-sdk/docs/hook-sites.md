@@ -47,16 +47,20 @@ A handler receives Apple's arguments followed by `next`. `next` arrives in the r
 
 `rv_hook_next(next, a, b, c, d, e, f)` takes six values after `next`. Pass 0 for the ones the site lacks: `rv_hook_next(next, a, b, 0, 0, 0, 0)`. On a site that adds a value, pass Apple's arguments alone to `rv_hook_next`. A handler may unbind itself once its `rv_hook_next` has returned.
 
-A handler must lie in the text of one of the extension's modules. A failed bind of a descriptor hook stops the module from loading. When a module unloads, the core removes the bindings whose hook or handler lies in its image.
+A handler must lie in the text of one of the extension's modules. A failed bind of a descriptor hook stops the module from loading. When a module unloads, the core removes the bindings whose hook or handler lies in its image. The removal does not wait for a handler that is running on another task or further up the stack. [Hooks in a module that unloads](modules.md#hooks-in-a-module-that-unloads) names the sites such a module may bind.
+
+The core and all extensions share 512 bindings. A removed binding is free again once no call is inside its site.
+
+`rv_sites.h` marks a site added after API 2.21 with its minor. An older core returns `RV_BAD_SITE` for it. Set the manifest's `api` to that minor when a descriptor hook binds the site.
 
 ## Raw sites
 
-A manifest declares up to eight [raw sites](raw-sites.md). They are exclusive. [Raw sites](raw-sites.md#checks) lists the checks a bind makes.
+A manifest declares up to eight [raw sites](raw-sites.md). They are exclusive. All extensions together bind at most 16. [Raw sites](raw-sites.md#checks) lists the checks a bind makes.
 
 ## Adding a named site
 
 Propose a named site to the RepriseOS repository when other extensions could use it too:
 
 1. Name the function and the patch site in [RepriseOS/reversing](https://github.com/RepriseOS/reversing). The SDK gets the names with the next [firmware symbols](firmware-symbols.md) update.
-2. Add the row to `payload/rvx/site_table.inc` with the `RV_SITE_` and `SITE_` names. The core has 280 hook vectors. The named sites and the core's own sites take one each. Raw sites bind to the rest.
-3. Add `RV_SITE_<name>` with the same id to `rv_sites.h`.
+2. Add the row to `payload/rvx/site_table.inc` with the `RV_SITE_` and `SITE_` names. The row takes one hook vector. The build fails when fewer than 16 vectors are left for raw sites. Raise `RVX_HOOK_SLOTS` in `payload/rvx/host.h` by one then.
+3. Add `RV_SITE_<name>` with the same id to `rv_sites.h`, marked with the API minor that adds it.

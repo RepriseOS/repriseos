@@ -58,7 +58,8 @@ struct menu_entry {
     const struct pane *pane;
     const struct pane_extra *extra;
     int (*available)(const struct context *);
-    uint8_t preview;
+    uint8_t preview, reserved;
+    uint16_t menus_high; /* 0 */
     const char *host, *host_screen, *host_after;
 };
 
@@ -145,6 +146,7 @@ struct screen {
             const char *(*detail_text)(const struct context *);
             void (*bar)(const struct context *, u32 *, u32 *);
             int (*cancel)(const struct context *);
+            uint8_t keep_awake; /* rv_keep_awake */
         } progress;
 
         struct {
@@ -154,7 +156,7 @@ struct screen {
             void (*bar)(const struct context *, u32 *, u32 *);
             int (*input)(const struct context *, const struct input *);
             uint32_t stock_icon;
-            uint8_t keep_awake; /* 1: backlight on and awake while on top */
+            uint8_t keep_awake; /* rv_keep_awake */
         } status;
     };
 
@@ -288,6 +290,8 @@ int rvx_push(Pkg *, const char *, void *);
 extern const struct menu_entry rvx_core_entries[];
 extern const u32 rvx_core_entry_count;
 void rvx_pop(Pkg *);
+int rvx_close(Pkg *, const char *);
+void rvx_pop_frame(struct frame *);
 void rvx_select(Pkg *, const char *, u32);
 int rvx_colors(Pkg *, const u32 *);
 int rvx_provider(Pkg *, const void *);

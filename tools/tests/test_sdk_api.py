@@ -59,17 +59,19 @@ class SdkApiTests(unittest.TestCase):
                 self.assertEqual(major, 2)
                 self.assertLessEqual(since, api)
 
-    def test_accessory_layouts_require_api_2_33(self):
+    def test_accessory_exports_share_one_api(self):
         core = tomllib.loads(text("rvx-sdk/core.toml"))
-        since = {entry["name"]: entry["since"] for entry in core["exports"]}
-        for name in ("rv_accessory_open", "rv_accessory_status"):
-            with self.subTest(export=name):
-                self.assertEqual(since[name], "2.33")
+        since = {
+            entry["since"]
+            for entry in core["exports"]
+            if entry["name"].startswith("rv_accessory_")
+        }
+        self.assertEqual(since, {"2.38"})
 
-    def test_accessory_layouts_keep_their_2_33_bytes(self):
-        """Extensions built for 2.33 pass the same config and read the same
-        status bytes: the serial line shares the vendor replies' bytes, and
-        the 2.35 status fields follow `passed`."""
+    def test_accessory_layouts_keep_their_2_38_bytes(self):
+        """Extensions built for 2.38 pass the same config and callbacks and
+        read the same status bytes: the serial line shares the vendor replies'
+        bytes, and each struct starts with its size."""
         check = """
             #include <stddef.h>
             #include "rv_accessory.h"
@@ -78,7 +80,12 @@ class SdkApiTests(unittest.TestCase):
                            offsetof(struct rv_accessory_config, vendor), "serial");
             _Static_assert(sizeof(struct rv_accessory_serial) <=
                            sizeof(((struct rv_accessory_config *)0)->vendor), "union");
-            _Static_assert(offsetof(struct rv_accessory_status, rate) == 36, "status");
+            _Static_assert(offsetof(struct rv_accessory_config, struct_size) == 0, "size");
+            _Static_assert(offsetof(struct rv_accessory_callbacks, struct_size) == 0,
+                           "size");
+            _Static_assert(offsetof(struct rv_accessory_status, struct_size) == 0, "size");
+            _Static_assert(offsetof(struct rv_accessory_status, rate) == 40, "status");
+            _Static_assert(sizeof(struct rv_accessory_status) == 48, "status");
         """
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "layout.c"
@@ -94,6 +101,58 @@ class SdkApiTests(unittest.TestCase):
                 ],
                 check=True,
             )
+
+    def test_pcm_status_starts_with_its_size(self):
+        """Extensions built for 2.38 read the same status bytes."""
+        core = tomllib.loads(text("rvx-sdk/core.toml"))
+        since = {entry["name"]: entry["since"] for entry in core["exports"]}
+        self.assertEqual(since["rv_pcm_status"], "2.38")
+        check = """
+            #include <stddef.h>
+            #include "rv_pcm.h"
+            _Static_assert(offsetof(struct rv_pcm_status, struct_size) == 0, "size");
+            _Static_assert(offsetof(struct rv_pcm_status, underruns) == 16, "status");
+            _Static_assert(sizeof(struct rv_pcm_status) == 20, "status");
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "layout.c"
+            source.write_text(check, encoding="utf-8")
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-fsyntax-only",
+                    "-I",
+                    str(ROOT / "rvx-sdk"),
+                    str(source),
+                ],
+                check=True,
+            )
+
+    def test_ui_task_exports_are_declared(self):
+        core = tomllib.loads(text("rvx-sdk/core.toml"))
+        since = {entry["name"]: entry["since"] for entry in core["exports"]}
+        header = text("rvx-sdk/rv_api.h")
+        for name in ("rv_ui_post", "rv_ui_close"):
+            with self.subTest(export=name):
+                self.assertEqual(since[name], "2.38")
+                self.assertIn(f"int ({name})(rv_extension_handle self,", header)
+
+    def test_volume_files_are_declared(self):
+        core = tomllib.loads(text("rvx-sdk/core.toml"))
+        since = {entry["name"]: entry["since"] for entry in core["exports"]}
+        self.assertEqual(since["rv_file_open_path"], "2.38")
+        self.assertIn(
+            "int (rv_file_open_path)(rv_extension_handle self, const char *path, "
+            "struct rv_file **file);",
+            text("rvx-sdk/rv_api.h"),
+        )
+        self.assertEqual(since["rv_file_size"], "2.38")
+        self.assertIn(
+            "int (rv_file_size)(rv_extension_handle self, struct rv_file *file, "
+            "uint32_t *bytes);",
+            text("rvx-sdk/rv_api.h"),
+        )
 
     def test_stock_settings_keep_their_ids(self):
         body = re.search(

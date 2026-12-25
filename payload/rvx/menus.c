@@ -248,11 +248,12 @@ static void attach(struct installed *i)
 int rvx_entries_valid(const Pkg *p, const struct menu_entry *e, u32 count)
 {
     for (u32 n = 0; n < count; n++, e++)
-        if (e->host ? !e->host_screen || cfw_string_equal(e->host, p->id) ||
-                          (e->menus & (e->menus - 1))
-                    : e->host_screen || e->host_after || !e->menus ||
-                          ((e->menus & MENU_PHOTOS) && e->after &&
-                           e->after != RES_PhotosMenu_Settings_Item))
+        if (e->menus_high ||
+            (e->host ? !e->host_screen || cfw_string_equal(e->host, p->id) ||
+                           (e->menus & (e->menus - 1))
+                     : e->host_screen || e->host_after || !e->menus ||
+                           ((e->menus & MENU_PHOTOS) && e->after &&
+                            e->after != RES_PhotosMenu_Settings_Item)))
             return 0;
     return 1;
 }

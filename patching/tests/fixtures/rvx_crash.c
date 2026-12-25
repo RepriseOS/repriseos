@@ -8,12 +8,26 @@
  * the host, where the image addresses are truncated to 32 bits for the lookup. */
 #define _Static_assert(...)
 #include "../../../payload/rvx/internal.h"
+#include "../../../rvx-sdk/osos-2.0.5.h"
 #undef _Static_assert
 #include "../../../payload/recovery.h"
 #include "../../../payload/store.h"
 
 u32 cfw_rvx_running;
 Pkg *rvx_packages;
+static void *current_task;
+#undef ADDR_Kernel_current_task
+#define ADDR_Kernel_current_task ((uintptr_t)&current_task)
+
+u32 cfw_rvx_lock(void)
+{
+    return 0;
+}
+
+void cfw_rvx_unlock(u32 s)
+{
+    (void)s;
+}
 
 u32 rvx_hash(const char *s)
 {
@@ -121,13 +135,42 @@ int main(void)
     f.stack_count = PANIC_STACK_WORDS - 1;
     assert(!rvx_crash_owner(&f, &out));
 
-    /* The running marker wins over every address. */
+    /* The exception LR's image wins over the running marker. The marker wins
+     * over the other addresses, on the task that set it. */
+    int ui, usb;
+    current_task = &ui;
     f.exception_lr = at(1, 0);
-    cfw_rvx_running = rvx_hash("beta");
+    u32 outer = rvx_enter(b);
+    assert(!outer && rvx_crash_owner(&f, &out) && out.hash == rvx_hash("alpha"));
+    f.exception_lr = 0x08000000;
+    f.stack_count = PANIC_STACK_WORDS;
+    f.stack[0] = at(0, 0);
     assert(rvx_crash_owner(&f, &out) && out.hash == rvx_hash("beta"));
-    cfw_rvx_running = rvx_hash("gamma");
+    /* A crash on another task falls through to the addresses. */
+    current_task = &usb;
     assert(rvx_crash_owner(&f, &out) && out.hash == rvx_hash("alpha"));
-    cfw_rvx_running = 0;
+    /* Another task leaves the held marker alone, also once the holder left
+     * first. */
+    u32 other = rvx_enter(a);
+    assert(cfw_rvx_running == rvx_hash("beta"));
+    current_task = &ui;
+    u32 nested = rvx_enter(a);
+    assert(nested == rvx_hash("beta") && cfw_rvx_running == rvx_hash("alpha"));
+    rvx_leave(nested);
+    assert(cfw_rvx_running == rvx_hash("beta"));
+    rvx_leave(outer);
+    assert(!cfw_rvx_running);
+    current_task = &usb;
+    rvx_leave(other);
+    assert(!cfw_rvx_running);
+    /* A marker that names no package. */
+    Pkg gamma = {.owner = rvx_hash("gamma")};
+    outer = rvx_enter(&gamma);
+    assert(rvx_crash_owner(&f, &out) && out.hash == rvx_hash("alpha"));
+    rvx_leave(outer);
+    f.stack[0] = 0;
+    f.stack_count = PANIC_STACK_WORDS - 1;
+    f.exception_lr = at(1, 0);
 
     /* A released image is skipped. */
     modules[0][1].image = NULL;

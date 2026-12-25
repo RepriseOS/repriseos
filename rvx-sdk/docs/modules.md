@@ -9,7 +9,7 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 | `size` | `sizeof(struct rv_descriptor)` as built; the core refuses another size |
 | `hooks`, `hook_count` | `RV_HOOKS(array)`; bound in order; a conflict fails the load. Settings > Extensions names the extension that holds the site |
 | `settings`, `setting_count` | `RV_SETTINGS(array)` |
-| `screens`, `screen_count` | `RV_SCREENS(array)` |
+| `screens`, `screen_count` | `RV_SCREENS(array)`; a screen kind the core does not know fails the load (API 2.38) |
 | `entries`, `entry_count` | `RV_ENTRIES(array)` |
 | `indicators`, `indicator_count` | `RV_INDICATORS(array)`, see [Status indicators](indicators.md) |
 | `unload` | called before the hooks are unbound; may be NULL |
@@ -22,7 +22,9 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 
 - A core older than the manifest's `api` leaves the extension off.
 - `rvx-pack` refuses an `api` newer than the SDK, of another major, or below 2.12.
-- Until the first release a minor may change a layout. The core refuses an image packed with an SDK older than the last such change.
+- The struct layouts and exports that v0.5.5 released (API 2.21) are fixed. A later minor adds a field in reserved space, or at the end of a struct that carries its size. A later minor adds exports, and the core finds an export by its name.
+- The core refuses an extension packed with an SDK older than API 2.12, the oldest layout it reads. Settings > Extensions lists it as Incompatible.
+- API added after the last release may change until a release ships it.
 
 The core's services are exports of the library `core`. Every build imports from it without listing it. `core.toml` names each export with the API it appeared in. A module carries only the services it calls. An export newer than the manifest's `api` is an optional function: see [Optional functions](#optional-functions).
 
@@ -34,7 +36,7 @@ The core's services are exports of the library `core`. Every build imports from 
 | `screen` | when a push looks up one of the ids in its `screens` list | when its last screen closes, unless `preload = "always"` |
 | `manual` | `rv_module_load` | on `rv_module_unload` once its last screen closes, unless `preload = "always"` |
 
-A non-main module's hooks and screens are bound when it loads and dropped when it unloads.
+A non-main module's hooks and screens are bound when it loads and dropped when it unloads. The unload does not wait for a handler that is running. See [Hooks in a module that unloads](#hooks-in-a-module-that-unloads).
 
 A started extension's main module stays loaded until the iPod restarts. When a start fails, the core releases the loaded modules, highest manifest index first and `main` last. Each module's `unload` runs as it is released.
 
@@ -43,6 +45,12 @@ A started extension's main module stays loaded until the iPod restarts. When a s
 ## Services
 
 Each module's symbols are private. A module exposes functions by pointing its descriptor's `service` at a table. `rv_module_service(self, module)` returns that pointer, or NULL while the module is unloaded. Module 0 is `main`. A manual module can fetch `main`'s table in its entry. The table stays valid while the extension is loaded. `rv_module_unload` keeps no count. One module should own each load and unload pair.
+
+`rv_module_unload` frees the module during the call when none of its screens is open.
+
+- Call it from another module, usually `main`.
+- No code of the unloading module may wait on the stack then. A service function of it that called into `main` is such code.
+- A call from the module's own code, such as its timer or read callback, unloads the module within a second, after that code has returned (API 2.38). An `rv_module_load` before then keeps the module loaded with its state.
 
 Between extensions, `rv_extension_service(id)` returns the `service` of the main module of the extension with manifest id `id` while it runs, or NULL. Call it on the UI task each time the table is needed. Use it for a dependency the caller works without. An extension that needs another to work lists it under `[libraries]`. The provider declares the table's struct and its manifest id in a header the caller includes.
 
@@ -116,13 +124,15 @@ The core answers the library id `reprise` itself. List it under `optional`. `rep
 | `reprise_extension_library(index, n, &optional)` | the id of manifest library `n` of extension `index`, required ones first; NULL past the last |
 | `reprise_extension_loaded(index)` | 1 if the package started and remains loaded, 0 otherwise. Unused libraries still report `RUNNING` through `reprise_extension` for compatibility. |
 | `reprise_core_bytes()` | the heap of the runtime image and its own screens |
-| `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: 0 when it declares none or is not running, 1 off, 2 on |
-| `reprise_extension_set_logging(index, on)` | stores the switch in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full |
-| `reprise_extension_startup(index)` | whether extension `index` starts at the next boot (API 2.34): 0 for a library, a refused file or the Extensions manager, 1 off, 2 on |
-| `reprise_extension_set_startup(index, on)` | saves the choice in `/Reprise/Data/Core/Extensions`: `RV_OK`; `RV_BAD_ARGUMENT` when the extension has no startup switch; `RV_CONFLICT` when the file cannot be read or written; `RV_NO_MEMORY` when it is full |
+| `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: `REPRISE_SWITCH_NONE` when it declares none or is not running, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
+| `reprise_extension_set_logging(index, state)` | stores `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full; `RV_BAD_ARGUMENT` for another `state` |
+| `reprise_extension_startup(index)` | whether extension `index` starts at the next boot (API 2.34): `REPRISE_SWITCH_NONE` for a library, a refused file or the Extensions manager, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
+| `reprise_extension_set_startup(index, state)` | saves `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in `/Reprise/Data/Core/Extensions`: `RV_OK`; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`; `RV_CONFLICT` when the file cannot be read or written; `RV_NO_MEMORY` when it is full |
 | `reprise_extension_pending(index)` | 1 if the saved choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |
 | `reprise_restart_pending()` | 1 if any extension has a pending choice |
 | `reprise_restart()` | saves the settings and restarts the iPod while a change is pending; otherwise `RV_CONFLICT` |
+
+The switch getters and setters share `enum reprise_switch` (API 2.38). `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
 
 Only `extension-management` can import `reprise_extension_set_startup` and `reprise_restart`. The Extensions extension shows these functions in Settings > Extensions.
 
@@ -176,11 +186,20 @@ Mark single functions `RV_ARM`, or list whole files in `<module>_ARM_SOURCES`.
 | `RV_CONFLICT` | the site is exclusive and taken, a replace handler meets another handler, or the site holds a word other than the stock word |
 | `RV_ALREADY_BOUND` | the extension already has the handler at the site, from a descriptor or a previous `rv_hook_bind` |
 | `RV_BAD_ARGUMENT` | the handler is NULL, neither ARM nor Thumb code, or outside the extension's module text |
-| `RV_NO_MEMORY` | the heap is full, or the core's 256 bindings are in use |
+| `RV_NO_MEMORY` | the heap is full, or the 512 bindings the core and all extensions share are in use |
 
 `rv_hook_unbind` unbinds only hooks bound with `rv_hook_bind`.
 
 When a module unloads, the core unbinds every hook whose `struct rv_hook` or handler lies in its image, word patches included.
+
+### Hooks in a module that unloads
+
+An unbind takes the handler out of the site. It does not wait for a call of the handler that is running. A filter is running until its `rv_hook_next` has returned. This holds for `rv_hook_unbind` and for the hooks of a `screen` or `manual` module.
+
+- Bind such a hook only at a site that the UI task alone runs. A handler on the audio, disk or USB task can be inside the call while the UI task frees the module.
+- Bind none at a site that is on the UI task's stack while screens close. `RV_SITE_UI_ProcessMessage_call` is one: the core frees a closed screen's module inside it.
+- After `rv_hook_unbind`, free what the handler reads only once the handler cannot be running.
+- A hook at any other site belongs in `main`, which stays loaded.
 
 A handler that picks a view by id passes the id through `rv_ui_stock_view` first; see [The pane](menus.md#the-pane).
 

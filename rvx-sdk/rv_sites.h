@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Generated from core/hooks/sites.def: the ids extensions bind hooks by. */
+/* Generated from core/hooks/sites.def: the ids extensions bind hooks by. A
+ * site marked with an API minor is unknown to an older core: a bind there
+ * returns RV_BAD_SITE. */
 #pragma once
 
 #define RV_SITE_Preferences_LoadFile_call 0x45b7a111
@@ -141,7 +143,7 @@
 #define RV_SITE_SysInfo_AIFFMaximumSampleRate_call 0x2101ced6
 #define RV_SITE_SysInfo_AIFFMaximumBitDepth_call 0x14b5a926
 #define RV_SITE_USB_HandleVendorDeviceRead_call 0x18ea1c99
-#define RV_SITE_USB_DispatchControlRead_call 0x14d40436
+#define RV_SITE_USB_DispatchControlRead_call 0x14d40436 /* API 2.36 */
 #define RV_SITE_USB_DispatchNoDataRequest_call 0xe33b3715
 #define RV_SITE_DiskClient_Yield_slot 0x0321740a
 #define RV_SITE_DiskModeExit_PopToMainScreen_call 0x5b4b8520
@@ -245,8 +247,8 @@
 #define RV_SITE_MediaPlayer_Event_entry 0x0afc5806
 #define RV_SITE_ArtworkReflection_Background_word 0x7aba078c
 #define RV_SITE_ATA_Open_WaitNotBusy_call 0xdf6c36b1
-#define RV_SITE_ATA_DriverTable_ReadSectors_slot 0x81c985c7
-#define RV_SITE_ATA_DriverTable_WriteSectors_slot 0x3cbc691e
+#define RV_SITE_ATA_DriverTable_ReadSectors_slot 0x81c985c7 /* API 2.24 */
+#define RV_SITE_ATA_DriverTable_WriteSectors_slot 0x3cbc691e /* API 2.24 */
 #define RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x837335d3
 #define RV_SITE_MeCCA_LoadInit_ALACImage_call 0xe83902d3
 #define RV_SITE_MeCCA_LoadDecoder_ALACImage_call 0x3f0c95bf
@@ -254,10 +256,10 @@
 #define RV_SITE_PowerStatusView_Draw_slot 0x526b288d
 #define RV_SITE_PowerStatusView_FitChildren_slot 0xb74ba8bf
 #define RV_SITE_PowerStatusView_OnNotify_slot 0xde5b8d97
-#define RV_SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call 0x2173aba8
-#define RV_SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call 0xee592ed7
-#define RV_SITE_Photos_Action_slot 0x6e6b58b4
-#define RV_SITE_PhotosMenu_HiliteAlbum_Index_call 0x83d39a0e
-#define RV_SITE_PhotosMenu_BrowseAlbum_Index_call 0x9098e593
-#define RV_SITE_PhotosMenu_PlayPause_Index_call 0xb50d8c60
-#define RV_SITE_AlarmsService_HoldSelectedAlarm_slot 0xd2f8d041
+#define RV_SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call 0x2173aba8 /* API 2.23 */
+#define RV_SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call 0xee592ed7 /* API 2.23 */
+#define RV_SITE_Photos_Action_slot 0x6e6b58b4 /* API 2.29 */
+#define RV_SITE_PhotosMenu_HiliteAlbum_Index_call 0x83d39a0e /* API 2.29 */
+#define RV_SITE_PhotosMenu_BrowseAlbum_Index_call 0x9098e593 /* API 2.29 */
+#define RV_SITE_PhotosMenu_PlayPause_Index_call 0xb50d8c60 /* API 2.29 */
+#define RV_SITE_AlarmsService_HoldSelectedAlarm_slot 0xd2f8d041 /* API 2.30 */

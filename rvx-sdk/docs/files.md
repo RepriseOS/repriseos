@@ -6,7 +6,7 @@ For files the listener copies onto the iPod, an extension names a content folder
 
 `rv_firmware_open` opens the booted firmware, `/Reprise/Firmware/reprise.bin`, where themes read stock artwork. Handles from `rv_content_open`, `rv_firmware_open` and `rv_asset_open` ([Assets](assets.md)) work with `rv_file_read`, `rv_file_seek` and `rv_file_close`.
 
-For anything else on the disk, use Apple's file functions in `osos-2.0.5.h`, such as `File_OpenLegacyPath` and `File_ReadLegacyHandle`.
+`rv_file_open_path` opens any other file of the iPod's volume for reading, see [Files of the volume](#files-of-the-volume). To write outside the data folder, use Apple's file functions in `osos-2.0.5.h`, such as `File_OpenLegacyPath` and `File_WriteLegacyHandle`.
 
 | Call | |
 |---|---|
@@ -18,6 +18,39 @@ For anything else on the disk, use Apple's file functions in `osos-2.0.5.h`, suc
 | `rv_content_open(self, name, &file)` | opens a file of a content folder for reading |
 | `rv_content_list(self, name, each, arg)` | lists a content folder, or a folder inside it |
 | `rv_firmware_open(self, &file)` | opens the booted firmware image for reading |
+| `rv_file_open_path(self, path, &file)` | opens a file anywhere on the volume for reading (API 2.38) |
+| `rv_file_size(self, file, &bytes)` | gives the size of an open file (API 2.38) |
+
+## Files of the volume
+
+`rv_file_open_path` takes a path from the root of the volume, such as `/iPod_Control/iTunes/iTunesDB`. The path is UTF-8. Its parts are separated by `/` or `\`. A separator in front is optional.
+
+The handle works with `rv_file_read`, `rv_file_read_async`, `rv_file_seek` and `rv_file_close`. The core closes it when the extension unloads. `rv_file_write` on it returns `RV_BAD_ARGUMENT`.
+
+The call returns `RV_BAD_ARGUMENT` for:
+
+- an empty path, or one longer than 256 bytes
+- an empty part such as in `a//b` or `a/`
+- a part that ends in a dot or a space, such as `.`, `..` or `name.`
+- a `:` or a control character
+- a path under `/Reprise/Data`. An extension reads its own data folder with `rv_file_open`. The data of other extensions is out of reach.
+
+It returns `RV_NOT_FOUND` when the file is missing or does not open.
+
+### The file of a track
+
+`MediaItem_GetPath` (`osos-2.0.5.h`) gives the path of a track's file, such as `iPod_Control\Music\F00\ABCD.mp3`. `rv_file_open_path` takes that text as it is.
+
+```c
+uint32_t words[NativeString_bytes / 4];
+struct NativeString *text = (struct NativeString *)words;
+struct rv_file *file = NULL;
+MediaItem_GetPath(text, rv_media_item(item));
+int result = rv_file_open_path(self, NativeString_GetUtf8(text), &file);
+NativeString_Destroy(text);
+```
+
+The location of a track in the iTunesDB has `:` between its parts, as in `:iPod_Control:Music:F00:ABCD.mp3`. Replace each `:` with `/` before the call.
 
 ## Reads that keep the screen running
 
