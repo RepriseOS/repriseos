@@ -27,11 +27,11 @@ open as stock tracks, but 35 characters cannot hold a typical path.
 
 The symbols header lists each site with the prefix `SITE_`.
 
-`payload/music_location.c` stores a marker in place of such a location:
-a tag byte (1, or 2 for a byte-swapped database), the iTunesDB offset of
-the location string in eight hex digits, then as much of the file name as
-fits, ending with the extension. Opening the song reads the location back
-from the iTunesDB.
+`core/resident/library/music_location.c` stores a marker in place of such a
+location: a tag byte (1, or 2 for a byte-swapped database), the iTunesDB offset of
+the location string in eight hex digits, then as much of the file name as fits,
+ending with the extension. Opening the song reads the location back from the
+iTunesDB.
 
 | Site | Hook |
 | --- | --- |

@@ -46,7 +46,8 @@ class SdkApiTests(unittest.TestCase):
         api = minor(r"#define RV_API_MINOR (\d+)", "rvx-sdk/rv_api.h")
         self.assertEqual(
             minor(
-                r"RVX_API = \(RVX_API_MAJOR << 16\) \| (\d+),", "payload/rvx/internal.h"
+                r"RVX_API = \(RVX_API_MAJOR << 16\) \| (\d+),",
+                "core/runtime/internal.h",
             ),
             api,
         )

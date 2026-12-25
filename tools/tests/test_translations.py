@@ -298,7 +298,7 @@ class TranslationsTests(unittest.TestCase):
 
 def firmware_catalog(root):
     return translations.Catalog(
-        root / "payload/rvx/translations", "RepriseOS", "", core=True
+        root / "core/runtime/translations", "RepriseOS", "", core=True
     )
 
 

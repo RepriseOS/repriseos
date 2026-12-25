@@ -1,8 +1,7 @@
 # Firmware fixtures and synthetic addresses
-patching/tests
 tools/tests
-loader/hfsplus/tests/ata_probe.c
-loader/hfsplus/tests/run_probe.py
+boot/hfsplus/tests/ata_probe.c
+boot/hfsplus/tests/run_probe.py
 usb-helper/tests/vm_upload.py
 host/crates/*/src/tests.rs
 host/crates/*/src/*/tests.rs
@@ -12,7 +11,7 @@ rvx-sdk/rv_sites.h
 host/crates/reprise-device/src/debug/symbols.rs
 
 # Address headers of the companion and the USB helper
-loader/apple/layout.h
+boot/companion/layout.h
 usb-helper/memory.h
 
 # BootROM, USB helper and boot system information

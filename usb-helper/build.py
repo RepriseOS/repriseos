@@ -215,7 +215,7 @@ def prepare_source(out, rockbox):
         shutil.copyfile(HERE / name, source / "bootloader" / name)
     for name in ("reader.c", "reader.h"):
         shutil.copyfile(
-            HERE.parent / "loader/hfsplus" / name, source / "bootloader" / name
+            HERE.parent / "boot/hfsplus" / name, source / "bootloader" / name
         )
     (source / "firmware/usb.c").write_text(
         '#include "usb.h"\nvoid usb_acknowledge(long id, intptr_t seqnum) { (void)id; (void)seqnum; }\n'

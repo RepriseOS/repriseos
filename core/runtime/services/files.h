@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#pragma once
+#include "runtime/internal.h"
+
+struct rvx_file {
+    File *next;
+    void *handle;
+    u32 base, size, pos;
+    int writable, bounded;
+    int busy; /* a read of rvx_file_read_async is queued or running */
+};
+
+/* Whether `f` is one of the package's open files. Several tasks open and close
+ * files, so the list changes and is read under cfw_rvx_lock. */
+static inline int rvx_has_file(const Pkg *p, const File *f)
+{
+    u32 irq = cfw_rvx_lock();
+    const File *it = p->files;
+    while (it && it != f)
+        it = it->next;
+    cfw_rvx_unlock(irq);
+    return it != NULL;
+}

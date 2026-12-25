@@ -59,7 +59,6 @@ compatibility only.
 ## Tests
 
 ```sh
-python3.11 -m unittest discover -s patching/tests
 python3.11 -m unittest discover -s tools/tests
 python3.11 -m unittest discover -s usb-helper/tests -p '*test.py'
 cargo test --locked --manifest-path host/Cargo.toml -j 8

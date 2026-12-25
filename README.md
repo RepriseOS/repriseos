@@ -59,12 +59,12 @@ The [RVX SDK](rvx-sdk/README.md) builds new ones. Games and apps use the
 
 | Path | Contents |
 | --- | --- |
-| `payload/` | The core: patches to Apple's firmware and the extension runtime |
+| `core/` | The core. `resident/` holds the patches that always stay in memory, `runtime/` loads extensions, `apple/` declares Apple's functions |
 | [`rvx-sdk/`](rvx-sdk/README.md) | Headers, build tools, examples and guides for extensions |
-| `loader/`, `patches/` | Companion loader and the Rockbox bootloader patches |
+| `boot/` | What runs before Apple's OS: companion loader, HFS+ reader and Rockbox bootloader patches |
 | `usb-helper/` | File transfer and verification while the iPod is in DFU mode |
 | [`host/`](host/README.md) | Rust libraries and the `reprise` command-line tool |
-| `patching/`, `tools/` | Firmware build, releases and tests |
+| `tools/` | Firmware build, releases and tests |
 | `firmware/` | Checksums of the Apple inputs and the default extensions |
 | [`docs/`](docs/README.md) | Building, boot, memory and song locations |
 

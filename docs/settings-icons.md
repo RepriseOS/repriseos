@@ -1,13 +1,13 @@
 # Custom Settings icons
 
 Settings previews should match Apple's shaded grayscale symbols. Use
-`payload/rvx/assets/repriseos.png` as a finished reference; an
+`core/runtime/assets/repriseos.png` as a finished reference; an
 extension's icon is built the same way with the shared `settings_icon.py` in
 the extensions repository.
 
 The Extensions, Themes, Games and Apps icons of RepriseOS Info are Cupertino
 Icons glyphs. Their MIT licence is in
-`payload/rvx/assets/LICENSE.cupertino-icons`. They have no SVG.
+`core/runtime/assets/LICENSE.cupertino-icons`. They have no SVG.
 
 - Use a **78 × 121 px** canvas. Center the symbol horizontally, with its main
   silhouette approximately between y=12 and y=64. Leave room below for reflection.
@@ -33,7 +33,7 @@ python3 tools/settings_icon.py icon.svg icon.png
 
 The renderer applies the native bevel, gradient and reflection at 8×
 resolution, then downsamples to the native size. Commit both the SVG and PNG.
-A PNG in `payload/rvx/assets/` goes into the asset trailer after the runtime
+A PNG in `core/runtime/assets/` goes into the asset trailer after the runtime
 in `reprise.bin`; the runtime's own row names it by its file stem in a
 `struct bitmap`, as an extension names an asset of its package. An extension
 ships its icons in its own package.

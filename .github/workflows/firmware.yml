@@ -45,12 +45,10 @@ jobs:
           cargo fmt --manifest-path host/Cargo.toml --all -- --check
       - name: Test Python and native contracts
         run: |
-          python -m unittest discover -s patching/tests
           python -m unittest discover -s tools/tests
           python -m unittest discover -s usb-helper/tests -p '*test.py'
-          python tools/write_credits.py --check
           python tools/firmware_symbols.py rvx-sdk/reversing.lock check
-          python rvx-sdk/names.py --header rvx-sdk/osos-2.0.5.h --allow names.allow payload patching rvx-sdk tools host loader usb-helper
+          python rvx-sdk/names.py --header rvx-sdk/osos-2.0.5.h --allow names.allow core boot tools rvx-sdk host usb-helper
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: toolchain
         with:
