@@ -52,3 +52,45 @@ Call it when the extension's import hooks missed a library that loaded before th
 | `RV_CONFLICT` | the dialog is open or the library is busy |
 | `RV_NO_MEMORY` | the dialog fails to open |
 | `RV_BAD_ARGUMENT` | `title` is NULL |
+
+## Work before the library loads
+
+`rv_media_library_step(self, &step)` lets an extension work on the disk before the music library loads (API 2.39). Call it from the entry of the main module. The work runs after a computer gives the disk back, and in a reload the extension starts with `rv_media_library_reload` or `rv_media_library_reload_offer`. It does not run at startup or in a reload of another extension.
+
+```c
+static int wanted(enum rv_library_load reason)
+{
+    return enabled || reason == RV_LIBRARY_LOAD_RELOAD;
+}
+
+static const struct rv_library_step step = {
+    .size = sizeof step,
+    .module = 1,
+    .screen = "import",
+    .wanted = wanted,
+};
+rv_media_library_step(self, &step);
+```
+
+`module` is a [manual module](modules.md). Its service is a `struct rv_library_work`. For each load the core
+
+1. calls `wanted` on the UI task. 0 skips this load.
+2. loads the module.
+3. opens `screen`, a [progress screen](ui.md#progress-screens) of the main module. NULL opens none.
+4. calls `run(reason)` on Apple's loading task. File calls work there. UI calls do not.
+5. writes the extension's log and unloads the module.
+
+The library loads afterwards, also when the module fails to load. The screen stays open until the library has loaded, then the core closes it. Set `.progress.keep_awake` on it for work that takes longer than a minute.
+
+The core owns the module. Do not load or unload it with `rv_module_load` and `rv_module_unload`.
+
+The core skips the work when the computer asked for a restart. It also skips it when the computer replaced the package: the new version runs after a restart.
+
+A computer that wants the disk back waits until `run` returns. Call `rv_media_library_step_stop()` between files and return soon once it gives 1. The next load then calls `wanted` with `RV_LIBRARY_LOAD_DISK_MODE`, also when the interrupted work ran in a reload.
+
+| Returns | When |
+|---|---|
+| `RV_OK` | the step is declared |
+| `RV_CONFLICT` | the extension has a step already |
+| `RV_NO_MEMORY` | four extensions have a step, or memory is short |
+| `RV_BAD_ARGUMENT` | `wanted` is NULL or `module` is not a manual module |

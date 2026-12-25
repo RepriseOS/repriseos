@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "screen.h"
+#include "files.h"
 #include "runtime.h"
 #include "text.h"
 #include "cfw.h"
@@ -636,6 +637,7 @@ static void release(Pkg *p, struct rvx_module *m)
     rvx_forget_colors(p, m->image, m->size);
     rvx_forget_provider(p, m->image, m->size);
     rvx_forget_reload(p, m->image, m->size);
+    rvx_forget_step(p, m);
     rvx_count_free(p, m->image_bytes);
     osos_import_free(m->image);
     m->image = NULL;
@@ -645,6 +647,26 @@ static void release(Pkg *p, struct rvx_module *m)
     m->export_count = 0;
     m->size = m->text = 0;
     m->loading = m->pending_unload = 0;
+}
+
+/* Opens module `i` in the package file. A computer can replace the file while
+ * the extension runs: the offsets in memory then no longer fit it, and its
+ * modules do not belong to the running main module. */
+static int open_module(Pkg *p, u32 i, File **file)
+{
+    const struct entry *e = p->catalog + i;
+    struct rvx_header h;
+    if (rvx_open_entry(p, &(struct entry){.stored = sizeof h}, file) != OK)
+        return 0;
+    File *f = *file;
+    if (rvx_read_exact(p, f, &h, sizeof h) && h.hash == p->hash) {
+        f->base = e->offset;
+        f->size = e->stored;
+        if (rvx_file_seek(p, f, 0) == OK)
+            return 1;
+    }
+    rvx_file_close(p, f);
+    return 0;
 }
 
 int rvx_load_module(Pkg *p, u32 i)
@@ -658,7 +680,7 @@ int rvx_load_module(Pkg *p, u32 i)
     rvx_trace(RV_TRACE_LOAD_BEGIN, p->owner);
     File *file;
     int ok = 0;
-    if (rvx_open_entry(p, p->catalog + i, &file) == OK) {
+    if (open_module(p, i, &file)) {
         struct module_header header;
         ok = rvx_read_exact(p, file, &header, sizeof header) &&
              link_module(p, i, &header, file);
@@ -891,12 +913,15 @@ void cfw_rvx_boot(const void *preferences)
     rvx_memory_bind();
     rvx_artwork_bind();
     rvx_disk_bind();
+    rvx_fat_info_bind();
+    rvx_library_step_bind();
     rvx_alarms_bind();
     rvx_posts_bind();
     /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
      * held at start boots without extensions. */
     if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous))
         load_extensions();
+    rvx_fat_names_bind();
     rvx_install_menus();
     rvx_indicators_bind();
     rvx_cache_bitmaps();

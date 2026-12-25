@@ -26,7 +26,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 38
+#define RV_API_MINOR 39
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -1221,6 +1221,29 @@ int (rv_media_library_reload)(rv_extension_handle self);
  * without `title`. */
 int (rv_media_library_reload_offer)(rv_extension_handle self, const char *title,
                                     const char *detail, void (*later)(void *arg), void *arg);
+
+/* Work before the music library loads (API 2.39): after a computer gave the
+ * disk back, or in a reload this extension asked for. The disk is mounted and
+ * no library is in memory, so the work may replace the iTunesDB. */
+enum rv_library_load { RV_LIBRARY_LOAD_DISK_MODE, RV_LIBRARY_LOAD_RELOAD };
+struct rv_library_step {
+    uint32_t size;
+    uint32_t module;    /* a manual module whose service is a rv_library_work */
+    const char *screen; /* open until the library has loaded, NULL for none */
+    int (*wanted)(enum rv_library_load reason); /* UI task; 0 skips this load */
+};
+/* `run` is called on Apple's loading task and must not call UI services. The
+ * core loads the module before it and unloads it after it; the extension must
+ * not do either. */
+struct rv_library_work {
+    void (*run)(enum rv_library_load reason);
+};
+/* Declares the step, from the main module's entry. The core copies `step`.
+ * RV_CONFLICT for a second one, RV_BAD_ARGUMENT for a module that is not
+ * manual. */
+int (rv_media_library_step)(rv_extension_handle self, const struct rv_library_step *step);
+/* 1 once a computer waits for the disk: end `run` soon. Only inside `run`. */
+int (rv_media_library_step_stop)(void);
 
 /* Kept for the emulator; nothing on the device shows it. Any task. */
 void (rv_log)(const char *text);

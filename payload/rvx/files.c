@@ -93,8 +93,10 @@ static int open_path(Pkg *p, const char *name, int mode, File **out)
     rvx_count_alloc(p, sizeof *f);
     f->handle = handle;
     f->writable = mode == 2;
+    u32 irq = cfw_rvx_lock();
     f->next = p->files;
     p->files = f;
+    cfw_rvx_unlock(irq);
     *out = f;
     return OK;
 }
@@ -165,7 +167,7 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
     if (!got)
         return BAD_ARGUMENT;
     *got = 0;
-    if (!f || !*rvx_find_file(p, f) || (!out && bytes))
+    if (!f || !rvx_has_file(p, f) || (!out && bytes))
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
@@ -181,7 +183,7 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
 int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
 {
     u32 n;
-    if (!f || !*rvx_find_file(p, f) || !f->writable || (!data && bytes))
+    if (!f || !rvx_has_file(p, f) || !f->writable || (!data && bytes))
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
@@ -190,7 +192,7 @@ int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
 
 int rvx_file_size(Pkg *p, File *f, u32 *bytes)
 {
-    if (!f || !bytes || !*rvx_find_file(p, f))
+    if (!f || !bytes || !rvx_has_file(p, f))
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
@@ -203,7 +205,7 @@ int rvx_file_size(Pkg *p, File *f, u32 *bytes)
 
 int rvx_file_seek(Pkg *p, File *f, u32 offset)
 {
-    if (!f || !*rvx_find_file(p, f) || (f->bounded && offset > f->size))
+    if (!f || !rvx_has_file(p, f) || (f->bounded && offset > f->size))
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
@@ -215,14 +217,20 @@ int rvx_file_seek(Pkg *p, File *f, u32 offset)
 
 void rvx_file_close(Pkg *p, File *f)
 {
-    if (!f)
-        return;
-    File **it = rvx_find_file(p, f);
-    if (!*it)
+    if (!f || !rvx_has_file(p, f))
         return;
     if (f->busy)
         rvx_drop_reads(p, f, NULL);
-    *it = f->next;
+    u32 irq = cfw_rvx_lock();
+    File **it = &p->files;
+    while (*it && *it != f)
+        it = &(*it)->next;
+    int found = *it != NULL;
+    if (found)
+        *it = f->next;
+    cfw_rvx_unlock(irq);
+    if (!found)
+        return;
     osos_file_close(f->handle);
     rvx_count_free(p, sizeof *f);
     osos_import_free(f);

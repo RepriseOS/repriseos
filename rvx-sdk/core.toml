@@ -96,6 +96,8 @@ exports = [
     # Media
     { name = "rv_media_library_reload", since = "2.0" },
     { name = "rv_media_library_reload_offer", since = "2.0" },
+    { name = "rv_media_library_step", since = "2.39" },
+    { name = "rv_media_library_step_stop", since = "2.39" },
     # Accessories
     { name = "rv_accessory_capabilities", since = "2.38" },
     { name = "rv_accessory_open", since = "2.38" },

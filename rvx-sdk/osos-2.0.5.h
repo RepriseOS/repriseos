@@ -484,6 +484,10 @@ void FT_Stream_ReleaseFrame(void *stream, unsigned char **pbytes);
 int FairPlay_DecryptBuffer(void *context, const void *input, void *output, uint32_t bytes);
 int FairPlay_ReleaseContextAdapter(void *context);
 int FairPlay_VerifyGameFileAndCreateContext(uint32_t storage, const void *data, uint32_t bytes, const uint8_t *digest, const void *optional, const void *sinf, uint32_t sinf_bytes, void **context);
+int FatVolume_GetError(void *volume);
+uint32_t FatVolume_GetFreeKilobytes(void *volume);
+uint32_t FatVolume_GetTotalKilobytes(void *volume);
+int FatVolume_MapError(void *volume, int fat_error);
 int FatVolume_Mount(void *volume);
 int FatVolume_Open(void *volume, struct NativeString *path, int read_only, int *out_descriptor, uint32_t *out_size);
 void FatVolume_ToDrivePath(void *volume, struct NativeString *path);
@@ -504,9 +508,12 @@ void *Fat_GetDescriptor(int descriptor, uint32_t flags);
 uint32_t Fat_GetDirectoryFirstSector(void *iterator);
 void *Fat_GetDrive(uint32_t drive);
 int Fat_GetFatEntry(void *volume, uint32_t cluster, uint32_t *out_entry);
+uint32_t Fat_GetFreeBytes(uint32_t drive);
 uint32_t Fat_GetNextCluster(void *volume, uint32_t cluster);
 void *Fat_GetSectorBuffer(void *volume, uint32_t sector);
+int Fat_GetSpace(uint32_t drive, uint32_t *out_total_sectors, uint32_t *out_free_sectors);
 void *Fat_GetTaskContext(void);
+int64_t Fat_GrowFile(void *descriptor, uint32_t bytes, uint32_t cluster, uint32_t mode);
 int Fat_InitPools(void);
 void Fat_InvalidateDriveBuffers(void *drive);
 int Fat_IsDotDotName(const char *name, void *unused);
@@ -528,6 +535,7 @@ void *Fat_OpenRootDirectory(void *volume);
 void *Fat_OpenSubdirectory(void *iterator);
 const char *Fat_ParseDrive(uint32_t *out_drive, const char *path);
 uint32_t Fat_Read(int descriptor, void *buffer, uint32_t bytes);
+int Fat_ReadLongName(uint32_t drive, void *iterator, char *out);
 int Fat_ReadSectors(uint32_t drive, uint32_t sector, void *buffer, uint32_t count, uint32_t flags);
 void Fat_ReleaseDriveNodes(void *drive);
 void Fat_ReleaseIterator(void *iterator);
@@ -536,12 +544,14 @@ void Fat_ReleaseSectorBuffer(void *buffer, int invalidate);
 void Fat_ReleaseTaskDirectories(uint32_t drive);
 void *Fat_ResolveDirectory(const char *path);
 int Fat_ScanDirectory(void *iterator, const char *name, void *unused, uint32_t flags);
+uint32_t Fat_SectorToCluster(void *drive, uint32_t sector);
 int64_t Fat_Seek(void *descriptor, int64_t offset, int whence);
 void Fat_SetError(uint32_t error);
 int Fat_SplitPath(char *directory, char *name, void *unused, const char *path);
 void Fat_Unlock(void);
 void Fat_UnlockDrive(uint32_t drive);
 int Fat_UnmountDrive(uint32_t drive, int force);
+int Fat_WriteFsInfo(void *drive);
 int Fat_WriteSectorBuffer(void *buffer);
 int Fat_WriteSectors(uint32_t drive, uint32_t sector, const void *buffer, uint32_t count, uint32_t flags);
 int FileHandle_Close(void *handle);
@@ -573,6 +583,7 @@ int File_DeleteLegacyPath(void *path);
 int File_DiscardBytes(void *file, int bytes);
 int File_GetLegacyHandleSize(void *handle, uint32_t *out_bytes);
 int File_GetStat(void *path, void *stat, uint16_t *out);
+int File_MapStatus(int status);
 int File_OpenLegacyPath(void *path, uint32_t fork, int mode, void **out_handle);
 int File_ReadLegacyHandle(void *handle, void *buffer, uint32_t bytes, uint32_t flags, uint32_t *out_read);
 int File_RenameNativePaths(struct NativePath *source, struct NativePath *destination, uint32_t volume);
@@ -1141,6 +1152,9 @@ void IAPManager_GetModes(void *manager, uint8_t *mode, uint8_t *previous_mode);
 void *IAPPorts_GetTransport(void *ports, int port);
 void IAPPorts_ResetPort(void *ports, int port);
 void IAPPorts_SetTransport(void *ports, int port, void *transport);
+uint32_t IAP_GetPacketAccessoryId(void *packet);
+void *IAP_GetPacketPayload(void *packet);
+uint16_t IAP_GetPacketPayloadLength(void *packet);
 int16_t IAP_GetPayloadLimit(void *session, int lingo);
 int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes);
 int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes);
@@ -1913,6 +1927,8 @@ void *PhotosMenuController_Construct(void *memory, const char *name);
 void *PhotosMenuController_CreateNamed(const char *name);
 void *PhotosMenuController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
 int PhotosMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
+uint64_t Platform_GetFireWireGuid(void);
+const void *Platform_GetFireWireGuidBytes(void);
 int Platform_InitMicrosecondCounter(void);
 int PlayCounts_Read(void *browser);
 int PlayCounts_Write(void *browser);
@@ -2862,6 +2878,7 @@ extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
 extern uint8_t IAPDigitalAudioState[];
 extern uint8_t IAPManagerState[];
+extern uint8_t IAP_AuthRecords[];
 extern uint8_t IRQ_Nesting;
 extern void *const ITunesUEpisodesController_vtable[];
 extern void *const ITunesUEpisodesScreenController_vtable[];
@@ -3590,7 +3607,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FairPlay_VerifyGameFileAndCreateContext 0x082cdef4
 #define ADDR_FatVolume_CloseDirectory 0x081b2d70
 #define ADDR_FatVolume_Construct 0x081b3ca4
+#define ADDR_FatVolume_GetError 0x08294704
+#define ADDR_FatVolume_GetFreeKilobytes 0x081b2e74
 #define ADDR_FatVolume_GetTimes 0x081b2668
+#define ADDR_FatVolume_GetTotalKilobytes 0x081b3214
+#define ADDR_FatVolume_MapError 0x082945c0
 #define ADDR_FatVolume_Mount 0x081b3824
 #define ADDR_FatVolume_Open 0x081b3618
 #define ADDR_FatVolume_Read 0x081b3a8c
@@ -3613,9 +3634,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_GetDirectoryFirstSector 0x082d7e7c
 #define ADDR_Fat_GetDrive 0x082d7128
 #define ADDR_Fat_GetFatEntry 0x082d76e0
+#define ADDR_Fat_GetFreeBytes 0x082d8ed4
 #define ADDR_Fat_GetNextCluster 0x082d6dac
 #define ADDR_Fat_GetSectorBuffer 0x082da9cc
+#define ADDR_Fat_GetSpace 0x082d8160
 #define ADDR_Fat_GetTaskContext 0x082c751c
+#define ADDR_Fat_GrowFile 0x082dc88c
 #define ADDR_Fat_InitPools 0x082a7f84
 #define ADDR_Fat_InvalidateDriveBuffers 0x082d81e4
 #define ADDR_Fat_IsDotDotName 0x082d9504
@@ -3624,6 +3648,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_IteratorPool 0x082d9938
 #define ADDR_Fat_Lock 0x082ce358
 #define ADDR_Fat_LockDrive 0x082ce368
+#define ADDR_Fat_LongNameContinue 0x082ce484
 #define ADDR_Fat_LookupChild 0x082d8a38
 #define ADDR_Fat_LookupName 0x082d8a60
 #define ADDR_Fat_Lseek 0x082dccc0
@@ -3638,6 +3663,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_OpenSubdirectory 0x082d8b04
 #define ADDR_Fat_ParseDrive 0x082da1b0
 #define ADDR_Fat_Read 0x082a8360
+#define ADDR_Fat_ReadLongName 0x082daee8
 #define ADDR_Fat_ReadSectors 0x082bcc6c
 #define ADDR_Fat_ReleaseDriveNodes 0x082d8240
 #define ADDR_Fat_ReleaseIterator 0x082d8400
@@ -3646,12 +3672,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_ReleaseTaskDirectories 0x082d82a0
 #define ADDR_Fat_ResolveDirectory 0x082d800c
 #define ADDR_Fat_ScanDirectory 0x082d7b20
+#define ADDR_Fat_SectorToCluster 0x082dad8c
 #define ADDR_Fat_Seek 0x082a81ac
 #define ADDR_Fat_SetError 0x082daaa0
+#define ADDR_Fat_SetFileSize 0x082dc654
 #define ADDR_Fat_SplitPath 0x082da208
 #define ADDR_Fat_Unlock 0x082ce378
 #define ADDR_Fat_UnlockDrive 0x082ce388
 #define ADDR_Fat_UnmountDrive 0x082d7170
+#define ADDR_Fat_WriteFsInfo 0x082d7f24
 #define ADDR_Fat_WriteSectorBuffer 0x082db580
 #define ADDR_Fat_WriteSectors 0x082bcd18
 #define ADDR_FileHandle_Close 0x0826f28c
@@ -3689,6 +3718,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_File_DiscardBytes 0x080929e4
 #define ADDR_File_GetLegacyHandleSize 0x0829be28
 #define ADDR_File_GetStat 0x0804fa34
+#define ADDR_File_MapStatus 0x08092c04
 #define ADDR_File_OpenLegacyPath 0x0804f784
 #define ADDR_File_ReadLegacyHandle 0x0804f838
 #define ADDR_File_RenameNativePaths 0x080e9d4c
@@ -4328,6 +4358,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPPorts_GetTransport 0x081898a8
 #define ADDR_IAPPorts_ResetPort 0x081899a0
 #define ADDR_IAPPorts_SetTransport 0x08189880
+#define ADDR_IAP_GetPacketAccessoryId 0x080ebd1c
+#define ADDR_IAP_GetPacketPayload 0x080ebd34
+#define ADDR_IAP_GetPacketPayloadLength 0x080ec040
 #define ADDR_IAP_GetPayloadLimit 0x08114a20
 #define ADDR_IAP_HandleDeviceAuthenticationSignature 0x081892b8
 #define ADDR_IAP_SetAccessoryAuthState 0x08185e18
@@ -5208,6 +5241,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PhotosMenu_HandleBrowseAlbum 0x08193640
 #define ADDR_PhotosMenu_HandleHiliteAlbum 0x081936bc
 #define ADDR_PhotosMenu_HandlePlayPause 0x08193550
+#define ADDR_Platform_GetFireWireGuid 0x08360644
+#define ADDR_Platform_GetFireWireGuidBytes 0x0804b2f8
 #define ADDR_Platform_GetHeapRegion 0x0804b448
 #define ADDR_Platform_GetImportedSysInfo 0x08360620
 #define ADDR_Platform_HasRegionalVolumeLimit 0x0804b17c
@@ -6273,6 +6308,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_I2C0Controller 0x3c600000
 #define ADDR_IAPDigitalAudioState 0x089d5084
 #define ADDR_IAPManagerState 0x089d2f94
+#define ADDR_IAP_AuthRecords 0x08a2dc3c
 #define ADDR_IRQ_Nesting 0x22008af4
 #define ADDR_ITunesUEpisodesController_vtable 0x089aaeb8
 #define ADDR_ITunesUEpisodesScreenController_vtable 0x089a67ec
@@ -6540,6 +6576,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_CoverFlow_ClearColor_call 0x08138304
 #define SITE_DigitalAudio_ChooseRate_slot 0x089af758
 #define SITE_DiskClient_Yield_slot 0x08996ba0
+#define SITE_DiskModeController_Activate_MediaArtworkProvider_Stop_call 0x0814e5a4
 #define SITE_DiskModeController_HandleTimer_slot 0x0898ee7c
 #define SITE_DiskModeController_ShowDisconnected_call 0x08108c04
 #define SITE_DiskModeController_ShowLoading_call 0x08107f00
@@ -6577,11 +6614,13 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Extras_Action_slot 0x0899cc44
 #define SITE_FatVolume_Mount_slot 0x08994828
 #define SITE_FatVolume_Unmount_slot 0x0899482c
+#define SITE_Fat_GrowFile_GetFatEntry_call 0x082dc9ec
 #define SITE_Fat_LongNameContinue_call 0x082daf94
 #define SITE_Fat_ResolveDirectory_LookupChild_call 0x082d80dc
 #define SITE_Fat_ResolveDirectory_OpenRootDirectory_call 0x082d8064
 #define SITE_Fat_ResolveDirectory_entry 0x082d800c
 #define SITE_Fat_UnmountDrive_InvalidateDriveBuffers_call 0x082d71c0
+#define SITE_Fat_WriteFsInfo_WriteSectors_call 0x082d7fd8
 #define SITE_FileVolume_DrainAndFlush_Retry_branch 0x0828dce4
 #define SITE_FixedPool_Allocate_entry 0x08052f6c
 #define SITE_FixedPool_Destroy_entry 0x0803e06c
@@ -7650,6 +7689,13 @@ extern const uint8_t tt_driver_class[];
 #define FatDescriptor_free 0x18
 #define FatDescriptor_extents 0x20
 #define FatDescriptor_bytes 0x24
+#define FatDrive_bytes_per_cluster 0x64
+#define FatDrive_fat_type 0x6c
+#define FatDrive_cluster_count 0x7c
+#define FatDrive_sectors_per_cluster 0x1cc
+#define FatDrive_next_free_cluster 0x1f0
+#define FatDrive_free_clusters 0x1f4
+#define FatDrive_bytes 0x1fc
 #define FatIterator_volume 0x0
 #define FatIterator_node 0x4
 #define FatIterator_first_sector 0x8
@@ -8016,6 +8062,9 @@ extern const uint8_t tt_driver_class[];
 #define I2SDevice_direction 0x1e
 #define I2SDevice_transmit_high 0x1f
 #define I2SDevice_transmit_low 0x20
+#define IAPAuthRecord_auth_state 0x4
+#define IAPAuthRecord_verifier_kind 0x1c
+#define IAPAuthRecord_bytes 0x24
 #define IAPDigitalAudioState_active 0x0
 #define IAPDigitalAudioState_supported_rates 0x10
 #define IAPDigitalAudioState_sample_rate 0x14
@@ -8035,6 +8084,7 @@ extern const uint8_t tt_driver_class[];
 #define ITunesUEpisodesScreenController_screen_definition 0xd0
 #define ITunesUEpisodesScreenController_layout 0x100
 #define ImageViewDescriptor_source 0x74
+#define ImportedSysInfo_firewire_guid 0x38
 #define InputEvent_kind 0x4
 #define InputEvent_wheel_delta 0xc
 #define InputEvent_wheel_speed 0x14
@@ -10059,6 +10109,7 @@ extern const uint8_t tt_driver_class[];
 #define I2C_ControlContinue 0x10
 #define I2C_ControlInterrupts 0x3f00
 #define I2C_StatusBusy 0x20
+#define I2C_StatusMasterReceive 0x80
 #define I2C_StatusMasterTransmit 0xc0
 #define I2C_StatusNack 0x1
 #define I2C_StatusStart 0x30
@@ -10308,6 +10359,8 @@ extern const uint8_t tt_driver_class[];
 #define OptionBarView_MaxSegments 0x3
 #define PMU_BacklightEnableRegister 0x29
 #define PMU_BacklightEnabled 0x1
+#define PMU_GpioStatusRegister 0x87
+#define PMU_GpioStatus_HoldUnlocked 0x2
 #define PMU_HcldoIndex 0x6
 #define PMU_I2CWriteAddress 0xe6
 #define PlayCounts_Magic 0x7064686d
@@ -10648,6 +10701,8 @@ extern const uint8_t tt_driver_class[];
 #define WheelPacket_ButtonsValue 0x8000023a
 #define WheelPacket_Mask 0xbc0000ff
 #define WheelPacket_Value 0x8000001a
+#define WheelPins_Active 0x20200
+#define WheelPins_Mask 0xf0f00
 #define WheelPositions 0x60
 #define WheelTouch_Down 0x40000000
 #define WheelTouch_PositionMask 0xff

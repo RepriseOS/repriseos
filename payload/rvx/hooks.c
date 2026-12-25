@@ -108,9 +108,14 @@ static int locate(Pkg *p, u32 id, struct site *out)
     for (unsigned i = 0; i < NAMED; i++)
         if (named[i].address == s->address)
             return -1;
-    for (unsigned i = 0; i < CORE_NAMED; i++)
-        if (core_named[i].address == s->address)
+    for (unsigned i = 0; i < CORE_NAMED; i++) {
+        /* Released versions of Folder Sync hold the FAT name site. It is
+         * theirs unless the core has bound it (fat_names.c). */
+        const struct chain *c = rvx_chains[NAMED + i];
+        if (core_named[i].address == s->address &&
+            (s->address != SITE_Fat_LongNameContinue_call || (c && c->head)))
             return -1;
+    }
     int empty = -1;
     for (unsigned i = FIRST_RAW; i < SLOTS; i++) {
         struct chain *c = rvx_chains[i];

@@ -889,6 +889,16 @@ int rv_media_library_reload_offer(rv_extension_handle self, const char *title,
     return rvx_library_reload_offer(PKG, title, detail, later, arg);
 }
 
+int rv_media_library_step(rv_extension_handle self, const struct rv_library_step *step)
+{
+    return rvx_library_step(PKG, step);
+}
+
+int rv_media_library_step_stop(void)
+{
+    return rvx_library_step_stop();
+}
+
 /* The record's `file` is the package id, which a package's file name
  * matches for every first-party extension. Rejected packages are on their
  * own list and absent here. */
