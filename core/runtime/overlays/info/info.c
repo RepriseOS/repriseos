@@ -234,15 +234,14 @@ static int os_select(const struct context *ctx, u32 index)
         push("info.credits");
         return 0;
     }
-    struct entry catalog[RVX_CORE_ASSETS_MAX];
-    u32 count = 0, hash = rvx_hash("license");
-    void *file = rvx_core_assets(catalog, &count);
+    struct core_assets a;
+    u32 hash = rvx_hash("license");
+    rvx_core_assets_open(&a);
     info_release(&info_body);
-    for (u32 i = 0; file && i < count && !info_body; i++)
-        if (catalog[i].name == hash)
-            info_entry_text(file, catalog + i, &info_body);
-    if (file)
-        osos_file_close(file);
+    for (u32 i = 0; i < a.count && !info_body; i++)
+        if (a.catalog[i].name == hash)
+            info_entry_text(a.file, a.catalog + i, &info_body);
+    rvx_core_assets_close(&a);
     push_licence();
     return 0;
 }

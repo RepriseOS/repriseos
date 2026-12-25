@@ -20,7 +20,6 @@ import rvx
 
 MAGIC = 0x41435652  # RVCA
 HEADER = struct.Struct("<4I")  # magic, count, bytes, reserved
-MAX_COUNT = 20  # RVX_CORE_ASSETS_MAX in core/runtime/internal.h
 # The runtime's licence. credits.toml at the root of the repository gives the
 # Licence page Settings > RepriseOS Info shows for RepriseOS.
 LICENSE = "GPL-3.0-only"
@@ -96,7 +95,5 @@ def build(folder, pools=(), overlays=()):
     )
     payloads += rvx.padded(stream)
     count = len(pngs) + len(pools) + len(overlays) + 1
-    if count > MAX_COUNT:
-        raise ValueError(f"The runtime reads at most {MAX_COUNT} assets, not {count}")
     total = base + len(payloads)
     return HEADER.pack(MAGIC, count, total, 0) + entries + payloads

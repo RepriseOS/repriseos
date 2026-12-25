@@ -98,12 +98,28 @@ class CoreAssetsTests(unittest.TestCase):
         self.assertEqual((offset % 4, stored, size), (0, len(module), len(module)))
         self.assertEqual(trailer[offset : offset + stored], module)
 
-    def test_refuses_more_entries_than_the_runtime_reads(self):
-        pools = [
-            (f"translations/x{i}", b"\0\0\0\0") for i in range(core_assets.MAX_COUNT)
+    def test_takes_any_number_of_entries(self):
+        pools = [(f"translations/x{i}", bytes([i] * 4)) for i in range(40)]
+        module = b"RVOV" + bytes(range(9))
+        trailer = core_assets.build(
+            SOURCE / "runtime/assets", pools, [("info", module)]
+        )
+        count = core_assets.HEADER.unpack_from(trailer)[1]
+        pngs = sorted((SOURCE / "runtime/assets").glob("*.png"))
+        self.assertEqual(count, len(pngs) + len(pools) + 2)
+        entries = [
+            core_assets.rvx.ENTRY.unpack_from(
+                trailer, core_assets.HEADER.size + i * core_assets.rvx.ENTRY.size
+            )
+            for i in range(count)
         ]
-        with self.assertRaisesRegex(ValueError, "at most"):
-            core_assets.build(SOURCE / "runtime/assets", pools)
+        hashed, *_, offset, stored, _ = entries[-2]
+        self.assertEqual(hashed, core_assets.rvx.fnv1a(b"info"))
+        self.assertEqual(trailer[offset : offset + stored], module)
+        hashed, *_, offset, stored, size = entries[-1]
+        self.assertEqual(hashed, core_assets.rvx.fnv1a(b"license"))
+        licence = core_assets.rvx.lz_decode(trailer[offset : offset + stored], size)
+        self.assertTrue(licence.startswith(b"GNU GENERAL PUBLIC LICENSE"))
 
 
 if __name__ == "__main__":

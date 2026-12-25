@@ -61,17 +61,16 @@ static int relocate(void *f, uint8_t *image, u32 count, u32 base, u32 stored, u3
 
 uint8_t *rvx_trailer_module(u32 name, u32 *bytes, u32 *stored)
 {
-    struct entry catalog[RVX_CORE_ASSETS_MAX];
+    struct core_assets a;
     struct overlay_header h;
-    u32 count;
-    void *f = rvx_core_assets(catalog, &count);
     const struct entry *e = NULL;
     uint8_t *image = NULL;
-    if (!f)
+    if (!rvx_core_assets_open(&a))
         return NULL;
-    for (u32 i = 0; i < count && !e; i++)
-        if (catalog[i].name == name && catalog[i].kind == 0 && !catalog[i].codec)
-            e = catalog + i;
+    void *f = a.file;
+    for (u32 i = 0; i < a.count && !e; i++)
+        if (a.catalog[i].name == name && a.catalog[i].kind == 0 && !a.catalog[i].codec)
+            e = a.catalog + i;
     if (!e || osos_file_seek(f, e->offset, 0) || !read_exact(f, &h, sizeof h) ||
         h.magic != OVERLAY_FILE_MAGIC || h.runtime_hash != rvx_trailer.hash ||
         (h.stored | h.memory) & 3 ||
@@ -97,7 +96,7 @@ uint8_t *rvx_trailer_module(u32 name, u32 *bytes, u32 *stored)
     *bytes = h.memory;
     *stored = h.stored;
 failed:
-    osos_file_close(f);
+    rvx_core_assets_close(&a);
     return image;
 }
 
