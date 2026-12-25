@@ -1,7 +1,7 @@
 # The core as the library every module imports from. rv.mk hands this file to
 # rvx-pack with every build, so a call to a core service becomes an import the
 # loader fills in by name; the firmware build turns the list into the hash table
-# the loader answers from (patching/rvx_exports.py). `since` is the API that added
+# the loader answers from (tools/recipe/rvx_exports.py). `since` is the API that added
 # the export; rv.mk declares an export newer than the manifest's api weak, so a
 # bare call fails to compile and RV_OPTIONAL or a NULL test guards it.
 id = "core"

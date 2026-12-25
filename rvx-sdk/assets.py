@@ -67,7 +67,7 @@ def catalog(toml_path, rvx_path):
 
 
 def core_catalog(assets_dir):
-    """The records of the core's own menu bitmaps, `payload/rvx/assets/*.png`."""
+    """The records of the core's own menu bitmaps, `core/runtime/assets/*.png`."""
     return [
         record(
             manifest.CORE_ID,

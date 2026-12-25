@@ -22,7 +22,7 @@ class LayoutTests(unittest.TestCase):
                 "git",
                 "apply",
                 "--include=firmware/include/ipod_nested.h",
-                str(HERE.parent / "patches/rockbox/0002-nested-fat32.patch"),
+                str(HERE.parent / "boot/rockbox/0002-nested-fat32.patch"),
             ],
             cwd=root,
             env=dict(os.environ, GIT_CEILING_DIRECTORIES=str(root)),
@@ -34,7 +34,7 @@ class LayoutTests(unittest.TestCase):
                 "static void save_ata_diagnostics"
             )
         ]
-        patch = (HERE.parent / "patches/rockbox/0002-nested-fat32.patch").read_text()
+        patch = (HERE.parent / "boot/rockbox/0002-nested-fat32.patch").read_text()
         added = "\n".join(
             line[1:]
             for line in patch.splitlines()

@@ -8,7 +8,7 @@ import unittest
 import zlib
 from pathlib import Path
 
-RVX = Path(__file__).resolve().parents[2] / "payload/rvx"
+RVX = Path(__file__).resolve().parents[2] / "core/runtime"
 SOURCE = (RVX / "overlays/info.c").read_text()
 
 HARNESS = r"""
@@ -17,7 +17,7 @@ HARNESS = r"""
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "assets.h"
+#include "loader/assets.h"
 typedef uint32_t u32;
 typedef struct { const char *path; struct entry classic; } Pkg;
 struct osos_path { const char *text; };
@@ -179,7 +179,7 @@ class ThemeReader(unittest.TestCase):
                 "-x",
                 "c",
                 "-",
-                RVX / "compression.c",
+                RVX / "loader/compression.c",
                 "-o",
                 cls.reader,
             ],

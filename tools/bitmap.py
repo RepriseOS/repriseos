@@ -3,11 +3,9 @@
 """Convert an edited PNG to an Apple BMap without changing its pixels."""
 
 import argparse
-import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from patching.bitmap import encode_bmap, read_png
+from recipe.bitmap import encode_bmap, read_png
 
 
 def main():

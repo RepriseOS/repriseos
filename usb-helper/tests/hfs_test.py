@@ -14,7 +14,7 @@ from pathlib import Path
 from helper_test import INVENTORY_PRINT, MOCK, inventory_files, inventory_rows
 
 HERE = Path(__file__).resolve().parents[1]
-READER = HERE.parent / "loader/hfsplus"
+READER = HERE.parent / "boot/hfsplus"
 BLOCK = 4096
 
 # The disk is an image file; FAT entry points are never reached on HFS+.

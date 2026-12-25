@@ -8,7 +8,7 @@ A named site's id is the 32-bit FNV-1a hash of its name, such as `Preferences_Lo
 
 ## Site rows
 
-`payload/rvx/site_table.inc` in the RepriseOS repository lists the named sites. Each row is `{id, address, stock word, kind, chain, argc, copy}`. The id is the site's `RV_SITE_` name. The address is its `SITE_` or `ADDR_` name from `osos-2.0.5.h`.
+`core/runtime/hooks/site_table.inc` in the RepriseOS repository lists the named sites. Each row is `{id, address, stock word, kind, chain, argc, copy}`. The id is the site's `RV_SITE_` name. The address is its `SITE_` or `ADDR_` name from `osos-2.0.5.h`.
 
 | Field | Meaning |
 |---|---|
@@ -62,5 +62,5 @@ A manifest declares up to eight [raw sites](raw-sites.md). They are exclusive. A
 Propose a named site to the RepriseOS repository when other extensions could use it too:
 
 1. Name the function and the patch site in [RepriseOS/reversing](https://github.com/RepriseOS/reversing). The SDK gets the names with the next [firmware symbols](firmware-symbols.md) update.
-2. Add the row to `payload/rvx/site_table.inc` with the `RV_SITE_` and `SITE_` names. The row takes one hook vector. The build fails when fewer than 16 vectors are left for raw sites. Raise `RVX_HOOK_SLOTS` in `payload/rvx/host.h` by one then.
+2. Add the row to `core/runtime/hooks/site_table.inc` with the `RV_SITE_` and `SITE_` names. The row takes one hook vector. The build fails when fewer than 16 vectors are left for raw sites. Raise `RVX_HOOK_SLOTS` in `core/runtime/host.h` by one then.
 3. Add `RV_SITE_<name>` with the same id to `rv_sites.h`, marked with the API minor that adds it.

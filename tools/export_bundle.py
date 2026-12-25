@@ -5,16 +5,12 @@
 import argparse
 import json
 import struct
-import sys
 import tempfile
 from pathlib import Path
 
 import bundle
 import core_extensions
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
-from patching.recipes import INTERFACE, fingerprint
+from recipe.segments import INTERFACE, fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
 MINIMUM_INSTALLER_VERSION = "0.4.0"

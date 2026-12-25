@@ -2,9 +2,9 @@
 
 The runtime adjusts Apple's memory policy at boot, before the extensions start.
 The rules apply when Previous is held at start too.
-`payload/rvx/memory.c` and `payload/rvx/artwork.c` have the
-reasoning. `payload/rvx/storage.c` tells flash adapters from Apple's hard disks by
-the ATA IDENTIFY data.
+The code is in `core/runtime/memory/`. `memory.c` and `artwork.c` have the
+reasoning. `storage.c` tells flash adapters from Apple's hard disks by the ATA
+IDENTIFY data.
 
 | Rule | What it does |
 | --- | --- |
@@ -17,11 +17,11 @@ the ATA IDENTIFY data.
 | Position scan | List positions come from scanning the order instead of Apple's address index beside it, 8 bytes per entry and as large as the library for a play-all queue |
 | Artwork sharing | While the ArtworkDB loads, an image whose thumbnail chain matches one already loaded shares that chain and its thumbnails and image record go back to their pools; tracks that named the dropped image get the first image's id |
 
-Separately, sixty constant words written by the recipe (`payload/trackcount.c`)
-widen the track count of a media-list node to 32 bits, so libraries over 65,535
-tracks import. The word starts at `MediaEntry_groups`. The container count moves to
-the unused upper half of `MediaEntry_flags`. The symbols header keeps Apple's
-layout.
+Separately, sixty constant words written by the recipe
+(`core/resident/library/trackcount.c`) widen the track count of a media-list node
+to 32 bits, so libraries over 65,535 tracks import. The word starts at
+`MediaEntry_groups`. The container count moves to the unused upper half of
+`MediaEntry_flags`. The symbols header keeps Apple's layout.
 
 ## Library size
 
@@ -35,10 +35,10 @@ numbers come from the emulator with 64 MB of RAM.
 
 The screens of Settings > RepriseOS Info are a core overlay. An overlay is a
 module in the asset trailer of `reprise.bin`, built from
-`payload/rvx/overlays/<name>.c`. It holds the screens named `<name>` and
+`core/runtime/overlays/<name>.c`. It holds the screens named `<name>` and
 `<name>.*`. The runtime loads it when one of them opens and frees it once none
-is open (`payload/rvx/overlay.c`). The build links it against the runtime and
-writes two lists of word offsets. One adds the overlay's address, the other
+is open (`core/runtime/loader/overlay.c`). The build links it against the runtime
+and writes two lists of word offsets. One adds the overlay's address, the other
 the runtime's. The Info row and its pane stay in the runtime. The overlay
 keeps 5,792 bytes of the runtime off the heap while Info is closed.
 
@@ -46,11 +46,11 @@ keeps 5,792 bytes of the runtime off the heap while Info is closed.
 
 Functions of the SDK that few extensions import are core libraries. A library
 is a module in the asset trailer like an overlay, built from the files of
-`payload/rvx/libraries/<name>/`. Its exports are the functions of
+`core/runtime/libraries/<name>/`. Its exports are the functions of
 `rvx-sdk/core.toml` those files define. The runtime reads it while the first
-extension that imports one of them loads (`payload/rvx/library.c`). It stays
-until the restart, unless no extension that imports from it started. The read
-happens at boot or behind the read of the importing module, so a hard disk
+extension that imports one of them loads (`core/runtime/loader/library.c`). It
+stays until the restart, unless no extension that imports from it started. The
+read happens at boot or behind the read of the importing module, so a hard disk
 never spins up for it. `log` is the exception described below. An extension
 sees no difference.
 

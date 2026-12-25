@@ -167,7 +167,7 @@ CONTENT_RESERVED = {"Extensions", "Data", "Settings", "Firmware", "Crashes", "Lo
 MAX_CONTENT = 4
 MAX_LIBRARIES = 4
 LIBRARIES_KEYS = {"required", "optional"}
-# RVX_API_LAYOUT in payload/rvx/internal.h: the minor that last changed a struct
+# RVX_API_LAYOUT in core/runtime/internal.h: the minor that last changed a struct
 # an extension fills in, and the oldest api a manifest packed with this SDK
 # names.
 OLDEST_API = 2 << 16 | 12

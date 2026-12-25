@@ -14,7 +14,8 @@
 #define RECORD_ADDR 0x2201f000
 #define UPLOAD_RESULT_ADDRESS 0x2201fa80
 #define STORAGE_RESULT_ADDRESS 0x2201fbc0
-/* CFW_TRACE_ADDRESS in payload/recovery.h, where the core keeps its crash data. */
+/* CFW_TRACE_ADDRESS in core/resident/panic/recovery.h, where the core keeps its
+ * crash data. */
 #define CRASH_TRACE_ADDRESS 0x2201fdc0
 
 /* The linked helper: IRAM1 for code and stacks, DRAM up to the USB buffer. */

@@ -21,7 +21,7 @@ def resolve(directory, build_dir):
     data = (build_dir / "osos.data").read_bytes()
     marker = b"RepriseRVX1\0"
     api, firmware = struct.unpack_from("<II", data, data.index(marker) + len(marker))
-    header = (ROOT / "payload/rvx/internal.h").read_text()
+    header = (ROOT / "core/runtime/internal.h").read_text()
     layout = re.search(r"RVX_API_LAYOUT = \(RVX_API_MAJOR << 16\) \| (\d+)", header)
     if not layout or int(layout[1]) > (api & 0xFFFF):
         raise ValueError("Missing or incompatible RVX layout")

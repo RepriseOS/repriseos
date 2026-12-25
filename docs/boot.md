@@ -69,9 +69,10 @@ bootloader builds share the file-loading and memory interface.
 
 ## Memory layout
 
-The payload starts at `CFW_PAYLOAD_BASE` (`payload/native/layout.h`) and takes up to 960 KiB. The OSOS patch
-starts Apple's heap at the end of the linked payload, rounded up to 4 KiB. The
-companion copies the appended payload into that reservation.
+The payload starts at `CFW_PAYLOAD_BASE` (`core/apple/native/layout.h`) and takes
+up to 960 KiB. The OSOS patch starts Apple's heap at the end of the linked
+payload, rounded up to 4 KiB. The companion copies the appended payload into that
+reservation.
 
 Native driver initialization matters: Rockbox disk reads do not establish
 that Apple's ATA and OSOS state are initialized. The companion resumes DXE

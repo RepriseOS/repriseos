@@ -1,0 +1,70 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include "osos.h"
+#include "resident/patch.h"
+#include "runtime/runtime.h"
+
+int cfw_reprise_reload_database(void *database);
+
+/* Flush the mounted filesystem as a writable file close does. Unmount waits
+ * for every other volume user, including handles held by the reloaded library. */
+static int flush_volume(unsigned volume)
+{
+    uint32_t access[4];
+    ((void (*)(void *, unsigned))ADDR_VolumeAccess_Init)(access, volume);
+    void *fs = ((void *(*)(void *, int))ADDR_FileVolumeRef_GetFileSystem)(access, 1);
+    int status = ((int (*)(void *))osos_method(fs, FatVolume_flush_method))(fs);
+    ((void (*)(void *))ADDR_VolumeAccess_Destroy)(access);
+    return status;
+}
+
+void cfw_settings_save(void);
+
+/* Apple's full save before the reset: play counts, the On-The-Go list, the
+ * preferences with the core's stores (cfw_settings_flush, through the patched
+ * call), alarms, world clock, games and the event log. System_SaveAll and
+ * the routines it tail-calls return with pop {pc}. */
+int cfw_restart_device(void)
+{
+    void *app = *(void **)ADDR_App;
+    void *browser = app ? *(void **)((uint8_t *)app + App_browser) : NULL;
+    if (browser)
+        ((void (*)(void *))ADDR_System_SaveAll)(browser);
+    else
+        cfw_settings_save();
+    if (flush_volume(0))
+        return 0;
+    ((void (*)(void))ADDR_TaskMessage_PostKind4)();
+    ((void (*)(void))ADDR_ResetSocAndWait)();
+    return 0;
+}
+
+/* Leaves the request for cfw_disk_mode_reload. */
+static int reboot_requested(void *path)
+{
+    void *file;
+    if (osos_file_open(path, 1, &file))
+        return 0;
+
+    uint32_t size, value, read;
+    int requested = !osos_file_size(file, &size) && size == sizeof(value) &&
+                    !osos_file_read(file, &value, sizeof(value), &read) &&
+                    read == sizeof(value) && value == 0x31524252; /* RBR1 */
+    osos_file_close(file);
+    return requested;
+}
+
+/* Only the disk-mode return caller is patched. Startup calls the same reload
+ * routine directly and must never consume a reboot request. */
+PATCH_ARM int cfw_disk_mode_reload(void *database)
+{
+    struct osos_path path;
+    osos_path_init(&path, "iPod_Control\\Device\\RepriseReboot1.req");
+    cfw_rvx_library_steps(reboot_requested, &path);
+    int result = cfw_reprise_reload_database(database);
+    cfw_rvx_refresh_startup();
+    if (reboot_requested(&path) && !osos_file_delete(&path) && !flush_volume(path.volume)) {
+        ((void (*)(void))ADDR_TaskMessage_PostKind4)();
+        ((void (*)(void))ADDR_ResetSocAndWait)();
+    }
+    return result;
+}
