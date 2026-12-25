@@ -284,11 +284,16 @@ int rvx_asset_open(Pkg *, const char *, File **);
 void *rvx_asset_load(Pkg *, const char *, u32 *);
 int rvx_asset_read(Pkg *, const char *, u32, void *, u32, u32 *);
 int rvx_open_entry(Pkg *, const struct entry *, File **);
-/* reprise.bin open on its asset trailer (files.c), its entries in `catalog`
- * with file offsets and their number in *count; NULL without a valid trailer.
- * Close it with osos_file_close. */
-enum { RVX_CORE_ASSETS_MAX = 20 };
-void *rvx_core_assets(struct entry *catalog, u32 *count);
+/* reprise.bin open on its asset trailer (files.c) and the trailer's entries
+ * with file offsets, on the heap until the close. Without a valid trailer the
+ * open returns 0 and leaves every field zero, which the close accepts. */
+struct core_assets {
+    void *file;
+    struct entry *catalog;
+    u32 count;
+};
+int rvx_core_assets_open(struct core_assets *);
+void rvx_core_assets_close(struct core_assets *);
 /* A core overlay (overlay.c): runtime screens kept in the asset trailer as a
  * module. Its image starts with this descriptor. */
 #define RVX_OVERLAY_MAGIC 0x4c564f52u /* ROVL */

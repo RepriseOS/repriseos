@@ -257,14 +257,12 @@ static void refresh(Pkg *p, void *file, const struct entry *e, struct rvx_pool *
 
 static void refresh_core(void)
 {
-    struct entry catalog[RVX_CORE_ASSETS_MAX], e;
-    u32 count;
-    void *file = rvx_core_assets(catalog, &count);
-    if (!file)
-        return;
-    if (best(catalog, count, &e))
-        refresh(NULL, file, &e, &core_pool);
-    osos_file_close(file);
+    struct core_assets a;
+    struct entry e;
+    rvx_core_assets_open(&a);
+    if (best(a.catalog, a.count, &e))
+        refresh(NULL, a.file, &e, &core_pool);
+    rvx_core_assets_close(&a);
 }
 
 /* The vtable method at `offset` of a C++ object. */
