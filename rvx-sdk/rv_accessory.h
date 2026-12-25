@@ -13,8 +13,13 @@
  * serial pins. One extension may hold both. Each session's callbacks run on
  * its own accessory task, apart from the USB, serial and audio tasks. They
  * may block briefly. Screen and player services belong on the UI task. A
- * callback sets a flag, and a timer the extension started on the UI task
- * acts on it. */
+ * callback hands that work to the UI task with rv_ui_post.
+ *
+ * An accessory task has a stack of 8 KiB. A callback and the calls it makes
+ * may use 4 KiB of it. rv_log_write holds a line of 512 bytes there while
+ * it runs. A buffer the size of a message is static or comes from rv_alloc.
+ *
+ * API 2.38. */
 
 #ifndef RV_ACCESSORY_H
 #define RV_ACCESSORY_H
@@ -22,9 +27,9 @@
 
 enum rv_accessory_transport {
     RV_ACCESSORY_USB_HID = 1, /* iAP-over-HID reports on Apple's HID interface */
-    /* iAP1 frames on the dock's serial pins, shared with Apple's iAP. API 2.35. */
+    /* iAP1 frames on the dock's serial pins, shared with Apple's iAP. */
     RV_ACCESSORY_SERIAL = 2,
-    /* Bytes on the dock's serial pins, for the extension alone. API 2.35. */
+    /* Bytes on the dock's serial pins, for the extension alone. */
     RV_ACCESSORY_SERIAL_RAW = 3,
 };
 
@@ -64,7 +69,7 @@ enum rv_accessory_flag {
      * goes. The core answers the request and restarts the USB connection
      * after 0.3 seconds. A host that selects the HID configuration by then
      * keeps its connection. The iPod enters disk mode at a computer's first
-     * disk command. API 2.36. */
+     * disk command. */
     RV_ACCESSORY_SWITCH_ON_VENDOR = 1u << 3,
 };
 
@@ -135,7 +140,7 @@ struct rv_accessory_config {
     uint8_t reserved[2];
     union {
         struct rv_accessory_vendor_reply vendor[4]; /* USB */
-        struct rv_accessory_serial serial;          /* the serial pins. API 2.35 */
+        struct rv_accessory_serial serial;          /* the serial pins */
     };
 };
 
@@ -166,6 +171,7 @@ enum rv_accessory_event {
  * to the connection that was active when they started; after INACTIVE, those
  * of the earlier connection are dropped or fail. */
 struct rv_accessory_callbacks {
+    uint32_t struct_size; /* sizeof(struct rv_accessory_callbacks) */
     void (*event)(void *arg, enum rv_accessory_event event, uint32_t value);
     void (*received)(void *arg, const uint8_t *data, uint32_t bytes);
     void (*sent)(void *arg, uint32_t token, int result);
@@ -179,15 +185,18 @@ enum { RV_ACCESSORY_TICK_MS = 20 };
  * sample_rate is the rate of the playback: 32000, 44100 or 48000. A track at another rate plays
  * resampled: 8000 and 16000 at 32000, 11025 and 22050 at 44100, 12000 and
  * 24000 at 48000. The stock interface sends playback while sample_rate
- * equals host_rate, and silence otherwise. */
+ * equals host_rate, and silence otherwise.
+ * The caller sets struct_size, and rv_accessory_status writes at most that
+ * many bytes. */
 struct rv_accessory_status {
+    uint32_t struct_size;  /* sizeof(struct rv_accessory_status) */
     uint8_t active;        /* 1 between ACTIVE and INACTIVE */
     uint8_t high_speed;    /* 1 at high speed */
     uint8_t audio;         /* 1 while digital audio is on */
     uint8_t restarting;    /* 1 while the core restarts the USB connection */
     uint16_t report_bytes; /* the size of the largest IN report */
     uint8_t streaming;     /* 1 while the host streams from the audio interface */
-    uint8_t transport;     /* rv_accessory_transport. API 2.35 */
+    uint8_t transport;     /* rv_accessory_transport */
     uint32_t sample_rate; /* the rate of the playback while audio is 1, in Hz */
     uint32_t host_rate;   /* the rate the host set on the audio interface, in Hz */
     uint32_t received;    /* messages delivered to `received` */
@@ -199,8 +208,6 @@ struct rv_accessory_status {
     uint32_t sent;        /* sends that ended with RV_OK */
     uint32_t failed;      /* sends that ended with RV_NOT_BOUND */
     uint32_t passed;      /* messages Apple's iAP received */
-    /* API 2.35. An extension whose manifest asks for less gets the fields
-     * above only. */
     uint32_t rate;           /* the serial line's rate in Hz, from the last good
                               * frame; 0 on USB and before the first connection */
     uint16_t message_bytes;  /* the longest message the session receives */
@@ -222,8 +229,8 @@ uint32_t (rv_accessory_capabilities)(void);
  * or send runs, or when another extension holds a site or, for a serial
  * rate, the serial interrupt the session needs.
  * RV_UNSUPPORTED for a transport, a USB identity or flag, or a serial rate
- * this core lacks, for an extension built for an API below 2.33, and for the
- * serial transports below 2.35. RV_BAD_ARGUMENT for a bad config.
+ * this core lacks. RV_BAD_ARGUMENT for a bad config, or for a config or
+ * callbacks struct_size below the struct's size.
  * RV_NO_MEMORY. The first USB open takes about 20.5 KiB of heap, and the
  * first serial open about 13 KiB. Both stay until the iPod restarts. UI task. */
 int (rv_accessory_open)(rv_extension_handle self, const struct rv_accessory_config *config,
@@ -276,10 +283,11 @@ int (rv_accessory_reconnect)(rv_extension_handle self, struct rv_accessory *sess
 /* Switches the dock's 3.3 V accessory supply off for `on` 0, or on again.
  * Apple's iAP switches the supply too, on when an accessory goes in or out:
  * switch it off again after ACTIVE. A serial session only.
- * RV_UNSUPPORTED on USB. UI task. API 2.35. */
+ * RV_UNSUPPORTED on USB. UI task. */
 int (rv_accessory_power)(rv_extension_handle self, struct rv_accessory *session, int on);
 
-/* The session's state. Any task. */
+/* Writes the session's state into the first `status->struct_size` bytes of
+ * `status`. Without a session the fields are 0. Any task. */
 void (rv_accessory_status)(rv_extension_handle self, const struct rv_accessory *session,
                            struct rv_accessory_status *status);
 

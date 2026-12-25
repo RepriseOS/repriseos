@@ -21,6 +21,8 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                    sizeof(struct menu_entry) == sizeof(struct rv_menu_entry) &&
                    offsetof(struct menu_entry, preview) ==
                        offsetof(struct rv_menu_entry, preview) &&
+                   offsetof(struct menu_entry, menus_high) ==
+                       offsetof(struct rv_menu_entry, menus_high) &&
                    offsetof(struct menu_entry, host) ==
                        offsetof(struct rv_menu_entry, host) &&
                    sizeof(struct screen) == sizeof(struct rv_screen),
@@ -44,7 +46,9 @@ _Static_assert(sizeof(((struct rv_screen *)0)->canvas) <=
 _Static_assert(offsetof(struct screen, settled) == offsetof(struct rv_screen, settled),
                "RVX screen callbacks ABI");
 _Static_assert(offsetof(struct screen, progress.cancel) ==
-                   offsetof(struct rv_screen, progress.cancel),
+                       offsetof(struct rv_screen, progress.cancel) &&
+                   offsetof(struct screen, progress.keep_awake) ==
+                       offsetof(struct rv_screen, progress.keep_awake),
                "RVX progress screen ABI");
 _Static_assert(offsetof(struct screen, title_text) == offsetof(struct rv_screen, title_text) &&
                    offsetof(struct screen, text.line_text) ==

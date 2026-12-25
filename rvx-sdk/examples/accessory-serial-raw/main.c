@@ -62,7 +62,12 @@ static void on_sent(void *arg, uint32_t token, int result)
     send_next();
 }
 
-static const struct rv_accessory_callbacks callbacks = {on_event, on_received, on_sent, NULL};
+static const struct rv_accessory_callbacks callbacks = {
+    .struct_size = sizeof callbacks,
+    .event = on_event,
+    .received = on_received,
+    .sent = on_sent,
+};
 
 static const struct rv_accessory_config config = {
     .struct_size = sizeof config,

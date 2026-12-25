@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #pragma once
-#define RVX_HOOK_SLOTS 283
+/* One vector per named site and core site, and 16 for raw sites (hooks.c).
+ * A vector takes 12 resident bytes. */
+#define RVX_HOOK_SLOTS 291
 
 #ifndef __ASSEMBLER__
 #include "recovery.h"

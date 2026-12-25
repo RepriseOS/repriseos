@@ -163,7 +163,7 @@ FILE_UNSAFE = re.compile(r"[\s$#:%;\\|*?\[\]()]")
 REPOSITORY_PATTERN = re.compile(r"https://[!-~]{1,159}")
 CONTENT_PATTERN = re.compile(r"[A-Z][a-z0-9]{1,15}")
 # The core's folders; the pattern fixes the case, so an exact match covers FAT's.
-CONTENT_RESERVED = {"Extensions", "Data", "Settings", "Firmware", "Crashes"}
+CONTENT_RESERVED = {"Extensions", "Data", "Settings", "Firmware", "Crashes", "Logs"}
 MAX_CONTENT = 4
 MAX_LIBRARIES = 4
 LIBRARIES_KEYS = {"required", "optional"}
@@ -480,7 +480,7 @@ def is_library(document):
 def exports(document):
     """The functions a library exports, checked: C names with distinct hashes.
     Empty, and required to be absent, for any other extension. The core's own
-    list (sdk/core.toml) holds tables, {name, since}, every name with the rv_
+    list (core.toml) holds tables, {name, since}, every name with the rv_
     prefix; any other library's holds names, each starting with the library's
     id (`-` as `_`) and an underscore."""
     entries = document.get("exports", [])

@@ -42,7 +42,7 @@ static PATCH_ARM void add_ring(int16_t *out, u32 frames)
 {
     struct rv_pcm_ring *r = pcm.source->ring;
     u32 level = r->head - r->tail, take = frames;
-    int follow = pcm.source->flags & RV_PCM_FOLLOW;
+    int follow = (pcm.source->flags & RV_PCM_FOLLOW) != 0;
     if (pcm.rate != pcm.applied_rate) {
         r->tail = r->head; /* frames for another rate */
         pcm.filling = follow;
@@ -136,6 +136,11 @@ static int owns(rv_extension_handle self)
     return self && pcm.owner == (Pkg *)self;
 }
 
+static int rate_ok(u32 rate)
+{
+    return rate == 44100 || rate == 48000;
+}
+
 int rv_pcm_open(rv_extension_handle self, const struct rv_pcm_source *source, void *arg)
 {
     Pkg *p = (Pkg *)self;
@@ -143,6 +148,8 @@ int rv_pcm_open(rv_extension_handle self, const struct rv_pcm_source *source, vo
     u32 latency = !ring ? 0 : source->latency_frames ? source->latency_frames : ring->size / 2;
     if (!p || !source || source->struct_size < sizeof *source || source->reserved ||
         !ring == !source->pull ||
+        (source->rate &&
+         (!rate_ok(source->rate) || (source->flags & RV_PCM_OVER_PLAYER))) ||
         (ring && (!ring->frames || ring->size < RV_PCM_BLOCK_FRAMES ||
                   (ring->size & (ring->size - 1)))) ||
         ((source->flags & RV_PCM_FOLLOW) &&
@@ -167,6 +174,8 @@ int rv_pcm_open(rv_extension_handle self, const struct rv_pcm_source *source, vo
     pcm.playing = 0;
     void *mixer = pcm.mixer = NATIVE_CALL(AudioMixer_Get)();
     pcm.apple_rate = pcm.rate = pcm.applied_rate = RV_FIELD(mixer, AudioMixer_output_rate, u32);
+    if (source->rate)
+        pcm.rate = source->rate; /* the next tick applies it */
     void *volume = NATIVE_CALL(Volume_Get)();
     u32 top = ceiling(volume);
     pcm.apple_volume = RV_FIELD(volume, Volume_current, u32);
@@ -215,7 +224,7 @@ int rv_pcm_rate(rv_extension_handle self, uint32_t rate)
         return NOT_BOUND;
     if (pcm.source->flags & RV_PCM_OVER_PLAYER)
         return CONFLICT;
-    if (rate != 44100 && rate != 48000)
+    if (!rate_ok(rate))
         return BAD_ARGUMENT;
     pcm.rate = rate;
     return OK;
@@ -232,6 +241,7 @@ int rv_pcm_volume(rv_extension_handle self, uint32_t level, int muted)
     return OK;
 }
 
+/* Writes the caller's struct_size bytes, at most the whole status. */
 int rv_pcm_status(rv_extension_handle self, struct rv_pcm_status *out)
 {
     if (!out)
@@ -239,8 +249,16 @@ int rv_pcm_status(rv_extension_handle self, struct rv_pcm_status *out)
     if (!owns(self))
         return NOT_BOUND;
     struct rv_pcm_ring *r = pcm.source->ring;
-    *out = (struct rv_pcm_status){pcm.applied_rate, pcm.level, pcm.muted, pcm.playing,
-                                  r ? r->head - r->tail : 0, pcm.underruns};
+    const struct rv_pcm_status status = {out->struct_size,
+                                         pcm.applied_rate,
+                                         pcm.level,
+                                         pcm.muted,
+                                         pcm.playing,
+                                         r ? r->head - r->tail : 0,
+                                         pcm.underruns};
+    u32 bytes = status.struct_size < sizeof status ? status.struct_size : sizeof status;
+    for (u32 i = 0; i < bytes; i++)
+        ((uint8_t *)out)[i] = ((const uint8_t *)&status)[i];
     return OK;
 }
 

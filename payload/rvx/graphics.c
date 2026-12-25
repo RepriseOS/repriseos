@@ -227,7 +227,8 @@ static void row(int y, int width, const char *label, const char *value, int sele
         text(width - ROW_TEXT_LEFT - measure(0, value), baseline, 0, detail, value);
 }
 
-/* Words break on spaces only; a word wider than the line runs past it. */
+/* Lines break on spaces. A word wider than the line, or longer than the line
+ * buffer, breaks after its last character that fits. */
 static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 lines)
 {
     char line[96];
@@ -239,21 +240,45 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
         const char *word = s;
         while (*s && *s != ' ')
             s++;
-        unsigned keep = used;
-        if (used && used < sizeof line - 1)
-            line[used++] = ' ';
-        for (const char *p = word; p < s && used < sizeof line - 1; p++)
-            line[used++] = *p;
-        line[used] = 0;
-        if (keep && measure(i, line) > w) {
-            line[keep] = 0;
+        for (;;) {
+            unsigned keep = used;
+            if (used + 1 + (unsigned)(s - word) < sizeof line) {
+                if (used)
+                    line[used++] = ' ';
+                for (const char *p = word; p < s; p++)
+                    line[used++] = *p;
+                line[used] = 0;
+                if (measure(i, line) <= w)
+                    break;
+            }
+            if (keep) {
+                /* The word starts the next line. */
+                line[keep] = 0;
+                text(x, y, i, c, line);
+                y += step;
+                if (!--lines)
+                    return y;
+                used = 0;
+                continue;
+            }
+            const char *cut = s - 1;
+            while (cut > word && (*cut & 0xc0) == 0x80)
+                cut--;
+            if (cut <= word) {
+                /* One character: it runs past the line. One longer than the
+                 * line buffer is left out. */
+                line[used] = 0;
+                break;
+            }
+            s = cut;
+            used = 0;
+        }
+        if (*s && *s != ' ') {
+            /* The rest of a broken word starts the next line. */
             text(x, y, i, c, line);
             y += step;
             lines--;
             used = 0;
-            for (const char *p = word; p < s && used < sizeof line - 1; p++)
-                line[used++] = *p;
-            line[used] = 0;
         }
         while (*s == ' ')
             s++;

@@ -106,28 +106,15 @@ static void tone_name(void *s, int index, struct NativeString *out)
     NATIVE_CALL(AlarmTones_GetName)(out, tones(s), index);
 }
 
-static u32 copy_text(const char *text, char *out, u32 capacity)
-{
-    u32 n = 0;
-    while (text && text[n]) {
-        if (n + 1 < capacity)
-            out[n] = text[n];
-        n++;
-    }
-    if (capacity)
-        out[n + 1 < capacity ? n : capacity - 1] = 0;
-    return n;
-}
-
 u32 rvx_alarm_tone_name(int index, char *out, u32 capacity)
 {
     void *s = service();
     if (!s || index < 0 || index >= rvx_alarm_tone_count())
-        return copy_text("", out, capacity);
+        return rvx_copy_text(out, capacity, "");
     uint32_t name[NativeString_bytes / 4];
     tone_name(s, index, (struct NativeString *)name);
-    u32 n = copy_text(NATIVE_CALL(NativeString_GetUtf8)((struct NativeString *)name), out,
-                      capacity);
+    u32 n = rvx_copy_text(
+        out, capacity, NATIVE_CALL(NativeString_GetUtf8)((struct NativeString *)name));
     NATIVE_CALL(NativeString_Destroy)((struct NativeString *)name);
     return n;
 }
@@ -233,21 +220,23 @@ int rvx_alarm_set(int index, const struct rv_alarm *in)
     return apply(s, index, in);
 }
 
-int rvx_alarm_add(const struct rv_alarm *in)
+int rvx_alarm_add(const struct rv_alarm *in, int *out)
 {
     void *s = service();
     if (!s || !valid(s, in))
-        return -BAD_ARGUMENT;
+        return BAD_ARGUMENT;
     if (busy(s))
-        return -CONFLICT;
+        return CONFLICT;
     int before = NATIVE_CALL(AlarmsService_GetSelectedIndex)(s);
     int index = NATIVE_CALL(AlarmsService_CreateAlarm)(s);
     if (index < 0) {
         NATIVE_CALL(AlarmsService_SelectAlarm)(s, before);
-        return -NO_MEMORY;
+        return NO_MEMORY;
     }
     int result = apply(s, index, in);
-    return result == OK ? index : -result;
+    if (result == OK && out)
+        *out = index;
+    return result;
 }
 
 int rvx_alarm_remove(int index)

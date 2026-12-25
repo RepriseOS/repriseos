@@ -6,7 +6,10 @@
  * fill first, which carries the player and the menu clicks, then adds the
  * source: a ring the core drains, or a pull callback. Frames are interleaved
  * stereo signed 16-bit at the output's rate, the left sample in the low half
- * of a ring frame. They join after the audio effects (docs/audio.md). */
+ * of a ring frame. They join after the audio effects (docs/audio.md).
+ *
+ * A pull callback runs on the audio task. Screen and player services belong
+ * on the UI task: the callback hands that work over with rv_ui_post. */
 
 #ifndef RV_PCM_H
 #define RV_PCM_H
@@ -54,7 +57,7 @@ enum rv_pcm_flag {
 };
 
 /* Exactly one of `ring` and `pull`. The source stays valid until
- * rv_pcm_close. */
+ * rv_pcm_close. API 2.38. */
 struct rv_pcm_source {
     uint32_t struct_size; /* sizeof(struct rv_pcm_source) */
     uint8_t flags;        /* rv_pcm_flag bits */
@@ -67,18 +70,25 @@ struct rv_pcm_source {
     /* Under the output device's lock, on MeCCAIOTask or on the task that
      * restarts the output: adds `frames` frames at `rate` into `pcm`, which
      * holds Apple's output, and keeps what is there (rv_saturate16 of
-     * rv_audio.h). No waits, no heap and no core service. Build it RV_ARM. */
+     * rv_audio.h). No waits, no heap and no core service but rv_ui_post. Build
+     * it RV_ARM. */
     void (*pull)(void *arg, int16_t *pcm, uint32_t frames, uint32_t rate);
+    /* The rate the output opens at: 44100 or 48000, as rv_pcm_rate sets it.
+     * 0 keeps the output's rate, which the last track left: for a `pull` and
+     * for a ring rendered at rv_pcm_status' rate. 0 with RV_PCM_OVER_PLAYER. */
+    uint32_t rate;
 };
 
-/* The output as the core last played it. */
+/* The output as the core last played it. The caller sets struct_size, and
+ * rv_pcm_status writes at most that many bytes. API 2.38. */
 struct rv_pcm_status {
-    uint32_t rate;      /* in Hz */
-    uint16_t volume;    /* as rv_pcm_volume set it */
+    uint32_t struct_size; /* sizeof(struct rv_pcm_status) */
+    uint32_t rate;        /* in Hz */
+    uint16_t volume;      /* as rv_pcm_volume set it */
     uint8_t muted;
-    uint8_t playing;    /* 1 when the last block held frames of the source */
-    uint32_t level;     /* frames in the ring; 0 for a pull */
-    uint32_t underruns; /* times the ring ran short while playing */
+    uint8_t playing;      /* 1 while a ring plays, or once `pull` ran; mute keeps it */
+    uint32_t level;       /* frames in the ring; 0 for a pull */
+    uint32_t underruns;   /* times the ring ran short while playing */
 };
 
 /* Takes the output. Without RV_PCM_OVER_PLAYER the player pauses, Sound
@@ -87,7 +97,7 @@ struct rv_pcm_status {
  * sets its rate back. RV_ALREADY_BOUND while another extension holds the
  * output, RV_CONFLICT while this one does or while the audio goes to a USB
  * accessory, RV_UNSUPPORTED for an unknown flag, RV_BAD_ARGUMENT for a bad
- * source. UI task. */
+ * source, RV_NO_MEMORY without the heap for the core's timer. UI task. */
 int (rv_pcm_open)(rv_extension_handle self, const struct rv_pcm_source *source, void *arg);
 /* Gives the output back. The output device stops around the swap, so `pull`
  * has returned. Apple's rate and volume come back, and the player stays
@@ -102,7 +112,8 @@ int (rv_pcm_rate)(rv_extension_handle self, uint32_t rate);
  * even steps of Apple's volume level; a larger level is the loudest. Apple's
  * volume curve, the Volume Limit and the paused track's volume adjustment
  * apply. The output opens at Apple's volume. `muted` silences the source
- * and keeps the clicks. Any task: applied on the UI task within 100 ms. */
+ * and keeps the clicks. RV_NOT_BOUND without the output. Any task: applied on
+ * the UI task within 100 ms. */
 int (rv_pcm_volume)(rv_extension_handle self, uint32_t level, int muted);
 /* RV_NOT_BOUND without the output. Any task. */
 int (rv_pcm_status)(rv_extension_handle self, struct rv_pcm_status *status);

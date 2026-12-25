@@ -37,8 +37,8 @@ enum {
     DOEPTSIZ = USBControllerRegisters_doeptsiz0 + 2 * USBControllerRegisters_endpoint_stride,
     DOEPDMA = USBControllerRegisters_doepdma0 + 2 * USBControllerRegisters_endpoint_stride,
     XFER_DONE = 1, EP_DISABLED = 2,
-    ISO_PACKET_MAX = 1024,
-    WORKER_STACK = 0x1000, WORKER_LEVEL = 1,
+    ISO_PACKET_MAX = 1023, /* the largest full-speed packet */
+    WORKER_STACK = 0x2000, WORKER_LEVEL = 1,
     STALL_TICKS = 2, /* watchdog ticks without a packet before a restart */
 };
 #define EPENA (1u << 31)
@@ -90,7 +90,8 @@ uint32_t rv_usb_capabilities(void)
 }
 
 /* Callbacks: `callers` counts those in the function's code under the lock,
- * and close waits for it to reach 0 after it took `fn` away. */
+ * and close waits for it to reach 0 after it took `fn` away. The callbacks
+ * set no running marker: a crash in one is found by its address. */
 static PATCH_ARM const struct rv_usb_function *enter(void)
 {
     u32 irq = cfw_rvx_lock();
@@ -114,11 +115,8 @@ static PATCH_ARM int control(const struct rv_usb_setup *s, uint8_t *data)
     if (!fn)
         return -1;
     int result = -1;
-    if (fn->control) {
-        u32 outer = rvx_enter(f.owner);
+    if (fn->control)
         result = fn->control(f.arg, s, data);
-        rvx_leave(outer);
-    }
     leave();
     return result;
 }
@@ -128,11 +126,8 @@ static PATCH_ARM void event(enum rv_usb_function_event e, u32 value)
     const struct rv_usb_function *fn = enter();
     if (!fn)
         return;
-    if (fn->event) {
-        u32 outer = rvx_enter(f.owner);
+    if (fn->event)
         fn->event(f.arg, e, value);
-        rvx_leave(outer);
-    }
     leave();
 }
 
@@ -172,7 +167,8 @@ static int parse(const struct rv_usb_function *fn)
         const uint8_t *x = d + at;
         u32 kind = x[1];
         if ((kind == 11 && length != 8) || (kind == 4 && length != 9) ||
-            (kind == 5 && length != 7) || kind < 4 || kind == 6 || kind == 7)
+            (kind == 5 && length != 7 && length != 9) || kind < 4 || kind == 6 ||
+            kind == 7)
             return 0;
         if (kind == 11) {
             f.has_iad = 1;
@@ -213,7 +209,11 @@ static int parse(const struct rv_usb_function *fn)
         }
         at += length;
     }
-    return f.interfaces && (f.iso_interface == 0xff || fn->iso_ring);
+    /* The USB interrupt writes through the ring. */
+    const struct rv_pcm_ring *r = fn->iso_ring;
+    return f.interfaces &&
+           (f.iso_interface == 0xff || (r && r->frames && !(r->size & (r->size - 1)) &&
+                                        r->size * 4 >= f.iso_packet));
 }
 
 /* The configuration descriptor at `high` speed, as `kind` (2 or 7). */
@@ -392,9 +392,7 @@ static void finish(struct endpoint *e, int result, u32 actual)
     const struct rv_usb_function *fn = enter();
     if (!fn)
         return;
-    u32 outer = rvx_enter(f.owner);
     done(t);
-    rvx_leave(outer);
     leave();
 }
 
@@ -479,7 +477,7 @@ int rv_usb_submit(rv_extension_handle self, struct rv_usb_transfer *t)
     struct endpoint *e = t ? endpoint_of(t->endpoint) : NULL;
     int out = e && !(e->address & 0x80);
     /* The controller writes whole packets: a shorter OUT buffer overruns. */
-    if (!e || e->type == ISO || !t->bytes ||
+    if (!e || e->type == ISO || !t->bytes || !t->data ||
         ((u32)t->data & (out ? RV_USB_LINE - 1 : 3)) ||
         (out && ((t->bytes & (RV_USB_LINE - 1)) || t->bytes % e->max_packet)) ||
         t->bytes > RV_USB_TRANSFER_BYTES)
@@ -831,6 +829,9 @@ int rv_usb_open(rv_extension_handle self, const struct rv_usb_function *fn, void
         fn->string_count > RV_USB_STRINGS || (fn->string_count && !fn->strings) ||
         (fn->serial_suffix && (fn->serial_suffix < 'A' || fn->serial_suffix > 'Z')))
         return BAD_ARGUMENT;
+    for (u32 i = 0; i < fn->string_count; i++)
+        if (!fn->strings[i])
+            return BAD_ARGUMENT;
     if (f.owner)
         return f.owner == p ? CONFLICT : ALREADY_BOUND;
     if (rvx_usb_function_connected())

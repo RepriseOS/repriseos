@@ -150,13 +150,17 @@ void rvx_reset_startup(void)
 int reprise_extension_startup(u32 index)
 {
     Pkg *p = rvx_extension_at(index);
-    return ordinary(p) ? 2 - p->disabled : 0;
+    if (!ordinary(p))
+        return REPRISE_SWITCH_NONE;
+    return p->disabled ? REPRISE_SWITCH_OFF : REPRISE_SWITCH_ON;
 }
 
-int reprise_extension_set_startup(u32 index, int on)
+int reprise_extension_set_startup(u32 index, int state)
 {
     Pkg *p = rvx_extension_at(index);
-    return ordinary(p) ? save(p, on) : BAD_ARGUMENT;
+    if (state != REPRISE_SWITCH_OFF && state != REPRISE_SWITCH_ON)
+        return BAD_ARGUMENT;
+    return ordinary(p) ? save(p, state == REPRISE_SWITCH_ON) : BAD_ARGUMENT;
 }
 
 /* A crashed package stays quarantined until it changes, so a restart applies

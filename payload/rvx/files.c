@@ -120,6 +120,46 @@ int rvx_firmware_open(Pkg *p, File **out)
     return out ? open_path(p, "/Reprise/Firmware/reprise.bin", 1, out) : BAD_ARGUMENT;
 }
 
+/* A path from the volume's root with "/" or "\" between its parts.
+ * /Reprise/Data stays with the owners of its folders. A part that ends in a
+ * dot or a space is refused, "." and ".." among them: what the file layer
+ * makes of such a name is unverified. */
+int rvx_volume_open(Pkg *p, const char *name, File **out)
+{
+    static const char data[] = "/reprise/data";
+    struct osos_path path;
+    unsigned n = 0, part = 0;
+    if (!out || !name)
+        return BAD_ARGUMENT;
+    if (*name == '/' || *name == '\\')
+        name++;
+    path.text[n++] = '/';
+    for (;; name++) {
+        char c = *name == '\\' ? '/' : *name;
+        if (!c || c == '/') {
+            char last = path.text[n - 1];
+            if (!part || last == '.' || last == ' ')
+                return BAD_ARGUMENT;
+            part = 0;
+        } else if (c == ':' || (uint8_t)c < 32) {
+            return BAD_ARGUMENT;
+        } else {
+            part++;
+        }
+        if (n >= sizeof path.text - 1 + !c)
+            return BAD_ARGUMENT;
+        path.text[n++] = c;
+        if (!c)
+            break;
+    }
+    /* FAT finds a name in either case. */
+    for (n = 0; data[n] && (path.text[n] | 32) == data[n]; n++) {
+    }
+    if (!data[n] && (!path.text[n] || path.text[n] == '/'))
+        return BAD_ARGUMENT;
+    return open_path(p, path.text, 1, out);
+}
+
 int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
 {
     if (!got)
@@ -146,6 +186,19 @@ int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
     if (f->busy)
         return CONFLICT;
     return !osos_file_write(f->handle, data, bytes, &n) && n == bytes ? OK : NOT_FOUND;
+}
+
+int rvx_file_size(Pkg *p, File *f, u32 *bytes)
+{
+    if (!f || !bytes || !*rvx_find_file(p, f))
+        return BAD_ARGUMENT;
+    if (f->busy)
+        return CONFLICT;
+    if (f->bounded) {
+        *bytes = f->size;
+        return OK;
+    }
+    return osos_file_size(f->handle, bytes) ? NOT_FOUND : OK;
 }
 
 int rvx_file_seek(Pkg *p, File *f, u32 offset)

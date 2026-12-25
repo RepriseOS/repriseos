@@ -6,7 +6,7 @@
 
 | Call | Does | Task |
 |---|---|---|
-| `rv_usb_watch` | Registers the picker's event callback, or ends the watch with NULL | UI |
+| `rv_usb_watch` | Registers the picker's event callback and its `arg` (API 2.38), or ends the watch with NULL | UI |
 | `rv_usb_select` | Answers `RV_USB_COMPUTER` for the current cable | UI |
 | `rv_usb_capabilities` | The `RV_USB_HAS_*` bits of this core | any |
 
@@ -22,7 +22,7 @@ After an error `rv_usb_select` leaves the question open and the computer keeps w
 
 `RV_USB_DISCONNECTED` follows when the cable comes out. It also follows when a connected function loses the computer or when the computer does not answer for 30 seconds. A car that asks for the disk and then selects the accessory configuration also raises it. With the cable in, a function reconnects as Apple's, and the computer can raise `RV_USB_COMPUTER` again.
 
-One extension picks at a time. `rv_usb_watch` returns `RV_ALREADY_BOUND` while another extension watches and `RV_CONFLICT` while this one does. The core ends the watch when the module that holds the callback unloads. A computer waiting for the choice then gets the disk, unless a holder keeps it. A function connection reconnects as Apple's.
+One extension picks at a time. `rv_usb_watch` returns `RV_ALREADY_BOUND` while another extension watches and `RV_CONFLICT` while this one does. The core ends the watch when the module that holds the callback or `arg` unloads. A computer waiting for the choice then gets the disk, unless a holder keeps it. A function connection reconnects as Apple's.
 
 The callback may select at once, for a fixed preference, or open a dialog and select from its button. Only one extension watches, so only one extension offers modes to the computer.
 
@@ -49,27 +49,27 @@ Apple's controller has fixed endpoint addresses:
 | `RV_USB_EP_02` | bulk, interrupt or isochronous OUT |
 | `RV_USB_EP_83` | bulk or interrupt IN |
 
-The core keeps endpoint 0. It answers the standard device requests, GET_STATUS, GET_INTERFACE and SET_INTERFACE. It stalls the other standard interface requests without a data stage. `control` gets the IN requests the core leaves (class, vendor, a HID report descriptor), the class and vendor requests without a data stage, and the class requests with a data stage to interface 0. A negative return stalls, and so does 0 for an IN request. IN requests and requests without a data stage stall before SET_CONFIGURATION. Vendor request 0x40 to the device (type 0x40) stays Apple's. A vendor read from the device (type 0xc0) that `control` refuses goes to Apple and USB Debug. Both `control` and `event` run on Apple's USB device task between the host's packets, and they return without waiting.
+The core keeps endpoint 0. It answers the standard device requests, GET_STATUS, GET_INTERFACE and SET_INTERFACE. It stalls the other standard interface requests without a data stage. `control` gets the IN requests the core leaves (class, vendor, a HID report descriptor), the class and vendor requests without a data stage, and the class requests with a data stage to interface 0. A negative return stalls, and so does 0 for an IN request. IN requests and requests without a data stage stall before SET_CONFIGURATION. Vendor request 0x40 to the device (type 0x40) stays Apple's. A vendor read from the device (type 0xc0) that `control` refuses goes to Apple and USB Debug. Both `control` and `event` run on Apple's USB device task between the host's packets, and they return without waiting. The stack there is Apple's. Keep buffers static. Screens and the player belong to the UI task: `control`, `event` and a transfer's `done` hand that work over with [`rv_ui_post`](ui.md#timers).
 
 | Limit | |
 |---|---|
-| Descriptors | `RV_USB_DESCRIPTOR_BYTES` (247) |
+| Descriptors | `RV_USB_DESCRIPTOR_BYTES` (247); endpoint descriptors of 7 bytes, or 9 as in the Audio 1.0 and MIDI 1.0 classes (API 2.38) |
 | Interfaces | 4 |
 | Strings | 8 ASCII strings, at index `RV_USB_STRING_FIRST` (0x10) and up |
 | Control IN reply | 255 bytes |
 | Control OUT data stage | 64 bytes, class requests to interface 0 |
-| Packets | bulk 512 bytes, interrupt 64, isochronous 1024 with bInterval 4 |
+| Packets | bulk 512 bytes, interrupt 64, isochronous 1023 with bInterval 4 |
 | Transfer | 1 to 512 bytes; OUT data in whole packets and whole 32-byte cache lines |
 
 ### Isochronous OUT
 
-An isochronous endpoint on `RV_USB_EP_02` streams into `iso_ring`, an `rv_pcm_ring` of four-byte frames (`rv_pcm.h`). A packet's last bytes after its whole frames are dropped. The interface's alternates with the endpoint start the stream, and alternate 0 stops it. The core takes each packet in its interrupt handler and arms the next, so no extension code runs in an interrupt. A packet that finds the ring short of room is dropped.
+An isochronous endpoint on `RV_USB_EP_02` streams into `iso_ring`, an `rv_pcm_ring` of four-byte frames (`rv_pcm.h`). A packet's last bytes after its whole frames are dropped. The interface's alternates with the endpoint start the stream, and alternate 0 stops it. The core takes each packet in its interrupt handler and arms the next, so no extension code runs in an interrupt. A packet that finds the ring short of room is dropped. Allocate the ring's `frames` before `rv_usb_open`: it returns `RV_BAD_ARGUMENT` unless `frames` is set and `size` is a power of two that holds at least one packet. Keep the ring unchanged until `rv_usb_close` returns.
 
 Use the ring as a PCM source with `RV_PCM_FOLLOW` and the output follows the computer's clock: see [PCM output](pcm.md). Declare the endpoint adaptive (`bmAttributes` 9), with one isochronous endpoint: Apple's controller takes one.
 
 ### Transfers
 
-A transfer is an `rv_usb_transfer` the extension owns. `rv_usb_submit` queues it behind the others of its endpoint. The core's USB worker task calls `done` when it ends, with `result` and `actual`. A transfer that meets a disconnect ends with `RV_NOT_BOUND`. `rv_usb_close` ends the queued transfers without `done`. `done` may submit again. While a transfer is queued, the worker checks it on every scheduler tick, so queue a transfer when there is data and not ahead of it.
+A transfer is an `rv_usb_transfer` the extension owns. `rv_usb_submit` queues it behind the others of its endpoint. The core's USB worker task calls `done` when it ends, with `result` and `actual`. A transfer that meets a disconnect ends with `RV_NOT_BOUND`. `rv_usb_close` ends the queued transfers without `done`. `done` may submit again. The worker task has a stack of 8 KiB (API 2.38). Keep transfer-sized buffers static. `rv_usb_submit` returns `RV_BAD_ARGUMENT` for NULL data. While a transfer is queued, the worker checks it on every scheduler tick, so queue a transfer when there is data and not ahead of it.
 
 ## Example: media keys
 

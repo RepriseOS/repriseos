@@ -44,7 +44,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_usb.h` | [USB connections](usb.md): the connection picker, the disk holder and the USB function |
 | `rv_pcm.h` | [PCM output](pcm.md): the PCM source, the ring and the output's rate and volume |
 | `rv_sites.h` | Named hook IDs |
-| `rv_menus.h` | The stock rows of the Main, Music, Extras and Settings menus that an entry anchors on |
+| `rv_menus.h` | The stock rows of the Main, Music, Extras, Settings, Videos and Photos menus that an entry anchors on |
 | `rv_firmware.h`, `rv_firmware.mk` | `RV_FIRMWARE_ID` of the Apple firmware the symbols describe; the loader refuses a module built for another |
 | `osos-2.0.5.h`, `osos-2.0.5.ld`, `reversing.lock` | Apple functions, data, constants and struct offsets by name; modules call Apple directly; see [Firmware symbols](firmware-symbols.md) |
 | `rvx.lds` | Module layout: linked at 0, text, rodata, data and bss in one segment |

@@ -20,7 +20,8 @@ enum { GONE_POLLS = 300 };
 static Pkg *volatile picker, *volatile holder;
 static uint8_t state, held;
 static uint16_t missing;
-static void (*notify)(enum rv_usb_event);
+static void (*notify)(void *arg, enum rv_usb_event event);
+static void *notify_arg;
 static struct rv_timer *poll;
 
 #include "core_sites.h"
@@ -141,10 +142,10 @@ static void update(void *arg)
         state = READY;
         stop_poll();
         if (delivered)
-            notify(RV_USB_DISCONNECTED);
+            notify(notify_arg, RV_USB_DISCONNECTED);
     } else if (state == REQUESTED && !missing) {
         state = ASKING;
-        notify(RV_USB_COMPUTER);
+        notify(notify_arg, RV_USB_COMPUTER);
     } else if (state == FUNCTION) {
         rvx_usb_function_tick();
     }
@@ -152,7 +153,8 @@ static void update(void *arg)
 
 /* Ending the watch hands a waiting computer the disk, unless a holder keeps
  * it, and brings a function connection back as Apple's. */
-int rv_usb_watch(rv_extension_handle self, void (*event)(enum rv_usb_event))
+int rv_usb_watch(rv_extension_handle self,
+                 void (*event)(void *arg, enum rv_usb_event event), void *arg)
 {
     Pkg *p = (Pkg *)self;
     if (!p)
@@ -185,6 +187,7 @@ int rv_usb_watch(rv_extension_handle self, void (*event)(enum rv_usb_event))
     if (result != OK)
         return result;
     notify = event;
+    notify_arg = arg;
     picker = p;
     return OK;
 }
@@ -230,9 +233,10 @@ void rvx_usb_function_ended(void)
 
 void rvx_usb_forget(Pkg *p, const struct rvx_module *m)
 {
-    if (p == picker && (m == p->modules ||
-                        (uintptr_t)notify - (uintptr_t)m->image < m->size))
-        rv_usb_watch((rv_extension_handle)p, NULL);
+    if (p == picker &&
+        (m == p->modules || (uintptr_t)notify - (uintptr_t)m->image < m->size ||
+         (uintptr_t)notify_arg - (uintptr_t)m->image < m->size))
+        rv_usb_watch((rv_extension_handle)p, NULL, NULL);
     if (p == holder && m == p->modules)
         rv_usb_hold_disk((rv_extension_handle)p, 0);
 }

@@ -1,6 +1,6 @@
 # Accessories
 
-`rv_accessory.h` connects an extension to an accessory: a car stereo, a home receiver, a dock or a device of the developer's own. The accessory sits on the USB cable or on the dock connector's serial pins. The extension implements the protocol, such as iAP2 or a protocol of its own.
+`rv_accessory.h` (API 2.38) connects an extension to an accessory: a car stereo, a home receiver, a dock or a device of the developer's own. The accessory sits on the USB cable or on the dock connector's serial pins. The extension implements the protocol, such as iAP2 or a protocol of its own.
 
 | Transport | The accessory sends |
 |---|---|
@@ -10,7 +10,7 @@
 
 ## Session
 
-Set `api = "2.33"` or later in `manifest.toml` to open a USB session and read its status. The serial transports, `rv_accessory_power` and the status fields `transport`, `rate`, `message_bytes` and `send_bytes` need `api = "2.35"`.
+Set `api = "2.38"` or later in `manifest.toml`. `rv_accessory_capabilities` tells which transports and options the core has.
 
 | Call | Does | Task |
 |---|---|---|
@@ -58,7 +58,7 @@ An accessory that opens with a request of its own can share the cable with Apple
 
 1. Open with a rule for the request and one for the protocol's messages, without `RV_ACCESSORY_CLAIM_TX`. Apple's iAP serves an iAP1 accessory.
 2. When the request arrives, call `rv_accessory_claim_tx` with `on` 1 and answer it.
-3. When the protocol stalls, call `rv_accessory_claim_tx` with `on` 0 and leave the request unanswered. A flag tells a UI timer to call `rv_accessory_reconnect`. The accessory enumerates again and speaks iAP1.
+3. When the protocol stalls, call `rv_accessory_claim_tx` with `on` 0 and leave the request unanswered. Post the call of `rv_accessory_reconnect` to the UI task with `rv_ui_post`. The accessory enumerates again and speaks iAP1.
 
 `passed` in the status counts the messages Apple's iAP received.
 
@@ -119,7 +119,11 @@ Apple's iAP keeps the dock's 3.3 V accessory supply on. `rv_accessory_power` swi
 
 `event`, `received`, `sent` and `tick` run on the session's accessory task, with `arg` from `rv_accessory_open`. The USB and the serial session each have one. The tasks run below the UI task and apart from the USB, serial and audio tasks. A busy UI task holds them back. An extension with both sessions gets callbacks on both tasks at once. A disk that spins up holds the UI task and leaves the accessory tasks running.
 
-A callback may block briefly. `rv_alloc` and `rv_free` work in a callback. Screen and player services, `rv_accessory_audio` among them, belong on the UI task. A callback sets a flag, and a timer the extension started on the UI task with `rv_timer_start` acts on it.
+Set `struct_size` in the callbacks to `sizeof(struct rv_accessory_callbacks)`. A callback may be `NULL`.
+
+An accessory task has a stack of 8 KiB. A callback and the calls it makes may use 4 KiB of it. `rv_log_write` holds a line of 512 bytes there while it runs. Keep a buffer the size of a message static, or take it from `rv_alloc`.
+
+A callback may block briefly. `rv_alloc` and `rv_free` work in a callback. Screen and player services, `rv_accessory_audio` among them, belong on the UI task. A callback hands that work to the UI task with [`rv_ui_post`](ui.md#timers).
 
 | Event | When |
 |---|---|
@@ -151,9 +155,11 @@ With the flag, the iPod enters disk mode at the computer's first disk command. A
 
 Close restarts the USB connection after a switch, and the iPod offers the disk again. An open within half a second of a close during the switch can return `RV_CONFLICT`.
 
-The flag needs a core of API 2.36. Set it when `rv_accessory_capabilities` has `RV_ACCESSORY_HAS_SWITCH_ON_VENDOR`; an older core refuses the open with `RV_UNSUPPORTED`.
+Set the flag when `rv_accessory_capabilities` has `RV_ACCESSORY_HAS_SWITCH_ON_VENDOR`. A core without it refuses the open with `RV_UNSUPPORTED`.
 
 ## Status
+
+Set `struct_size` to `sizeof(struct rv_accessory_status)` before the call. The core writes at most that many bytes.
 
 | Field | Value |
 |---|---|

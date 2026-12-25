@@ -630,7 +630,7 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
             break;
         case RV_SCREEN_KIND_CHOICE:
             rvx_set_int(f->ctx.self, d->choice.key, rvx_choice_of_row(f, i));
-            rvx_pop(f->ctx.self);
+            rvx_pop_frame(f);
             break;
         case RV_SCREEN_KIND_MULTI_CHOICE:
             rvx_set_int(f->ctx.self, d->choice.key,
@@ -639,8 +639,8 @@ PATCH_ARM int rvx_native_action(void *controller, const char *name, u32 argument
             notify(rows);
             break;
         case RV_SCREEN_KIND_DYNAMIC_LIST:
-            if (d->dynamic.select && d->dynamic.select(&f->ctx, i) && rvx_top == f)
-                rvx_pop(f->ctx.self);
+            if (d->dynamic.select && d->dynamic.select(&f->ctx, i))
+                rvx_pop_frame(f);
             break;
         }
     }

@@ -1,6 +1,6 @@
 # Raw sites
 
-For code no core site covers, a manifest can declare up to eight sites of its own. They are exclusive and checked against the firmware when a hook binds. They use the hook vectors the named sites leave free. Ask for a named site when others could use it too.
+For code no core site covers, a manifest can declare up to eight sites of its own. They are exclusive and checked against the firmware when a hook binds. Each bound raw site takes one of 16 hook vectors that all extensions share. Ask for a named site when others could use it too.
 
 ```toml
 [[site]]
@@ -24,7 +24,7 @@ Bind the n-th declared site as `RV_RAW_SITE(n)` in a hook declaration. `argc` is
 | an expected `BL` for a call site, and the expected word at the address |
 | an address apart from the named sites and the words the RepriseOS core patches itself |
 | an address free of other extensions' raw sites |
-| a free hook vector in the core |
+| a free hook vector among the 16 for raw sites |
 
 A failed check returns `RV_BAD_SITE`. A word other than the expected one returns `RV_CONFLICT`.
 
@@ -32,6 +32,6 @@ A failed check returns `RV_BAD_SITE`. A word other than the expected one returns
 |---|---|
 | Site mismatch | the address holds a word other than the expected one |
 | Conflict | the address is another extension's raw site; the refusal names that extension |
-| Failed | the address is outside the OSOS image below the heap, a named site or one of the core's own patches, or no hook vector is free |
+| Failed | the address is outside the OSOS image below the heap, a named site or one of the core's own patches, or the installed extensions have 16 raw sites bound |
 
-A released site can be bound again once its last handler is unbound.
+A released site can be bound again once its last handler is unbound. Its vector is free for another raw site then.

@@ -7,11 +7,14 @@
  * cancel, the rest nothing. The spinner is Apple's sync arrows, whose frame
  * advances on each read of DiskModeProperty_SyncArrows. On the stock screen
  * DiskModeController's timer notifies them; here a runtime timer runs every
- * 250 ms. On a progress screen it notifies the arrows and the bar. On a
- * status screen with keep_awake it restarts the backlight and idle timers. A
- * progress or status screen with a detail and a bar shows the detail until
- * the bar reports a maximum. The timer then switches layouts in place, as
- * Apple's navigator.SwitchLayout action does. */
+ * 250 ms while a progress screen, or a status screen with keep_awake or a
+ * bar, is open. On the progress screen on top it notifies the arrows and the
+ * bar. For every open screen with keep_awake, covered ones too, it restarts
+ * the idle timer. For RV_KEEP_AWAKE_BACKLIGHT_ON on the screen on top it
+ * restarts the backlight timer. A progress or status screen
+ * with a detail and a bar shows the detail until the bar reports a maximum.
+ * The timer then switches layouts in place, as Apple's navigator.SwitchLayout
+ * action does. */
 
 #include "native_ui.h"
 #include "osos.h"
@@ -42,6 +45,12 @@ int rvx_progress_ticks(const struct screen *d)
     return d->kind == RV_SCREEN_KIND_PROGRESS ||
            (d->kind == RV_SCREEN_KIND_STATUS &&
             (d->status.keep_awake || (CORE_PROGRESS_DETAIL(d) && d->status.bar)));
+}
+
+static uint8_t keep_awake(const struct screen *d)
+{
+    return d->kind == RV_SCREEN_KIND_STATUS ? d->status.keep_awake
+                                            : d->progress.keep_awake;
 }
 
 /* The newest open screen the timer serves, not counting one being popped. */
@@ -96,23 +105,34 @@ static PATCH_ARM u32 tick(void *self, const uint8_t *event)
     if (!f)
         return 1;
     arm();
-    /* A covered screen leaves the sync arrows to the screen over it. */
     void *nav = NATIVE_CALL(Navigator_Get)();
-    if (!nav || RV_FIELD(nav, Navigator_top_controller, void *) != f->ctx.controller)
+    void *top = nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
+    /* Every open screen with keep_awake holds the idle timer, a covered one
+     * too. Only the screen on top holds the backlight. */
+    int awake = 0, light = 0;
+    for (struct frame *g = f; g; g = g->parent) {
+        if (g->leaving || !rvx_progress_ticks(g->screen))
+            continue;
+        uint8_t keep = keep_awake(g->screen);
+        awake |= keep;
+        light |= keep == RV_KEEP_AWAKE_BACKLIGHT_ON && g->ctx.controller == top;
+    }
+    void *power = awake ? NATIVE_CALL(PowerController_Get)() : NULL;
+    if (power) {
+        /* Restarting a running timer keeps it from expiring: the backlight
+         * stays on and the idle timer never sleeps. */
+        uint8_t *timer = (uint8_t *)power + PowerController_backlight_timer;
+        if (light && NATIVE_CALL(Timer_IsRunning)(timer))
+            NATIVE_CALL(Timer_Start)(timer);
+        timer = (uint8_t *)power + PowerController_idle_timer;
+        if (NATIVE_CALL(Timer_IsRunning)(timer))
+            NATIVE_CALL(Timer_Start)(timer);
+    }
+    /* A covered screen leaves the sync arrows to the screen over it. */
+    if (!top || top != f->ctx.controller)
         return 1;
     const struct screen *d = f->screen;
     if (d->kind == RV_SCREEN_KIND_STATUS) {
-        void *power = d->status.keep_awake ? NATIVE_CALL(PowerController_Get)() : NULL;
-        if (power) {
-            /* Restarting a running timer keeps it from expiring: the
-             * backlight stays on and the idle timer never sleeps. */
-            uint8_t *timer = (uint8_t *)power + PowerController_backlight_timer;
-            if (NATIVE_CALL(Timer_IsRunning)(timer))
-                NATIVE_CALL(Timer_Start)(timer);
-            timer = (uint8_t *)power + PowerController_idle_timer;
-            if (NATIVE_CALL(Timer_IsRunning)(timer))
-                NATIVE_CALL(Timer_Start)(timer);
-        }
         if (CORE_PROGRESS_DETAIL(d) && d->status.bar)
             rvx_follow_bar(f);
         return 1;
