@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "screen.h"
+#include "files.h"
 #include "runtime.h"
 #include "text.h"
 #include "cfw.h"
@@ -648,6 +649,26 @@ static void release(Pkg *p, struct rvx_module *m)
     m->loading = m->pending_unload = 0;
 }
 
+/* Opens module `i` in the package file. A computer can replace the file while
+ * the extension runs: the offsets in memory then no longer fit it, and its
+ * modules do not belong to the running main module. */
+static int open_module(Pkg *p, u32 i, File **file)
+{
+    const struct entry *e = p->catalog + i;
+    struct rvx_header h;
+    if (rvx_open_entry(p, &(struct entry){.stored = sizeof h}, file) != OK)
+        return 0;
+    File *f = *file;
+    if (rvx_read_exact(p, f, &h, sizeof h) && h.hash == p->hash) {
+        f->base = e->offset;
+        f->size = e->stored;
+        if (rvx_file_seek(p, f, 0) == OK)
+            return 1;
+    }
+    rvx_file_close(p, f);
+    return 0;
+}
+
 int rvx_load_module(Pkg *p, u32 i)
 {
     struct rvx_module *m = p->modules + i;
@@ -659,7 +680,7 @@ int rvx_load_module(Pkg *p, u32 i)
     rvx_trace(RV_TRACE_LOAD_BEGIN, p->owner);
     File *file;
     int ok = 0;
-    if (rvx_open_entry(p, p->catalog + i, &file) == OK) {
+    if (open_module(p, i, &file)) {
         struct module_header header;
         ok = rvx_read_exact(p, file, &header, sizeof header) &&
              link_module(p, i, &header, file);

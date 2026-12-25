@@ -84,7 +84,7 @@ The library loads afterwards, also when the module fails to load. The screen sta
 
 The core owns the module. Do not load or unload it with `rv_module_load` and `rv_module_unload`.
 
-The core skips the work when the computer asked for a restart.
+The core skips the work when the computer asked for a restart. It also skips it when the computer replaced the package: the new version runs after a restart.
 
 A computer that wants the disk back waits until `run` returns. Call `rv_media_library_step_stop()` between files and return soon once it gives 1. The next load then calls `wanted` with `RV_LIBRARY_LOAD_DISK_MODE`, also when the interrupted work ran in a reload.
 

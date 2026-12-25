@@ -150,7 +150,7 @@ static int references(const struct rvx_module *m, ReadDone done, void *out, void
 
 int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, void *arg)
 {
-    if (!f || !*rvx_find_file(p, f) || !done || (!out && bytes))
+    if (!f || !rvx_has_file(p, f) || !done || (!out && bytes))
         return BAD_ARGUMENT;
     int callback_found = 0;
     for (u32 i = 0; i < p->manifest->modules; i++) {
