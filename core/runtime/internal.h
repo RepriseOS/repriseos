@@ -278,6 +278,7 @@ int rvx_file_delete(Pkg *, const char *);
 int rvx_folder_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_open(Pkg *, const char *, File **);
+void rvx_content_create(Pkg *);
 int rvx_firmware_open(Pkg *, File **);
 int rvx_volume_open(Pkg *, const char *, File **);
 int rvx_asset_open(Pkg *, const char *, File **);

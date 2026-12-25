@@ -117,6 +117,20 @@ int rvx_content_open(Pkg *p, const char *name, File **out)
     return open_path(p, path.text, 1, out);
 }
 
+/* Creates the folders the manifest names under /Reprise/ that are missing. */
+void rvx_content_create(Pkg *p)
+{
+    typedef int (*mkdir_fn)(const char *, u32);
+    const char *name = p->strings + p->manifest->content;
+    for (unsigned i = 0; i < p->manifest->content_count; i++) {
+        struct osos_path path;
+        if (build_path(p, name, 1, 0, &path))
+            ((mkdir_fn)ADDR_Directory_CreateWithParents)(path.text, 0);
+        while (*name++) {
+        }
+    }
+}
+
 int rvx_firmware_open(Pkg *p, File **out)
 {
     return out ? open_path(p, "/Reprise/Firmware/reprise.bin", 1, out) : BAD_ARGUMENT;

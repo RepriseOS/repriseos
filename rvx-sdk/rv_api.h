@@ -1178,7 +1178,8 @@ int (rv_folder_list)(rv_extension_handle self, const char *name,
  * rv_content_open opens for reading, and rv_file_read, rv_file_seek and
  * rv_file_close work on the handle, closed on unload like a data file.
  * rv_content_list is rv_folder_list for a folder there ("Themes" for the
- * folder itself). A folder has one owner: an extension naming one another
+ * folder itself). The core creates a missing folder when the extension
+ * starts. A folder has one owner: an extension naming one another
  * holds does not load. RV_BAD_ARGUMENT for a bad name or a folder the
  * manifest does not name, RV_NOT_FOUND when the file layer refuses. */
 int (rv_content_open)(rv_extension_handle self, const char *name, struct rv_file **file);
