@@ -14,7 +14,7 @@ static const char *version_text(const struct context *ctx)
     return CFW_VERSION_TEXT " (" CFW_REVISION ")";
 }
 
-static const struct bitmap icon = {"settings-info"};
+static const struct bitmap icon = {"repriseos"};
 static const struct pane pane = {.text = version_text, .bitmap = &icon};
 
 const struct menu_entry rvx_core_entries[] = {

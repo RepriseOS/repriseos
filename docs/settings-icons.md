@@ -1,7 +1,7 @@
 # Custom Settings icons
 
 Settings previews should match Apple's shaded grayscale symbols. Use
-`payload/rvx/assets/settings-info.png` as a finished reference; an
+`payload/rvx/assets/repriseos.png` as a finished reference; an
 extension's icon is built the same way with the shared `settings_icon.py` in
 the extensions repository.
 
