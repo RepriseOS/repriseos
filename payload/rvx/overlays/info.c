@@ -49,7 +49,11 @@ struct theme {
     struct section sections[RVT_SECTIONS_MAX];
 };
 _Static_assert(sizeof(struct section) == 24, "theme section size");
-_Static_assert(offsetof(struct theme, sections) == 428, "theme header size");
+_Static_assert(offsetof(struct theme, crc) == 8 && offsetof(struct theme, id) == 20 &&
+                   offsetof(struct theme, version_text) == 100 &&
+                   offsetof(struct theme, repository) == 228 &&
+                   offsetof(struct theme, sections) == 428,
+               "theme header layout");
 #define RVX_DATA 1
 
 /* A Notice page with a Contributors list shows it in four paragraphs, so the
@@ -386,9 +390,20 @@ static Pkg *classic_owner(void)
     return NULL;
 }
 
-/* The checked header of `package`, a .rvt file or Classic inside its
- * extension, into `t`, with the file left open. `base` is where the .rvt
- * starts in it. A theme file is longer than its largest header. */
+/* Whether id `id` of a theme file is the lower-case stem `file` of its name. */
+static int theme_named(const char id[32], const char *file)
+{
+    u32 i = 0;
+    while (i < 32 && id[i] && id[i] == file[i])
+        i++;
+    return i < 32 && !id[i] && !file[i];
+}
+
+/* The checked header of `package`, a .rvt file named after its id or Classic
+ * inside its extension, into `t`, with the file left open. `base` is where the
+ * .rvt starts in it. A theme file is longer than its largest header. The
+ * catalog fingerprint is left to Appearance: a theme made for another catalog
+ * still has its notice and licence here. */
 static void *theme_open(const struct package *package, struct theme *t, u32 *base)
 {
     struct osos_path path;
@@ -406,7 +421,8 @@ static void *theme_open(const struct package *package, struct theme *t, u32 *bas
     if (osos_file_open(&path, 1, &handle))
         return NULL;
     if (!osos_file_seek(handle, *base, 0) && read_exact(handle, t, sizeof *t) &&
-        t->magic == RVT_MAGIC && t->version == RVT_VERSION && t->count <= RVT_SECTIONS_MAX) {
+        t->magic == RVT_MAGIC && t->version == RVT_VERSION && t->count &&
+        t->count <= RVT_SECTIONS_MAX && (package->pkg || theme_named(t->id, package->file))) {
         u32 crc = t->crc;
         t->crc = 0;
         if (crc32((const uint8_t *)t,
