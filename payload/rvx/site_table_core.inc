@@ -23,5 +23,3 @@
      0xeb0a96e5, CALL, 0, 1, 0x0},
     {RV_CORE_SITE_ResistorAccessoryTask_Run_StartAutobaud_call,
      SITE_ResistorAccessoryTask_Run_StartAutobaud_call, 0xeb0a970d, CALL, 0, 1, 0x0},
-    {RV_CORE_SITE_Serial_HandleInterrupt_branch, SITE_Serial_HandleInterrupt_branch,
-     0xeaf792d8, BRANCH, 0, 1, 0x0},

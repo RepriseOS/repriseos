@@ -10,6 +10,9 @@
 #define SERIAL_CONTEXT ((uint8_t *)ADDR_SerialContext)
 #define IAP_MANAGER_STATE ((const uint8_t *)ADDR_IAPManagerState)
 #define UART ((volatile u32 *)UART_Base)
+#define UART_HANDLER                                                                     \
+    ((volatile u32 *)(ADDR_InterruptController + InterruptController_handlers) +         \
+     UART0_Interrupt)
 
 /* The serial transports. The dock UART's interrupt pushes each byte into
  * SerialContext_rx_ring, escaping AA as AA 01 and marking an overrun with
@@ -27,8 +30,7 @@
  * Apple's autobaud sets the line's rate on the accessory's first byte, and a
  * framing error or a plugged accessory sets it again. A fixed line, raw or
  * with a rate, keeps the core's rate and format: filters skip Apple's
- * restarts, and the interrupt's filter writes the line back when Apple
- * changed it. */
+ * restarts, and uart_interrupt writes the line back when Apple changed it. */
 enum {
     /* The UART's registers, in words from UART_Base. */
     ULCON = 0x00 / 4,
@@ -74,8 +76,8 @@ _Static_assert(APPLE_BYTES <= SerialFrame_bytes - SerialFrame_payload, "a Serial
 enum { SEEK, LENGTH, LONG_LENGTH, PREFIX, BODY };
 enum { TO_SESSION, TO_APPLE, TO_NOWHERE };
 
-/* The reader task owns the framer. The interrupt's filter reads `fixed` and
- * the line words. */
+/* The reader task owns the framer. uart_interrupt reads `fixed` and the line
+ * words. */
 struct serial {
     volatile uint8_t fixed; /* the core holds the line's rate and format */
     uint8_t raw, power_off, escape;
@@ -543,17 +545,19 @@ static PATCH_ARM u32 on_start_autobaud(u32 port, const void *next)
     return rvx_next(next, port, 0, 0, 0, 0, 0);
 }
 
-/* The UART interrupt. A framing error or a bad count restarts Apple's
- * autobaud in there; a fixed line goes back before the next byte. The
- * interrupt stack has 512 bytes, and this path uses about 400 of them: no
- * calls that need more. */
-static PATCH_ARM u32 on_interrupt(void *context, const void *next)
+/* The UART interrupt's handler while the core holds the line, in place of
+ * Serial_InterruptEntry. A framing error or a bad count restarts Apple's
+ * autobaud in Serial_HandleInterrupt. apply_line then writes the line back.
+ *
+ * The interrupt stack has 512 bytes. The kernel's services and scheduler run
+ * on it too. The handler sits in Apple's table, without a hook's dispatch on
+ * the stack. */
+static PATCH_ARM void uart_interrupt(void)
 {
-    u32 result = rvx_next(next, (u32)context, 0, 0, 0, 0, 0);
+    NATIVE_CALL(Serial_HandleInterrupt)(SERIAL_CONTEXT);
     struct rv_accessory *s = open_session();
     if (s && serial_of(s)->fixed && line_changed(serial_of(s)))
         apply_line(serial_of(s));
-    return result;
 }
 
 static const struct rvx_hook hooks[] = {
@@ -563,7 +567,6 @@ static const struct rvx_hook hooks[] = {
     {RV_CORE_SITE_ResistorAccessoryTask_Run_Init_call, (u32)on_init, 0, RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_ResistorAccessoryTask_Run_StartAutobaud_call, (u32)on_start_autobaud, 0,
      RV_HOOK_MODE_FILTER, 0},
-    {RV_CORE_SITE_Serial_HandleInterrupt_branch, (u32)on_interrupt, 0, RV_HOOK_MODE_FILTER, 0},
 };
 
 enum {
@@ -587,6 +590,11 @@ static int check(const struct rv_accessory_config *c)
             return BAD_ARGUMENT;
     if (c->serial.rate && !line_for(c->serial.rate, format, NULL, NULL))
         return RV_UNSUPPORTED;
+    /* A fixed line needs the interrupt's handler: Apple's, or the core's own
+     * while a session holds it. */
+    if (c->serial.rate && *UART_HANDLER != ADDR_Serial_InterruptEntry &&
+        *UART_HANDLER != (u32)uart_interrupt)
+        return CONFLICT;
     return OK;
 }
 
@@ -607,8 +615,10 @@ static void opened(struct rv_accessory *s)
 {
     struct serial *x = serial_of(s);
     x->fixed = x->rate != 0;
-    if (x->fixed)
+    if (x->fixed) {
+        *UART_HANDLER = (u32)uart_interrupt;
         apply_line(x);
+    }
     if (x->raw)
         start_connection(s, x->rate);
 }
@@ -624,6 +634,7 @@ static void closed(struct rv_accessory *s)
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);
     if (x->fixed) {
         x->fixed = 0;
+        *UART_HANDLER = ADDR_Serial_InterruptEntry;
         NATIVE_CALL(UART_Init)(port);
         UART[UBRCONTX] = 0;
         UART[UBRCONRX] = 0;
