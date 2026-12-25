@@ -8,14 +8,17 @@
  * Indicators take the shuffle icon's colour, so themes and dark mode apply.
  *
  * Now Playing keeps drawing the old bitmap until it asks again, so a replaced
- * one is freed one answer later. */
+ * one is freed one answer later.
+ *
+ * A core library (library.c): the runtime loads it at boot when a started
+ * extension declares indicators, and it stays for the boot. */
 
-#include "internal.h"
+#include "../../internal.h"
 #include "osos.h"
-#include "screen.h"
-#include "../../rvx-sdk/osos-2.0.5.h"
-#include "../../rvx-sdk/rv_api.h"
-#include "../../rvx-sdk/rv_sites.h"
+#include "../../screen.h"
+#include "../../../../rvx-sdk/osos-2.0.5.h"
+#include "../../../../rvx-sdk/rv_api.h"
+#include "../../../../rvx-sdk/rv_sites.h"
 
 enum {
     HEIGHT = 14,    /* the shuffle icon's */
@@ -392,18 +395,14 @@ static void notify(void)
         NATIVE_CALL(Model_Notify)(model, Property_Bitmap, Property_ShuffleImage);
 }
 
-void rvx_indicators_bind(void)
+static void bind(void)
 {
-    for (Pkg *p = rvx_packages; p && !bound; p = p->next) {
-        u32 count;
-        if (indicators_of(p, &count) && count) {
-            rvx_bind_core(&property_hook);
-            bound = 1;
-        }
-    }
+    if (!bound)
+        rvx_bind_core(&property_hook);
+    bound = 1;
 }
 
-void rvx_indicators_refresh(Pkg *p)
+static void refresh(Pkg *p)
 {
     u32 count;
     if (!bound || (p && (!indicators_of(p, &count) || !count)))
@@ -411,3 +410,13 @@ void rvx_indicators_refresh(Pkg *p)
     stale = 1;
     notify();
 }
+
+static int idle(void)
+{
+    return !bound;
+}
+
+static const struct rvx_indicators_calls calls = {bind, refresh};
+
+const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
+    RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, idle, &calls};

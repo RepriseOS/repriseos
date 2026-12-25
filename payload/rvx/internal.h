@@ -303,9 +303,10 @@ void rvx_overlay_retire(void);
  * extensions import, kept in the asset trailer as a module. It loads with the
  * first module that imports one of them. After the boot started the
  * extensions it is freed when none that started imports from it and it is
- * idle; from then on it stays. Its image starts with this descriptor. The libraries and their
- * indices come from the folders of payload/rvx/libraries
- * (rvx_libraries.inc). */
+ * idle; from then on it stays. The indicators library loads for a
+ * descriptor instead (rvx_indicators_bind). Its image starts with this
+ * descriptor. The libraries and their indices come from the folders of
+ * payload/rvx/libraries (rvx_libraries.inc). */
 #define RVX_LIBRARY_MAGIC 0x42494c52u /* RLIB */
 struct rvx_library {
     u32 magic;
@@ -381,9 +382,16 @@ _Static_assert(sizeof(struct rvx_descriptor) == 56 &&
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
 void rvx_install_menus(void);
-/* Binds the filter that adds the running extensions' status indicators to Now
- * Playing's shuffle image, when any declares some. Once, after the boot starts
- * them. */
+/* The status indicators on Now Playing are the core library indicators, and
+ * these its calls. No extension imports from it: rvx_indicators_bind
+ * (library.c) loads it when a started extension declares indicators. */
+struct rvx_indicators_calls {
+    /* Binds the filter that adds the indicators to Now Playing's shuffle
+     * image. */
+    void (*bind)(void);
+    void (*refresh)(Pkg *p);
+};
+/* Once, after the boot starts the extensions. */
 void rvx_indicators_bind(void);
 /* Now Playing asks for its shuffle image again: `p`'s indicators changed, or
  * for NULL every extension's, as after an asset provider change. */

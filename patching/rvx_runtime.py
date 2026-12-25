@@ -261,8 +261,8 @@ SECTIONS {
 def compile_library(folder, out, source, directory, prefix, defines):
     """Compile a core library (payload/rvx/library.c), the units of `folder`
     optimized as one, into one object with its export table: the functions it
-    defines that rvx-sdk/core.toml lists. Returns its name, the object, the
-    symbols it needs from the runtime and its exports."""
+    defines that rvx-sdk/core.toml lists, which may be none. Returns its name,
+    the object, the symbols it needs from the runtime and its exports."""
     (out / "overlays").mkdir(exist_ok=True)
     code = out / "overlays" / f"{folder.name}-code.o"
     run(
@@ -303,8 +303,6 @@ def compile_library(folder, out, source, directory, prefix, defines):
         (name for name in symbols("--defined-only", units) if name in core),
         key=rvx_exports.manifest.fnv1a,
     )
-    if not exports:
-        raise ValueError(f"Core library {folder.name} defines no export of core.toml")
     table = [".syntax unified", ".section .rodata", ".balign 4"]
     table += [".global rvx_library_exports", "rvx_library_exports:"]
     for name in exports:
