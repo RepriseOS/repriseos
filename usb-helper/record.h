@@ -4,9 +4,8 @@
 #define REPRISE_RECORD_H
 
 #include <stdint.h>
+#include "memory.h"
 
-#define RECORD_ADDR 0x2201f000u
-#define RETURN_ADDR 0x22010000u
 #define RECORD_MAGIC 0x44505231u
 
 struct dfu_record {

@@ -28,7 +28,7 @@ int valid_files(uint32_t osos, uint32_t osos_bytes, uint32_t companion,
            osos_bytes > OSOS_HEADER_BYTES &&
            osos_bytes - OSOS_HEADER_BYTES <= OSOS_BODY_CAPACITY &&
            companion_bytes >= BOOTSTRAP_BYTES + EXTENSION_BYTES &&
-           companion_bytes <= 0x0bffc000u - COMPANION_STAGE;
+           companion_bytes <= COMPANION_STAGE_END - COMPANION_STAGE;
 }
 
 void prepare_files(uint32_t osos, uint32_t osos_bytes, uint32_t companion,

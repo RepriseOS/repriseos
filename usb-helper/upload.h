@@ -30,8 +30,10 @@ struct upload_result {
     uint32_t size, received, written, verified, endpoint, high_speed, error_no,
         rejected;
     uint8_t source_sha256[32];
+
     union {
         uint8_t disk_sha256[32];
+
         /* No disk digest exists on -308. Keep the v2 status size and path offset. */
         struct {
             uint32_t tag;
@@ -41,6 +43,7 @@ struct upload_result {
             uint32_t lba_low, lba_high;
         } remount;
     };
+
     char path[192];
 };
 
@@ -72,7 +75,8 @@ struct storage_result {
 };
 
 #ifndef UPLOAD_TEST_MEMORY
-_Static_assert(STORAGE_RESULT_ADDRESS + sizeof(struct storage_result) <= CRASH_RECORD_ADDRESS,
+_Static_assert(STORAGE_RESULT_ADDRESS + sizeof(struct storage_result) <=
+                   CRASH_TRACE_ADDRESS,
                "storage result overlaps the crash record");
 #endif
 

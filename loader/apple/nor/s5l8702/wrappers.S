@@ -3,7 +3,7 @@
 .syntax unified
 .cpu arm926ej-s
 #include "common/recipe.inc"
-#include "nor/bindings.h"
+#include "layout.h"
 .thumb
 .text
 .balign 4
@@ -19,7 +19,7 @@ reserve_hob:
     blx r4
     pop {r4, pc}
 .balign 4
-native_thumb_call apple_loader, APPLE_DRAM_PATCH, reserve_dram, 0xfe, 0xf7, 0xc7, 0xff
+native_thumb_call apple_loader, APPLE_DXE_LOAD_PATCH, reserve_dram, 0xfe, 0xf7, 0xc7, 0xff
 .thumb_func
 reserve_dram:
     /* Same ABI, including DRAM resource length passed into DXE prep. */
@@ -27,7 +27,7 @@ reserve_dram:
     movs r2, #3
     lsls r2, r2, #24
     movs r3, #0
-    ldr r4, =APPLE_DRAM_INIT
+    ldr r4, =APPLE_DXE_LOAD
     blx r4
     pop {r4, pc}
 .balign 4

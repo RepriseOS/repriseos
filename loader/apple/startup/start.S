@@ -3,12 +3,11 @@
 .syntax unified
 .cpu arm926ej-s
 #include "common/recipe.inc"
-#include "nor/bindings.h"
-#include "nor/s5l8702/layout.h"
+#include "layout.h"
 .arm
 .section .text.entry,"ax",%progbits
-.equ RESULT, 0x2203c000
-.equ STACK, 0x2203b000
+.equ RESULT, STARTUP_RECORD
+.equ STACK, STARTUP_STACK
 
 native_arm_jump apple_loader, 0, probe_start
 .set vector_offset, 4
@@ -125,7 +124,7 @@ cold_guard:
 .type import_capture,%function
 import_capture:
     stmdb sp!, {r0-r12, lr}
-    ldr r0, =0x0bb31000
+    ldr r0, =DXE_REGISTERS
     mrs r3, cpsr
     orr r3, r3, #0x20 /* Resume the original Thumb continuation. */
     str r3, [r0, #64]
@@ -137,7 +136,7 @@ import_capture:
     bne 1b
     ldr r3, [r1] /* Preserve LR; a callee returning via POP PC may leave it changed. */
     str r3, [r0, #4]
-    ldr r3, =0x2203c060 /* DXE base recorded by before_dxe. */
+    ldr r3, =(STARTUP_RECORD + STARTUP_RECORD_dxe_base) /* DXE base recorded by before_dxe. */
     ldr r3, [r3]
     add r3, r3, #APPLE_DXE_IMPORT_OFFSET
     str r3, [r0, #8]

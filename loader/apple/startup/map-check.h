@@ -1,9 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#include <stdint.h>
+#include "layout.h"
 #define MAP_CAPACITY 0x4000u
-#define STAGE_START 0x0b000000u
-#define DRAM_END 0x0c000000u
 
 static uint32_t word(const void *p, unsigned offset)
 {
@@ -25,10 +23,10 @@ static int valid_map(const unsigned char *map, uint32_t bytes, uint32_t stride,
             (start & 0xfff))
             return 0;
         uint64_t end = (uint64_t)start + ((uint64_t)count << 12);
-        if (end > 0x100000000ULL || (start < DRAM_END && end > STAGE_START))
+        if (end > 0x100000000ULL || (start < DRAM_END && end > OSOS_STAGE))
             return 0; /* Reject descriptors overlapping reserved DRAM. */
-        if (start < STAGE_START && end > 0x08000000) {
-            if (start < 0x08000000 || end > STAGE_START)
+        if (start < OSOS_STAGE && end > DRAM_BASE) {
+            if (start < DRAM_BASE || end > OSOS_STAGE)
                 return 0;
             pages += count;
             if (type == 7)

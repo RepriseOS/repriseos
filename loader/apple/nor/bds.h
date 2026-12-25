@@ -2,8 +2,7 @@
 
 #pragma once
 
-#include <stdint.h>
-#include "s5l8702/layout.h"
+#include "layout.h"
 
 static inline uint32_t apple_check_image_version(void *self, uint32_t hardware,
                                                  uint32_t image)

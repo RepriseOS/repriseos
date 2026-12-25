@@ -23,8 +23,8 @@ void probe_finish(uint32_t status)
 static void copy(void *dest, const void *data, uint32_t bytes)
 {
     assert((uintptr_t)dest == CFW_PAYLOAD_BASE);
-    assert((uintptr_t)data ==
-           (OSOS_STAGE | 0x80000000u) + CFW_PAYLOAD_FILE_OFFSET - OSOS_HEADER_BYTES);
+    assert((uintptr_t)data == (OSOS_STAGE | DRAM_UNCACHED_ALIAS) +
+                                  CFW_PAYLOAD_FILE_OFFSET - OSOS_HEADER_BYTES);
     assert(bytes <= sizeof(destination));
     memcpy(destination, source, bytes);
     copied = bytes;

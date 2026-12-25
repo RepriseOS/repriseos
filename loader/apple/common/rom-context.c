@@ -4,18 +4,18 @@
 #include "nor/dxe.h"
 #include "nor/drivers.h"
 
-#define HEADER 0x22036000u
+#define HEADER LOADED_HEADER
 #define ARENA_BYTES 0x5000u
 #define FIRST_BYTES 0x73cu
 #define SECOND_BYTES 0x2764u
 #define REG(a) (*(volatile uint32_t *)(a))
 
 #ifdef STARTUP_CONTEXT
-#define ARENA 0x8ae00000u
-#define BODY 0x8b000000u
+#define ARENA STARTUP_ROM_ARENA
+#define BODY (OSOS_STAGE | DRAM_UNCACHED_ALIAS)
 #else
-#define ARENA 0x8ad00000u
-#define BODY 0x88000000u
+#define ARENA HANDOFF_ROM_ARENA
+#define BODY (DRAM_BASE | DRAM_UNCACHED_ALIAS)
 #endif
 #define FIRST (ARENA + 0x100u)
 #define SECOND (ARENA + 0x1100u)
@@ -28,7 +28,7 @@ struct context {
     uint32_t allocations, usb_context, eint;
 };
 
-#define C ((struct context *)0x22035000u)
+#define C ((struct context *)ROM_CONTEXT)
 typedef char context_fits[sizeof(struct context) <= 0x1000 ? 1 : -1];
 
 static uint32_t unsupported(void)
@@ -82,9 +82,9 @@ void rom_plaintext_gate(const void *header, const void *body, uint32_t mode,
                         uint32_t target)
 {
 #ifdef STARTUP_CONTEXT
-    if (REG(0x22039010) == 2) {
+    if (REG(SERVICES + SERVICES_rom_gate_state) == 2) {
         typedef void (*fn)(const void *, const void *, uint32_t, uint32_t);
-        ((fn)REG(0x2203900c))(header, body, mode, target);
+        ((fn)REG(SERVICES + SERVICES_rom_gate))(header, body, mode, target);
         return;
     }
 #endif
@@ -102,14 +102,14 @@ void prepare_loaded(uint32_t dxe_base)
 #endif
 {
 #ifdef STARTUP_CONTEXT
-    REG(0x22039010) = 0;
+    REG(SERVICES + SERVICES_rom_gate_state) = 0;
 #endif
     for (unsigned i = 0; i < sizeof(*C); i++)
         ((unsigned char *)C)[i] = 0;
-    uint64_t address = ARENA & 0x7fffffffu;
+    uint64_t address = ARENA & ~DRAM_UNCACHED_ALIAS;
     uint32_t result =
         apple_allocate_pages(dxe_base, 2, 4, ARENA_BYTES / 0x1000, &address);
-    if (result || address != (ARENA & 0x7fffffffu))
+    if (result || address != (ARENA & ~DRAM_UNCACHED_ALIAS))
         probe_finish(4);
     probe_flush();
     for (unsigned i = 0; i < FIRST_BYTES; i++)
@@ -135,27 +135,27 @@ void prepare_loaded(uint32_t dxe_base)
     C->allocator[1] = (uint32_t)alloc;
     C->allocator[4] = (uint32_t)retain;
     apple_rom_bind(C->cpu, C->clock, C->irq, C->allocator);
-    C->usb_context = REG(0x2203fffc);
-    C->eint = REG(0x39a000c0);
+    C->usb_context = REG(BOOTROM_USB_STATE_POINTER);
+    C->eint = REG(EXT_IRQ_ENABLE_REGISTER);
     probe_flush();
 #ifndef STARTUP_CONTEXT
-    REG(0x2203900c) = (uint32_t)rom_plaintext_gate;
-    REG(0x22039010) = 2;
+    REG(SERVICES + SERVICES_rom_gate) = (uint32_t)rom_plaintext_gate;
+    REG(SERVICES + SERVICES_rom_gate_state) = 2;
 #endif
     result = apple_rom_prepare((void *)HEADER, (void *)BODY);
 #ifndef STARTUP_CONTEXT
-    REG(0x22039010) = 0;
+    REG(SERVICES + SERVICES_rom_gate_state) = 0;
 #endif
     if (result)
         probe_finish(4);
-    REG(0x39a000c0) = C->eint;
-    REG(0x2203fffc) = C->usb_context;
+    REG(EXT_IRQ_ENABLE_REGISTER) = C->eint;
+    REG(BOOTROM_USB_STATE_POINTER) = C->usb_context;
     probe_flush();
 #ifdef STARTUP_CONTEXT
-    REG(0x22039000) = (uint32_t)probe_finish;
-    REG(0x22039004) = (uint32_t)probe_flush;
+    REG(SERVICES + SERVICES_finish) = (uint32_t)probe_finish;
+    REG(SERVICES + SERVICES_flush) = (uint32_t)probe_flush;
     probe_flush();
-    ((void (*)(uint32_t))0x0bb28001)(dxe_base);
+    ((void (*)(uint32_t))(NATIVE_HELPER_BASE + 1))(dxe_base);
     probe_finish(9);
 #endif
 }

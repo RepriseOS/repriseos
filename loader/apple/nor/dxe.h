@@ -2,13 +2,11 @@
 
 #pragma once
 
-#include <stdint.h>
-#include "s5l8702/layout.h"
-#include "nor/bindings.h"
+#include "layout.h"
 
 static inline uint32_t apple_dxe_base(uint32_t entry)
 {
-    return entry - 0x243;
+    return entry - APPLE_DXE_ENTRY_OFFSET;
 }
 
 static inline uint32_t apple_get_memory_map(uint32_t base, uint32_t *bytes, void *map,
@@ -16,7 +14,8 @@ static inline uint32_t apple_get_memory_map(uint32_t base, uint32_t *bytes, void
                                             uint32_t *version)
 {
     typedef uint32_t (*fn)(uint32_t *, void *, uint32_t *, uint32_t *, uint32_t *);
-    return ((fn)(base + 0x2465))(bytes, map, key, stride, version);
+    return ((fn)(base + APPLE_DXE_GET_MEMORY_MAP_OFFSET))(bytes, map, key, stride,
+                                                          version);
 }
 
 static inline uint32_t apple_allocate_pages(uint32_t base, uint32_t type,

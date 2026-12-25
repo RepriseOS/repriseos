@@ -2,8 +2,7 @@
 
 #pragma once
 
-#include <stdint.h>
-#include "s5l8702/layout.h"
+#include "layout.h"
 
 /* Addresses refer to the module slots reserved by the companion linker. */
 static inline uint32_t apple_cpu_state(void *self, unsigned char *enabled)

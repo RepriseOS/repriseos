@@ -37,18 +37,22 @@ static inline void apple_startup_match(uint32_t address, const unsigned char *ex
 static inline uint32_t apple_validate_dxe(uint32_t entry, uint32_t hob, uint32_t stack,
                                           uint32_t zero)
 {
-    apple_startup_require((entry & 1) && entry >= 0x08000243);
+    apple_startup_require((entry & 1) && entry >= DRAM_BASE + APPLE_DXE_ENTRY_OFFSET);
     uint32_t base = apple_dxe_base(entry);
-    apple_startup_require(!(base & 0xfff) && base <= 0x0b000000u - 0xa000);
+    apple_startup_require(!(base & 0xfff) && base <= OSOS_STAGE - APPLE_DXE_ROOM);
     /* Original stack pointer is allocation base + 0x1fff0, leaving 16 bytes. */
-    apple_startup_require(hob == 0x08000000 && stack == 0x0aff7ff0 && zero == 0);
+    apple_startup_require(hob == APPLE_DXE_HOB_LIST && stack == APPLE_DXE_STACK &&
+                          zero == 0);
     apple_startup_require(apple_startup_word((void *)base, 0x3c) == 0x80);
     apple_startup_require(apple_startup_word((void *)base, 0x80) == 0x4550);
-    apple_startup_require(apple_startup_word((void *)base, 0xa8) == 0x243);
+    apple_startup_require(apple_startup_word((void *)base, 0xa8) ==
+                          APPLE_DXE_ENTRY_OFFSET);
     apple_startup_require(apple_startup_word((void *)base, 0xd0) == 0x92a0);
-    apple_startup_match(base + 0x242, dxe_entry, sizeof(dxe_entry));
+    apple_startup_match(base + APPLE_DXE_ENTRY_OFFSET - 1, dxe_entry,
+                        sizeof(dxe_entry));
     apple_startup_match(base + APPLE_DXE_IMPORT_OFFSET, dxe_stop, sizeof(dxe_stop));
-    apple_startup_match(base + 0x2464, dxe_get_map, sizeof(dxe_get_map));
+    apple_startup_match(base + APPLE_DXE_GET_MEMORY_MAP_OFFSET - 1, dxe_get_map,
+                        sizeof(dxe_get_map));
     return base;
 }
 
