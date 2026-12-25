@@ -6,23 +6,29 @@ import tempfile
 import unittest
 from pathlib import Path
 
-INFO = Path(__file__).resolve().parents[2] / "core/runtime/overlays/info.c"
+INFO = Path(__file__).resolve().parents[2] / "core/runtime/overlays/info"
 
 
 class LicencePages(unittest.TestCase):
     def test_paginate(self):
-        source = INFO.read_text()
-        limits = source[
-            source.index("#define LICENCE_PARTS") : source.index("static char line[")
+        source = (INFO / "info.c").read_text()
+        header = (INFO / "info.h").read_text()
+        limits = "".join(
+            line
+            for line in header.splitlines(True)
+            if line.startswith("#define LICENCE_PARTS")
+        )
+        limits += source[
+            source.index("#define PART_BYTES") : source.index("static char line[")
         ]
         splitter = source[
-            source.index("static void split_body") : source.index("/* Extensions */")
+            source.index("static void split_body") : source.index("static void push(")
         ]
         program = (
             """
 #include <stdio.h>
 typedef unsigned int u32;
-static char *body;
+static char *info_body;
 """
             + limits
             + splitter
@@ -30,7 +36,7 @@ static char *body;
 int main(void) {
     char input[(144 << 10) + LICENCE_PARTS];
     input[fread(input, 1, 144 << 10, stdin)] = 0;
-    body = input;
+    info_body = input;
     split_body();
     if (part_count > LICENCE_PARTS) return 1;
     for (u32 i = 0; i < part_count; i++) {

@@ -34,8 +34,8 @@ numbers come from the emulator with 64 MB of RAM.
 ## Core overlays
 
 The screens of Settings > RepriseOS Info are a core overlay. An overlay is a
-module in the asset trailer of `reprise.bin`, built from
-`core/runtime/overlays/<name>.c`. It holds the screens named `<name>` and
+module in the asset trailer of `reprise.bin`, built from the files of
+`core/runtime/overlays/<name>/`. It holds the screens named `<name>` and
 `<name>.*`. The runtime loads it when one of them opens and frees it once none
 is open (`core/runtime/loader/overlay.c`). The build links it against the runtime
 and writes two lists of word offsets. One adds the overlay's address, the other

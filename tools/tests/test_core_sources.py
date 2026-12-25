@@ -15,7 +15,7 @@ PLACED = (
     "resident/panic/panic.S",
     "runtime/loader/package.c",
     "runtime/ui/native/native_lists.c",
-    "runtime/overlays/info.c",
+    "runtime/overlays/info/info.c",
     "runtime/libraries/pcm/pcm.c",
 )
 
@@ -39,6 +39,7 @@ class CoreSourcesTests(unittest.TestCase):
     def test_a_file_outside_them_fails(self):
         for name in (
             "runtime/loose.c",
+            "runtime/overlays/loose.c",
             "runtime/ui/veneer.S",
             "runtime/libraries/pcm/more/ring.c",
             "extra/new.c",

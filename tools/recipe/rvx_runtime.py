@@ -12,7 +12,7 @@ from .toolchain import FLAGS, run
 RUNTIME_CFLAGS = ("-flto", "-fno-inline-functions-called-once")
 # libgcc's switch helpers are reached by a short call, which a module outside
 # the runtime cannot make.
-LIBRARY_CFLAGS = (*RUNTIME_CFLAGS, "-fno-jump-tables")
+MODULE_CFLAGS = (*RUNTIME_CFLAGS, "-fno-jump-tables")
 WORD = struct.Struct("<I")
 
 
@@ -55,14 +55,19 @@ def runtime_sources(source):
     return sources
 
 
+def module_folders(source, kind):
+    """The folders of the core's "overlays" or "libraries", one per module."""
+    return sorted(p for p in (source / "runtime" / kind).glob("*") if p.is_dir())
+
+
 def module_sources(source):
     """The C files of the core overlays and core libraries."""
-    return sorted(
-        [
-            *(source / "runtime/overlays").glob("*.c"),
-            *(source / "runtime/libraries").glob("*/*.c"),
-        ]
-    )
+    return [
+        path
+        for kind in ("overlays", "libraries")
+        for folder in module_folders(source, kind)
+        for path in sorted(folder.glob("*.c"))
+    ]
 
 
 def include_flags(source, directory):
@@ -79,15 +84,13 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         libraries = list(
             pool.map(
-                lambda folder: compile_library(
-                    folder, out, source, directory, prefix, defines
+                lambda folder: compile_module(
+                    folder, out, source, directory, prefix, defines, library=True
                 ),
-                sorted(
-                    p for p in (source / "runtime/libraries").glob("*") if p.is_dir()
-                ),
+                module_folders(source, "libraries"),
             )
         )
-    taken = {path.stem for path in (source / "runtime/overlays").glob("*.c")}
+    taken = {folder.name for folder in module_folders(source, "overlays")}
     for name, _, _, _ in libraries:
         if name in taken:
             raise ValueError(f"A core overlay and a core library are both named {name}")
@@ -142,18 +145,15 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         objects = list(pool.map(compile_unit, sources))
         overlays = list(
             pool.map(
-                lambda path: compile_overlay(
-                    path, out, source, directory, prefix, defines
+                lambda folder: compile_module(
+                    folder, out, source, directory, prefix, defines, library=False
                 ),
-                sorted((source / "runtime/overlays").glob("*.c")),
+                module_folders(source, "overlays"),
             )
         )
     # LTO keeps a symbol an overlay or a library names global under its own
     # name.
-    needed = sorted(
-        {name for _, _, names in overlays for name in names}
-        | {name for _, _, names, _ in libraries for name in names}
-    )
+    needed = sorted({name for _, _, names, _ in overlays + libraries for name in names})
 
     # Keep the fixed firmware addresses in local veneers so the compiler
     # can use normal relative calls within the loadable code.
@@ -269,7 +269,7 @@ SECTIONS {
     runtimes = {0: raw_elf, mirror_base: mirror_elf, heap_base: check_elf}
     modules = [
         (name, link_overlay(name, obj, names, runtimes, memory, h, out, prefix))
-        for name, obj, names in overlays
+        for name, obj, names, _ in overlays
     ] + [
         (
             name,
@@ -282,104 +282,79 @@ SECTIONS {
     return trailer, struct.pack("<4I", len(raw), memory, len(relocs), h), modules
 
 
-def compile_library(folder, out, source, directory, prefix, defines):
-    """Compile a core library (core/runtime/loader/library.c), the units of `folder`
-    optimized as one, into one object with its export table: the functions it
-    defines that rvx-sdk/core.toml lists, which may be none. Returns its name,
-    the object, the symbols it needs from the runtime and its exports."""
+def compile_module(folder, out, source, directory, prefix, defines, library):
+    """Compile a core overlay (core/runtime/loader/overlay.c) or a core library
+    (core/runtime/loader/library.c), the units of `folder` optimized as one, into
+    one object with every call out of it long. A library's object holds its
+    export table: the functions it defines that rvx-sdk/core.toml lists, which
+    may be none. Returns its name, the object, the symbols it needs from the
+    runtime and its exports."""
+    name = folder.name
     (out / "overlays").mkdir(exist_ok=True)
-    code = out / "overlays" / f"{folder.name}-code.o"
+
+    def compile_unit(path):
+        obj = out / "overlays" / f"{name}-{path.stem}-unit.o"
+        run(
+            [
+                prefix + "gcc",
+                *FLAGS,
+                *MODULE_CFLAGS,
+                *defines,
+                "-mthumb",
+                "-mlong-calls",
+                "-std=c99",
+                *include_flags(source, directory),
+                "-c",
+                path,
+                "-o",
+                obj,
+            ],
+            out,
+        )
+        return obj
+
+    obj = code = out / "overlays" / f"{name}-code.o"
     run(
         [
             prefix + "gcc",
             *FLAGS,
-            *LIBRARY_CFLAGS,
+            *MODULE_CFLAGS,
             "-mthumb",
             "-mlong-calls",
             "-nostdlib",
             "-r",
             "-flinker-output=nolto-rel",
-            *(
-                compile_overlay(
-                    path, out, source, directory, prefix, defines, folder.name
-                )[1]
-                for path in sorted(folder.glob("*.c"))
-            ),
+            *(compile_unit(path) for path in sorted(folder.glob("*.c"))),
             "-o",
             code,
         ],
         out,
     )
-    units = [code]
 
-    def symbols(flag, objects):
-        listing = subprocess.check_output(
-            [prefix + "nm", flag, *map(str, objects)], text=True
-        )
-        return {
-            line.split()[-1]
-            for line in listing.splitlines()
-            if line.strip() and not line.endswith(":")
-        }
+    def symbols(flag, obj):
+        listing = subprocess.check_output([prefix + "nm", flag, str(obj)], text=True)
+        return {line.split()[-1] for line in listing.splitlines() if line.strip()}
 
-    core = rvx_exports.names("core")
-    exports = sorted(
-        (name for name in symbols("--defined-only", units) if name in core),
-        key=rvx_exports.manifest.fnv1a,
-    )
-    table = [".syntax unified", ".section .rodata", ".balign 4"]
-    table += [".global rvx_library_exports", "rvx_library_exports:"]
-    for name in exports:
-        table.append(f".word {rvx_exports.manifest.fnv1a(name):#010x}, {name}")
-    table.append(".word 0, 0")
-    (out / "overlays" / f"{folder.name}-exports.S").write_text("\n".join(table) + "\n")
-    obj = out / "overlays" / f"{folder.name}.o"
-    run(
-        [
-            prefix + "gcc",
-            *FLAGS,
-            "-nostdlib",
-            "-r",
-            f"overlays/{folder.name}-exports.S",
-            *units,
-            "-o",
-            obj,
-        ],
-        out,
-    )
-    return folder.name, obj, sorted(symbols("-u", [obj])), exports
-
-
-def compile_overlay(path, out, source, directory, prefix, defines, library=None):
-    """Compile a core overlay (core/runtime/loader/overlay.c) without LTO, every call
-    out of it long, and list the symbols it needs from the runtime. A unit of
-    core library `library` compiles for LTO with the library's other units
-    and lists nothing."""
-    (out / "overlays").mkdir(exist_ok=True)
-    stem = f"{library}-{path.stem}" if library else path.stem
-    obj = out / "overlays" / f"{stem}.o"
-    run(
-        [
-            prefix + "gcc",
-            *FLAGS,
-            *(LIBRARY_CFLAGS if library else ()),
-            *defines,
-            "-mthumb",
-            "-mlong-calls",
-            "-std=c99",
-            *include_flags(source, directory),
-            "-c",
-            path,
-            "-o",
-            obj,
-        ],
-        out,
-    )
+    exports = []
     if library:
-        return path.stem, obj, []
-    listing = subprocess.check_output([prefix + "nm", "-u", str(obj)], text=True)
-    names = [line.split()[-1] for line in listing.splitlines() if line.strip()]
-    return path.stem, obj, names
+        core = rvx_exports.names("core")
+        exports = sorted(
+            (name for name in symbols("--defined-only", code) if name in core),
+            key=rvx_exports.manifest.fnv1a,
+        )
+        table = [".syntax unified", ".section .rodata", ".balign 4"]
+        table += [".global rvx_library_exports", "rvx_library_exports:"]
+        for export in exports:
+            table.append(f".word {rvx_exports.manifest.fnv1a(export):#010x}, {export}")
+        table.append(".word 0, 0")
+        assembly = f"overlays/{name}-exports.S"
+        (out / assembly).write_text("\n".join(table) + "\n")
+        obj = out / "overlays" / f"{name}.o"
+        run(
+            [prefix + "gcc", *FLAGS, "-nostdlib", "-r", assembly, code, "-o", obj],
+            out,
+        )
+    return name, obj, sorted(symbols("-u", obj)), exports
 
 
 def global_symbols(elf, prefix):
