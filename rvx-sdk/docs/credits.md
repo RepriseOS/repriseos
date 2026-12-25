@@ -37,7 +37,7 @@ One `[[part]]` per outside work, in the order the Notice page lists them:
 - Write notices in paragraphs separated by blank lines; line breaks inside a paragraph join. Licence files follow the same rule. A part's notice continues the part's paragraph on the Notice page. Its further paragraphs follow as paragraphs of their own.
 
 - A copyright value is the text after "Copyright (C)", which the packer writes. A value that starts with "Copyright", "(C)", "(c)" or "©" is printed as written, with © as (C).
-- The SDK bundles the texts of the GPL and LGPL family, MPL-2.0, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, 0BSD, Zlib, CC-BY-3.0, CC-BY-4.0, CC-BY-SA-4.0 and CC0-1.0. A bundled text is the template. Set `license_file` when the upstream wording differs, such as a named organisation in BSD-3-Clause.
+- The SDK bundles the texts of the GPL and LGPL family, MPL-2.0, Apache-2.0, MIT, BSD-2-Clause, BSD-3-Clause, 0BSD, Zlib, OFL-1.1, CC-BY-3.0, CC-BY-4.0, CC-BY-SA-4.0 and CC0-1.0. A bundled text is the template. Set `license_file` when the upstream wording differs, such as a named organisation in BSD-3-Clause.
 - Any other licence, a `WITH` exception and every `LicenseRef-<Name>` need `license_file`. The pages show a LicenseRef without its prefix.
 - `MIT OR Apache-2.0` fails: write the licence you use. `MIT AND Zlib` fails: make one part per licence.
 - The extension's section shows the GPL-3.0 text. A part shares that text when its licence is GPL-2.0-or-later or GPL-3.0-or-later. Its Notice paragraph reads "GPL-2.0-or-later, used here under GPL-3.0-only". A part under LGPL-2.1-or-later shares an LGPL-3.0-only part's text. A part under LGPL-2.0-or-later shares an LGPL-2.1 or LGPL-3.0-only part's text. A part under any other licence shows its own text.
