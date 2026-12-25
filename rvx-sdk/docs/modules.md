@@ -185,7 +185,7 @@ Mark single functions `RV_ARM`, or list whole files in `<module>_ARM_SOURCES`.
 | `RV_BAD_SITE` | no site with that id in this core, or a raw site that fails a check, see [Raw sites](raw-sites.md#checks) |
 | `RV_CONFLICT` | the site is exclusive and taken, a replace handler meets another handler, or the site holds a word other than the stock word |
 | `RV_ALREADY_BOUND` | the extension already has the handler at the site, from a descriptor or a previous `rv_hook_bind` |
-| `RV_BAD_ARGUMENT` | the handler is NULL, neither ARM nor Thumb code, or outside the extension's module text |
+| `RV_BAD_ARGUMENT` | the handler is NULL, neither ARM nor Thumb code, or outside the extension's module text, or a replace hook is bound to `RV_SITE_IRQ_Dispatch_entry` |
 | `RV_NO_MEMORY` | the heap is full, or the 512 bindings the core and all extensions share are in use |
 
 `rv_hook_unbind` unbinds only hooks bound with `rv_hook_bind`.

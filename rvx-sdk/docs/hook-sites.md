@@ -31,6 +31,7 @@ A nonzero `copy` hands the handler arguments from other registers, such as calle
 | `VTABLE` | a pointer in a vtable or table | `rv_hook_next` calls Apple's original function |
 | `ENTRY` | the first word of a function, or the first two when the function is out of branch range | `rv_hook_next` runs Apple's function |
 | `CALL` over another instruction | an instruction on an exclusive site | `rv_hook_next` returns 0; the handler does the replaced instruction's work |
+| `OBSERVE` | the first two words of `IRQ_Dispatch` | `rv_hook_next` returns 0; Apple's function runs after the last handler has returned; see [Interrupts](#interrupts) |
 | `INSERT` | an ordinary instruction | `rv_hook_next` returns 0; the core restores every register and the flags and discards the handler's result |
 | `WORD` | an instruction, constant or table entry | replace hooks only; `RV_HOOK_WORD` or `RV_HOOK_POINTER` gives the word |
 
@@ -52,6 +53,22 @@ A handler must lie in the text of one of the extension's modules. A failed bind 
 The core and all extensions share 512 bindings. A removed binding is free again once no call is inside its site.
 
 `rv_sites.h` marks a site added after API 2.21 with its minor. An older core returns `RV_BAD_SITE` for it. Set the manifest's `api` to that minor when a descriptor hook binds the site.
+
+## Interrupts
+
+`RV_SITE_IRQ_Dispatch_entry` calls its handlers on every interrupt, before Apple's `IRQ_Dispatch`. A handler receives the registers of the interrupted code as an array of words. The `IRQFrame_` names in `osos-2.0.5.h` are their byte offsets.
+
+Every handler on the site runs, lowest priority first. The core ignores the results. Apple's function runs after the last handler has returned. The site takes filters only. A replace hook gets `RV_BAD_ARGUMENT`.
+
+Set `api = "2.41"` or later in `manifest.toml` to bind the site. An older core runs Apple's function only when the handler calls `rv_hook_next`.
+
+Handlers run on Apple's 512-byte interrupt stack with interrupts masked. These rules apply:
+
+- Use at most 128 bytes of stack, including the functions the handler calls. `rv_hook_next` alone takes about 100.
+- Leave interrupts masked.
+- Do not allocate or free memory, use files, log, wait, or call the UI.
+- Do not bind hooks. A handler may unbind itself.
+- Keep the handler short. It delays every interrupt.
 
 ## Raw sites
 
