@@ -141,6 +141,7 @@
 #define RV_SITE_SysInfo_AIFFMaximumSampleRate_call 0x2101ced6
 #define RV_SITE_SysInfo_AIFFMaximumBitDepth_call 0x14b5a926
 #define RV_SITE_USB_HandleVendorDeviceRead_call 0x18ea1c99
+#define RV_SITE_USB_DispatchControlRead_call 0x14d40436
 #define RV_SITE_USB_DispatchNoDataRequest_call 0xe33b3715
 #define RV_SITE_DiskClient_Yield_slot 0x0321740a
 #define RV_SITE_DiskModeExit_PopToMainScreen_call 0x5b4b8520

@@ -280,6 +280,8 @@ static void run(struct rv_accessory *s)
             NATIVE_CALL(Semaphore_Wait)(s->work);
         }
         s->busy = 1;
+        if (s->open && s->transport->work)
+            s->transport->work(s);
         int more = drain(s);
         send_one(s);
         u32 ms = accessory_ms(s);
@@ -420,6 +422,7 @@ int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     s->arg = arg;
     s->link = NULL;
     s->active = s->high_speed = s->audio = s->restarting = s->paused = 0;
+    s->switching = s->switched = 0;
     s->filling = RX_SLOTS;
     s->discarding = 0;
     s->report_bytes = 0;
