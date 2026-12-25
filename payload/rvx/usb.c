@@ -28,6 +28,148 @@ static struct rv_timer *poll;
 
 static void update(void *arg);
 
+/* The USB connection and its restart, for the picker and for an accessory
+ * session. */
+enum {
+    HID_INTERFACE = 3,
+    /* The USB role manager's role of the USB device task. */
+    USB_ROLE = 1,
+};
+
+volatile uint8_t rvx_usb_keep_switch;
+u32 rvx_usb_keep_us;
+
+static void *device(void)
+{
+    return RV_FIELD((uint8_t *)ADDR_USBDeviceState, USBDeviceState_device, void *);
+}
+
+int rvx_usb_hid_active(void)
+{
+    void *usb = device();
+    void *hid = usb ? RV_FIELD(usb, USBDevice_interfaces + 4 * HID_INTERFACE, void *) : NULL;
+    return hid && RV_FIELD(hid, USBHID_active, uint8_t);
+}
+
+/* The USB device task: the role 1 client of the USB role manager. */
+static void *device_task(void)
+{
+    void *manager = *(void *const *)ADDR_USBRoleManager_instance;
+    void **clients = manager ? RV_FIELD(manager, USBRoleManager_clients, void **) : NULL;
+    void *task = clients ? clients[USB_ROLE] : NULL;
+    return task && *(const u32 *)task == ADDR_USBDeviceTask_vtable ? task : NULL;
+}
+
+/* The role manager holds the USB role: a cable is in. It leaves the role
+ * when the cable goes, and keeps it while the device task restarts or a
+ * host has yet to enumerate the iPod. */
+int rvx_usb_cable_in(void)
+{
+    void *manager = *(void *const *)ADDR_USBRoleManager_instance;
+    return manager && RV_FIELD(manager, USBRoleManager_role, uint8_t) == USB_ROLE;
+}
+
+/* The USB role and a valid session on the controller. */
+int rvx_usb_connected(void)
+{
+    void *usb = device();
+    return usb && rvx_usb_cable_in() &&
+           NATIVE_CALL(USBController_IsSessionValid)(RV_FIELD(usb, USBDevice_controller, void *));
+}
+
+static PATCH_ARM u32 restart_event(void *self, const uint8_t *event);
+static const void *const restart_vtable[EventRecipient_event_method / 4 + 1] = {
+    [EventRecipient_event_method / 4] = restart_event};
+
+static struct {
+    const void *vtable;
+} restart_recipient = {restart_vtable};
+
+static u32 restart_timer[EventTimer_bytes / 4];
+static uint8_t restart_timer_ready;
+static volatile uint8_t restart_pending;
+/* The flag of the accessory session that asked for the restart. */
+static volatile uint8_t *volatile session_restarting;
+
+int rvx_usb_stop_connection(volatile uint8_t *restarting)
+{
+    void *task = device_task();
+    if (!task || !(restarting ? rvx_usb_connected() : rvx_usb_cable_in()))
+        return 0;
+    u32 irq = cfw_rvx_lock();
+    int taken = !restart_pending;
+    restart_pending = 1;
+    cfw_rvx_unlock(irq);
+    if (!taken)
+        return 0;
+    if (restarting) {
+        *restarting = 1;
+        session_restarting = restarting;
+    }
+    NATIVE_CALL(USBDeviceTask_RequestStop)(task);
+    return 1;
+}
+
+/* A cable pulled since the stop left the USB role, and the next plug starts
+ * the task. `restart_pending` clears last: the start would undo a stop that
+ * came before it. */
+void rvx_usb_start_connection(void)
+{
+    void *task = device_task();
+    if (task && rvx_usb_cable_in()) {
+        /* A stop asked of a loop that had already ended would end this one. */
+        *(volatile uint8_t *)(ADDR_USBDeviceState + USBDeviceState_stop_requested) = 0;
+        rvx_usb_keep_us = NATIVE_CALL(Clock_GetMicroseconds)();
+        rvx_usb_keep_switch = 1;
+        NATIVE_CALL(USBDeviceTask_Start)(task);
+    }
+    volatile uint8_t *restarting = session_restarting;
+    session_restarting = NULL;
+    if (restarting)
+        *restarting = 0;
+    restart_pending = 0;
+}
+
+static PATCH_ARM u32 restart_event(void *self, const uint8_t *event)
+{
+    (void)self;
+    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
+        return 0;
+    rvx_usb_start_connection();
+    return 1;
+}
+
+int rvx_usb_restart(volatile uint8_t *restarting)
+{
+    if (!restart_timer_ready) {
+        NATIVE_CALL(UI_InitializeEventTimer)(&restart_recipient, restart_timer,
+                                             RVX_USB_RESTART_MS, NULL);
+        NATIVE_CALL(Timer_SetPeriod)(restart_timer, RVX_USB_RESTART_MS);
+        restart_timer_ready = 1;
+    }
+    if (!rvx_usb_stop_connection(restarting))
+        return 0;
+    NATIVE_CALL(Timer_Start)(restart_timer);
+    return 1;
+}
+
+/* A restart for the USB picker, while the iPod holds the disk: a connection
+ * no host has configured, or one a computer holds, starts again so the host
+ * reads the descriptors. A HID connection stays with the accessory session. */
+int rvx_usb_restart_local(void)
+{
+    void *app = *(void **)ADDR_App;
+    if (!app || RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle ||
+        rvx_usb_hid_active())
+        return 0;
+    return rvx_usb_restart(NULL);
+}
+
+int rvx_usb_restarting(void)
+{
+    return restart_pending;
+}
+
 static PATCH_ARM u32 disk_yield(void *client, const void *next)
 {
     return holder ? 0 : rvx_next(next, (u32)client, 0, 0, 0, 0, 0);

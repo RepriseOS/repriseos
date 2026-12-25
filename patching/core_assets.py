@@ -2,11 +2,12 @@
 """The runtime's own bitmaps, payload/rvx/assets/<name>.png as Settings pane
 icons (menu masks), lz-compressed behind a header and an rvx entry table after
 the runtime in reprise.bin, then its text pools raw, then its core overlays
-raw as modules, then the Licence page of payload/rvx/credits.toml
+and core libraries raw as modules, then the Licence page of payload/rvx/credits.toml
 lz-compressed as data entry `license`. Entry offsets are relative to the
 trailer; the runtime reads an icon while it is shown, a pool at boot and on a
-language switch, an overlay while one of its screens is open, and the Licence
-page while Settings > RepriseOS Info shows it."""
+language switch, an overlay while one of its screens is open, a library while
+an extension that imports from it loads, and the Licence page while
+Settings > RepriseOS Info shows it."""
 
 import struct
 import sys
@@ -35,7 +36,8 @@ def license_page(folder):
 
 def build(folder, pools=(), overlays=()):
     """The trailer of the bitmaps in `folder`, the (name, data) text pools, the
-    (name, module) core overlays (rvx_runtime.py) and the Licence page."""
+    (name, module) core overlays and libraries (rvx_runtime.py) and the
+    Licence page."""
     pngs = sorted(folder.glob("*.png"))
     pools = list(pools)
     overlays = list(overlays)

@@ -34,6 +34,21 @@ writes two lists of word offsets. One adds the overlay's address, the other
 the runtime's. The Info row and its pane stay in the runtime. The overlay
 keeps 5,792 bytes of the runtime off the heap while Info is closed.
 
+## Core libraries
+
+Functions of the SDK that few extensions import are core libraries. A library
+is a module in the asset trailer like an overlay, built from the files of
+`payload/rvx/libraries/<name>/`. Its exports are the functions of
+`rvx-sdk/core.toml` those files define. The runtime reads it while the first
+extension that imports one of them loads (`payload/rvx/library.c`). It stays
+until the restart, unless no extension that imports from it started. The read happens at boot or behind the read of the
+importing module, so a hard disk never spins up for it. An extension sees no
+difference.
+
+| Library | Functions | Bytes off the heap without an importer |
+| --- | --- | --- |
+| `accessory` | `rv_accessory_*` | 10,396 |
+
 ## Measurements
 
 Emulator, 64 MB model, 54.3 MB main heap, a synthetic library of 20,000 tracks

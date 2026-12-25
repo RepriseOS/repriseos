@@ -2,9 +2,9 @@
 #include "accessory.h"
 #include "osos.h"
 #include "patch.h"
-#include "../../rvx-sdk/osos-2.0.5.h"
-#include "../../rvx-sdk/rv_api.h"
-#include "core_sites.h"
+#include "../../../../rvx-sdk/osos-2.0.5.h"
+#include "../../../../rvx-sdk/rv_api.h"
+#include "../../core_sites.h"
 
 /* Apple's data by address: the runtime links without the symbols' linker script. */
 #define SERIAL_CONTEXT ((uint8_t *)ADDR_SerialContext)
