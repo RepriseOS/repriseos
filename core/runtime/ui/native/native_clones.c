@@ -100,8 +100,9 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
 /* Ids of a slider or canvas: id screen, +1 layout, +2 title, +3.. layout clones,
  * +8 the bar's or canvas view's source, +9 the value text's or strip's, +10 the
  * layout a screen that reveals itself opens on and +11 its instance list, or a
- * full-screen canvas's. Both are the Brightness layout over a plain resource screen controller, whose
- * event slot screens.c replaces. The full-screen background stays under a canvas too: Settings
+ * full-screen canvas's. Both are the Brightness layout over a plain resource
+ * screen controller. screens.c replaces a slider's event slot, canvas.c a
+ * canvas's. The full-screen background stays under a canvas too: Settings
  * shares it, so it holds still when the screen opens or closes. Otherwise it
  * enters into the window on a pop, in front of the layer the leaving screen
  * slides out on.
@@ -116,7 +117,7 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
  *   stays still in layer 2, below layer 0, while it enters and leaves.
  *
  * A full-screen canvas has one layout, the Brightness layout without the
- * status bar. It keeps the template's strip, where screens.c draws the
+ * status bar. It keeps the template's strip, where canvas.c draws the
  * canvas's top rows. When it reveals itself it stays on that layout. */
 static int clone_brightness(struct core_screen *s, uint32_t template,
                             const struct view_sources *views, const void *events,
@@ -198,8 +199,8 @@ int core_clone_slider(struct core_screen *s)
 
 /* A canvas's screen: the Brightness layout with the canvas template in the
  * bar's place, Menu popping and held Menu going to the main menu; the canvas
- * controller class (screens.c) sees every other key first. The template's two
- * views bind to the screen's own sources (screens.c). */
+ * controller class (canvas.c) sees every other key first. The template's two
+ * views bind to the screen's own sources (canvas.c). */
 int core_clone_canvas(struct core_screen *s)
 {
     uint32_t template = core_template(CORE_TEMPLATE_CANVAS);

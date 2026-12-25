@@ -262,7 +262,7 @@ enum core_template {
 #define CORE_PROGRESS_DETAIL(d) ((d)->progress.detail || (d)->progress.detail_text)
 
 /* The canvas view type ('rvxc') and the controller class of the canvas
- * screen, both registered by screens.c. */
+ * screen, both registered by canvas.c. */
 #define CORE_VIEW_CANVAS 0x72767863
 #define CORE_CANVAS_FACTORY "RVXScreen"
 
