@@ -211,7 +211,8 @@ uint32_t (rv_accessory_capabilities)(void);
  * `config`. On the serial pins the core sets a fixed rate and format.
  * RV_ALREADY_BOUND while another extension has the transport's session.
  * RV_CONFLICT while this extension has it, while the last session's callback
- * or send runs, or when another extension holds a site the session needs.
+ * or send runs, or when another extension holds a site or, for a serial
+ * rate, the serial interrupt the session needs.
  * RV_UNSUPPORTED for a transport, a USB identity or flag, or a serial rate
  * this core lacks, for an extension built for an API below 2.33, and for the
  * serial transports below 2.35. RV_BAD_ARGUMENT for a bad config.

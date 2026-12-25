@@ -15,4 +15,3 @@
 #define RV_CORE_SITE_ResistorAccessoryTask_Run_Rearm_call 0x19f2f08au
 #define RV_CORE_SITE_ResistorAccessoryTask_Run_Init_call 0x690a18c3u
 #define RV_CORE_SITE_ResistorAccessoryTask_Run_StartAutobaud_call 0x187e184cu
-#define RV_CORE_SITE_Serial_HandleInterrupt_branch 0x6c29ab80u

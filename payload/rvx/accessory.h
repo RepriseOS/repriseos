@@ -57,8 +57,8 @@ struct accessory_transport {
     uint8_t store;         /* index of the storage */
     uint16_t message_bytes; /* the longest message the session receives */
     uint16_t state_bytes;  /* the transport's own state in the storage */
-    /* OK, RV_UNSUPPORTED or BAD_ARGUMENT for the transport's part of the
-     * config. */
+    /* OK, RV_UNSUPPORTED, BAD_ARGUMENT or CONFLICT for the transport's part of
+     * the config. */
     int (*check)(const struct rv_accessory_config *);
     /* UI task, before the session opens: the filters then find the new
      * config's state. */
