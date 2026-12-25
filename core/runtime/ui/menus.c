@@ -1,74 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-#include "runtime/ui/native/native_ui.h"
-#include "runtime/runtime.h"
-#include "osos.h"
-#include "resident/cfw.h"
-#include "rv_sites.h"
+#include "menus.h"
 
 void *rvx_bank;
 
-/* Main, Music, Extras, Settings, Videos and Photos: the menus with a row table. */
-enum { MENU_SLOTS = 6, PHOTOS_SLOT = 5 };
+struct installed *rvx_installed;
 
-static struct installed {
-    struct installed *next;
-    const struct menu_entry *entry;
-    Pkg *pkg;
-    u32 item, source_id;
-    void *row[MENU_SLOTS];
-    char action[16];
-    /* A hosted entry's place: the host, its main-module list screen and the
-     * declared row the guest follows; host NULL while the row is in its stock
-     * menu. host_row is the copy in the host's table, built once. */
-    Pkg *host;
-    const struct screen *host_screen;
-    u32 host_index;
-    void *host_row;
-} *installed;
-
-enum {
-    MENU_MAIN = 1u << 0,
-    MENU_MUSIC = 1u << 1,
-    MENU_EXTRAS = 1u << 2,
-    MENU_SETTINGS = 1u << 3,
-    MENU_VIDEOS = 1u << 4,
-    MENU_PLAYING = 1u << 5,
-    MENU_SONG = 1u << 6,
-    MENU_ALBUM = 1u << 7,
-    MENU_ARTIST = 1u << 8,
-    MENU_PODCAST = 1u << 9,
-    MENU_UNIVERSITY = 1u << 10,
-    MENU_BOOK = 1u << 11,
-    MENU_MOVIE = 1u << 12,
-    MENU_TV = 1u << 13,
-    MENU_VIDEO_PLAYLIST = 1u << 14,
-    MENU_PHOTOS = 1u << 15,
-    MENU_CONTEXT = 0x7fe0,
-    MENU_TABLES = MENU_MAIN | MENU_MUSIC | MENU_EXTRAS | MENU_SETTINGS | MENU_VIDEOS | MENU_PHOTOS
-};
-
-static const u32 tables[] = {RES_MainMenu_Items,     RES_MusicMenu_Items,
-                             RES_ExtrasMenu_Items,   RES_SettingsMenu_Items,
-                             RES_VideosMenu_Items,   RES_PhotosMenu_Items};
+static const u32 tables[] = {RES_MainMenu_Items,   RES_MusicMenu_Items,
+                             RES_ExtrasMenu_Items, RES_SettingsMenu_Items,
+                             RES_VideosMenu_Items, RES_PhotosMenu_Items};
 /* The stock row an entry without `after` follows in each menu. In Photos it is
  * the only one: the album row repeats after it. */
-static const u32 anchors[] = {RES_MainMenu_Sleep_Item, RES_MusicMenu_Search_Item,
-                              RES_ExtrasMenu_Stopwatch_Item,
-                              RES_SettingsMenu_Legal_Item,
-                              RES_VideosMenu_Settings_Item,
-                              RES_PhotosMenu_Settings_Item};
+static const u32 anchors[] = {
+    RES_MainMenu_Sleep_Item,       RES_MusicMenu_Search_Item,
+    RES_ExtrasMenu_Stopwatch_Item, RES_SettingsMenu_Legal_Item,
+    RES_VideosMenu_Settings_Item,  RES_PhotosMenu_Settings_Item};
 /* Each slot's bit in an entry's `menus`. */
 static const uint16_t slot_bits[] = {MENU_MAIN,     MENU_MUSIC,  MENU_EXTRAS,
                                      MENU_SETTINGS, MENU_VIDEOS, MENU_PHOTOS};
 static u32 menu_mask;
 const u32 rvx_clear_bitmap[] = {BMapFormat_BGRA8888, 0x00200004, 0, 0, 1, 1, 4, 0};
-
-static struct context media;
-static struct osos_media_item media_item;
-/* The kind and append site of the context menu built last, and 1 between
- * hiding its pop and the action that should open a screen. */
-static uint8_t menu_kind, menu_source, pop_hidden;
-static void context_pushed(void *controller, int pushed);
 
 /* An entry's row text: what `text` returns, else its label. */
 const char *rvx_entry_label(const struct menu_entry *e, Pkg *p)
@@ -94,9 +44,35 @@ static void set_label(Pkg *p, const struct menu_entry *e, u32 id)
     osos_resource_set(rvx_bank, Resource_String, id + 2, label, len + 1);
 }
 
+int rvx_menus_used(u32 menus)
+{
+    return (menu_mask & menus) != 0;
+}
+
+void rvx_bind_menu_hooks(const struct menu_hook *hooks, u32 count)
+{
+    for (u32 i = 0; i < count; i++)
+        if (rvx_menus_used(hooks[i].menus))
+            rvx_bind_core(&hooks[i].hook);
+}
+
+u32 rvx_menu_anchor(unsigned slot)
+{
+    return anchors[slot];
+}
+
+/* What MenuItem_SetVisible does after writing a row's visibility: an open
+ * list holding the item rebuilds, a closed one reads the row when next built. */
+void rvx_notify_item(u32 item)
+{
+    void *service = osos_ui_resources();
+    osos_model_notify(service, Property_ItemChanged, item);
+    osos_model_notify(service, OSOS_NOTIFY_NONE, item);
+}
+
 void rvx_menus_relabel(void)
 {
-    for (struct installed *i = installed; i; i = i->next)
+    for (struct installed *i = rvx_installed; i; i = i->next)
         set_label(i->pkg, i->entry, i->item);
 }
 
@@ -136,7 +112,7 @@ static void install(Pkg *p, const struct menu_entry *e, u32 id)
     i->host = NULL;
     i->host_row = NULL;
     i->next = NULL;
-    struct installed **tail = &installed;
+    struct installed **tail = &rvx_installed;
     while (*tail)
         tail = &(*tail)->next;
     *tail = i; /* rows keep their declaration order */
@@ -266,7 +242,7 @@ const struct installed *rvx_guest_at(const struct core_screen *s,
             return NULL;
         /* The guests appended after this row, in load order; one without a
          * row is not in the table yet. */
-        for (const struct installed *i = installed; i; i = i->next)
+        for (const struct installed *i = rvx_installed; i; i = i->next)
             if (guest_of(i, s) && i->host_index == *index && i->host_row &&
                 setting_on(i) && position-- == 0)
                 return i;
@@ -277,7 +253,7 @@ const struct installed *rvx_guest_at(const struct core_screen *s,
 u32 rvx_guest_count(const struct core_screen *s)
 {
     u32 n = 0;
-    for (const struct installed *i = installed; i; i = i->next)
+    for (const struct installed *i = rvx_installed; i; i = i->next)
         n += guest_of(i, s) && i->host_row && setting_on(i);
     return n;
 }
@@ -289,7 +265,7 @@ int rvx_guest_plain(const struct installed *i)
 
 int rvx_guest_other_needed(const struct core_screen *s, int main_plain)
 {
-    for (const struct installed *i = installed; i; i = i->next)
+    for (const struct installed *i = rvx_installed; i; i = i->next)
         if (guest_of(i, s) && core_lists_plain_pane(i->entry->pane) != main_plain)
             return 1;
     return 0;
@@ -330,7 +306,7 @@ int rvx_guest_pane_property(const struct installed *i, void *controller, u32 fie
 
 const struct menu_entry *rvx_menu_row(u32 item, Pkg **pkg)
 {
-    for (const struct installed *i = installed; i; i = i->next)
+    for (const struct installed *i = rvx_installed; i; i = i->next)
         if (i->item == item) {
             *pkg = i->pkg;
             return i->entry;
@@ -364,7 +340,8 @@ void rvx_theme_changed(void)
 
 int cfw_rvx_property(u32 type, u32 property, uintptr_t *out)
 {
-    for (struct installed *i = installed; property >= 0x72500000 && i; i = i->next) {
+    for (struct installed *i = rvx_installed; property >= 0x72500000 && i;
+         i = i->next) {
         const struct menu_entry *e = i->entry;
         /* A model-backed title sets its list's row count: one row per title. */
         if (property == i->item && type == Property_Count) {
@@ -393,7 +370,7 @@ int cfw_rvx_property(u32 type, u32 property, uintptr_t *out)
 static u32 action(void *controller, const char *action, u32 arg, const void *next)
 {
     if (action && action[0] == 'P' && action[1] == 'R')
-        for (struct installed *i = installed; i; i = i->next)
+        for (struct installed *i = rvx_installed; i; i = i->next)
             if (cfw_string_equal(i->action + 3, action + 2)) {
                 if (arg != ActionSupportQuery)
                     core_panes_show(i->item, controller);
@@ -408,325 +385,22 @@ int rvx_menu_action(void *controller, const char *action, u32 arg, int stock)
 {
     if (!action || action[0] != 'R' || action[1] != 'V' || action[2] != 'X')
         return 0;
-    for (struct installed *i = installed; i; i = i->next)
+    for (struct installed *i = rvx_installed; i; i = i->next)
         if (cfw_string_equal(i->action, action)) {
             if (arg != ActionSupportQuery) {
                 struct context ctx = {i->pkg, controller, NULL, NULL, -1, NULL};
-                if (stock && i->entry->menus & MENU_CONTEXT &&
-                    media.controller == controller) {
-                    ctx.item = media.item;
-                    ctx.row = media.row;
-                    ctx.list = media.list;
-                }
+                if (stock && i->entry->menus & MENU_CONTEXT)
+                    rvx_context_row(&ctx, controller);
                 const struct context *prior = rvx_origin;
                 rvx_origin = &ctx;
                 int result = rvx_act(&ctx, &i->entry->row, i->entry->pane);
                 rvx_origin = prior;
                 if (stock && i->entry->menus & MENU_CONTEXT)
-                    context_pushed(controller, result == OK);
+                    rvx_context_done(controller, result == OK);
             }
             return 1;
         }
     return 0;
-}
-
-static unsigned append_context(void *menu, unsigned kind, void *controller, int row,
-                               const struct osos_media_item *item)
-{
-    media.controller = controller;
-    media.list = kind == 5 ? NULL : controller;
-    media.row = row;
-    if (item && item->record) {
-        media_item = *item;
-        media.item = &media_item;
-    } else
-        media.item = NULL;
-    unsigned added = 0;
-    for (struct installed *i = installed; i; i = i->next) {
-        const struct menu_entry *e = i->entry;
-        if (!(e->menus & (1u << kind)) || (e->shown && !rvx_get_int(i->pkg, e->shown)))
-            continue;
-        media.self = i->pkg;
-        if (!e->available || e->available(&media)) {
-            osos_context_menu_append(menu, i->item + 2, i->action, 1);
-            added++;
-        }
-    }
-    return added;
-}
-
-unsigned cfw_rvx_video_menu(void *menu, void *controller, int row, const void *item,
-                            int tv)
-{
-    menu_kind = tv ? 13 : 12;
-    menu_source = 0;
-    return append_context(menu, tv ? 13 : 12, controller, row, item);
-}
-
-/* The list controller whose context menu opened last and the model row it
- * opened on (-1 for a leading row such as All Albums). */
-static void *menu_list;
-static int32_t menu_row = -1;
-
-/* MediaListController_HandleShowContextualMenu: (controller). */
-static u32 menu_opening(u32 controller, const void *next)
-{
-    void *selection = NATIVE_CALL(UI_GetSelectionModel)();
-    int32_t visible = (int32_t)osos_selection_index(selection);
-    menu_list = NULL;
-    if (visible >= 0) {
-        typedef int32_t (*Map)(void *, int32_t);
-        Map map = RV_FIELD(RV_FIELD(controller, 0, void **),
-                           MediaListController_map_visible_row_method, Map);
-        menu_row = map((void *)controller, visible);
-        menu_list = (void *)controller;
-    }
-    return rvx_next(next, controller, 0, 0, 0, 0, 0);
-}
-
-/* The layout fields of the controller a context menu opened on, by menu kind;
- * the nested playlists' when a song menu comes from their Cancel site. */
-static const struct {
-    uint16_t layout, definition;
-} menu_layouts[15] = {
-    [5] = {MusicNowPlayingScreenController_layout, MusicNowPlayingScreenController_screen_definition},
-    [6] = {SongListScreenController_layout, SongListScreenController_screen_definition},
-    [7] = {AlbumsScreenController_layout, AlbumsScreenController_screen_definition},
-    [8] = {ArtistsScreenController_layout, ArtistsScreenController_screen_definition},
-    [9] = {PodcastEpisodesScreenController_layout, PodcastEpisodesScreenController_screen_definition},
-    [10] = {ITunesUEpisodesScreenController_layout, ITunesUEpisodesScreenController_screen_definition},
-    [11] = {AudiobooksScreenController_layout, AudiobooksScreenController_screen_definition},
-    [12] = {MoviesScreenController_layout, MoviesScreenController_screen_definition},
-    [13] = {TVEpisodesScreenController_layout, TVEpisodesScreenController_screen_definition},
-    [14] = {NestedVideoPlaylistsScreenController_layout,
-            NestedVideoPlaylistsScreenController_screen_definition},
-};
-
-static u32 context_cancel(unsigned kind, unsigned source, void *menu, u32 label,
-                          const char *name, u32 flags, const void *next)
-{
-    /* Video playlists share the nested playlists' builder and Cancel row. */
-    if (source == 1 && menu_list &&
-        RV_FIELD(menu_list, 0, const void *) ==
-            (const void *)ADDR_NestedVideoPlaylistsScreenController_vtable)
-        kind = 14;
-    if (!(menu_mask & (1u << kind)))
-        return rvx_next(next, (u32)menu, label, (u32)name, flags, 0, 0);
-    void *nav = ((void *(*)(void))ADDR_Navigator_Get)();
-    void *c = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
-    if (c) {
-        struct osos_media_item item;
-        osos_media_item_init(&item);
-        const struct osos_media_item *found = NULL;
-        int row = -1;
-        if (kind == 5) {
-            osos_player_current_item(osos_player_get(), &item);
-            found = &item;
-        } else if (c == menu_list) {
-            row = menu_row;
-            if (kind != 7 && kind != 8 && row >= 0) {
-                if (source == 2) {
-                    void *g = osos_genius_get();
-                    osos_genius_get_item(g, osos_genius_map_row(g, row), &item);
-                } else {
-                    void *model = osos_song_controller_model(c);
-                    if (model)
-                        osos_song_model_get_item(model, row, &item);
-                }
-                found = &item;
-            }
-        }
-        if (found && !NATIVE_CALL(MediaItem_IsValid)((struct MediaItem *)found))
-            found = NULL;
-        menu_kind = (uint8_t)kind;
-        menu_source = (uint8_t)source;
-        append_context(menu, kind, c, row, found);
-    }
-    return rvx_next(next, (u32)menu, label, (u32)name, flags, 0, 0);
-}
-
-#define CANCEL_HANDLER(name, kind, source)                                             \
-    static u32 name(void *m, u32 label, const char *a, u32 flags, const void *next)    \
-    {                                                                                  \
-        return context_cancel(kind, source, m, label, a, flags, next);                 \
-    }
-CANCEL_HANDLER(song_cancel, 6, 0)
-CANCEL_HANDLER(playlist_cancel, 6, 1)
-CANCEL_HANDLER(genius_cancel, 6, 2)
-CANCEL_HANDLER(playing_cancel, 5, 0)
-CANCEL_HANDLER(album_cancel, 7, 0)
-CANCEL_HANDLER(artist_cancel, 8, 0)
-CANCEL_HANDLER(episode_cancel, 9, 0)
-CANCEL_HANDLER(itunes_cancel, 10, 0)
-CANCEL_HANDLER(book_cancel, 11, 0)
-
-/* A context row that opens a screen hides the menu's pop, as Apple's View
- * Album does, so no frame of the screen underneath shows between the two. */
-static u32 compare(const char *a, const char *b, const void *next)
-{
-    for (struct installed *i = installed; i; i = i->next)
-        if (i->entry->row.kind == 0 && cfw_string_equal(a, i->action)) {
-            pop_hidden = 1;
-            return 0;
-        }
-    return rvx_next(next, (u32)a, (u32)b, 0, 0, 0, 0);
-}
-
-/* After a context row's action: when the row hid the pop and opened nothing,
- * the layout under the menu shows again, prepared as it was. A controller
- * without layouts keeps the stock slot and has nothing to show. */
-static void context_pushed(void *controller, int pushed)
-{
-    if (!pop_hidden)
-        return;
-    pop_hidden = 0;
-    void *switch_layout = RV_FIELD(RV_FIELD(controller, 0, void **),
-                                   ScreenController_switch_layout_method, void *);
-    unsigned kind = menu_kind == 6 && menu_source == 1 ? 15 : menu_kind;
-    if (pushed || switch_layout == (void *)ADDR_ScreenController_SwitchLayoutDefault ||
-        (kind < 15 && !menu_layouts[kind].definition))
-        return;
-    uint16_t layout = NestedPlaylistsScreenController_layout,
-             definition = NestedPlaylistsScreenController_screen_definition;
-    if (kind < 15) {
-        layout = menu_layouts[kind].layout;
-        definition = menu_layouts[kind].definition;
-    }
-    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
-        (uint8_t *)controller + definition, RV_FIELD(controller, layout, u32));
-    if (prepared) {
-        void *manager = NATIVE_CALL(UI_GetLayoutManager)();
-        NATIVE_CALL(UI_DisplayPreparedLayout)(manager, prepared);
-    }
-}
-
-/* What MenuItem_SetVisible does after writing a row's visibility: an open
- * list holding the item rebuilds, a closed one reads the row when next built. */
-static void notify_item(u32 item)
-{
-    void *service = osos_ui_resources();
-    osos_model_notify(service, Property_ItemChanged, item);
-    osos_model_notify(service, OSOS_NOTIFY_NONE, item);
-}
-
-void rvx_set_row(uint8_t *row, u32 item, uint8_t visible, int notify)
-{
-    if (!row || row[MenuRow_visible] == visible)
-        return;
-    row[MenuRow_visible] = visible;
-    if (notify)
-        notify_item(item);
-}
-
-/* The stock Settings rows list screens have claimed (RV_ROW_STOCK), one slot
- * per row of the Settings table. Apple loads the table once and its lists and
- * registry point at its bytes, so a claimed row is hidden there in place. The
- * claims are made at boot and stay: a main module never unloads. */
-static struct claim {
-    const Pkg *owner;          /* NULL while free */
-    const struct screen *list; /* the list screen holding the copy */
-    uint8_t wanted;            /* Apple's visibility for the row */
-} claims[CORE_SETTINGS_ROWS];
-
-static struct claim *claim_of(u32 item)
-{
-    u32 i = item - RES_SettingsMenu_About_Item;
-    return i < CORE_SETTINGS_ROWS && claims[i].owner ? &claims[i] : NULL;
-}
-
-/* The copy in the owner's list shows what Apple asks of the row, once the
- * list is built. */
-static void follow(const struct claim *c, u32 item)
-{
-    const struct core_screen *s = rvx_native_find(c->owner, c->list);
-    u32 bytes;
-    const void *items =
-        s ? osos_resource_get(rvx_bank, Resource_ITEM, s->id + 3, &bytes) : NULL;
-    rvx_set_row(items ? (uint8_t *)core_block_with_word(items, MenuRow_id, item, &bytes)
-                      : NULL,
-                item, c->wanted, 1);
-}
-
-int rvx_stock_shown(u32 item)
-{
-    const struct claim *c = claim_of(item);
-    return !c || c->wanted;
-}
-
-/* Hides Apple's row `item` in place for the list `d` of `p`. Apple's lists
- * are not built at boot, so nothing is notified. */
-static int claim(const Pkg *p, const struct screen *d, u32 item)
-{
-    uint8_t *row = (uint8_t *)core_lists_settings_row(item);
-    u32 i = item - RES_SettingsMenu_About_Item;
-    if (!row || i >= CORE_SETTINGS_ROWS || claims[i].owner)
-        return 0;
-    claims[i].owner = p;
-    claims[i].list = d;
-    claims[i].wanted = row[MenuRow_visible];
-    rvx_set_row(row, item, 0, 0);
-    return 1;
-}
-
-static u32 claim_rows(const Pkg *p, const struct rvx_descriptor *d)
-{
-    u32 n = 0;
-    for (u32 j = 0; j < d->screen_count; j++) {
-        const struct screen *s = (const struct screen *)d->screens + j;
-        for (u32 k = 0; s->kind == RV_SCREEN_KIND_LIST && k < s->list.count; k++)
-            if (s->list.rows[k].kind == RV_ROW_KIND_STOCK)
-                n += claim(p, s, s->list.rows[k].stock);
-    }
-    return n;
-}
-
-/* 1 when `item` is a stock row of a list screen of a started extension's
- * main module. */
-static int declared_elsewhere(const Pkg *p, u32 item)
-{
-    for (const Pkg *o = rvx_packages; o; o = o->next) {
-        const struct rvx_descriptor *d =
-            o->state == 2 && o != p ? o->modules[0].desc : NULL;
-        for (u32 j = 0; d && j < d->screen_count; j++) {
-            const struct screen *s = (const struct screen *)d->screens + j;
-            for (u32 k = 0; s->kind == RV_SCREEN_KIND_LIST && k < s->list.count; k++)
-                if (s->list.rows[k].kind == RV_ROW_KIND_STOCK &&
-                    s->list.rows[k].stock == item)
-                    return 1;
-        }
-    }
-    return 0;
-}
-
-int rvx_stock_rows_valid(const Pkg *p, const struct screen *screens, u32 count,
-                         int main_module)
-{
-    for (u32 n = 0; n < count; n++) {
-        const struct screen *s = screens + n;
-        for (u32 i = 0; s->kind == RV_SCREEN_KIND_LIST && i < s->list.count; i++) {
-            if (s->list.rows[i].kind != RV_ROW_KIND_STOCK)
-                continue;
-            u32 item = s->list.rows[i].stock;
-            /* The list's id finds its record when Apple changes the row. */
-            if (!main_module || !s->id ||
-                item - RES_SettingsMenu_About_Item >= CORE_SETTINGS_ROWS ||
-                (rvx_bank && !core_lists_settings_row(item)) ||
-                declared_elsewhere(p, item))
-                return 0;
-            /* Each row once per extension. */
-            for (u32 j = 0; j <= n; j++) {
-                const struct screen *o = screens + j;
-                u32 rows = o->kind != RV_SCREEN_KIND_LIST ? 0
-                           : j < n                        ? o->list.count
-                                                          : i;
-                for (u32 k = 0; k < rows; k++)
-                    if (o->list.rows[k].kind == RV_ROW_KIND_STOCK &&
-                        o->list.rows[k].stock == item)
-                        return 0;
-            }
-        }
-    }
-    return 1;
 }
 
 /* SelectionModel_GetCurrentIndex for the Photos menu's album handlers, which
@@ -738,7 +412,7 @@ static u32 photos_index(void *model, const void *next)
     int32_t index = (int32_t)rvx_next(next, (u32)model, 0, 0, 0, 0, 0);
     int32_t rows = 0;
     /* The rows Apple lists: built, and visible by their own data. */
-    for (struct installed *i = installed; i; i = i->next) {
+    for (struct installed *i = rvx_installed; i; i = i->next) {
         const u32 *row = i->row[PHOTOS_SLOT];
         rows += !i->host && row && row[MenuRow_visible / 4];
     }
@@ -747,29 +421,7 @@ static u32 photos_index(void *model, const void *next)
     return (u32)(index < 2 + rows ? 1 : index - rows);
 }
 
-/* MenuItem_SetVisible: (item, visible). Apple's claimed row stays hidden. */
-static u32 set_visible(u32 item, u32 visible, const void *next)
-{
-    struct claim *c = claim_of(item);
-    if (!c)
-        return rvx_next(next, item, visible, 0, 0, 0, 0);
-    c->wanted = visible != 0;
-    follow(c, item);
-    return 1;
-}
-
-/* MenuItem_SetVisible_branch and NavigatorAction_PopToScreen_call. */
-static const struct rvx_hook stock_hooks[] = {
-    {0x9c27e8b1, (u32)set_visible, -32768, 0, 0},
-    {0xc8e9acee, (u32)rvx_pop_to_screen, -32768, 0, 0},
-};
-
-static const struct {
-    uint16_t menus;
-    struct rvx_hook hook;
-} actions[] = {
-
-#define MENU_HOOK(menu, site, handler) {MENU_##menu, {site, (u32)handler, -32768, 0, 0}}
+static const struct menu_hook actions[] = {
     MENU_HOOK(SETTINGS, RV_SITE_Settings_Action_slot, action),
     MENU_HOOK(MAIN, RV_SITE_Main_Action_slot, action),
     MENU_HOOK(MUSIC, RV_SITE_Music_Action_slot, action),
@@ -795,20 +447,6 @@ static const struct {
     MENU_HOOK(MOVIE, RV_SITE_Movies_Action_slot, action),
     MENU_HOOK(TV, RV_SITE_TVEpisodes_Action_slot, action),
     MENU_HOOK(VIDEO_PLAYLIST, RV_SITE_NestedVideoPlaylists_Action_slot, action),
-    MENU_HOOK(SONG, RV_SITE_SongList_CancelAppend_call, song_cancel),
-    {MENU_SONG | MENU_VIDEO_PLAYLIST,
-     {RV_SITE_NestedPlaylists_CancelAppend_call, (u32)playlist_cancel, -32768, 0, 0}},
-    MENU_HOOK(SONG, RV_SITE_Genius_CancelAppend_call, genius_cancel),
-    MENU_HOOK(PLAYING, RV_SITE_NowPlaying_CancelAppend_call, playing_cancel),
-    MENU_HOOK(ALBUM, RV_SITE_Albums_CancelAppend_call, album_cancel),
-    MENU_HOOK(ARTIST, RV_SITE_Artists_CancelAppend_call, artist_cancel),
-    MENU_HOOK(PODCAST, RV_SITE_PodcastEpisodes_CancelAppend_call, episode_cancel),
-    MENU_HOOK(UNIVERSITY, RV_SITE_ITunesUEpisodes_CancelAppend_call, itunes_cancel),
-    MENU_HOOK(BOOK, RV_SITE_Audiobooks_CancelAppend_call, book_cancel),
-    MENU_HOOK(CONTEXT, RV_SITE_ContextMenu_ScreenActionCompare_call, compare),
-    MENU_HOOK(CONTEXT, RV_SITE_MediaListController_HandleShowContextualMenu_entry,
-              menu_opening),
-#undef MENU_HOOK
 };
 
 void rvx_install_menus(void)
@@ -827,18 +465,17 @@ void rvx_install_menus(void)
             continue;
         for (u32 i = 0; i < d->entry_count; i++)
             install(p, (const struct menu_entry *)d->entries + i, id += 3);
-        claimed += claim_rows(p, d);
+        claimed += rvx_stock_rows_claim(p, d);
     }
-    for (unsigned j = 0; claimed && j < sizeof stock_hooks / sizeof stock_hooks[0]; j++)
-        rvx_bind_core(&stock_hooks[j]);
-    if (!installed)
+    if (claimed)
+        rvx_stock_rows_bind();
+    if (!rvx_installed)
         return;
-    for (struct installed *i = installed; i; i = i->next)
+    for (struct installed *i = rvx_installed; i; i = i->next)
         if (i->entry->host)
             attach(i);
-    for (unsigned j = 0; j < sizeof actions / sizeof actions[0]; j++)
-        if (menu_mask & actions[j].menus)
-            rvx_bind_core(&actions[j].hook);
+    rvx_bind_menu_hooks(actions, sizeof actions / sizeof actions[0]);
+    rvx_context_menus_bind();
 }
 
 void cfw_rvx_register_ui(void *bank)
@@ -857,7 +494,7 @@ static void host_rows(void *list, u32 table, u32 item, u32 metadata)
     const struct core_screen *s = rvx_native_table_screen(table);
     if (!s)
         return;
-    for (struct installed *i = installed; i; i = i->next) {
+    for (struct installed *i = rvx_installed; i; i = i->next) {
         const struct menu_entry *e = i->entry;
         if (!guest_of(i, s) || item != host_anchor(s, i->host_screen, i->host_index))
             continue;
@@ -883,7 +520,7 @@ static void host_rows(void *list, u32 table, u32 item, u32 metadata)
 void cfw_rvx_menu_row(void *list, u32 table, u32 item, const void *row, u32 bytes,
                       u32 metadata)
 {
-    if (!installed || bytes != ROW_BYTES)
+    if (!rvx_installed || bytes != ROW_BYTES)
         return;
     unsigned slot = 0;
     while (slot < MENU_SLOTS && tables[slot] != table)
@@ -892,7 +529,7 @@ void cfw_rvx_menu_row(void *list, u32 table, u32 item, const void *row, u32 byte
         host_rows(list, table, item, metadata);
         return;
     }
-    for (struct installed *i = installed; i; i = i->next) {
+    for (struct installed *i = rvx_installed; i; i = i->next) {
         const struct menu_entry *e = i->entry;
         /* A hosted row is in its host's list; its stock row is the fallback. */
         if (i->host || !(e->menus & slot_bits[slot]) ||
@@ -1022,7 +659,7 @@ void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
         found ? NULL : rvx_native_screen_of(screen, &split);
     if (!found && !host)
         return;
-    for (struct installed *i = installed; i; i = i->next) {
+    for (struct installed *i = rvx_installed; i; i = i->next) {
         if (host ? !guest_of(i, host) : !(i->entry->menus & bit))
             continue;
         uint8_t event[256];
@@ -1031,99 +668,6 @@ void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
                                             : context_events(i, event);
         read_events(map, event, size);
     }
-}
-
-static struct installed *visibility_entry(unsigned menu, unsigned index)
-{
-    for (struct installed *i = installed; i; i = i->next) {
-        if (i->entry->shown && (i->entry->menus & (1u << menu))) {
-            if (!index--)
-                return i;
-        }
-    }
-    return NULL;
-}
-
-unsigned cfw_rvx_visible_rows(unsigned menu)
-{
-    unsigned n = 0;
-    for (struct installed *i = installed; i; i = i->next)
-        n += i->entry->shown && (i->entry->menus & (1u << menu));
-    return n;
-}
-
-int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int selected,
-                             uintptr_t *out)
-{
-    struct installed *i = visibility_entry(menu, row);
-    if (!i)
-        return 0;
-    if (type == OSOS_PROPERTY_STRING)
-        *out = osos_ui_string(i->item + 2);
-    else if (type == OSOS_RESOURCE_BMAP)
-        *out = rvx_get_int(i->pkg, i->entry->shown)
-                   ? osos_ui_bitmap(RES_Menu_Checked_Bitmap + selected)
-                   : 0;
-    else
-        return 0;
-    return 1;
-}
-
-/* Settings > Main Menu and Music Menu list Apple's rows from a table, Reset
- * Menu last; the toggle rows of extensions follow the stock row their entry
- * follows, unanchored ones come just before Reset Menu. */
-static const u32 *toggle_table(unsigned menu)
-{
-    return (const u32 *)(menu ? ADDR_MusicMenuSettingsRows
-                              : ADDR_MainMenuSettingsRows);
-}
-
-static u32 toggle_count(unsigned menu)
-{
-    return menu ? MusicMenuSettings_row_count : MainMenuSettings_row_count;
-}
-
-static int toggle_anchored(unsigned menu, u32 after)
-{
-    for (u32 a = 0; after && a + 1 < toggle_count(menu); a++)
-        if (toggle_table(menu)[a * 5] == after)
-            return 1;
-    return 0;
-}
-
-/* The list position as Apple's index or CFW_RVX_TOGGLE_ROW plus a toggle row,
- * UINT32_MAX past the end; *anchor is the Apple index a toggle row follows. */
-uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor)
-{
-    u32 count = toggle_count(menu), at = 0;
-    for (u32 a = 0; a < count; a++) {
-        int reset = a + 1 == count;
-        if (!reset && at++ == position)
-            return a;
-        unsigned n = 0;
-        for (struct installed *i = installed; i; i = i->next) {
-            if (!i->entry->shown || !(i->entry->menus & (1u << menu)))
-                continue;
-            u32 after = i->entry->after ? i->entry->after : anchors[menu];
-            int here = reset ? !toggle_anchored(menu, after)
-                             : after == toggle_table(menu)[a * 5];
-            if (here && at++ == position) {
-                *anchor = reset ? a - 1 : a;
-                return CFW_RVX_TOGGLE_ROW + n;
-            }
-            n++;
-        }
-        if (reset && at++ == position)
-            return a;
-    }
-    return UINT32_MAX;
-}
-
-void cfw_rvx_toggle_row(unsigned menu, unsigned row)
-{
-    struct installed *i = visibility_entry(menu, row);
-    if (i)
-        rvx_set_int(i->pkg, i->entry->shown, !rvx_get_int(i->pkg, i->entry->shown));
 }
 
 /* Whether the pane of the list on top shows a guest row of `p`. */
@@ -1144,9 +688,10 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p || (f == rvx_top && guest_highlighted(p)))
             rvx_native_refresh(f);
-    for (struct installed *i = installed; i; i = i->next)
+    for (struct installed *i = rvx_installed; i; i = i->next)
         if (i->pkg == p) {
-            if (key == i->entry->shown && ((i->entry->menus & MENU_TABLES) || i->host_row)) {
+            if (key == i->entry->shown &&
+                ((i->entry->menus & MENU_TABLES) || i->host_row)) {
                 /* Apple's menu registry was built before the row existed, so
                  * MenuItem_SetVisible cannot reach it: the row's own data
                  * carries the visibility on every table menu, and an open
@@ -1163,7 +708,7 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
                     built = 1;
                 }
                 if (built)
-                    notify_item(i->item);
+                    rvx_notify_item(i->item);
             }
             if (i->entry->row.kind == 2 && i->entry->row.key == key &&
                 (i->host || (i->entry->menus & MENU_SETTINGS))) {
@@ -1179,7 +724,7 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
  * show follow the fallbacks. */
 void rvx_menus_settings_reset(void)
 {
-    for (struct installed *i = installed; i; i = i->next) {
+    for (struct installed *i = rvx_installed; i; i = i->next) {
         if (i->entry->shown)
             rvx_setting_updated(i->pkg, i->entry->shown);
         if (i->entry->row.kind == RV_ROW_KIND_SETTING)

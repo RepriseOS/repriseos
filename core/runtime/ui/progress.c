@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Progress screens run on a plain resource screen controller (native_layout.c)
+/* Progress screens run on a plain resource screen controller (native_clones.c)
  * with the frame's copy of its vtable. Apple's global events would pop the
  * screen on Menu and act on playback for Previous, Next and Play-Pause, so
  * every button event stays here: Menu's release reaches the declaration's

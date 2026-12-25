@@ -34,8 +34,8 @@ numbers come from the emulator with 64 MB of RAM.
 ## Core overlays
 
 The screens of Settings > RepriseOS Info are a core overlay. An overlay is a
-module in the asset trailer of `reprise.bin`, built from
-`core/runtime/overlays/<name>.c`. It holds the screens named `<name>` and
+module in the asset trailer of `reprise.bin`, built from the files of
+`core/runtime/overlays/<name>/`. It holds the screens named `<name>` and
 `<name>.*`. The runtime loads it when one of them opens and frees it once none
 is open (`core/runtime/loader/overlay.c`). The build links it against the runtime
 and writes two lists of word offsets. One adds the overlay's address, the other
@@ -69,7 +69,7 @@ boot, or when the switch turns on, which reads the disk.
 | `log` | none: the extension log | 2,732 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |
-| `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,744 |
+| `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 With none of them loaded the runtime keeps 27,416 bytes off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,

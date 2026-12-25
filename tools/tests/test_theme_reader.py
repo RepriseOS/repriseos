@@ -9,7 +9,7 @@ import zlib
 from pathlib import Path
 
 RVX = Path(__file__).resolve().parents[2] / "core/runtime"
-SOURCE = (RVX / "overlays/info.c").read_text()
+SOURCE = (RVX / "overlays/info/packages.c").read_text()
 
 HARNESS = r"""
 #include <stddef.h>
@@ -45,7 +45,7 @@ static void path_of(struct osos_path *path, u32 which, const char *name, const c
 }
 static void *rvx_alloc(void *pkg, u32 n) { (void)pkg; return malloc(n); }
 static void rvx_free(void *pkg, void *p) { (void)pkg; free(p); }
-static void release(char **p) { free(*p); *p = NULL; }
+static void info_release(char **p) { free(*p); *p = NULL; }
 static u32 rvx_hash(const char *s)
 {
     u32 h = 2166136261u;
@@ -74,7 +74,7 @@ int main(int argc, char **argv)
     for (int i = 0; i < 2; i++) {
         int ok = theme_text(&package, i ? "license" : "notice", &text);
         printf("%s\n", ok ? text : "none");
-        release(&text);
+        info_release(&text);
     }
     return opened;
 }
@@ -163,9 +163,9 @@ class ThemeReader(unittest.TestCase):
         cls.reader = Path(cls.folder.name) / "reader"
         program = (
             HARNESS
-            + cut("#define MAX_TEXT", "/* A Notice page")
+            + cut("#define MAX_TEXT", "static const char *const folders")
             + cut("static u32 crc32", "static uint8_t lower")
-            + cut("/* `size` bytes at `from`", "/* `s` at `out`")
+            + cut("void info_copy_field", "char *info_put")
             + cut("static int read_exact", "/* A whole file as text. */")
             + cut("/* Whether id `id`", "/* Games and apps */")
             + MAIN

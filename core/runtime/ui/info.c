@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Settings > RepriseOS Info, after Legal, and the row's icon pane. Its
- * screens are the overlay overlays/info.c. */
+ * screens are the overlay overlays/info/. */
 
 #include "screen.h"
 #include "runtime/services/text.h"

@@ -251,7 +251,7 @@ static const char *screen_text(struct frame *f, uint16_t id,
     return text ? text : rvx_text(f->ctx.self, id);
 }
 
-/* A dialog's texts from its message source on (native_layout.c): the message,
+/* A dialog's texts from its message source on (native_clones.c): the message,
  * the detail, then past the buttons' source one label per button. */
 static const char *dialog_text(struct frame *f, u32 index)
 {

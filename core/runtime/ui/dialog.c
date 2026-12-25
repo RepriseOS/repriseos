@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Dialog screens run on the controller class of the stock EU Volume Limit
- * question (native_layout.c), with the frame's copy of its vtable. Activation
+ * question (native_clones.c), with the frame's copy of its vtable. Activation
  * highlights the declared button after Apple's, which highlights the second.
  * Select reaches the declaration's chosen instead of Apple's apply, which would
  * set the volume limit. */
