@@ -61,7 +61,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 40,
+    RVX_API = (RVX_API_MAJOR << 16) | 41,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -185,7 +185,7 @@ u32 rvx_next(const void *, u32, u32, u32, u32, u32, u32);
  * at most three register arguments; 0 for any other. The pushed word is 0. */
 u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c);
 /* What a filter on named site `id` receives (rv_debug_site_argc); -1 for an
- * unknown id and for word, inserted and no-return sites. */
+ * unknown id and for word, inserted, observed and no-return sites. */
 int rvx_site_argc(u32 id);
 u32 cfw_rvx_lock(void);
 void cfw_rvx_unlock(u32);

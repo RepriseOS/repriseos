@@ -10,8 +10,9 @@
  * word, or its first two beyond branch range (IRAM); WORD: a table entry or
  * constant; INSERT: the dispatcher's own branch; BRANCH: a B over a one-word
  * tail-call thunk, handled like a CALL because lr already belongs to the
- * thunk's caller. */
-enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH };
+ * thunk's caller; OBSERVE: the entry of IRQ_Dispatch, whose handlers return
+ * before Apple's code runs. */
+enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH, OBSERVE };
 
 struct site {
     u32 id, address, word;
@@ -161,6 +162,38 @@ static int prepare_far(struct chain *c, const struct site *s, u32 word, u32 vect
     return 1;
 }
 
+/* What a handler gets as `next`. The second word is the value a PUSH site
+ * adds, which rv_hook_added reads. */
+struct continuation {
+    struct binding *binding;
+    u32 added, original, argc;
+};
+
+/* The chain of the one OBSERVE site. */
+static struct chain *observed;
+
+/* Returns the code that runs IRQ_Dispatch. Interrupts stay masked from
+ * IRQ_Entry until this returns, so no task binds, unbinds or unloads during
+ * the walk. rv_hook_next returns 0 at once. */
+static PATCH_ARM __attribute__((used)) u32 observe(u32 frame)
+{
+    static const struct continuation end = {NULL, 0, 0, 1};
+    for (struct binding *b = observed->head; b; b = b->next)
+        ((u32(*)(u32, const void *))b->fn)(frame, &end);
+    return observed->original;
+}
+
+/* The interrupt stack has 512 bytes, which the kernel's services and scheduler
+ * share. The handlers' frames are gone before IRQ_Dispatch runs. */
+static PATCH_ARM __attribute__((naked)) void observe_entry(void)
+{
+    __asm__("push {r0, lr}\n"
+            "bl observe\n"
+            "mov ip, r0\n"
+            "pop {r0, lr}\n"
+            "bx ip\n");
+}
+
 /* A far entry lies outside DRAM, in uncached writable IRAM. The vector word
  * goes first, so the first word never jumps through a stale one. Lock held. */
 static void write_far(u32 address, u32 first, u32 second)
@@ -187,6 +220,9 @@ static int prepare(struct chain *c, const struct site *s, unsigned slot, u32 fn)
     c->original = 0;
     c->far = 0;
     switch (s->kind) {
+    case OBSERVE:
+        observed = c;
+        return prepare_far(c, s, word, (u32)observe_entry);
     case INSERT:
         rvx_insert_slot = slot;
         c->patched =
@@ -293,6 +329,8 @@ retry:;
     }
     result = BAD_ARGUMENT;
     if (s.kind == WORD ? !h->mode : (p && !owned(p, h->value)))
+        goto done;
+    if (s.kind == OBSERVE && h->mode)
         goto done;
     struct chain *c = rvx_chains[slot];
     if (!c) {
@@ -466,13 +504,6 @@ void rvx_remove_hooks(Pkg *p, const struct rvx_module *m)
     cfw_rvx_unlock(irq);
 }
 
-/* What a handler gets as `next`. The second word is the value a PUSH site
- * adds, which rv_hook_added reads. */
-struct continuation {
-    struct binding *binding;
-    u32 added, original, argc;
-};
-
 typedef u32 (*Fn)(u32, u32, u32, u32, u32, u32, u32, u32);
 
 static PATCH_ARM __attribute__((optimize("no-optimize-sibling-calls"))) u32
@@ -579,6 +610,7 @@ int rvx_site_argc(u32 id)
     for (unsigned i = 0; i < NAMED; i++)
         if (named[i].id == id)
             return named[i].kind == WORD || named[i].kind == INSERT ||
+                           named[i].kind == OBSERVE ||
                            named[i].kind == ENTRY_NORETURN
                        ? -1
                        : (int)named[i].argc;

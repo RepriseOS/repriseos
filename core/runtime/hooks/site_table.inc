@@ -292,7 +292,7 @@
     {RV_SITE_NavigatorAction_PopToScreen_call, SITE_NavigatorAction_PopToScreen_call,
      0xeb057ed7, CALL, 1, 3, 0x0},
     {RV_SITE_IRQ_Dispatch_entry, SITE_IRQ_Dispatch_entry,
-     0xe92d4010, ENTRY, 1, 1, 0x0},
+     0xe92d4010, OBSERVE, 1, 1, 0x0},
     {RV_SITE_TextView_DrawString_entry, SITE_TextView_DrawString_entry,
      0xe92d40f0, ENTRY, 1, 3, 0x0},
     {RV_SITE_MarqueeTextView_DrawColor_call, SITE_MarqueeTextView_DrawColor_call,

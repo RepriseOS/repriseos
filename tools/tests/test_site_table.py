@@ -16,7 +16,7 @@ PROGRAM = """
 #include <stdio.h>
 #include "osos-2.0.5.h"
 #include "rv_sites.h"
-enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH };
+enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH, OBSERVE };
 static const struct { uint32_t id, address, word, kind, chain, argc, copy; } named[] = {
 #include "site_table.inc"
 };
@@ -69,6 +69,10 @@ class SiteTableTests(unittest.TestCase):
         addresses = [row[1] for row in self.rows]
         self.assertEqual(len(ids), len(set(ids)))
         self.assertEqual(len(addresses), len(set(addresses)))
+
+    def test_one_row_is_observed(self):
+        """hooks.c keeps one chain for the OBSERVE kind."""
+        self.assertEqual(len(re.findall(r"\bOBSERVE\b", TABLE.read_text())), 1)
 
     def test_rv_sites_lists_exactly_the_table(self):
         public = re.findall(r"#define RV_SITE_(\w+) ", SITES.read_text())
