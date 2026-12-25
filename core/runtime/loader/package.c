@@ -799,6 +799,7 @@ static int start(Pkg *p)
             goto failed;
     p->state = 2;
     rvx_log_refresh(p);
+    rvx_content_create(p);
     if (p->modules[0].desc && p->modules[0].desc->changed) {
         u32 outer = rvx_enter(p);
         p->modules[0].desc->changed(0xffff);
