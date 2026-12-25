@@ -1,119 +1,79 @@
 # RepriseOS
 
-RepriseOS adds features to Apple's original iPod firmware while retaining its
-familiar interface and playback system. This repository contains the patches,
-reverse engineering, and tools used to build and package it.
-
-Builds use Apple **2.0.5** for all supported Classic hardware, with each device's
-own identity in its companion.
+RepriseOS adds an extension system to Apple's original iPod firmware. This
+repository holds the core, the extension SDK, the boot chain and the host tools.
 
 ## Compatibility
 
 - iPod Classic 6G, 6.5G and 7G.
-- FAT32 or clean, case-insensitive HFS+ on a supported iPod disk layout.
+- FAT32, or clean, case-insensitive HFS+ on a supported iPod disk layout.
 
-<a id="revola-extensions"></a>
-
-## RVX extensions
-
-RepriseOS 0.4.0 supports RVX extensions. Connect the iPod, let it mount, then choose
-**Manage extensions** in RepriseOS Installer 0.3.0 to install from the
-[extension catalog](https://repriseos.com/extensions/). Choose **Restart iPod** to load your changes.
-
-For a manual install, copy the trusted `.rvx` and its dependencies to `/Reprise/Extensions/`,
-eject and restart. RepriseOS also reads `/Revola/Extensions/`. The Reprise copy takes
-priority when both folders contain the same extension ID.
-
-Developers can build extensions for Apple 2.0.5 with the [RepriseOS RVX SDK](rvx-sdk/README.md).
-
-## Repository layout
-
-- `payload/`: OSOS features, C patch declarations, and UI definitions.
-- [`rvx-sdk/`](rvx-sdk/README.md): headers, build tools, and an example for RVX extensions.
-- [eApp SDK](https://github.com/RepriseOS/eapp-sdk) ([releases](https://github.com/RepriseOS/eapp-sdk/releases)): SDK for games and apps on Apple's eApp host; packages go to `/Reprise/Games/<id>/` and `/Reprise/Apps/<id>/` for the Homebrew extension.
-- `patching/`: Python recipe builder, native UI generation, and framework tests.
-- `firmware/`: pinned Apple inputs, hardware eligibility and native UI metadata.
-- `loader/` and `patches/`: Apple companion loader and Rockbox bootloader patches.
-- `usb-helper/`: FAT32 and HFS+ transfer, readback verification, and DFU return.
-- `host/`: Rust device library, IPSW/AUPD preparation, bundle assembly, and CLI.
-- `tools/`: firmware builds and release bundle export.
-
-Boot selection: **no buttons → RepriseOS**, **Menu → Apple OS**,
-**Play/Pause → Rockbox**. RepriseOS loads `/Reprise/Firmware/reprise.bin` and
-`/Reprise/Firmware/loader.bin`. See [firmware references](docs/README.md),
-[boot sequence](docs/boot.md) and [host tools](host/README.md).
+Every build is based on Apple firmware **2.0.5**. The Apple firmware installed
+on the iPod can be older.
 
 ## Install
 
 Download RepriseOS Installer from [the website](https://repriseos.com/download/)
-or [GitHub releases](https://github.com/RepriseOS/installer/releases).
-Use **`iPod_38.2.0.5.ipsw`** for every supported Classic. The installed Apple
-firmware can be older. Follow the app's DFU instructions; it downloads the
-RepriseOS package and builds a companion using that iPod's identity.
+or [GitHub releases](https://github.com/RepriseOS/installer/releases) and follow
+its DFU instructions. It asks for `iPod_38.2.0.5.ipsw`. It downloads everything
+else.
 
-`/Reprise/Firmware/reprise.bin` and `loader.bin` can also be replaced in disk
-mode. An iPod installed while they lived at the disk root needs one run of the
-installer first, which replaces the bootloader.
+Hold a button at startup to choose the system:
 
-## Features
+| Button | System |
+| --- | --- |
+| None | RepriseOS |
+| Previous | RepriseOS without extensions |
+| Menu, or the Hold switch on | Apple OS |
+| Play/Pause | Rockbox |
 
-Appearance (Dark Mode, accent colours and themes from `/Reprise/Themes`),
-Night Shift, Album Artists, File Info, Playback Queue (Play Next, Play Last
-and Up Next), Equalizer (the five-band custom EQ), Clicker Modes, iAP Auth
-Bypass, EU Volume Limit and Homebrew (apps and games from `/Reprise/Apps` and
-`/Reprise/Games`) are extensions in the
-[extension catalog](https://repriseos.com/extensions/). Themes are built with
-the compiler in the
-[extensions repository](https://github.com/RepriseOS/extensions/tree/main/themes).
+[Boot sequence](docs/boot.md) has the details and what to do after a crash.
 
-The runtime also sizes Apple's block cache and read-ahead by disk type, shares
-identical artwork thumbnails and counts tracks in a word, so libraries past
-35,000 tracks with artwork, and past 65,535 at all, play ([memory](docs/memory.md)).
+<a id="revola-extensions"></a>
+<a id="features"></a>
+
+## Extensions
+
+Features such as themes, the equalizer and homebrew are extensions. Browse them
+in the [extension catalog](https://repriseos.com/extensions/) and install them
+with **Manage extensions** in RepriseOS Installer. Restart the iPod to load them.
+
+To install one by hand, copy its `.rvx` file and the libraries it needs to
+`/Reprise/Extensions/`, eject and restart. RepriseOS also loads extensions from
+`/Revola/Extensions/`. If both folders hold the same extension, the one in
+`/Reprise/Extensions/` loads.
+
+The [RVX SDK](rvx-sdk/README.md) builds new ones. Games and apps use the
+[eApp SDK](https://github.com/RepriseOS/eapp-sdk).
+
+## What the core does
+
+- Loads extensions and gives them menus, settings, screens and files.
+- Shows a crash screen and saves a report. The next start skips the extension that
+  crashed.
+- Plays libraries that are too large for Apple's firmware ([memory](docs/memory.md)).
+- Plays songs stored outside `iPod_Control` ([song locations](docs/music-locations.md)).
+- Shows the notices and licences of everything installed in **Settings > RepriseOS Info**.
+
+## Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `payload/` | The core: patches to Apple's firmware and the extension runtime |
+| [`rvx-sdk/`](rvx-sdk/README.md) | Headers, build tools, examples and guides for extensions |
+| `loader/`, `patches/` | Companion loader and the Rockbox bootloader patches |
+| `usb-helper/` | File transfer and verification while the iPod is in DFU mode |
+| [`host/`](host/README.md) | Rust libraries and the `reprise` command-line tool |
+| `patching/`, `tools/` | Firmware build, releases and tests |
+| `firmware/` | Checksums of the Apple inputs and the default extensions |
+| [`docs/`](docs/README.md) | Building, boot, memory and song locations |
+
+Symbols and notes on Apple's firmware are in
+[RepriseOS/reversing](https://github.com/RepriseOS/reversing).
 
 ## Build
 
-Requires Python 3.11+, Git, Make, Perl, a host C compiler, and Rockbox's
-`arm-elf-eabi-` GCC 9.5.0 toolchain. Rust tools require Cargo, libusb, and
-pkg-config. Use Xcode Command Line Tools on macOS or libusb development headers
-on Linux.
-
-```sh
-python3.11 tools/setup.py
-cargo build --manifest-path host/Cargo.toml --release -j 8
-python3.11 tools/import_inputs.py --ipsw /path/to/iPod_38.2.0.5.ipsw \
-  --osos /path/to/osos.bin --aupd /path/to/aupd-body.bin \
-  --out /path/to/new-inputs
-python3.11 tools/build.py --inputs /path/to/new-inputs --nor /path/to/device-nor.bin \
-  --cross-prefix /path/to/bin/arm-elf-eabi-
-```
-
-Firmware builds use the inputs in [the firmware manifest](firmware/apple.json).
-Outputs go to `build/`, intermediates to `.build/`. Individual targets:
-`osos`, `osos-recipe`, `loader`, `loader-recipe`, `bootloader`. `tools/setup.py`
-prepares pinned dependencies under `vendor/`; all project tooling lives in this repository.
-
-`osos-recipe` and `loader-recipe` produce JSON recipes and compiled data without
-Apple inputs. `osos` and `loader` also assemble images with local inputs through
-the shared Rust assembler and require Cargo.
-
-## Distribution
-
-```sh
-python3.11 tools/release.py --cross-prefix /path/to/bin/arm-elf-eabi- --jobs 8
-```
-
-This builds `build/releases/classic/repriseos.zip` without Apple firmware inputs.
-Bundles contain compiled patches, assembly recipes, the NOR installer, and the
-USB helper. Assembly combines them with the 2.0.5 IPSW-derived inputs and the
-device's NOR identity. Installer 0.2.0 introduced schema 2. The 0.4.0 firmware
-bundle requires Installer 0.2.8 or later. Use Installer 0.3.0 or later to manage extensions.
-Local ZIPs use compatibility and hash checks. Downloaded releases use signed manifests. Never copy a
-personalized companion between devices. Resources currently come from the
-installed Apple resource partition; dedicated resources are deferred.
-
-## Ghidra
-
-Ghidra analysis and firmware symbols are in [RepriseOS/reversing](https://github.com/RepriseOS/reversing).
+See [Building](docs/build.md).
 
 ## Credits
 

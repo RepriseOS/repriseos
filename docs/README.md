@@ -1,17 +1,14 @@
-# Firmware references
+# Documentation
 
-The reference addresses below describe Classic 7G Rev B / Apple firmware 2.0.4.
-Active builds use 2.0.5; do not apply historical addresses to it. Addresses are
-version-specific. Reverse-engineered details describe static findings; they do
-not establish device behavior for new changes.
+| Page | Contents |
+| --- | --- |
+| [Building](build.md) | Requirements, targets, release bundle, tests |
+| [Boot sequence](boot.md) | System selection, crashes, the path from bootloader to OSOS |
+| [Memory](memory.md) | Memory rules at boot, core overlays, the 32-bit track count |
+| [Song locations](music-locations.md) | How songs outside `iPod_Control` play |
+| [Settings icons](settings-icons.md) | Artwork style and the render command |
+| [RVX SDK](../rvx-sdk/docs/README.md) | Writing an extension |
+| [Host tools](../host/README.md) | The `reprise` command-line tool |
 
-- [Boot sequence](boot.md): system selection and Apple handoff.
-- [NOR bootloader](nor.md): firmware volume, drivers and image loading.
-- [OSOS runtime](osos.md): relocation, memory, storage and audio.
-- [Memory](memory.md): the memory rules the runtime applies at boot, the core overlays and the 32-bit track count.
-- [Song locations outside iPod_Control](music-locations.md): the location field and the hooks that play `:Music:` tracks (2.0.5).
-- [iAP accessory authentication bypass](iap-auth.md): the auth gate and the call sites the extension binds (2.0.5).
-- [Custom Settings icons](settings-icons.md): artwork style and rendering command.
-
-Input fingerprints are in [firmware](../firmware/).
-Ghidra analysis is in [RepriseOS/reversing](https://github.com/RepriseOS/reversing).
+Apple's firmware is documented in
+[RepriseOS/reversing](https://github.com/RepriseOS/reversing/blob/main/docs/2.0.5/README.md).

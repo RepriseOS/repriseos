@@ -2,8 +2,8 @@
 
 The runtime adjusts Apple's memory policy at boot, before the extensions start.
 The rules apply when Previous is held at start too.
-`payload/rvx/memory.c` and `payload/rvx/artwork.c` have the reasoning and
-numbers; `payload/rvx/storage.c` tells flash adapters from Apple's hard disks by
+`payload/rvx/memory.c` and `payload/rvx/artwork.c` have the
+reasoning. `payload/rvx/storage.c` tells flash adapters from Apple's hard disks by
 the ATA IDENTIFY data.
 
 | Rule | What it does |
@@ -18,10 +18,18 @@ the ATA IDENTIFY data.
 | Artwork sharing | While the ArtworkDB loads, an image whose thumbnail chain matches one already loaded shares that chain and its thumbnails and image record go back to their pools; tracks that named the dropped image get the first image's id |
 
 Separately, sixty constant words written by the recipe (`payload/trackcount.c`)
-widen the media-list node's track count from a halfword at `+0x2e` to a word at
-`+0x2c` and move the container count to the halfword at `+0x1e`, so libraries over
-65,535 tracks import. The symbols header keeps Apple's layout: code reads the
-track count as a word at `MediaEntry_groups`.
+widen the track count of a media-list node to 32 bits, so libraries over 65,535
+tracks import. The word starts at `MediaEntry_groups`. The container count moves to
+the unused upper half of `MediaEntry_flags`. The symbols header keeps Apple's
+layout.
+
+## Library size
+
+With artwork for every track, Apple's firmware stops playing at about 35,000
+tracks. The import and the 14 MiB cache leave no heap for the screens. With these
+rules a library of 50,000 such tracks plays on flash storage with 11.0 MB of heap
+free. A library of 70,000 tracks without artwork plays with 1.8 MB free. These
+numbers come from the emulator with 64 MB of RAM.
 
 ## Core overlays
 
@@ -66,24 +74,3 @@ boot, or when the switch turns on, which reads the disk.
 With none of them loaded the runtime keeps 27,416 bytes off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
 `rv_usb_hold_disk`) stay in the runtime.
-
-## Measurements
-
-Emulator, 64 MB model, 54.3 MB main heap, a synthetic library of 20,000 tracks
-with one ArtworkDB image per track as iTunes writes them, read while the first
-song plays:
-
-| | Without the rules | Flash | Hard disk |
-| --- | --- | --- | --- |
-| Free heap | 5.9 MB | 16.8 MB | 6.2 MB |
-| Block cache | 22.5 MiB | 17.5 MiB | 27.5 MiB |
-
-The import itself costs about 5 MB less, which the hard-disk run hands to the
-cache as Apple's rule does. Apple's firmware stops playing at about 35,000 such
-tracks, when the import and the 14 MiB cache floor leave the UI no heap.
-
-A 50,000-track library with artwork plays on flash with the cache at its 6 MiB
-floor and 11.0 MB of heap free; starting a homebrew game grows the cache to
-10 MiB and quitting it brings the cache back to 6 MiB. A 70,000-track library
-without artwork imports and plays with 1.8 MB free; without the track-count
-words the import aborts with a data abort.
