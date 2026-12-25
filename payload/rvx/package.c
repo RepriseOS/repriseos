@@ -9,6 +9,7 @@
 #include "../../rvx-sdk/rv_api.h"
 #include "../../rvx-sdk/rv_debug.h"
 #include "../../rvx-sdk/rv_accessory.h"
+#include "../../rvx-sdk/rv_usb.h"
 #include "../../rvx-sdk/reprise.h"
 #include "../../rvx-sdk/osos-2.0.5.h"
 
@@ -606,6 +607,9 @@ static void release(Pkg *p, struct rvx_module *m)
     /* Reads stop before unload, which may free their buffers; the module takes
      * no new ones while it unloads. */
     rvx_drop_reads(p, NULL, m);
+    rvx_usb_forget(p, m);
+    rvx_usb_function_forget(p, m);
+    rvx_pcm_forget(p, m);
     rvx_accessory_forget(p, m);
     if (m->desc && m->desc->unload) {
         u32 outer = rvx_enter(p);

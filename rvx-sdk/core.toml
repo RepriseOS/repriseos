@@ -102,6 +102,20 @@ exports = [
     { name = "rv_accessory_claim_tx", since = "2.33" },
     { name = "rv_accessory_reconnect", since = "2.33" },
     { name = "rv_accessory_power", since = "2.35" },
+    # USB connections
+    { name = "rv_usb_capabilities", since = "2.37" },
+    { name = "rv_usb_hold_disk", since = "2.37" },
+    { name = "rv_usb_watch", since = "2.37" },
+    { name = "rv_usb_select", since = "2.37" },
+    { name = "rv_usb_open", since = "2.37" },
+    { name = "rv_usb_close", since = "2.37" },
+    { name = "rv_usb_submit", since = "2.37" },
+    # PCM output
+    { name = "rv_pcm_open", since = "2.37" },
+    { name = "rv_pcm_close", since = "2.37" },
+    { name = "rv_pcm_rate", since = "2.37" },
+    { name = "rv_pcm_volume", since = "2.37" },
+    { name = "rv_pcm_status", since = "2.37" },
     # Debugging
     { name = "rv_log", since = "2.0" },
     { name = "rv_log_write", since = "2.25" },

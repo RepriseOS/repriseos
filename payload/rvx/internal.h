@@ -234,6 +234,26 @@ int rvx_accessory_power(Pkg *, struct rv_accessory *, int);
 void rvx_accessory_status(Pkg *, const struct rv_accessory *, struct rv_accessory_status *);
 /* Closes the session of `p` whose callbacks or argument lie in `m`. */
 void rvx_accessory_forget(Pkg *, const struct rvx_module *);
+/* Core interrupt handlers (irq.c). */
+int rvx_irq_attach(u32 number, void (*core)(void (*apple)(void)));
+void rvx_irq_detach(u32 number);
+/* The USB connection and its restart (accessory_usb.c). */
+int rvx_usb_connected(void);
+int rvx_usb_cable_in(void);
+int rvx_usb_hid_active(void);
+int rvx_usb_restart_local(void);
+int rvx_usb_restarting(void);
+/* An extension's USB function (usb_function.c). */
+int rvx_usb_function_connect(void);
+int rvx_usb_function_connected(void);
+void rvx_usb_function_disconnect(int reconnect);
+void rvx_usb_function_tick(void);
+void rvx_usb_function_forget(Pkg *, const struct rvx_module *);
+/* The USB connection picker and the disk holder (usb.c). */
+void rvx_usb_function_ended(void);
+void rvx_usb_forget(Pkg *, const struct rvx_module *);
+/* PCM output (pcm.c). */
+void rvx_pcm_forget(Pkg *, const struct rvx_module *);
 /* Wait for running reads and discard callbacks matching the file or module. */
 void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
 int rvx_file_delete(Pkg *, const char *);

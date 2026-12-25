@@ -23,6 +23,8 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
 | [Media items](media.md) | Reading the items the context menus hand out and the player's |
 | [Accessories](accessory.md) | A session with an accessory on USB or the dock's serial pins: messages, identity, digital audio, raw serial |
+| [USB connections](usb.md) | Picking disk, charge or a USB function for a computer; keeping the disk on the iPod; hosting a USB function |
+| [PCM output](pcm.md) | Playing PCM through the headphone output from a ring or a callback |
 
 ## Files of the SDK
 
@@ -39,6 +41,8 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_audio.h` | Shared [audio effect](audio.md) helpers: format check, `rv_fracmul`, `rv_saturate16`, handoff, fade and `struct rv_effect`; the limiter is in the `dsp` library |
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
 | `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio, reconnect, accessory supply |
+| `rv_usb.h` | [USB connections](usb.md): the connection picker, the disk holder and the USB function |
+| `rv_pcm.h` | [PCM output](pcm.md): the PCM source, the ring and the output's rate and volume |
 | `rv_sites.h` | Named hook IDs |
 | `rv_menus.h` | The stock rows of the Main, Music, Extras and Settings menus that an entry anchors on |
 | `rv_firmware.h`, `rv_firmware.mk` | `RV_FIRMWARE_ID` of the Apple firmware the symbols describe; the loader refuses a module built for another |

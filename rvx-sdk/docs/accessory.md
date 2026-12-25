@@ -147,7 +147,7 @@ When an option changes the descriptors and a cable is in, open and close restart
 
 Some cars select the disk configuration first and then send a vendor request that asks for a phone. `RV_ACCESSORY_SWITCH_ON_VENDOR` serves these cars. A computer that never sends the request gets the disk as usual. A host that sends one of the `vendor` requests gets its answer. The core restarts the USB connection 0.3 seconds later, and the iPod offers the HID and audio configuration alone. It stays that way until the cable goes, also across `rv_accessory_reconnect`. A host that selects the HID configuration within the 0.3 seconds keeps its connection.
 
-With the flag, the iPod enters disk mode at the computer's first disk command. In a car that gets the switch, Now Playing stays up.
+With the flag, the iPod enters disk mode at the computer's first disk command. An extension that picks the USB connection gets `RV_USB_COMPUTER` at that command instead, see [usb.md](usb.md). A connected USB function keeps its connection when the host sends a `vendor` request. In a car that gets the switch, Now Playing stays up.
 
 Close restarts the USB connection after a switch, and the iPod offers the disk again. An open within half a second of a close during the switch can return `RV_CONFLICT`.
 
