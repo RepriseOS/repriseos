@@ -112,7 +112,10 @@ static uint8_t reloading;
 
 static u32 handover(const void *next)
 {
-    return reloading ? 0 : rvx_next(next, 0, 0, 0, 0, 0, 0);
+    if (reloading)
+        return 0;
+    rvx_library_disk_mode();
+    return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 
 static const struct rvx_hook handover_hooks[] = {
@@ -142,7 +145,7 @@ static int ready(void)
 }
 
 /* The loading screen goes up first: without it the reload does not start. */
-static int reload(const char *title)
+static int reload(Pkg *p, const char *title)
 {
     if (!ready())
         return CONFLICT;
@@ -150,6 +153,7 @@ static int reload(const char *title)
     if (rvx_open_core(&loading, NULL, NULL) != OK)
         return NO_MEMORY;
     void *a = app();
+    rvx_library_reloading(p);
     reloading = 1;
     NATIVE_CALL(App_PrepareDiskMode)(a);
     reloading = 0;
@@ -166,7 +170,7 @@ int rvx_library_reload(Pkg *p)
 {
     if (!p)
         return BAD_ARGUMENT;
-    return reload(rvx_text(p, RV_TEXT_MANIFEST_NAME));
+    return reload(p, rvx_text(p, RV_TEXT_MANIFEST_NAME));
 }
 
 /* Reload leaves the dialog under the loading screen: the load's finish pops
@@ -182,7 +186,7 @@ static int chosen(const struct context *ctx, u32 index)
         }
         return 1;
     }
-    return reload(offer_title) != OK;
+    return reload(caller, offer_title) != OK;
 }
 
 static int dialog_open(void)

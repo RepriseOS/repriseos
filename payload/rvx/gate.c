@@ -182,3 +182,9 @@ void cfw_rvx_refresh_startup(void)
     if (host)
         host->refresh_startup();
 }
+
+void cfw_rvx_library_steps(int (*skip)(void *), void *arg)
+{
+    if (host)
+        host->library_steps(skip, arg);
+}

@@ -38,24 +38,31 @@ int cfw_restart_device(void)
     return 0;
 }
 
-/* Only the disk-mode return caller is patched. Startup calls the same reload
- * routine directly and must never consume a reboot request. */
-PATCH_ARM int cfw_disk_mode_reload(void *database)
+/* Leaves the request for cfw_disk_mode_reload. */
+static int reboot_requested(void *path)
 {
-    int result = cfw_reprise_reload_database(database);
-    cfw_rvx_refresh_startup();
-    struct osos_path path;
-    osos_path_init(&path, "iPod_Control\\Device\\RepriseReboot1.req");
     void *file;
-    if (osos_file_open(&path, 1, &file))
-        return result;
+    if (osos_file_open(path, 1, &file))
+        return 0;
 
     uint32_t size, value, read;
     int requested = !osos_file_size(file, &size) && size == sizeof(value) &&
                     !osos_file_read(file, &value, sizeof(value), &read) &&
                     read == sizeof(value) && value == 0x31524252; /* RBR1 */
     osos_file_close(file);
-    if (requested && !osos_file_delete(&path) && !flush_volume(path.volume)) {
+    return requested;
+}
+
+/* Only the disk-mode return caller is patched. Startup calls the same reload
+ * routine directly and must never consume a reboot request. */
+PATCH_ARM int cfw_disk_mode_reload(void *database)
+{
+    struct osos_path path;
+    osos_path_init(&path, "iPod_Control\\Device\\RepriseReboot1.req");
+    cfw_rvx_library_steps(reboot_requested, &path);
+    int result = cfw_reprise_reload_database(database);
+    cfw_rvx_refresh_startup();
+    if (reboot_requested(&path) && !osos_file_delete(&path) && !flush_volume(path.volume)) {
         ((void (*)(void))ADDR_TaskMessage_PostKind4)();
         ((void (*)(void))ADDR_ResetSocAndWait)();
     }

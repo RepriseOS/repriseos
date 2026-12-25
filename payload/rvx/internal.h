@@ -61,7 +61,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 38,
+    RVX_API = (RVX_API_MAJOR << 16) | 39,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -201,6 +201,8 @@ void rvx_memory_bind(void);
 void rvx_artwork_bind(void);
 /* Drive wake retries and the UI grace timer for unclaimed transfers. */
 void rvx_disk_bind(void);
+/* Lets Apple's disk-mode screen show again below a step's (library_step.c). */
+void rvx_library_step_bind(void);
 int rvx_disk_idle_tick(void);
 
 u32 rvx_hash(const char *);
@@ -452,6 +454,15 @@ int rvx_library_reload(Pkg *);
 int rvx_library_reload_offer(Pkg *, const char *, const char *, void (*)(void *), void *);
 void rvx_forget_reload(Pkg *, const void *, u32);
 void rvx_reload_register(void);
+/* Work before the library loads (library_step.c). */
+struct rv_library_step;
+int rvx_library_step(Pkg *, const struct rv_library_step *);
+int rvx_library_step_stop(void);
+void rvx_forget_step(const Pkg *, const struct rvx_module *);
+void rvx_library_disk_mode(void);
+void rvx_library_reloading(Pkg *);
+/* The core pool's and every extension's characters in every font. UI task. */
+void rvx_text_build(void);
 int rvx_decode(const uint8_t *, u32, uint8_t *, u32);
 
 /* Tracepoints: the runtime reports its own work (rv_trace_kind) to the probe a

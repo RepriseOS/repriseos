@@ -55,5 +55,8 @@ struct cfw_crash_owner;
 int cfw_rvx_crash_owner(const struct panic_frame *frame, struct cfw_crash_owner *out);
 
 void cfw_rvx_refresh_startup(void);
+/* The extensions' work before the library loads, on Apple's loading task.
+ * `skip` is asked with the volumes mounted; nonzero drops the work. */
+void cfw_rvx_library_steps(int (*skip)(void *), void *arg);
 void rvx_reset_startup(void);
 int cfw_restart_device(void);

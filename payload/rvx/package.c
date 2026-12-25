@@ -636,6 +636,7 @@ static void release(Pkg *p, struct rvx_module *m)
     rvx_forget_colors(p, m->image, m->size);
     rvx_forget_provider(p, m->image, m->size);
     rvx_forget_reload(p, m->image, m->size);
+    rvx_forget_step(p, m);
     rvx_count_free(p, m->image_bytes);
     osos_import_free(m->image);
     m->image = NULL;
@@ -891,6 +892,7 @@ void cfw_rvx_boot(const void *preferences)
     rvx_memory_bind();
     rvx_artwork_bind();
     rvx_disk_bind();
+    rvx_library_step_bind();
     rvx_alarms_bind();
     rvx_posts_bind();
     /* The wheel interrupt keeps the pressed buttons in WheelState; Previous

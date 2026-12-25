@@ -33,3 +33,5 @@
      0xeb000263, CALL, 0, 1, 0x0},
     {RV_CORE_SITE_InterruptController_SetHandler_literal, SITE_InterruptController_SetHandler_literal,
      ADDR_InterruptController_SetHandler, WORD, 0, 0, 0x0},
+    {RV_CORE_SITE_DiskModeController_Activate_MediaArtworkProvider_Stop_call,
+     SITE_DiskModeController_Activate_MediaArtworkProvider_Stop_call, 0xeb01787b, CALL, 0, 1, 0x0},

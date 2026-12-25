@@ -282,8 +282,8 @@ static void add_pool(void *set, const struct rvx_pool *pool)
         NATIVE_CALL(BitSet_AddUtf8)(set, (const char *)t + t->offsets[id]);
 }
 
-/* Every scaled font entry's font, from the list at FontCache_Instance + 8. */
-static void build_glyphs(void)
+/* UI task. Every scaled font entry's font, from the list at FontCache_Instance + 8. */
+void rvx_text_build(void)
 {
     void *list = (void *)((uint32_t *)ADDR_FontCache_Instance)[2];
     if (!list)
@@ -322,7 +322,7 @@ static u32 preload_built(u32 preloader, u32 kind, u32 incremental, const void *n
     u32 done = rvx_next(next, preloader, kind, incremental, 0, 0, 0);
     if (done) {
         fonts_built = 1;
-        build_glyphs();
+        rvx_text_build();
     }
     return done;
 }
@@ -346,7 +346,7 @@ static void switch_pools(void)
     if (fonts_built) {
         void *model = NATIVE_CALL(UI_GetSelectionModel)();
         if (model && NATIVE_CALL(SelectionModel_GlyphsReady)(model))
-            build_glyphs();
+            rvx_text_build();
     }
 }
 
