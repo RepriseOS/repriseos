@@ -207,6 +207,10 @@ The core paints a canvas's background over the whole screen before each draw. Th
 
 Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_HOLD`, 1 when the switch locked). A long press of Menu goes to the system. `RV_INPUT_LONG_PRESS` arrives after a key is held for about a second, with no release after it. `RV_INPUT_HOLD` arrives when the hold switch moves, also while an Apple screen covers the canvas. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
 
+API 2.40 adds the buttons of a headphone remote. `RV_BUTTON_VOLUME_UP` and `RV_BUTTON_VOLUME_DOWN` are its volume keys, and those of an accessory. `RV_BUTTON_REMOTE_CENTER` is its centre button. They reach an extension whose manifest `api` is 2.40 or later. A volume key the callback leaves moves the iPod's volume. A centre button event it leaves controls the iPod's player.
+
+A click of the centre button arrives as `RV_INPUT_PRESS` and then `RV_INPUT_RELEASE`. Act on the release. Two clicks arrive as `RV_INPUT_DOUBLE_CLICK`, three as `RV_INPUT_TRIPLE_CLICK`, and two clicks with the second held as `RV_INPUT_DOUBLE_CLICK_HOLD`. The callback's return value counts for each of the centre button's events, its release too.
+
 `rv_ui_invalidate(self, &rect)` redraws part of the canvas, NULL all of it.
 
 An animated canvas moves its state in `.canvas.tick` and invalidates what changed:

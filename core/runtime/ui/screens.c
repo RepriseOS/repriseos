@@ -825,8 +825,11 @@ static void slide(struct frame *f, int steps)
         rvx_set_int(f->ctx.self, s->choice.key, next);
 }
 
-static int key_of(u32 key)
+/* The centre button of a headphone remote and the volume keys of a headphone
+ * remote or an accessory reach an extension built for API 2.40. */
+static int key_of(const Pkg *p, u32 key)
 {
+    int remote = p->manifest->minimum_api >= ((RVX_API_MAJOR << 16) | 40);
     switch (key) {
     case UIKey_Center:
         return RV_BUTTON_CENTER;
@@ -838,6 +841,16 @@ static int key_of(u32 key)
         return RV_BUTTON_NEXT;
     case UIKey_Play:
         return RV_BUTTON_PLAY;
+    case UIKey_MikeyCenter:
+        return remote ? RV_BUTTON_REMOTE_CENTER : -1;
+    case UIKey_MikeyVolumeUp:
+    case UIKey_RemoteVolumeUp:
+    case UIKey_AudioVolumeUp:
+        return remote ? RV_BUTTON_VOLUME_UP : -1;
+    case UIKey_MikeyVolumeDown:
+    case UIKey_RemoteVolumeDown:
+    case UIKey_AudioVolumeDown:
+        return remote ? RV_BUTTON_VOLUME_DOWN : -1;
     default:
         return -1;
     }
@@ -868,10 +881,17 @@ static int rvx_input(struct frame *f, u32 kind, void *e)
         in.kind = RV_INPUT_WHEEL;
         in.delta = (int16_t)steps;
     } else if (kind == InputEvent_ButtonDown || kind == InputEvent_ButtonUp ||
-               kind == InputEvent_ButtonPressAndHold) {
-        int key = key_of(osos_button_ui_key(e));
-        /* A held Menu is the system's way to the main menu. */
-        if (key < 0 || (kind == InputEvent_ButtonPressAndHold && key == RV_BUTTON_MENU))
+               kind == InputEvent_ButtonPressAndHold || kind == InputEvent_ButtonDoubleClick ||
+               kind == InputEvent_ButtonDoubleClickAndHold ||
+               kind == InputEvent_ButtonTripleClick) {
+        int key = key_of(f->ctx.self, osos_button_ui_key(e));
+        int clicks = kind == InputEvent_ButtonDoubleClick ||
+                     kind == InputEvent_ButtonDoubleClickAndHold ||
+                     kind == InputEvent_ButtonTripleClick;
+        /* A held Menu is the system's way to the main menu. Only the remote's
+         * centre button counts clicks. */
+        if (key < 0 || (kind == InputEvent_ButtonPressAndHold && key == RV_BUTTON_MENU) ||
+            (clicks && key != RV_BUTTON_REMOTE_CENTER))
             return 0;
         if (s->kind == RV_SCREEN_KIND_SLIDER) {
             if ((key != RV_BUTTON_PREVIOUS && key != RV_BUTTON_NEXT) ||
@@ -881,9 +901,12 @@ static int rvx_input(struct frame *f, u32 kind, void *e)
                 slide(f, key == RV_BUTTON_NEXT ? 1 : -1);
             return 1;
         }
-        in.kind = kind == InputEvent_ButtonDown           ? RV_INPUT_PRESS
-                  : kind == InputEvent_ButtonPressAndHold ? RV_INPUT_LONG_PRESS
-                                                          : RV_INPUT_RELEASE;
+        in.kind = kind == InputEvent_ButtonDown                 ? RV_INPUT_PRESS
+                  : kind == InputEvent_ButtonPressAndHold       ? RV_INPUT_LONG_PRESS
+                  : kind == InputEvent_ButtonDoubleClick        ? RV_INPUT_DOUBLE_CLICK
+                  : kind == InputEvent_ButtonDoubleClickAndHold ? RV_INPUT_DOUBLE_CLICK_HOLD
+                  : kind == InputEvent_ButtonTripleClick        ? RV_INPUT_TRIPLE_CLICK
+                                                                : RV_INPUT_RELEASE;
         in.button = (uint8_t)key;
     } else {
         return 0;
@@ -895,7 +918,10 @@ static int rvx_input(struct frame *f, u32 kind, void *e)
                    s->canvas.input(&f->ctx, &in);
     if (lookup(controller) != f) /* the callback closed the screen */
         return 1;
-    if (in.kind == RV_INPUT_WHEEL || in.kind == RV_INPUT_LONG_PRESS)
+    /* Apple acts on the release of the remote's centre button, so the
+     * callback decides for each of its events. */
+    if ((in.kind != RV_INPUT_PRESS && in.kind != RV_INPUT_RELEASE) ||
+        in.button == RV_BUTTON_REMOTE_CENTER)
         return consumed;
     uint8_t bit = (uint8_t)(1u << in.button);
     if (f != pressed_frame) {

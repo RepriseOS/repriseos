@@ -26,7 +26,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 39
+#define RV_API_MINOR 40
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -412,9 +412,37 @@ const struct rv_rect *(rv_gfx_clip)(void);
  * unlocked. What the input callback returns for it is ignored. It also comes
  * while an Apple screen covers the canvas. A status screen does not get it.
  * RV_INPUT_LONG_PRESS: `button` has been held for about a second; it comes once,
- * and no release follows it. A long press of Menu is the system's. */
-enum rv_input_kind { RV_INPUT_WHEEL, RV_INPUT_PRESS, RV_INPUT_RELEASE, RV_INPUT_HOLD, RV_INPUT_LONG_PRESS };
-enum rv_button { RV_BUTTON_CENTER, RV_BUTTON_MENU, RV_BUTTON_PREVIOUS, RV_BUTTON_NEXT, RV_BUTTON_PLAY };
+ * and no release follows it. A long press of Menu is the system's.
+ * A headphone remote's buttons (API 2.40): RV_BUTTON_VOLUME_UP and _DOWN are
+ * its volume keys, and those of an accessory, and RV_BUTTON_REMOTE_CENTER is
+ * its centre button. They reach an extension whose manifest asks for API 2.40.
+ * One the callback leaves goes to Apple: the volume keys move the iPod's
+ * volume, and the centre button controls the iPod's player.
+ * A click of the centre button is an RV_INPUT_PRESS and then its
+ * RV_INPUT_RELEASE; act on the release. Two and three clicks
+ * come as RV_INPUT_DOUBLE_CLICK and RV_INPUT_TRIPLE_CLICK, and two clicks with
+ * the second held as RV_INPUT_DOUBLE_CLICK_HOLD. The callback's return value
+ * counts for each of its events. The other buttons send none of the three. */
+enum rv_input_kind {
+    RV_INPUT_WHEEL,
+    RV_INPUT_PRESS,
+    RV_INPUT_RELEASE,
+    RV_INPUT_HOLD,
+    RV_INPUT_LONG_PRESS,
+    RV_INPUT_DOUBLE_CLICK,
+    RV_INPUT_TRIPLE_CLICK,
+    RV_INPUT_DOUBLE_CLICK_HOLD,
+};
+enum rv_button {
+    RV_BUTTON_CENTER,
+    RV_BUTTON_MENU,
+    RV_BUTTON_PREVIOUS,
+    RV_BUTTON_NEXT,
+    RV_BUTTON_PLAY,
+    RV_BUTTON_VOLUME_UP,
+    RV_BUTTON_VOLUME_DOWN,
+    RV_BUTTON_REMOTE_CENTER,
+};
 
 struct rv_input {
     uint8_t kind;
