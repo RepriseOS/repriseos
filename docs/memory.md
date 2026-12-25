@@ -69,7 +69,7 @@ boot, or when the switch turns on, which reads the disk.
 | `log` | none: the extension log | 2,732 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |
-| `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,744 |
+| `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 With none of them loaded the runtime keeps 27,416 bytes off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
