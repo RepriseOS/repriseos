@@ -312,7 +312,8 @@ static int present(struct frame *f, void *parent)
     int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
                  f->screen->kind != RV_SCREEN_KIND_STOCK;
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
-    int progress = f->screen->kind == RV_SCREEN_KIND_PROGRESS;
+    int status = f->screen->kind == RV_SCREEN_KIND_STATUS;
+    int progress = status || f->screen->kind == RV_SCREEN_KIND_PROGRESS;
     if ((dialog && !rvx_dialog_valid(f->screen)) ||
         (progress && !f->screen->progress.message && !f->screen->progress.message_text)) {
         osos_import_free(f);
@@ -378,7 +379,7 @@ static int present(struct frame *f, void *parent)
                     f->screen->kind != RV_SCREEN_KIND_SLIDER && !dialog && !progress)
                     f->stock_methods[3 + ScreenController_action_method / 4] =
                         (uintptr_t)rvx_native_action;
-                if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
+                if (status || f->screen->kind == RV_SCREEN_KIND_SLIDER)
                     f->stock_methods[3 + ScreenController_event_method / 4] =
                         (uintptr_t)event;
                 if (core_lists_kind(f->screen->kind))
@@ -386,7 +387,7 @@ static int present(struct frame *f, void *parent)
                         (uintptr_t)activate;
                 if (dialog)
                     rvx_dialog_attach(f);
-                if (progress)
+                if (rvx_progress_ticks(f->screen))
                     rvx_progress_attach(f);
                 *(uintptr_t **)c = f->stock_methods + 3;
             } else {
@@ -419,8 +420,9 @@ static int present(struct frame *f, void *parent)
     /* Settings > Language makes every text view read its string again, also
      * while its screen is closed. A closed screen answers with nothing. Its
      * views then lay out at zero height and skip their draw. The views of a
-     * text page or a dialog read their strings again each time it opens. */
-    if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog)
+     * text page, a dialog, a progress or a status screen read their strings
+     * again each time it opens. */
+    if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog || progress)
         rvx_native_refresh(f);
     if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial) {
         f->selected = f->screen->dynamic.initial(&f->ctx);
@@ -801,7 +803,9 @@ static int rvx_input(struct frame *f, u32 kind, void *e)
         return 0;
     }
     void *controller = f->ctx.controller;
-    int consumed = s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.input &&
+    int consumed = s->kind == RV_SCREEN_KIND_STATUS ?
+                   s->status.input && s->status.input(&f->ctx, &in) :
+                   s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.input &&
                    s->canvas.input(&f->ctx, &in);
     if (lookup(controller) != f) /* the callback closed the screen */
         return 1;
@@ -977,6 +981,11 @@ static void retire(struct frame *f)
     unsigned module = f->module;
     if (f->context_actions)
         osos_import_free(f->context_actions);
+    /* The disk-mode icon view keeps the bitmap it drew from this screen until
+     * a notification drops it; reopening this screen binds the same source,
+     * which drops nothing. */
+    if (f->screen->kind == RV_SCREEN_KIND_STATUS && f->native)
+        rvx_native_notify(f->native->id + CORE_STATUS_ICON);
     rvx_clear_bitmaps(f);
     osos_import_free(f);
     if (!p)

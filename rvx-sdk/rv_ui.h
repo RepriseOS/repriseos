@@ -76,6 +76,11 @@
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_PROGRESS,                           \
      .progress.message = (message_), .progress.detail = (detail_), .progress.bar = (bar_)        \
          __VA_OPT__(, ) __VA_ARGS__}
+/* Optional .bitmap or .status.stock_icon, .status.bar, .status.input and
+ * .status.keep_awake. Refresh after changing the value or either line. */
+#define RV_SCREEN_STATUS(id_, title_, message_, detail_, ...)                                  \
+    {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_STATUS,                             \
+     .status.message = (message_), .status.detail = (detail_) __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SCREEN_CANVAS(id_, title_, draw_, input_, ...)                                       \
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_CANVAS,                             \
      .canvas.draw = (draw_), .canvas.input = (input_) __VA_OPT__(, ) __VA_ARGS__}

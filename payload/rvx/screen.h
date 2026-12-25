@@ -146,6 +146,16 @@ struct screen {
             void (*bar)(const struct context *, u32 *, u32 *);
             int (*cancel)(const struct context *);
         } progress;
+
+        struct {
+            uint16_t message, detail;
+            const char *(*message_text)(const struct context *);
+            const char *(*detail_text)(const struct context *);
+            void (*bar)(const struct context *, u32 *, u32 *);
+            int (*input)(const struct context *, const struct input *);
+            uint32_t stock_icon;
+            uint8_t keep_awake; /* 1: backlight on and awake while on top */
+        } status;
     };
 
     uint16_t caption, reserved2;
@@ -231,6 +241,9 @@ int rvx_native_property(u32, u32, uintptr_t *);
 struct frame *rvx_owner_of(u32 id);
 int rvx_dialog_valid(const struct screen *);
 void rvx_dialog_attach(struct frame *);
+void rvx_follow_bar(struct frame *);
+/* Whether progress.c's timer serves a screen of this declaration. */
+int rvx_progress_ticks(const struct screen *);
 void rvx_progress_attach(struct frame *);
 /* Opens a screen of the runtime's own, with no package as its owner, over
  * `controller` or the top screen when NULL. */
