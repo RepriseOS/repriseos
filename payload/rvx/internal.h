@@ -130,7 +130,8 @@ struct rvx_package {
     u32 live, peak; /* heap it holds now and the most it held */
     Pkg *holder;    /* the extension holding what a conflict lost, NULL for the core */
     /* Its text pool in the iPod's language from its start, the newest first
-     * (text.c); NULL for a refused file. */
+     * (text.c). One turned off at startup holds only its name and description
+     * from boot. NULL for a refused file or without a readable pool. */
     struct rvx_pool *pool;
     uint8_t failure, library; /* enum rvx_failure; the manifest's library it names */
     /* Its Logging switch as reprise_extension_logging reports it, kept here so

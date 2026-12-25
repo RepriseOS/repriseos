@@ -830,6 +830,9 @@ static void load_extensions(void)
         p->boot_disabled = p->disabled;
         if (p->disabled && !p->state) {
             p->state = 3;
+            /* Extensions names it from the pool; a failed read leaves the
+             * manifest's English. */
+            rvx_text_load(p);
             p->failure = RVX_FAIL_DISABLED;
         }
     }
