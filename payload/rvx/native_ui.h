@@ -283,6 +283,17 @@ int core_clone_canvas(struct core_screen *s);
 int core_clone_dialog(struct core_screen *s);
 /* The id offset of a progress screen's bar layout, built beside a detail. */
 #define CORE_PROGRESS_BAR_LAYOUT 11
+#define CORE_STATUS_ICON 17
+/* Status screens run on the progress code: the fields both read sit alike. */
+#define CORE_STATUS_SAME(field)                                                                    \
+    (offsetof(struct screen, status.field) == offsetof(struct screen, progress.field))
+_Static_assert(CORE_STATUS_SAME(message) && CORE_STATUS_SAME(detail) &&
+                   CORE_STATUS_SAME(message_text) && CORE_STATUS_SAME(detail_text) &&
+                   CORE_STATUS_SAME(bar), "status screen fields");
+_Static_assert(offsetof(struct screen, status.keep_awake) ==
+                   offsetof(struct rv_screen, status.keep_awake) &&
+                   sizeof(((struct rv_screen *)0)->status) <=
+                   sizeof(((struct rv_screen *)0)->dynamic), "RVX status screen ABI");
 int core_clone_progress(struct core_screen *s);
 int core_clone_stock(struct core_screen *s);
 int core_clone_layout(const struct layout_clone *, uint32_t *, uint8_t *, uint32_t);

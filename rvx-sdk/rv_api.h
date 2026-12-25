@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 36
+#define RV_API_MINOR 37
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -235,6 +235,7 @@ enum rv_screen_kind {
                                Limit question */
     RV_SCREEN_KIND_PROGRESS,     /* work in progress: the sync spinner, `progress.message`
                                and an optional bar, as the stock disk-mode screen */
+    RV_SCREEN_KIND_STATUS,       /* icon, message and detail or value bar */
 };
 
 /* The stock screens an extension may show under a title of its own. */
@@ -575,6 +576,23 @@ struct rv_screen {
              * nothing. The other buttons do nothing either way. */
             int (*cancel)(const struct rv_context *ctx);
         } progress;
+
+        struct {
+            rv_text_id message; /* the large line */
+            rv_text_id detail;  /* the small line under it, 0 for none; it
+                                   gives way to the bar once that reports a
+                                   maximum, and returns when it reports 0 */
+            const char *(*message_text)(const struct rv_context *ctx);
+            const char *(*detail_text)(const struct rv_context *ctx);
+            void (*bar)(const struct rv_context *ctx, uint32_t *value, uint32_t *maximum);
+            /* As on a canvas, 1 consumes the event. */
+            int (*input)(const struct rv_context *, const struct rv_input *);
+            uint32_t stock_icon;
+            /* 1 keeps the backlight on and the iPod awake while the screen is
+             * on top, as on the stock disk-mode screen; 0 follows the
+             * Backlight setting and sleeps as any screen does. */
+            uint8_t keep_awake;
+        } status;
     };
     /* A list in the split layout shows these in the preview pane beside the
      * title: a line of text and an icon on the system's box; 0 and NULL show
@@ -921,8 +939,10 @@ void (rv_timer_stop)(rv_extension_handle self, struct rv_timer *timer);
 /* Screens by id, from code on the UI task: rows, timers, hooks there.
  * rv_ui_push opens one above the top screen, loading the screen's module
  * first; `arg` reaches the screen's callbacks as ctx->arg. RV_NOT_FOUND
- * for an unknown id. rv_ui_pop closes the top screen when it is the
- * extension's. */
+ * for an unknown id. rv_ui_pop closes the extension's top screen; a screen
+ * another one covers closes when it is on top again, unless rv_ui_push asks
+ * for it again first: it then stays open with the new `arg`, and `opened`
+ * does not run again. */
 int (rv_ui_push)(rv_extension_handle self, const char *screen, void *arg);
 void (rv_ui_pop)(rv_extension_handle self);
 /* Redraws the rows of screen `screen` whose text changed and asks a list's

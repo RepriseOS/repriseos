@@ -312,7 +312,8 @@ static int present(struct frame *f, void *parent)
     int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
                  f->screen->kind != RV_SCREEN_KIND_STOCK;
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
-    int progress = f->screen->kind == RV_SCREEN_KIND_PROGRESS;
+    int status = f->screen->kind == RV_SCREEN_KIND_STATUS;
+    int progress = status || f->screen->kind == RV_SCREEN_KIND_PROGRESS;
     if ((dialog && !rvx_dialog_valid(f->screen)) ||
         (progress && !f->screen->progress.message && !f->screen->progress.message_text)) {
         osos_import_free(f);
@@ -378,7 +379,7 @@ static int present(struct frame *f, void *parent)
                     f->screen->kind != RV_SCREEN_KIND_SLIDER && !dialog && !progress)
                     f->stock_methods[3 + ScreenController_action_method / 4] =
                         (uintptr_t)rvx_native_action;
-                if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
+                if (status || f->screen->kind == RV_SCREEN_KIND_SLIDER)
                     f->stock_methods[3 + ScreenController_event_method / 4] =
                         (uintptr_t)event;
                 if (core_lists_kind(f->screen->kind))
@@ -386,7 +387,7 @@ static int present(struct frame *f, void *parent)
                         (uintptr_t)activate;
                 if (dialog)
                     rvx_dialog_attach(f);
-                if (progress)
+                if (rvx_progress_ticks(f->screen))
                     rvx_progress_attach(f);
                 *(uintptr_t **)c = f->stock_methods + 3;
             } else {
@@ -419,8 +420,9 @@ static int present(struct frame *f, void *parent)
     /* Settings > Language makes every text view read its string again, also
      * while its screen is closed. A closed screen answers with nothing. Its
      * views then lay out at zero height and skip their draw. The views of a
-     * text page or a dialog read their strings again each time it opens. */
-    if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog)
+     * text page, a dialog, a progress or a status screen read their strings
+     * again each time it opens. */
+    if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog || progress)
         rvx_native_refresh(f);
     if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial) {
         f->selected = f->screen->dynamic.initial(&f->ctx);
@@ -489,6 +491,15 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
             rvx_overlay_retire();
         return result;
     }
+    /* A screen waiting to close stays instead of opening a second copy. */
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        if (f->ctx.self == p && f->pop_pending && !f->leaving &&
+            cfw_string_equal(f->screen->id, id)) {
+            f->pop_pending = 0;
+            f->ctx.arg = arg;
+            rvx_native_refresh(f);
+            return OK;
+        }
     for (unsigned i = 0; i < p->manifest->modules; i++) {
         struct rvx_module *m = p->modules + i;
         if (!m->image && p->records[i].trigger == 1) {
@@ -524,11 +535,64 @@ int rvx_push(Pkg *p, const char *id, void *arg)
     return open_id(p, id, arg, rvx_origin ? rvx_origin->controller : NULL);
 }
 
+/* A covered screen pops from a timer once it is on top again. Apple defers a
+ * covered controller's PopSelf to its next ScreenController_Enter, and a
+ * Navigator_PopControllers pass that enters it, as on backlight on, then pops
+ * twice and faults. */
+enum { POP_POLL_MS = 250 };
+static struct {
+    const void *vtable;
+} popper;
+static u32 pop_timer[EventTimer_bytes / 4];
+static uint8_t pop_ready;
+
+static void arm_pop(void)
+{
+    if (!pop_ready) {
+        typedef void (*TimerInit)(void *, void *, u32, void *);
+        ((TimerInit)ADDR_UI_InitializeEventTimer)(&popper, pop_timer, POP_POLL_MS, NULL);
+        ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(pop_timer, POP_POLL_MS);
+        pop_ready = 1;
+    }
+    if (!((int (*)(void *))ADDR_Timer_IsRunning)(pop_timer))
+        ((TimerOp)ADDR_Timer_Start)(pop_timer);
+}
+
+static PATCH_ARM u32 pop_tick(void *self, const uint8_t *event)
+{
+    (void)self;
+    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
+        return 0;
+    int waiting = 0;
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        waiting |= f->pop_pending && !f->leaving;
+    struct frame *f = rvx_shown();
+    if (f && f->pop_pending && f->ctx.controller == top_controller()) {
+        f->pop_pending = 0;
+        ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
+    }
+    if (waiting)
+        arm_pop();
+    return 1;
+}
+
+static const void *const pop_vtable[EventRecipient_event_method / 4 + 1] = {
+    [EventRecipient_event_method / 4] = pop_tick};
+
 void rvx_pop(Pkg *p)
 {
     struct frame *f = rvx_shown();
-    if (f && f->ctx.self == p)
+    while (f && f->ctx.self != p)
+        f = f->parent;
+    if (!f || f->leaving)
+        return;
+    if (f->ctx.controller == top_controller() && f == rvx_shown()) {
         ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
+        return;
+    }
+    f->pop_pending = 1;
+    popper.vtable = pop_vtable;
+    arm_pop();
 }
 
 /* ui_select: a dynamic list's row, clamped to its count; on a covered list it
@@ -801,7 +865,9 @@ static int rvx_input(struct frame *f, u32 kind, void *e)
         return 0;
     }
     void *controller = f->ctx.controller;
-    int consumed = s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.input &&
+    int consumed = s->kind == RV_SCREEN_KIND_STATUS ?
+                   s->status.input && s->status.input(&f->ctx, &in) :
+                   s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.input &&
                    s->canvas.input(&f->ctx, &in);
     if (lookup(controller) != f) /* the callback closed the screen */
         return 1;
@@ -977,6 +1043,11 @@ static void retire(struct frame *f)
     unsigned module = f->module;
     if (f->context_actions)
         osos_import_free(f->context_actions);
+    /* The disk-mode icon view keeps the bitmap it drew from this screen until
+     * a notification drops it; reopening this screen binds the same source,
+     * which drops nothing. */
+    if (f->screen->kind == RV_SCREEN_KIND_STATUS && f->native)
+        rvx_native_notify(f->native->id + CORE_STATUS_ICON);
     rvx_clear_bitmaps(f);
     osos_import_free(f);
     if (!p)

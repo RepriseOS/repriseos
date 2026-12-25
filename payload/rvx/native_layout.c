@@ -47,6 +47,9 @@ uint32_t core_clone_ids(const struct screen *d)
         /* screen, layout, title, 4 for layout clones, the VLyt, the message's,
          * detail's and buttons' sources, a property per button */
         return 11 + d->dialog.count;
+    case RV_SCREEN_KIND_STATUS:
+        /* the progress screen's ids and the icon's source */
+        return CORE_STATUS_ICON + 1;
     case RV_SCREEN_KIND_PROGRESS:
         /* screen, layout, title, 4 for layout clones, the VLyt, the message's,
          * detail's and bar's sources; the bar's layout, its clones and VLyt
@@ -747,18 +750,26 @@ static void rewrite_view(struct core_writer *w, const struct core_block *view,
  * its view layout at `views`: the stock disk-mode Loading layout, its view
  * layout with the sync arrows in place of the eject icon, the lines on the
  * runtime's sources and the detail line or the bar, which share a place. The
- * sync arrows keep Apple's binding to DiskModeProperty_SyncArrows. */
+ * sync arrows keep Apple's binding to DiskModeProperty_SyncArrows. A status
+ * screen starts from the Connected layout: its icon takes the runtime's
+ * bitmap source and the sync icons hide. */
 static int progress_layout(struct core_screen *s, const void *vlyt, uint32_t layout,
                            uint32_t next, uint32_t views, int bar, uint8_t *scratch)
 {
     uint32_t rows = CORE_SCREEN_ROWS(s), none = 0;
+    int status = s->declaration->kind == RV_SCREEN_KIND_STATUS;
     struct core_writer w = {scratch, 0};
     struct core_block view;
     core_write_word(&w, core_blocks_count(vlyt));
     for (uint32_t i = 0; core_block_at(vlyt, i, &view); i++) {
         int visible = -1;
         uint32_t source = 0;
-        if (view.kind == RES_DiskMode_SyncArrows_Image)
+        if (status && view.kind == RES_DiskMode_ConnectedIcon_Image)
+            source = s->id + CORE_STATUS_ICON;
+        else if (status && (view.kind == RES_DiskMode_SyncIcon_Image ||
+                            view.kind == RES_DiskMode_SyncArrows_Image))
+            visible = 0;
+        else if (view.kind == RES_DiskMode_SyncArrows_Image)
             visible = 1;
         else if (view.kind == RES_DiskMode_DisconnectIcon_Image)
             visible = 0;
@@ -773,7 +784,8 @@ static int progress_layout(struct core_screen *s, const void *vlyt, uint32_t lay
     set(Resource_VLyt, views, scratch, w.at);
     set(Resource_TEVT, views, &none, 4);
     set(Resource_SEVT, layout, &none, 4);
-    struct layout_clone c = {RES_DiskMode_ScreenLayout_Loading,
+    struct layout_clone c = {status ? RES_DiskMode_ScreenLayout_Connected
+                                    : RES_DiskMode_ScreenLayout_Loading,
                              layout,
                              RES_StatusBar_Title_Text,
                              s->id + 2,
@@ -786,30 +798,67 @@ static int progress_layout(struct core_screen *s, const void *vlyt, uint32_t lay
            next <= views;
 }
 
+/* Apple's disk-mode layouts bind the icon and the bar only through their
+ * views' descriptors, once at UI start, and every layout shares those views.
+ * A progress or status screen binds them to its own sources, so the Connected
+ * and Loading view layouts bind the stock sources again on each show. */
+static int bind_stock_sources(uint8_t *scratch)
+{
+    static uint8_t bound;
+    static const uint32_t binds[2][3] = {
+        {RES_DiskMode_View_Connected, RES_DiskMode_ConnectedIcon_Image,
+         RES_DiskMode_ConnectedIcon_Source},
+        {RES_DiskMode_View_Loading, RES_DiskMode_Progress_View, RES_DiskMode_Progress_Source},
+    };
+    for (uint32_t i = 0; i < 2 && !bound; i++) {
+        uint32_t bytes;
+        const void *vlyt = stock(Resource_VLyt, binds[i][0], &bytes);
+        if (!vlyt || bytes + 12 > CORE_CLONE_SCRATCH_BYTES)
+            return 0;
+        struct core_writer w = {scratch, 0};
+        struct core_block view;
+        core_write_word(&w, core_blocks_count(vlyt));
+        for (uint32_t v = 0; core_block_at(vlyt, v, &view); v++)
+            rewrite_view(&w, &view, -1, view.kind == binds[i][1] ? binds[i][2] : 0);
+        set(Resource_VLyt, binds[i][0], scratch, w.at);
+    }
+    bound = 1;
+    return 1;
+}
+
 /* Ids of a progress screen: id screen, +1 its layout, +2 title, +3.. layout
  * clones, +7 the view layout, +8 the message's source, +9 the detail's, +10
  * the bar's, and with both a detail and a bar +11 the bar's layout, +12..
- * its clones, +16 its view layout. The first layout shows the detail line
- * when there is one. Over a plain resource screen controller whose event
- * slot progress.c replaces. */
+ * its clones, +16 its view layout, +17 a status screen's icon. The first
+ * layout shows the detail line when there is one. Over a plain resource
+ * screen controller whose event slot progress.c replaces. */
 int core_clone_progress(struct core_screen *s)
 {
     uint32_t rows = CORE_SCREEN_ROWS(s), bytes, none = 0;
     const struct screen *d = s->declaration;
-    const void *vlyt = stock(Resource_VLyt, RES_DiskMode_View_Loading, &bytes);
-    /* room for the three SORC options rewrite_view may add, 12 bytes each */
-    if (!vlyt || bytes + 3 * 12 > CORE_CLONE_SCRATCH_BYTES)
-        return 0;
+    int status = d->kind == RV_SCREEN_KIND_STATUS;
     uint8_t *scratch = osos_import_alloc(CORE_CLONE_SCRATCH_BYTES);
     if (!scratch)
         return 0;
+    const void *vlyt = bind_stock_sources(scratch)
+                           ? stock(Resource_VLyt, status ? RES_DiskMode_View_Connected
+                                                         : RES_DiskMode_View_Loading, &bytes)
+                           : NULL;
+    /* room for the three SORC options rewrite_view may add, 12 bytes each */
+    if (!vlyt || bytes + 3 * 12 > CORE_CLONE_SCRATCH_BYTES) {
+        osos_import_free(scratch);
+        return 0;
+    }
     core_set_source(s->id + 2, s->id + 2, 1);
     for (uint32_t i = 0; i < 3; i++)
         core_set_source(rows + i, rows + i, 1);
+    if (status)
+        core_set_source(s->id + CORE_STATUS_ICON, s->id + CORE_STATUS_ICON, 1);
     int built = progress_layout(s, vlyt, s->id + 1, s->id + 3, s->id + 7,
                                 d->progress.bar && !CORE_PROGRESS_DETAIL(d), scratch);
     /* The screen lists the bar's layout too, or switching to it aborts. */
-    struct core_layout_entry bar = {RES_DiskMode_ScreenLayout_Loading,
+    struct core_layout_entry bar = {status ? RES_DiskMode_ScreenLayout_Connected
+                                           : RES_DiskMode_ScreenLayout_Loading,
                                     s->id + CORE_PROGRESS_BAR_LAYOUT};
     uint32_t switches = CORE_PROGRESS_DETAIL(d) && d->progress.bar;
     if (built && switches)

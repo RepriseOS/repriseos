@@ -11,7 +11,8 @@
  * the blocks of characters a font renders ahead of drawing.
  * Apple's preload builds the characters of its own strings. Every character
  * of the pools in front goes into the wanted set of each scalable font up to
- * MAX_TEXT_SIZE. Each font builds the ones no strike holds yet as an append
+ * MAX_TEXT_SIZE, with the digits and the signs of numbers, which texts made
+ * at run time show. Each font builds the ones no strike holds yet as an append
  * strike. An append strike leaves the transient strike of Now Playing in
  * place. Disk mode closes the fonts and frees every strike but the permanent
  * ones. A preload pass frees them too once a font holds ten strikes. The
@@ -302,6 +303,7 @@ static void build_glyphs(void)
         if (!set)
             continue;
         add_pool(set, core_pool);
+        NATIVE_CALL(BitSet_AddUtf8)(set, "0123456789%+-./:");
         for (Pkg *p = rvx_packages; p; p = p->next)
             add_pool(set, p->pool);
         u32 built = 0;

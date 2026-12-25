@@ -30,6 +30,7 @@ Every row macro takes `.id = "name"` after its arguments. Other extensions ancho
 | `RV_SCREEN_CANVAS(id, title, draw, input)` | the extension draws and reads wheel and key input |
 | `RV_SCREEN_STOCK(id, title, screen)` | one of Apple's screens with its controller and bindings, under the extension's title. `RV_STOCK_SCREEN_GAMES` is Apple's Games list, the list Extras > Games shows |
 | `RV_SCREEN_DIALOG(id, title, message, detail, buttons, chosen)` | a question with one to three buttons, as the stock EU Volume Limit question, see [Dialogs](#dialogs) |
+| `RV_SCREEN_STATUS(id, title, message, detail)` | [Status screen](#status-screens) with an icon, two lines and an optional value bar |
 | `RV_SCREEN_PROGRESS(id, title, message, detail, bar)` | work in progress: a message and a detail line or a bar, as the stock disk-mode screen, see [Progress screens](#progress-screens) |
 
 ### List panes
@@ -76,7 +77,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes. It returns `const char *`: the text of an id comes from `rv_text(self, id)`.
 
-Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. `rv_ui_pop` closes the extension's own top screen. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time. A text page's `.text.paragraph_text(ctx, index)` gives paragraph `index` as it is now, NULL for the declared one. The core builds the characters of a text page's paragraphs when the page opens. A paragraph may use any character of the text font. Characters a paragraph gains after the page opened may not draw. A line break inside a paragraph starts a new line.
+Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. `rv_ui_pop` closes the extension's own top screen. A screen another one covers closes when it is on top again. Pushing it again before then keeps it open. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time. A text page's `.text.paragraph_text(ctx, index)` gives paragraph `index` as it is now, NULL for the declared one. The core builds the characters of a text page's paragraphs when the page opens. A paragraph may use any character of the text font. Characters a paragraph gains after the page opened may not draw. A line break inside a paragraph starts a new line.
 
 ## Entries
 
@@ -143,6 +144,16 @@ An empty list has no selection.
 | Menu | closes the dialog without calling `chosen` |
 
 The core's own Reload/Later dialog for the music library is `rv_media_library_reload_offer`, see [Library reload](media.md#library-reload).
+
+## Status screens
+
+`RV_SCREEN_STATUS` (API 2.37) shows Apple's disk-mode Connected layout: an icon, a large line, and a small line or a value bar. Set `.bitmap` to a colour bitmap asset (no `kind`) of at most 128 by 128, or `.status.stock_icon` to a stock bitmap id. The bitmap sits where the stock Connected icon does: a 94 by 101 bitmap with a 94-pixel disc from row 7 lines up with the disk-mode screen's disc. For a Settings icon mask or a larger bitmap the screen shows `.status.stock_icon`, or no icon without one. The first line is required. Use `.status.message_text` and `.status.detail_text` for dynamic text.
+
+The optional `.status.bar(ctx, &value, &maximum)` supplies the value bar. With a detail line, a zero maximum shows that line. Call `rv_ui_refresh` when the values change: the screen reads the lines and the bar then. With both a detail line and a bar, the core also asks `bar` every 250 ms. The `.status.input` callback consumes wheel or button events by returning 1. Unconsumed events follow the system bindings, and a held Menu goes to the main menu.
+
+By default the screen follows the Backlight setting and the iPod sleeps as on any screen. With `.status.keep_awake = 1` the backlight stays on and the iPod stays awake while the screen is on top, as on the stock disk-mode screen.
+
+See [Status](../examples/status/main.c) for a wheel-controlled value.
 
 ## Progress screens
 

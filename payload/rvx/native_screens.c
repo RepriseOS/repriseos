@@ -116,7 +116,8 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
         int ok = list                                 ? core_clone_list(s, split)
                  : d->kind == RV_SCREEN_KIND_TEXT     ? core_clone_text(s)
                  : d->kind == RV_SCREEN_KIND_DIALOG   ? core_clone_dialog(s)
-                 : d->kind == RV_SCREEN_KIND_PROGRESS ? core_clone_progress(s)
+                 : d->kind == RV_SCREEN_KIND_STATUS ||
+                   d->kind == RV_SCREEN_KIND_PROGRESS ? core_clone_progress(s)
                  : d->kind == RV_SCREEN_KIND_STOCK    ? core_clone_stock(s)
                  : d->kind == RV_SCREEN_KIND_CANVAS   ? core_clone_canvas(s)
                                                       : core_clone_slider(s);
@@ -302,7 +303,21 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
     else if (d->kind == RV_SCREEN_KIND_DIALOG && type == Property_String &&
              id - rows < 3u + d->dialog.count)
         text = dialog_text(f, id - rows);
-    else if (d->kind == RV_SCREEN_KIND_PROGRESS && id - rows < 3) {
+    else if (d->kind == RV_SCREEN_KIND_STATUS && id == s->id + CORE_STATUS_ICON &&
+             type == Property_Bitmap) {
+        u32 bytes = 0;
+        const u32 *image = d->bitmap ? rvx_frame_bitmap(f, d->bitmap, &bytes) : NULL;
+        /* A colour bitmap of at most 128 by 128 takes the Connected icon's
+         * place; a mask takes the stock icon's. */
+        u32 format = image && bytes > 28 ? image[0] & ~BMapFormat_ByteSwapped : 0;
+        int colour = (format == BMapFormat_RGB565 || format == BMapFormat_BGRA8888 ||
+                      format == BMapFormat_Indexed8 || format == BMapFormat_Indexed16) &&
+                     image[4] <= 128 && image[5] <= 128;
+        *out = colour ? (uintptr_t)image : d->status.stock_icon ?
+            osos_ui_bitmap(d->status.stock_icon) : (uintptr_t)rvx_clear_bitmap;
+        return 1;
+    } else if ((d->kind == RV_SCREEN_KIND_PROGRESS || d->kind == RV_SCREEN_KIND_STATUS)
+               && id - rows < 3) {
         if (id == rows + 2 && type == Property_Control && d->progress.bar) {
             u32 value = 0, maximum = 0;
             d->progress.bar(&f->ctx, &value, &maximum);
@@ -473,7 +488,11 @@ void rvx_native_refresh(struct frame *f)
     else {
         notify(first);
         notify(first + 1);
-        if (f->screen->kind == RV_SCREEN_KIND_PROGRESS && f->screen->progress.bar)
+        if (f->screen->kind == RV_SCREEN_KIND_STATUS && f->screen->status.bar &&
+            CORE_PROGRESS_DETAIL(f->screen))
+            rvx_follow_bar(f);
+        if ((f->screen->kind == RV_SCREEN_KIND_PROGRESS ||
+             f->screen->kind == RV_SCREEN_KIND_STATUS) && f->screen->progress.bar)
             notify(first + 2);
         if (f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST)
             notify(f->native->id + 3);

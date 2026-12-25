@@ -6,10 +6,12 @@
  * every button event stays here: Menu's release reaches the declaration's
  * cancel, the rest nothing. The spinner is Apple's sync arrows, whose frame
  * advances on each read of DiskModeProperty_SyncArrows. On the stock screen
- * DiskModeController's timer notifies them; here a runtime timer notifies the
- * arrows, and the bar, every 250 ms while a progress screen is open. A screen
- * with a detail and a bar shows the detail until the bar reports a maximum,
- * switching layouts in place as Apple's navigator.SwitchLayout action does. */
+ * DiskModeController's timer notifies them; here a runtime timer runs every
+ * 250 ms. On a progress screen it notifies the arrows and the bar. On a
+ * status screen with keep_awake it restarts the backlight and idle timers. A
+ * progress or status screen with a detail and a bar shows the detail until
+ * the bar reports a maximum. The timer then switches layouts in place, as
+ * Apple's navigator.SwitchLayout action does. */
 
 #include "native_ui.h"
 #include "osos.h"
@@ -35,17 +37,24 @@ static struct frame *frame_of(void *controller)
     return NULL;
 }
 
-/* The newest open progress screen, not counting one being popped. */
+int rvx_progress_ticks(const struct screen *d)
+{
+    return d->kind == RV_SCREEN_KIND_PROGRESS ||
+           (d->kind == RV_SCREEN_KIND_STATUS &&
+            (d->status.keep_awake || (CORE_PROGRESS_DETAIL(d) && d->status.bar)));
+}
+
+/* The newest open screen the timer serves, not counting one being popped. */
 static struct frame *top_progress(void)
 {
     for (struct frame *f = rvx_top; f; f = f->parent)
-        if (!f->leaving && f->screen->kind == RV_SCREEN_KIND_PROGRESS)
+        if (!f->leaving && rvx_progress_ticks(f->screen))
             return f;
     return NULL;
 }
 
 /* Puts `f`'s controller on the layout its bar asks for, when it is on top. */
-static void follow_bar(struct frame *f)
+void rvx_follow_bar(struct frame *f)
 {
     void *nav = NATIVE_CALL(Navigator_Get)();
     if (!nav || RV_FIELD(nav, Navigator_top_controller, void *) != f->ctx.controller)
@@ -87,12 +96,32 @@ static PATCH_ARM u32 tick(void *self, const uint8_t *event)
     if (!f)
         return 1;
     arm();
+    /* A covered screen leaves the sync arrows to the screen over it. */
+    void *nav = NATIVE_CALL(Navigator_Get)();
+    if (!nav || RV_FIELD(nav, Navigator_top_controller, void *) != f->ctx.controller)
+        return 1;
+    const struct screen *d = f->screen;
+    if (d->kind == RV_SCREEN_KIND_STATUS) {
+        void *power = d->status.keep_awake ? NATIVE_CALL(PowerController_Get)() : NULL;
+        if (power) {
+            /* Restarting a running timer keeps it from expiring: the
+             * backlight stays on and the idle timer never sleeps. */
+            uint8_t *timer = (uint8_t *)power + PowerController_backlight_timer;
+            if (NATIVE_CALL(Timer_IsRunning)(timer))
+                NATIVE_CALL(Timer_Start)(timer);
+            timer = (uint8_t *)power + PowerController_idle_timer;
+            if (NATIVE_CALL(Timer_IsRunning)(timer))
+                NATIVE_CALL(Timer_Start)(timer);
+        }
+        if (CORE_PROGRESS_DETAIL(d) && d->status.bar)
+            rvx_follow_bar(f);
+        return 1;
+    }
     void *model = *(void **)ADDR_DiskModeModel_Instance;
     if (model)
         NATIVE_CALL(DiskModeModel_NotifySyncArrows)(model);
-    const struct screen *d = f->screen;
     if (CORE_PROGRESS_DETAIL(d) && d->progress.bar)
-        follow_bar(f);
+        rvx_follow_bar(f);
     if (d->progress.bar)
         rvx_native_notify(CORE_SCREEN_ROWS(f->native) + 2);
     return 1;
@@ -122,7 +151,8 @@ static PATCH_ARM int event(void *controller, void *e)
 
 void rvx_progress_attach(struct frame *f)
 {
-    f->stock_methods[3 + ScreenController_event_method / 4] = (uintptr_t)event;
+    if (f->screen->kind == RV_SCREEN_KIND_PROGRESS)
+        f->stock_methods[3 + ScreenController_event_method / 4] = (uintptr_t)event;
     ticker.vtable = tick_vtable;
     arm();
 }
