@@ -1172,7 +1172,7 @@ int (rv_firmware_open)(rv_extension_handle self, struct rv_file **file);
  * owner (rv_file_open).
  * RV_NOT_FOUND when the file layer refuses, RV_NO_MEMORY without memory
  * for the handle. API 2.38. */
-int (rv_file_open_volume)(rv_extension_handle self, const char *path, struct rv_file **file);
+int (rv_file_open_path)(rv_extension_handle self, const char *path, struct rv_file **file);
 /* The size of an open file in bytes, of an asset handle the asset's size.
  * RV_BAD_ARGUMENT for a handle that is not open, RV_CONFLICT while an
  * asynchronous read runs on it, RV_NOT_FOUND when the file layer refuses.

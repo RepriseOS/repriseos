@@ -141,9 +141,9 @@ class SdkApiTests(unittest.TestCase):
     def test_volume_files_are_declared(self):
         core = tomllib.loads(text("rvx-sdk/core.toml"))
         since = {entry["name"]: entry["since"] for entry in core["exports"]}
-        self.assertEqual(since["rv_file_open_volume"], "2.38")
+        self.assertEqual(since["rv_file_open_path"], "2.38")
         self.assertIn(
-            "int (rv_file_open_volume)(rv_extension_handle self, const char *path, "
+            "int (rv_file_open_path)(rv_extension_handle self, const char *path, "
             "struct rv_file **file);",
             text("rvx-sdk/rv_api.h"),
         )

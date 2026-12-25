@@ -85,7 +85,7 @@ exports = [
     { name = "rv_content_open", since = "2.0" },
     { name = "rv_content_list", since = "2.0" },
     { name = "rv_firmware_open", since = "2.0" },
-    { name = "rv_file_open_volume", since = "2.38" },
+    { name = "rv_file_open_path", since = "2.38" },
     { name = "rv_file_size", since = "2.38" },
     # Text
     { name = "rv_format_number", since = "2.0" },

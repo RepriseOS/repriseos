@@ -974,7 +974,7 @@ int rv_firmware_open(rv_extension_handle self, struct rv_file **file)
     return rvx_firmware_open(PKG, (File **)file);
 }
 
-int rv_file_open_volume(rv_extension_handle self, const char *path, struct rv_file **file)
+int rv_file_open_path(rv_extension_handle self, const char *path, struct rv_file **file)
 {
     return rvx_volume_open(PKG, path, (File **)file);
 }
