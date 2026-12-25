@@ -58,5 +58,5 @@ A manifest declares up to eight [raw sites](raw-sites.md). They are exclusive. [
 Propose a named site to the RepriseOS repository when other extensions could use it too:
 
 1. Name the function and the patch site in [RepriseOS/reversing](https://github.com/RepriseOS/reversing). The SDK gets the names with the next [firmware symbols](firmware-symbols.md) update.
-2. Add the row to `payload/rvx/site_table.inc` with the `RV_SITE_` and `SITE_` names. The core has 277 hook vectors. The named sites and the core's own sites take one each. Raw sites bind to the rest.
+2. Add the row to `payload/rvx/site_table.inc` with the `RV_SITE_` and `SITE_` names. The core has 280 hook vectors. The named sites and the core's own sites take one each. Raw sites bind to the rest.
 3. Add `RV_SITE_<name>` with the same id to `rv_sites.h`.
