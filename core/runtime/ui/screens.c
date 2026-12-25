@@ -77,7 +77,7 @@ static PATCH_ARM int event(void *controller, void *e);
  *   template's style, as Settings > About does.
  * - One that reveals itself opens and closes as Music > Cover Flow over the
  *   Main, Music and Videos menus, with or without covers, by the kind and
- *   styles of its layouts (native_layout.c). It opens on its layout without
+ *   styles of its layouts (native_clones.c). It opens on its layout without
  *   the status bar. Over other screens it slides in as Settings > About
  *   does: their panes would show and hide in place. A Main row's own copy of
  *   a pane counts as another screen.
