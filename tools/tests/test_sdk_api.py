@@ -2,6 +2,8 @@
 """The SDK's version numbers agree, and Apple's settings and menu rows keep their ids."""
 
 import re
+import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -63,6 +65,35 @@ class SdkApiTests(unittest.TestCase):
         for name in ("rv_accessory_open", "rv_accessory_status"):
             with self.subTest(export=name):
                 self.assertEqual(since[name], "2.33")
+
+    def test_accessory_layouts_keep_their_2_33_bytes(self):
+        """Extensions built for 2.33 pass the same config and read the same
+        status bytes: the serial line shares the vendor replies' bytes, and
+        the 2.35 status fields follow `passed`."""
+        check = """
+            #include <stddef.h>
+            #include "rv_accessory.h"
+            _Static_assert(sizeof(struct rv_accessory_config) == 172, "config");
+            _Static_assert(offsetof(struct rv_accessory_config, serial) ==
+                           offsetof(struct rv_accessory_config, vendor), "serial");
+            _Static_assert(sizeof(struct rv_accessory_serial) <=
+                           sizeof(((struct rv_accessory_config *)0)->vendor), "union");
+            _Static_assert(offsetof(struct rv_accessory_status, rate) == 36, "status");
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "layout.c"
+            source.write_text(check, encoding="utf-8")
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-fsyntax-only",
+                    "-I",
+                    str(ROOT / "rvx-sdk"),
+                    str(source),
+                ],
+                check=True,
+            )
 
     def test_stock_settings_keep_their_ids(self):
         body = re.search(

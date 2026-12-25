@@ -1,0 +1,13 @@
+id = "accessory-serial-raw"
+name = "Accessory Serial Raw"
+description = "Sends every byte from a serial device on the dock back to it."
+version = "0.1.0"
+author = "Your Name"
+license = "GPL-3.0-only"
+repository = "https://github.com/RepriseOS/repriseos"
+api = "2.35"
+category = "other"
+
+[[module]]
+name = "main"
+trigger = "always"
