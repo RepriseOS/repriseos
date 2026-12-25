@@ -10,8 +10,8 @@
  * carries. A package without a notice shows its name, version, author,
  * licence and repository. They come from:
  * - an extension: its manifest and the rvx entries notice and license;
- * - a theme: the header of /Reprise/Themes/<id>.rvt and the notice and
- *   licence text after its packs, each matching its CRC-32;
+ * - a theme: the header of /Reprise/Themes/<id>.rvt and its sections notice
+ *   and license, each matching its CRC-32;
  * - a game or app: the Manifest.plist of /Reprise/Games/<id>/ or
  *   /Reprise/Apps/<id>/ and its files NOTICE and COPYING.
  * A list is read when it opens and a text when its page opens. Each stays
@@ -28,20 +28,28 @@
 #include <stddef.h>
 
 #define MAX_TEXT (144u << 10) /* RVT_LICENSE_TEXT_MAX, above every notice */
-/* The theme header of format 7 (extensions repository themes/rvt/data/rvt.h):
- * its fields. */
+/* A theme file of format 8 (extensions repository themes/rvt/data/rvt.h): its
+ * header and the section table after it. The CRC-32 covers both. An entry of
+ * the table is a package's catalog entry and the CRC-32 of the decoded bytes. */
 #define RVT_MAGIC 0x30545652u
-#define RVT_VERSION 7
-#define RVT_HEADER_BYTES 440
-#define RVT_CRC 36
-#define RVT_NAME 72
-#define RVT_VERSION_TEXT 120
-#define RVT_AUTHOR 152
-#define RVT_LICENSE 216
-#define RVT_REPOSITORY 248
-#define RVT_NOTICE 416
-#define RVT_LICENSE_TEXT 428
+#define RVT_VERSION 8
+#define RVT_SECTIONS_MAX 12
 #define RVT_NOTICE_MAX 8192
+struct section {
+    struct entry entry;
+    u32 crc;
+};
+struct theme {
+    u32 magic;
+    uint16_t version, count;
+    u32 crc;
+    uint8_t fingerprint[8];
+    char id[32], name[48], version_text[32], author[64], license[32], repository[168];
+    char font_family[32];
+    struct section sections[RVT_SECTIONS_MAX];
+};
+_Static_assert(sizeof(struct section) == 24, "theme section size");
+_Static_assert(offsetof(struct theme, sections) == 428, "theme header size");
 #define RVX_DATA 1
 
 /* A Notice page with a Contributors list shows it in four paragraphs, so the
@@ -143,11 +151,6 @@ static u32 crc32(const uint8_t *p, u32 n)
             crc = crc >> 1 ^ (0xedb88320u & -(crc & 1));
     }
     return ~crc;
-}
-
-static u32 le32(const uint8_t *p)
-{
-    return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24;
 }
 
 static uint8_t lower(uint8_t c)
@@ -384,9 +387,9 @@ static Pkg *classic_owner(void)
 }
 
 /* The checked header of `package`, a .rvt file or Classic inside its
- * extension, into `header`, with the file left open. `base` is where the .rvt
- * starts in it. */
-static void *theme_open(const struct package *package, uint8_t *header, u32 *base)
+ * extension, into `t`, with the file left open. `base` is where the .rvt
+ * starts in it. A theme file is longer than its largest header. */
+static void *theme_open(const struct package *package, struct theme *t, u32 *base)
 {
     struct osos_path path;
     void *handle;
@@ -402,48 +405,62 @@ static void *theme_open(const struct package *package, uint8_t *header, u32 *bas
     }
     if (osos_file_open(&path, 1, &handle))
         return NULL;
-    u32 crc = 0;
-    if (!osos_file_seek(handle, *base, 0) && read_exact(handle, header, RVT_HEADER_BYTES)) {
-        crc = le32(header + RVT_CRC);
-        header[RVT_CRC] = header[RVT_CRC + 1] = header[RVT_CRC + 2] = header[RVT_CRC + 3] = 0;
+    if (!osos_file_seek(handle, *base, 0) && read_exact(handle, t, sizeof *t) &&
+        t->magic == RVT_MAGIC && t->version == RVT_VERSION && t->count <= RVT_SECTIONS_MAX) {
+        u32 crc = t->crc;
+        t->crc = 0;
+        if (crc32((const uint8_t *)t,
+                  offsetof(struct theme, sections) + t->count * sizeof *t->sections) == crc)
+            return handle;
     }
-    if (crc && le32(header) == RVT_MAGIC && (header[4] | header[5] << 8) == RVT_VERSION &&
-        crc32(header, RVT_HEADER_BYTES) == crc)
-        return handle;
     osos_file_close(handle);
+    return NULL;
+}
+
+/* The section `name` of a checked header, NULL without one. */
+static const struct section *theme_section(const struct theme *t, const char *name)
+{
+    u32 hash = rvx_hash(name);
+    for (u32 i = 0; i < t->count; i++)
+        if (t->sections[i].entry.name == hash)
+            return t->sections + i;
     return NULL;
 }
 
 static int theme_meta(const struct package *package, struct meta *m)
 {
-    uint8_t header[RVT_HEADER_BYTES];
+    struct theme t;
     u32 base;
-    void *handle = theme_open(package, header, &base);
+    void *handle = theme_open(package, &t, &base);
     if (!handle)
         return 0;
     osos_file_close(handle);
-    copy_field(m->name, sizeof m->name, header + RVT_NAME);
-    copy_field(m->version, sizeof m->version, header + RVT_VERSION_TEXT);
-    copy_field(m->author, sizeof m->author, header + RVT_AUTHOR);
-    copy_field(m->license, sizeof m->license, header + RVT_LICENSE);
-    copy_field(m->repository, sizeof m->repository, header + RVT_REPOSITORY);
+    copy_field(m->name, sizeof m->name, t.name);
+    copy_field(m->version, sizeof m->version, t.version_text);
+    copy_field(m->author, sizeof m->author, t.author);
+    copy_field(m->license, sizeof m->license, t.license);
+    copy_field(m->repository, sizeof m->repository, t.repository);
     return 1;
 }
 
-/* The notice (RVT_NOTICE) or licence text (RVT_LICENSE_TEXT) of a theme. */
-static int theme_text(const struct package *package, u32 field, char **out)
+/* The section `name`, notice or license, of a theme as text. */
+static int theme_text(const struct package *package, const char *name, char **out)
 {
-    uint8_t header[RVT_HEADER_BYTES];
+    struct theme t;
     u32 base;
-    void *handle = theme_open(package, header, &base);
+    void *handle = theme_open(package, &t, &base);
     if (!handle)
         return 0;
-    u32 bytes = le32(header + field + 4);
-    int ok = !osos_file_seek(handle, base + le32(header + field), 0) &&
-             read_text(handle, bytes, 0, 0, out);
-    if (ok && crc32((const uint8_t *)*out, bytes) != le32(header + field + 8)) {
-        release(out);
-        ok = 0;
+    const struct section *section = theme_section(&t, name);
+    int ok = 0;
+    if (section) {
+        struct entry e = section->entry;
+        e.offset += base;
+        ok = entry_text(handle, &e, out);
+        if (ok && crc32((const uint8_t *)*out, e.size) != section->crc) {
+            release(out);
+            ok = 0;
+        }
     }
     osos_file_close(handle);
     return ok;
@@ -528,12 +545,12 @@ static int licence_of(const struct package *package)
     void *handle;
     int ok;
     if (kind == THEMES) {
-        uint8_t header[RVT_HEADER_BYTES];
+        struct theme t;
         u32 base;
-        handle = theme_open(package, header, &base);
+        handle = theme_open(package, &t, &base);
         if (!handle)
             return 0;
-        ok = le32(header + RVT_LICENSE_TEXT + 4) != 0;
+        ok = theme_section(&t, "license") != NULL;
     } else {
         struct osos_path path;
         u32 size = 0;
@@ -552,7 +569,7 @@ static int text_of(const struct package *package, int licence)
     if (kind == EXTENSIONS)
         return extension_text(package->pkg, licence ? "license" : "notice", &body);
     if (kind == THEMES)
-        return theme_text(package, licence ? RVT_LICENSE_TEXT : RVT_NOTICE, &body);
+        return theme_text(package, licence ? "license" : "notice", &body);
     struct osos_path path;
     path_of(&path, kind, package->file, licence ? "/COPYING" : "/NOTICE");
     if (file_text(&path, &body) && !licence) {
