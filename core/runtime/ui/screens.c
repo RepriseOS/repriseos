@@ -140,13 +140,22 @@ static int split_from(const struct screen *s, void *controller)
            (const void *)ADDR_SettingsMenuListScreenController_vtable;
 }
 
-static void select_row(struct frame *f, u32 row)
+void rvx_highlight(struct frame *f, u32 row)
 {
     u32 rows = rvx_row_count(f);
     if (!rows)
         return;
     f->selected = row < rows ? row : rows - 1;
     osos_ui_list_select(f->selected);
+}
+
+/* The highlighted row of `f`, or -1 on a covered screen: Apple saves and
+ * restores that one's. */
+int32_t rvx_highlighted(const struct frame *f)
+{
+    return f->ctx.controller == rvx_top_controller()
+               ? (int32_t)osos_selection_index(osos_ui_selection())
+               : -1;
 }
 
 /* A list that shows again takes the row ui_select asked for while it was
@@ -161,7 +170,7 @@ static PATCH_ARM u32 activate(void *controller, u32 entering)
     f = f ? rvx_frame_of(controller) : NULL;
     if (f && f->select_pending) {
         f->select_pending = 0;
-        select_row(f, f->selected);
+        rvx_highlight(f, f->selected);
     }
     return result;
 }
@@ -483,7 +492,7 @@ void rvx_select(Pkg *p, const char *id, u32 row)
         if (f->ctx.self == p && id && f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
             cfw_string_equal(f->screen->id, id)) {
             if (f->ctx.controller == rvx_top_controller()) {
-                select_row(f, row);
+                rvx_highlight(f, row);
             } else {
                 f->selected = row;
                 f->select_pending = 1;

@@ -1057,10 +1057,11 @@ int (rv_ui_push)(rv_extension_handle self, const char *screen, void *arg);
 void (rv_ui_pop)(rv_extension_handle self);
 int (rv_ui_close)(rv_extension_handle self, const char *screen);
 /* Redraws the rows of screen `screen` whose text changed and asks a list's
- * `available` again. NULL reads every open screen of the extension again,
- * the panes that last showed a row of it (caption_text, line_text,
- * number_text, bitmap_for, badge_for and caption_setting) and its status
- * indicators. */
+ * `available` again, or that of a choice screen's setting. A choice screen
+ * keeps the highlighted position when rows come or go. NULL reads every open
+ * screen of the extension again, the panes that last showed a row of it
+ * (caption_text, line_text, number_text, bitmap_for, badge_for and
+ * caption_setting) and its status indicators. */
 void (rv_ui_refresh)(rv_extension_handle self, const char *screen);
 /* Highlight a dynamic-list row, clamped to its current count. If covered
  * by another screen, apply on return. An empty list has no selection. */

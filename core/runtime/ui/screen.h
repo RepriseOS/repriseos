@@ -253,6 +253,9 @@ void rvx_progress_attach(struct frame *);
 int rvx_open_core(const struct screen *, void *arg, void *controller);
 int rvx_native_action(void *, const char *, u32);
 void rvx_native_refresh(struct frame *);
+int32_t rvx_highlighted(const struct frame *);
+/* Highlights row `row`, clamped to the rows there are, of the screen on top. */
+void rvx_highlight(struct frame *, u32 row);
 /* Builds the characters of text page `f`'s paragraphs into the text font
  * (rvx_text_glyphs), before the page draws them. */
 void rvx_native_build_glyphs(struct frame *f);
