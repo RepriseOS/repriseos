@@ -9,7 +9,7 @@
 /* Apple's data by address: the runtime links without the symbols' linker script. */
 #define SERIAL_CONTEXT ((uint8_t *)ADDR_SerialContext)
 #define IAP_MANAGER_STATE ((const uint8_t *)ADDR_IAPManagerState)
-#define UART ((volatile u32 *)UART_Base)
+#define UART(reg) (*(volatile u32 *)(UART_Base + UARTRegisters_##reg))
 #define UART_HANDLER                                                                     \
     ((volatile u32 *)(ADDR_InterruptController + InterruptController_handlers) +         \
      UART0_Interrupt)
@@ -32,46 +32,14 @@
  * with a rate, keeps the core's rate and format: filters skip Apple's
  * restarts, and uart_interrupt writes the line back when Apple changed it. */
 enum {
-    /* The UART's registers, in words from UART_Base. */
-    ULCON = 0x00 / 4,
-    UCON = 0x04 / 4,
-    UBRDIV = 0x28 / 4,
-    UABRSTAT = 0x30 / 4,
-    UBRCONTX = 0x34 / 4,
-    UBRCONRX = 0x38 / 4,
-    /* UART_EnableInterrupts' UCON: RX, timeout, error and autobaud
-     * interrupts. Apple's autobaud start adds bit 17. */
-    UCON_INTERRUPTS = 0x15c85,
-    UCON_AUTOBAUD_START = 0x20000,
-    /* UABRSTAT while the UART measures a low pulse. */
-    AUTOBAUD_COUNTING = 2,
-    /* The UART's clock (Rockbox: ECLK). A bit lasts 16 x (UBRDIV + 1) ticks,
-     * and each bit's two UBRCON bits add or take one sixteenth of that. */
-    CLOCK_HZ = 12000000,
-    /* Serial_WritePort1's port. */
-    WRITE_PORT = 1,
-    /* Accessory_SetPowerMode's modes: the 3.3 V supply off, and on. */
-    POWER_OFF = 1,
-    POWER_ON = 2,
-    /* The IAPManagerState_mode values in which Apple's parser keeps frames
-     * (meaning unverified). */
-    IAP_MODE_3 = 3,
-    IAP_MODE_4 = 4,
-    ESCAPE = 0xaa,
-    ESCAPED_AA = 1,
-    /* A pause inside a frame that ends the frame, as in Apple's parser. */
-    GAP_US = 250000,
-    /* The longest payload of Apple's parser. */
-    APPLE_BYTES = 512,
     HEAD_BYTES = CLAIM_BYTES,
     CHUNK = 64,
     /* No state of Apple's parser. It skips bytes in this state, and starts
-     * over GAP_US after its own last byte. */
+     * over SerialAccessory_FrameGapMicroseconds after its own last byte. */
     PARSE_NONE = 0xff,
-    /* The bytes Serial_WritePort1 writes without a busy wait: the FIFO. */
-    FIFO_BYTES = 16,
 };
-_Static_assert(APPLE_BYTES <= SerialFrame_bytes - SerialFrame_payload, "a SerialFrame slot");
+_Static_assert(SerialAccessory_MaxPayload <= SerialFrame_bytes - SerialFrame_payload,
+               "a SerialFrame slot");
 
 enum { SEEK, LENGTH, LONG_LENGTH, PREFIX, BODY };
 enum { TO_SESSION, TO_APPLE, TO_NOWHERE };
@@ -92,7 +60,7 @@ struct serial {
     u32 have, need, length;
     u32 apple_bytes;
     uint8_t head[HEAD_BYTES];
-    uint8_t apple[APPLE_BYTES];
+    uint8_t apple[SerialAccessory_MaxPayload];
 };
 
 static struct rv_accessory *open_session(void)
@@ -113,19 +81,21 @@ static u32 frame_bits(uint8_t format)
 }
 
 /* The divisor and fine-tune pattern for `rate`, within 2 % over a whole
- * frame. 0 when the UART has none. */
+ * frame. 0 when the UART has none. A bit lasts 16 x (UBRDIV + 1) ticks of
+ * UART_ClockHz. Each bit's two UBRCON bits add (1) or take (3) one sixteenth
+ * of that. */
 static int line_for(u32 rate, uint8_t format, u32 *divisor, u32 *fine)
 {
     if (rate < 2900 || rate > 760000)
         return 0;
     u32 bits = frame_bits(format);
-    u32 d = (CLOCK_HZ + 8 * rate) / (16 * rate);
+    u32 d = (UART_ClockHz + 8 * rate) / (16 * rate);
     d = d ? d - 1 : 0;
     if (d > 255)
         return 0;
     u32 step = d + 1, base = bits * 16 * step;
     /* The adjusted bits spread over the frame, as Apple's 0xcc330 does. */
-    u32 ideal = (bits * CLOCK_HZ + rate / 2) / rate;
+    u32 ideal = (bits * UART_ClockHz + rate / 2) / rate;
     int k = ideal >= base ? (int)((ideal - base + step / 2) / step)
                           : -(int)((base - ideal + step / 2) / step);
     if (k > (int)bits)
@@ -134,7 +104,7 @@ static int line_for(u32 rate, uint8_t format, u32 *divisor, u32 *fine)
         k = -(int)bits;
     u32 actual = (u32)((int)base + k * (int)step);
     unsigned long long got = (unsigned long long)actual * rate;
-    unsigned long long want = (unsigned long long)bits * CLOCK_HZ;
+    unsigned long long want = (unsigned long long)bits * UART_ClockHz;
     unsigned long long off = got > want ? got - want : want - got;
     if (off * 50 > want)
         return 0;
@@ -152,14 +122,14 @@ static int line_for(u32 rate, uint8_t format, u32 *divisor, u32 *fine)
 /* The rate Apple's autobaud set, from the UART, for 8N1. */
 static u32 line_rate(void)
 {
-    u32 step = (UART[UBRDIV] & 0xff) + 1, pattern = UART[UBRCONRX];
+    u32 step = (UART(ubrdiv) & 0xff) + 1, pattern = UART(ubrconrx);
     int adjust = 0;
     for (u32 i = 0; i < 10; i++) {
         u32 code = (pattern >> (2 * i)) & 3;
         adjust += code == 1 ? 1 : code == 3 ? -1 : 0;
     }
     u32 ticks = (u32)((int)(160 * step) + adjust * (int)step);
-    return (10 * CLOCK_HZ + ticks / 2) / ticks;
+    return (10 * UART_ClockHz + ticks / 2) / ticks;
 }
 
 static uint8_t ulcon(uint8_t format)
@@ -172,7 +142,7 @@ static uint8_t ulcon(uint8_t format)
 
 static int autobaud_counting(void)
 {
-    return (UART[UABRSTAT] & 3) == AUTOBAUD_COUNTING;
+    return (UART(uabrstat) & 3) == UARTAutobaudState_Counting;
 }
 
 /* Writing UCON without the start bit stops an autobaud that waits for a low
@@ -182,18 +152,20 @@ static int autobaud_counting(void)
 static void apply_line(const struct serial *x)
 {
     u32 irq = cfw_rvx_lock();
-    UART[UCON] = UCON_INTERRUPTS | (autobaud_counting() ? UCON_AUTOBAUD_START : 0);
-    UART[ULCON] = x->format;
-    UART[UBRDIV] = x->divisor;
-    UART[UBRCONTX] = x->fine;
-    UART[UBRCONRX] = x->fine;
+    UART(ucon) =
+        UARTControl_Interrupts | (autobaud_counting() ? UARTControl_AutobaudStart : 0);
+    UART(ulcon) = x->format;
+    UART(ubrdiv) = x->divisor;
+    UART(ubrcontx) = x->fine;
+    UART(ubrconrx) = x->fine;
     cfw_rvx_unlock(irq);
 }
 
 static int line_changed(const struct serial *x)
 {
-    return (UART[UCON] & UCON_AUTOBAUD_START) || autobaud_counting() ||
-           UART[UBRDIV] != x->divisor || UART[ULCON] != x->format || UART[UBRCONRX] != x->fine;
+    return (UART(ucon) & UARTControl_AutobaudStart) || autobaud_counting() ||
+           UART(ubrdiv) != x->divisor || UART(ulcon) != x->format ||
+           UART(ubrconrx) != x->fine;
 }
 
 /* Under cfw_rvx_lock, so the events keep the connections' order. */
@@ -316,7 +288,7 @@ static void route(struct rv_accessory *s, struct serial *x)
             x->sink = TO_SESSION;
             slot_append(s, x->head, x->have);
         }
-    } else if (x->length >= 2 && x->length <= APPLE_BYTES) {
+    } else if (x->length >= 2 && x->length <= SerialAccessory_MaxPayload) {
         x->sink = TO_APPLE;
         x->apple_bytes = 0;
         for (u32 i = x->head[2] ? 3 : 5; i < x->have && x->apple_bytes < x->length; i++)
@@ -352,8 +324,9 @@ static void finish_frame(struct rv_accessory *s, struct serial *x)
     if (x->sink == TO_SESSION) {
         slot_finish(s, ok);
     } else if (x->sink == TO_APPLE && ok) {
+        /* Apple's parser keeps frames in these two modes. */
         uint8_t mode = IAP_MANAGER_STATE[IAPManagerState_mode];
-        if (mode == IAP_MODE_3 || mode == IAP_MODE_4) {
+        if (mode == IAPManagerMode_Sleep || mode == IAPManagerMode_PowerOn) {
             NATIVE_CALL(SerialTransport_DeliverFrame)(
                 SERIAL_CONTEXT[SerialContext_transport_id], x->apple, x->length);
             u32 irq = cfw_rvx_lock();
@@ -454,7 +427,9 @@ static PATCH_ARM u32 on_parse_ring(void *context, const void *next)
     struct serial *x = serial_of(s);
     void *ring = (uint8_t *)context + SerialContext_rx_ring;
     volatile uint8_t *state = (uint8_t *)context + SerialContext_parse_state;
-    if (x->phase != SEEK && NATIVE_CALL(Clock_GetMicroseconds)() - x->last_us > GAP_US)
+    if (x->phase != SEEK &&
+        NATIVE_CALL(Clock_GetMicroseconds)() - x->last_us >
+            SerialAccessory_FrameGapMicroseconds)
         abort_frame(s, x);
     uint8_t chunk[CHUNK];
     u32 count = 0;
@@ -467,7 +442,7 @@ static PATCH_ARM u32 on_parse_ring(void *context, const void *next)
         uint8_t b = NATIVE_CALL(SerialRing_Pop)(ring);
         if (x->escape) {
             x->escape = 0;
-            if (b != ESCAPED_AA) {
+            if (b != SerialRing_EscapedByte) {
                 /* An overrun or a broken escape: bytes are missing. */
                 if (x->raw) {
                     u32 irq = cfw_rvx_lock();
@@ -478,8 +453,8 @@ static PATCH_ARM u32 on_parse_ring(void *context, const void *next)
                 }
                 continue;
             }
-            b = ESCAPE;
-        } else if (b == ESCAPE) {
+            b = SerialRing_Escape;
+        } else if (b == SerialRing_Escape) {
             x->escape = 1;
             continue;
         }
@@ -636,13 +611,13 @@ static void closed(struct rv_accessory *s)
         x->fixed = 0;
         *UART_HANDLER = ADDR_Serial_InterruptEntry;
         NATIVE_CALL(UART_Init)(port);
-        UART[UBRCONTX] = 0;
-        UART[UBRCONRX] = 0;
+        UART(ubrcontx) = 0;
+        UART(ubrconrx) = 0;
         NATIVE_CALL(UART_EnableInterrupts)(port);
         NATIVE_CALL(UART_StartAutobaud)(port);
     }
     if (x->power_off)
-        NATIVE_CALL(Accessory_SetPowerMode)(POWER_ON);
+        NATIVE_CALL(Accessory_SetPowerMode)(AccessoryPowerMode_On);
     x->power_off = 0;
 }
 
@@ -659,13 +634,13 @@ static int transmit(struct rv_accessory *s, void *link, const uint8_t *data, u32
     uint8_t connection = s->tx[s->tx_head].connection;
     if (x->raw) {
         piece = x->rate / 1000;
-        if (piece < FIFO_BYTES)
-            piece = FIFO_BYTES;
+        if (piece < UART_FifoBytes)
+            piece = UART_FifoBytes;
     }
     while (bytes) {
         u32 n = bytes < piece ? bytes : piece;
         if (!s->open || !s->active || s->connection != connection ||
-            NATIVE_CALL(Serial_WritePort1)(WRITE_PORT, data, n, 1) != 0)
+            NATIVE_CALL(Serial_WritePort1)(Serial_LogicalPort, data, n, 1) != 0)
             return RV_NOT_BOUND;
         data += n;
         bytes -= n;
@@ -686,7 +661,8 @@ static int reconnect(struct rv_accessory *s)
 
 static int power(struct rv_accessory *s, int on)
 {
-    NATIVE_CALL(Accessory_SetPowerMode)(on ? POWER_ON : POWER_OFF);
+    NATIVE_CALL(Accessory_SetPowerMode)
+    (on ? AccessoryPowerMode_On : AccessoryPowerMode_Off);
     serial_of(s)->power_off = !on;
     return OK;
 }
