@@ -25,8 +25,29 @@ static void *notify_arg;
 static struct rv_timer *poll;
 
 #include "core_sites.h"
+#include "rvx_libraries.inc"
 
 static void update(void *arg);
+
+/* The function an extension opened, when the core library usb is loaded. */
+static const struct rvx_usb_function_calls *function(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_USB);
+    return l ? l->calls : NULL;
+}
+
+int rvx_usb_function_connected(void)
+{
+    const struct rvx_usb_function_calls *c = function();
+    return c && c->connected();
+}
+
+static void function_disconnect(int reconnect)
+{
+    const struct rvx_usb_function_calls *c = function();
+    if (c)
+        c->disconnect(reconnect);
+}
 
 /* The USB connection and its restart, for the picker and for an accessory
  * session. */
@@ -278,7 +299,7 @@ static void update(void *arg)
         /* With the cable in, a function reconnects as Apple's. */
         missing = 0;
         if (state == FUNCTION)
-            rvx_usb_function_disconnect(cable);
+            function_disconnect(cable);
         drop_held();
         int delivered = state != REQUESTED;
         state = READY;
@@ -289,7 +310,9 @@ static void update(void *arg)
         state = ASKING;
         notify(notify_arg, RV_USB_COMPUTER);
     } else if (state == FUNCTION) {
-        rvx_usb_function_tick();
+        const struct rvx_usb_function_calls *c = function();
+        if (c)
+            c->tick();
     }
 }
 
@@ -309,7 +332,7 @@ int rv_usb_watch(rv_extension_handle self,
             int replay = held && !holder && app &&
                          (state == REQUESTED || state == ASKING);
             if (state == FUNCTION)
-                rvx_usb_function_disconnect(1);
+                function_disconnect(1);
             stop_poll();
             picker = NULL;
             notify = NULL;
@@ -341,7 +364,8 @@ int rv_usb_select(rv_extension_handle self, enum rv_usb_mode mode)
     if (mode == RV_USB_FUNCTION) {
         if (holder)
             return CONFLICT;
-        int result = rvx_usb_function_connect();
+        const struct rvx_usb_function_calls *c = function();
+        int result = c ? c->connect() : NOT_FOUND;
         if (result == OK) {
             state = FUNCTION;
             drop_held();
@@ -367,7 +391,7 @@ void rvx_usb_function_ended(void)
 {
     if (state != FUNCTION)
         return;
-    rvx_usb_function_disconnect(1);
+    function_disconnect(1);
     state = READY;
     drop_held();
     stop_poll();

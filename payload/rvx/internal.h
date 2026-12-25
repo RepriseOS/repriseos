@@ -224,7 +224,8 @@ void rvx_file_close(Pkg *, File *);
 typedef void (*ReadDone)(void *, int, u32);
 /* Reads on the reader task; `done` runs on the UI task (files.c). */
 int rvx_file_read_async(Pkg *, File *, void *, u32, ReadDone, void *);
-/* Core interrupt handlers (irq.c). */
+/* Core interrupt handlers, for the files of the core library usb
+ * (libraries/usb/irq.c). */
 int rvx_irq_attach(u32 number, void (*core)(void (*apple)(void)));
 void rvx_irq_detach(u32 number);
 /* The USB connection and its restart (usb.c). */
@@ -250,17 +251,20 @@ int rvx_usb_restart(volatile uint8_t *restarting);
  * task's next configuration pick; a plug clears it. */
 extern volatile uint8_t rvx_usb_keep_switch;
 extern u32 rvx_usb_keep_us;
-/* An extension's USB function (usb_function.c). */
-int rvx_usb_function_connect(void);
+/* An extension's USB function, the core library usb
+ * (libraries/usb/function.c): its functions for the picker, the `calls` of
+ * its descriptor. */
+struct rvx_usb_function_calls {
+    int (*connect)(void);
+    int (*connected)(void);
+    void (*disconnect)(int reconnect);
+    void (*tick)(void);
+};
+/* 0 while the library is not loaded (usb.c). */
 int rvx_usb_function_connected(void);
-void rvx_usb_function_disconnect(int reconnect);
-void rvx_usb_function_tick(void);
-void rvx_usb_function_forget(Pkg *, const struct rvx_module *);
 /* The USB connection picker and the disk holder (usb.c). */
 void rvx_usb_function_ended(void);
 void rvx_usb_forget(Pkg *, const struct rvx_module *);
-/* PCM output (pcm.c). */
-void rvx_pcm_forget(Pkg *, const struct rvx_module *);
 /* Wait for running reads and discard callbacks matching the file or module. */
 void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
 int rvx_file_delete(Pkg *, const char *);

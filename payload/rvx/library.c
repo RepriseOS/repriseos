@@ -61,7 +61,8 @@ u32 rvx_library_export(u32 index, u32 symbol)
 
 void rvx_libraries_forget(Pkg *p, const struct rvx_module *m)
 {
-    for (u32 i = 0; i < RVX_LIBRARIES; i++)
+    /* The USB function closes before the PCM output it feeds. */
+    for (u32 i = RVX_LIBRARIES; i--;)
         if (loaded[i].image)
             rvx_library_at(i)->forget(p, m);
 }

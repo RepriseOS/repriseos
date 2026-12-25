@@ -45,9 +45,15 @@ until the restart, unless no extension that imports from it started. The read ha
 importing module, so a hard disk never spins up for it. An extension sees no
 difference.
 
-| Library | Functions | Bytes off the heap without an importer |
+| Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
-| `accessory` | `rv_accessory_*` | 10,396 |
+| `accessory` | `rv_accessory_*` | 11,328 |
+| `pcm` | `rv_pcm_*` | 1,700 |
+| `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,744 |
+
+With none of them loaded the runtime keeps 18,236 bytes off the heap. The
+picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
+`rv_usb_hold_disk`) stay in the runtime.
 
 ## Measurements
 

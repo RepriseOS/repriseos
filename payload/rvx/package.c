@@ -624,8 +624,6 @@ static void release(Pkg *p, struct rvx_module *m)
      * no new ones while it unloads. */
     rvx_drop_reads(p, NULL, m);
     rvx_usb_forget(p, m);
-    rvx_usb_function_forget(p, m);
-    rvx_pcm_forget(p, m);
     rvx_libraries_forget(p, m);
     if (m->desc && m->desc->unload) {
         u32 outer = rvx_enter(p);

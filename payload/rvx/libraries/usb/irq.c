@@ -7,12 +7,12 @@
  * controller start. While a handler is attached, the word that thunk jumps
  * through routes every install here. */
 
-#include "internal.h"
+#include "../../internal.h"
 #include "osos.h"
 #include "patch.h"
-#include "core_sites.h"
-#include "../../rvx-sdk/rv_api.h"
-#include "../../rvx-sdk/osos-2.0.5.h"
+#include "../../core_sites.h"
+#include "../../../../rvx-sdk/rv_api.h"
+#include "../../../../rvx-sdk/osos-2.0.5.h"
 
 enum { SLOTS = 2, NUMBERS = 64 };
 

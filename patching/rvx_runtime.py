@@ -63,7 +63,11 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
             moved[export] = index
     rvx_exports.write(directory, moved=moved)
     text = (
-        f"#define RVX_LIBRARIES {len(libraries)}\n#define RVX_LIBRARY_NAMES "
+        "".join(
+            f"#define RVX_LIBRARY_{name.upper()} {index}\n"
+            for index, (name, _, _, _) in enumerate(libraries)
+        )
+        + f"#define RVX_LIBRARIES {len(libraries)}\n#define RVX_LIBRARY_NAMES "
         + " ".join(
             f"{rvx_exports.manifest.fnv1a(name):#010x}u," for name, _, _, _ in libraries
         )
