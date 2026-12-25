@@ -899,6 +899,7 @@ void cfw_rvx_boot(const void *preferences)
      * held at start boots without extensions. */
     if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous))
         load_extensions();
+    rvx_fat_names_bind();
     rvx_install_menus();
     rvx_indicators_bind();
     rvx_cache_bitmaps();

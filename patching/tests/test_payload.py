@@ -32,6 +32,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_push",
                 "rvx_log",
                 "rvx_reads",
+                "rvx_fat_names",
                 "rvx_library_step",
                 "rvx_stock_settings",
             ):

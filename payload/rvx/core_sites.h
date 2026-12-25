@@ -20,4 +20,5 @@
 #define RV_CORE_SITE_USB_RunDeviceLoop_call 0xb4629d60u
 #define RV_CORE_SITE_App_HandleDiskModeRequest_call 0x7e92d06fu
 #define RV_CORE_SITE_InterruptController_SetHandler_literal 0x7f222015u
+#define RV_CORE_SITE_Fat_LongNameContinue_call 0x75b3984au
 #define RV_CORE_SITE_DiskModeController_Activate_MediaArtworkProvider_Stop_call 0xd67fc4f5u

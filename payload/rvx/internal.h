@@ -203,6 +203,8 @@ void rvx_artwork_bind(void);
 void rvx_disk_bind(void);
 /* Lets Apple's disk-mode screen show again below a step's (library_step.c). */
 void rvx_library_step_bind(void);
+/* After the extensions start (fat_names.c). */
+void rvx_fat_names_bind(void);
 int rvx_disk_idle_tick(void);
 
 u32 rvx_hash(const char *);
