@@ -201,6 +201,8 @@ void rvx_memory_bind(void);
 void rvx_artwork_bind(void);
 /* Drive wake retries and the UI grace timer for unclaimed transfers. */
 void rvx_disk_bind(void);
+/* The free space and the last cluster of a FAT disk (fat_info.c). */
+void rvx_fat_info_bind(void);
 /* Lets Apple's disk-mode screen show again below a step's (library_step.c). */
 void rvx_library_step_bind(void);
 /* After the extensions start (fat_names.c). */

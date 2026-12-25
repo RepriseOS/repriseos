@@ -892,6 +892,7 @@ void cfw_rvx_boot(const void *preferences)
     rvx_memory_bind();
     rvx_artwork_bind();
     rvx_disk_bind();
+    rvx_fat_info_bind();
     rvx_library_step_bind();
     rvx_alarms_bind();
     rvx_posts_bind();
