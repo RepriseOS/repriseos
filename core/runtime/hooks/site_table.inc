@@ -637,3 +637,5 @@
      0xebffb757, CALL, 1, 1, 0x0},
     {RV_SITE_ProgressBar_Draw_Thumb_call, SITE_ProgressBar_Draw_Thumb_call,
      0xeb0227ae, CALL, 1, 20, 0x0},
+    {RV_SITE_CoverFlowView_DrawList_call, SITE_CoverFlowView_DrawList_call,
+     0xebfed198, CALL, 1, 1, 0x0},
