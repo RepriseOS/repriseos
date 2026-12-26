@@ -336,3 +336,10 @@
 #define RV_SITE_UIEventMap_Merge_entry 0xa7a6fb6d /* API 2.54 */
 #define RV_SITE_UIEventMap_Assign_entry 0xaf993efc /* API 2.54 */
 #define RV_SITE_ArtworkThumb_ResolveFilePath_Find_call 0x4eb1053c /* API 2.54 */
+#define RV_SITE_TemplateView_SetShown_slot 0x3b27e1bb /* API 2.55 */
+#define RV_SITE_OptionBarView_Draw_Well_call 0xf2ab11d1 /* API 2.55 */
+#define RV_SITE_OptionBarView_Draw_Thumb_call 0x2e3fe829 /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Well_call 0xf0fee4bd /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Fill_call 0x3936154a /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Knob_call 0x8ea7d121 /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Icon_call 0x2a1fc232 /* API 2.55 */
