@@ -323,3 +323,4 @@
 #define RV_SITE_ArtworkRenderer_Draw_Cover_call 0xd71fec98 /* API 2.50 */
 #define RV_SITE_ArtworkRenderer_Draw_Reflection_call 0x86c87f6e /* API 2.50 */
 #define RV_SITE_GLContext_BeginDraw_SelectFunctions_call 0xd58ea08c /* API 2.50 */
+#define RV_SITE_ProgressBar_Draw_Thumb_call 0xc471832a /* API 2.51 */

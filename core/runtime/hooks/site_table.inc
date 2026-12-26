@@ -635,3 +635,5 @@
      0xeb00066f, CALL, 1, 1, 0x0},
     {RV_SITE_GLContext_BeginDraw_SelectFunctions_call, SITE_GLContext_BeginDraw_SelectFunctions_call,
      0xebffb757, CALL, 1, 1, 0x0},
+    {RV_SITE_ProgressBar_Draw_Thumb_call, SITE_ProgressBar_Draw_Thumb_call,
+     0xeb0227ae, CALL, 1, 20, 0x0},
