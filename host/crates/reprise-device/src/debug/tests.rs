@@ -520,6 +520,7 @@ fn site_ids_match_the_core() {
     // From the generated rv_sites.h.
     assert_eq!(site_id("TextView_DrawString_entry"), 0x5258_7f80);
     assert_eq!(site_id("UI_DisplayPreparedLayout_call"), 0xd21f_3e6a);
+    assert_eq!(site_id("UI_ApplyInstanceResources_entry"), 0x6a83_19c7);
 }
 
 #[test]

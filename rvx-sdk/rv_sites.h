@@ -290,3 +290,8 @@
 #define RV_SITE_ScalableFont_Init_entry 0xea44bea5 /* API 2.44 */
 #define RV_SITE_Text_MeasureCharacters_entry 0xad8b49de /* API 2.44 */
 #define RV_SITE_Text_DrawLine_entry 0x11912820 /* API 2.44 */
+#define RV_SITE_UI_ApplyInstanceResources_entry 0x6a8319c7 /* API 2.45 */
+#define RV_SITE_UI_InstanceEnterStyle_entry 0x7e5b6d7f /* API 2.45 */
+#define RV_SITE_UI_InstanceLeaveStyle_entry 0x7afdb64c /* API 2.45 */
+#define RV_SITE_UI_AnimateViewEdge_CreateAnimation_call 0x621d4a3f /* API 2.45 */
+#define RV_SITE_UI_AnimateListClips_entry 0xec559721 /* API 2.45 */
