@@ -639,3 +639,5 @@
      0xeb0227ae, CALL, 1, 20, 0x0},
     {RV_SITE_CoverFlowView_DrawList_call, SITE_CoverFlowView_DrawList_call,
      0xebfed198, CALL, 1, 1, 0x0},
+    {RV_SITE_ProgressBar_Draw_slot, SITE_ProgressBar_Draw_slot,
+     ADDR_ProgressBar_Draw, VTABLE, 1, 3, 0x0},
