@@ -630,12 +630,6 @@ int rv_hook_unbind(rv_extension_handle self, const struct rv_hook *hook)
     return rvx_unbind(PKG, (const struct rvx_hook *)hook);
 }
 
-uint32_t rv_hook_next(const void *next, uint32_t a, uint32_t b, uint32_t c, uint32_t d,
-                      uint32_t e, uint32_t f)
-{
-    return rvx_next(next, a, b, c, d, e, f);
-}
-
 int32_t rv_setting_get_int(rv_extension_handle self, uint16_t key)
 {
     return rvx_shown_value(PKG, key);

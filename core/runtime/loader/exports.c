@@ -17,7 +17,7 @@ const struct rvx_host rvx_exports __attribute__((used, section(".rvx.exports")))
     .visible = cfw_rvx_visible_rows,
     .visibility = cfw_rvx_visible_property,
     .toggle = cfw_rvx_toggle_row,
-    .dispatch = rvx_dispatch,
+    .leave_chain = rvx_leave_chain,
     .capability_magic = "RepriseRVX1",
     .api = RVX_API,
     .firmware_id = RVX_FIRMWARE_ID,
