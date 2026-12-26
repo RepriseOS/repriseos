@@ -307,3 +307,12 @@
 #define RV_SITE_MPScrollBarView_DrawImages_Top_call 0x7771e1c1 /* API 2.48 */
 #define RV_SITE_MPScrollBarView_DrawImages_Bottom_call 0x63b33bd3 /* API 2.48 */
 #define RV_SITE_MPScrollBarView_DrawImages_Center_call 0x6a4e40e1 /* API 2.48 */
+#define RV_SITE_GLTile_DrawBilinear_literal 0x711d19bd /* API 2.49 */
+#define RV_SITE_GLTile_DrawNearest_literal 0x24f2ba89 /* API 2.49 */
+#define RV_SITE_GLAlbumArtView_UseOwnLayer_slot 0x57be554b /* API 2.49 */
+#define RV_SITE_Array_GetAt_entry 0xe5168d73 /* API 2.49 */
+#define RV_SITE_FontCache_Resolve_FindScaled_call 0x914e6690 /* API 2.49 */
+#define RV_SITE_Surface_FillRect_FillRows_call 0x7500cc54 /* API 2.49 */
+#define RV_SITE_Fat_BuildExtentMap_GetClusterRun_call 0x8fb32ca0 /* API 2.49 */
+#define RV_SITE_SongText_CompareByWeight_CompareWeights_call 0xeb2e19b4 /* API 2.49 */
+#define RV_SITE_GLShaderGenerator_Finish_FlushCode_call 0x428b5ecb /* API 2.49 */

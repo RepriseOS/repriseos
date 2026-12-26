@@ -17,7 +17,7 @@ A named site's id is the 32-bit FNV-1a hash of its name, such as `Preferences_Lo
 | stock word | the word Apple has there; the first bind refuses any other word, except at a word the RepriseOS core patches itself |
 | kind | what the word is, see [Kinds](#kinds) |
 | chain | 1 when several filters may share the site, 0 for an exclusive site |
-| argc | Apple's register arguments in the low four bits, its stack arguments in the high four; `20` (0x14) is four register arguments and one stack argument |
+| argc | Apple's register arguments in the low four bits, its stack arguments in the three bits above; `20` (0x14) is four register arguments and one stack argument |
 | copy | 0 for most sites; see below |
 
 A nonzero `copy` hands the handler arguments from other registers, such as callee-saved ones. Bits 0-15 hold four bits per argument 0 to 3, naming the register that supplies it. 0 keeps the argument's own register. Bits 16-19 name a register the site adds after Apple's arguments. The handler reads that value with `rv_hook_added(next)`.
@@ -32,6 +32,7 @@ A nonzero `copy` hands the handler arguments from other registers, such as calle
 | `ENTRY` | the first word of a function, or the first two when the function is out of branch range | `rv_hook_next` runs Apple's function |
 | `CALL` over another instruction | an instruction on an exclusive site | `rv_hook_next` returns 0; the handler does the replaced instruction's work |
 | `OBSERVE` | the first two words of `IRQ_Dispatch` | `rv_hook_next` returns 0; Apple's function runs after the last handler has returned; see [Interrupts](#interrupts) |
+| `JUMP` | the first word of a function | replace hooks only; `RV_HOOK_POINTER` names an ARM function, which gets every register as Apple's caller left it. It runs without the core's dispatcher, for functions called too often for one |
 | `INSERT` | an ordinary instruction | `rv_hook_next` returns 0; the core restores every register and the flags and discards the handler's result |
 | `WORD` | an instruction, constant or table entry | replace hooks only; `RV_HOOK_WORD` or `RV_HOOK_POINTER` gives the word |
 

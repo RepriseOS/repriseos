@@ -16,7 +16,7 @@ PROGRAM = """
 #include <stdio.h>
 #include "osos-2.0.5.h"
 #include "rv_sites.h"
-enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH, OBSERVE };
+enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH, OBSERVE, JUMP };
 static const struct { uint32_t id, address, word, kind, chain, argc, copy; } named[] = {
 #include "site_table.inc"
 };
