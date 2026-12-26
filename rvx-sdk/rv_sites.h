@@ -343,3 +343,4 @@
 #define RV_SITE_GeniusSliderView_Draw_Fill_call 0x3936154a /* API 2.55 */
 #define RV_SITE_GeniusSliderView_Draw_Knob_call 0x8ea7d121 /* API 2.55 */
 #define RV_SITE_GeniusSliderView_Draw_Icon_call 0x2a1fc232 /* API 2.55 */
+#define RV_SITE_KeyboardView_Draw_Well_call 0x54735f4e /* API 2.56 */

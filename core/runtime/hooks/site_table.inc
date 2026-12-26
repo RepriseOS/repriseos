@@ -675,3 +675,5 @@
      0xebfffe19, CALL, 1, 3, 0x0},
     {RV_SITE_GeniusSliderView_Draw_Icon_call, SITE_GeniusSliderView_Draw_Icon_call,
      0xebffffb3, CALL, 1, 3, 0x0},
+    {RV_SITE_KeyboardView_Draw_Well_call, SITE_KeyboardView_Draw_Well_call,
+     0xeb00005c, CALL, 1, 3, 0x0},
