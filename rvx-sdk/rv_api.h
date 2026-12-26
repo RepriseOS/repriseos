@@ -72,7 +72,8 @@ enum rv_result {
     RV_BAD_ARGUMENT,
     RV_NOT_FOUND,
     RV_ALREADY_BOUND, /* the extension's handler is already at the site, or another
-                         extension holds the colour roles or the asset provider */
+                         extension holds the colour roles, the selection shape or
+                         the asset provider */
     RV_UNSUPPORTED,   /* this core does not do that */
 };
 
