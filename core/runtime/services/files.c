@@ -3,6 +3,7 @@
 #include "resident/cfw.h"
 #include "osos.h"
 #include "files.h"
+#include "rv_libc.h"
 #include "directory.h"
 #include "rv_debug.h"
 #include "native/layout.h"
@@ -65,6 +66,21 @@ static int build_path(Pkg *p, const char *name, int content, int folder,
            append(path->text, &len, name);
 }
 
+static File *add_file(Pkg *p, void *handle, const uint8_t *memory, File **out)
+{
+    File *f = osos_import_alloc(sizeof *f);
+    if (!f)
+        return NULL;
+    rvx_count_alloc(p, sizeof *f);
+    f->handle = handle;
+    f->memory = memory;
+    u32 irq = cfw_rvx_lock();
+    f->next = p->files;
+    p->files = f;
+    cfw_rvx_unlock(irq);
+    return *out = f;
+}
+
 static int open_path(Pkg *p, const char *name, int mode, File **out)
 {
     *out = NULL;
@@ -85,19 +101,12 @@ static int open_path(Pkg *p, const char *name, int mode, File **out)
     void *handle;
     if (osos_file_open(&path, mode, &handle))
         return NOT_FOUND;
-    File *f = osos_import_alloc(sizeof *f);
+    File *f = add_file(p, handle, NULL, out);
     if (!f) {
         osos_file_close(handle);
         return NO_MEMORY;
     }
-    rvx_count_alloc(p, sizeof *f);
-    f->handle = handle;
     f->writable = mode == 2;
-    u32 irq = cfw_rvx_lock();
-    f->next = p->files;
-    p->files = f;
-    cfw_rvx_unlock(irq);
-    *out = f;
     return OK;
 }
 
@@ -187,7 +196,12 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
         return CONFLICT;
     if (f->bounded && bytes > f->size - f->pos)
         bytes = f->size - f->pos;
-    int result = bytes ? osos_file_read(f->handle, out, bytes, got) : 0;
+    int result = 0;
+    if (f->memory) {
+        memcpy(out, f->memory + f->base + f->pos, bytes);
+        *got = bytes;
+    } else if (bytes)
+        result = osos_file_read(f->handle, out, bytes, got);
     if (result && result != -39)
         return NOT_FOUND;
     f->pos += *got;
@@ -223,7 +237,7 @@ int rvx_file_seek(Pkg *p, File *f, u32 offset)
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
-    if (osos_file_seek(f->handle, (uint64_t)f->base + offset, 0))
+    if (!f->memory && osos_file_seek(f->handle, (uint64_t)f->base + offset, 0))
         return NOT_FOUND;
     f->pos = offset;
     return OK;
@@ -245,7 +259,10 @@ void rvx_file_close(Pkg *p, File *f)
     cfw_rvx_unlock(irq);
     if (!found)
         return;
-    osos_file_close(f->handle);
+    if (f->memory)
+        rvx_boot_release();
+    else
+        osos_file_close(f->handle);
     rvx_count_free(p, sizeof *f);
     osos_import_free(f);
 }
@@ -304,11 +321,19 @@ static const struct entry *asset(Pkg *p, const char *name)
     return NULL;
 }
 
-int rvx_open_entry(Pkg *p, const struct entry *e, File **out)
+static int open_entry(Pkg *p, const struct entry *e, const uint8_t *memory, File **out)
 {
-    int status = open_path(p, p->path, 1, out);
-    if (status != OK)
-        return status;
+    if (memory) {
+        *out = NULL;
+        if (!add_file(p, NULL, memory, out)) {
+            rvx_boot_release();
+            return NO_MEMORY;
+        }
+    } else {
+        int status = open_path(p, p->path, 1, out);
+        if (status != OK)
+            return status;
+    }
     File *f = *out;
     f->bounded = 1;
     f->base = e->offset;
@@ -318,6 +343,22 @@ int rvx_open_entry(Pkg *p, const struct entry *e, File **out)
     rvx_file_close(p, f);
     *out = NULL;
     return NOT_FOUND;
+}
+
+int rvx_open_held(Pkg *p, const struct entry *e, File **out)
+{
+    const uint8_t *memory = rvx_boot_take(p, e);
+    return memory ? open_entry(p, e, memory, out) : NOT_FOUND;
+}
+
+int rvx_open_stored(Pkg *p, const struct entry *e, File **out)
+{
+    return open_entry(p, e, NULL, out);
+}
+
+int rvx_open_entry(Pkg *p, const struct entry *e, File **out)
+{
+    return open_entry(p, e, rvx_boot_take(p, e), out);
 }
 
 int rvx_read_exact(Pkg *p, File *f, void *out, u32 n)
@@ -346,7 +387,8 @@ int rvx_asset_open(Pkg *p, const char *name, File **out)
         return NOT_FOUND;
     if (e->codec || e->preload != 2)
         return BAD_ARGUMENT;
-    return rvx_open_entry(p, e, out);
+    /* The extension keeps the file past the boot. */
+    return rvx_open_stored(p, e, out);
 }
 
 static struct bitmap_cache *volatile bitmaps;
@@ -424,8 +466,7 @@ int rvx_asset_read(Pkg *p, const char *name, u32 offset, void *out, u32 n, u32 *
     if (cached) {
         if (n > e->size - offset)
             n = e->size - offset;
-        for (u32 i = 0; i < n; i++)
-            ((uint8_t *)out)[i] = cached[offset + i];
+        memcpy(out, cached + offset, n);
         *got = n;
         release_cache(held);
         return OK;
@@ -456,8 +497,7 @@ static void *load_asset(Pkg *p, const char *name, u32 *bytes)
     int ok = 1;
     if (!e->codec) {
         if (cached)
-            for (u32 i = 0; i < e->size; i++)
-                out[i] = cached[i];
+            memcpy(out, cached, e->size);
         else
             ok = read_asset(p, e, out);
     } else if (cached) {
@@ -644,8 +684,10 @@ void rvx_cache_bitmaps(void)
     struct core_assets a;
     rvx_core_assets_open(&a);
     u32 bytes = collect_bitmaps(NULL, BITMAP_BUDGET, a.file, a.catalog, a.count);
-    /* Include the cache header, allocation headers and alignment. */
-    if (bytes && bitmap_room(rv_heap_free_bytes(), bytes + 32)) {
+    /* Include the cache header, allocation headers and alignment. The boot
+     * frees its block right after this. */
+    if (bytes &&
+        bitmap_room(rv_heap_free_bytes() + rvx_boot_files_bytes(), bytes + 32)) {
         struct bitmap_cache *cache = rvx_alloc(NULL, sizeof *cache + bytes);
         if (cache) {
             cache->readers = 1;
@@ -682,10 +724,9 @@ static void *core_bitmap_load(const char *name, u32 *n)
         goto done;
     const uint8_t *src = b ? b->data : temp;
     if ((out = rvx_alloc(NULL, e->size)) != NULL) {
-        int ok = e->codec ? decode(src, e->stored, out, e->size) : 1;
-        for (u32 i = 0; ok && !e->codec && i < e->size; i++)
-            ((uint8_t *)out)[i] = src[i];
-        if (!ok) {
+        if (!e->codec) {
+            memcpy(out, src, e->size);
+        } else if (!decode(src, e->stored, out, e->size)) {
             rvx_free(NULL, out);
             out = NULL;
         }

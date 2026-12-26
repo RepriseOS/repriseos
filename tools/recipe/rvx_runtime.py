@@ -167,6 +167,7 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "cfw_records_save",
         "cfw_restart_device",
         "cfw_recovery_release",
+        "cfw_hash",
         "rvx_next",
         "cfw_rvx_lock",
         "cfw_rvx_unlock",

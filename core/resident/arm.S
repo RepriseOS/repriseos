@@ -34,6 +34,38 @@ cfw_rvx_sync:
     mcr p15, 0, r0, c7, c5, 0
     bx lr
 
+/* The boot hashes the runtime and every package: a word per load, MUL for the
+ * prime. MUL's first operand differs from its result, as ARMv5 asks. */
+.global cfw_hash
+.type cfw_hash,%function
+cfw_hash:
+    push {r4, lr}
+    ldr r3, =16777619
+    subs r2, r2, #4
+    blo 2f
+1:  ldr r4, [r1], #4
+    and ip, r4, #0xff
+    eor r0, r0, ip
+    mul r0, r3, r0
+    and ip, r4, #0xff00
+    eor r0, r0, ip, lsr #8
+    mul r0, r3, r0
+    and ip, r4, #0xff0000
+    eor r0, r0, ip, lsr #16
+    mul r0, r3, r0
+    eor r0, r0, r4, lsr #24
+    subs r2, r2, #4
+    mul r0, r3, r0
+    bhs 1b
+2:  adds r2, r2, #4
+    popeq {r4, pc}
+3:  ldrb ip, [r1], #1
+    eor r0, r0, ip
+    subs r2, r2, #1
+    mul r0, r3, r0
+    bne 3b
+    pop {r4, pc}
+
 /* ARM926 section mappings: use the uncached DRAM alias for a read-only section.
  * Clean and invalidate the cached line first so it cannot overwrite the new word. */
 .global cfw_rvx_write

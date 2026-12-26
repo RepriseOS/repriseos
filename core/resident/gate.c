@@ -18,9 +18,7 @@ static int read_and_hash(void *f, void *dest, uint32_t n, uint32_t *hash)
     uint32_t got;
     if (osos_file_read(f, dest, n, &got) || got != n)
         return 0;
-    const uint8_t *b = dest;
-    for (unsigned i = 0; i < n; i++)
-        *hash = (*hash ^ b[i]) * 16777619u;
+    *hash = cfw_hash(*hash, dest, n);
     return 1;
 }
 
@@ -40,7 +38,7 @@ static struct rvx_host *read_runtime(void *f)
         goto failed;
     unsigned previous = 0;
     for (unsigned done = 0; done < s->relocations;) {
-        uint16_t offsets[64];
+        uint16_t offsets[64] __attribute__((aligned(4)));
         unsigned n = s->relocations - done;
         if (n > sizeof offsets / sizeof *offsets)
             n = sizeof offsets / sizeof *offsets;

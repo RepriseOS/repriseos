@@ -155,20 +155,10 @@ static int inspect(Pkg *p, void *f)
         metadata = cat + h.entries * sizeof(struct entry);
     if (bytes < sizeof h + metadata)
         return RVX_FAIL_UNREADABLE;
-    uint8_t block[512];
-    u32 hash = 2166136261u;
-    for (u32 left = bytes - sizeof h; left;) {
-        u32 n = left < sizeof block ? left : sizeof block;
-        if (!read_exact(f, block, n))
-            return RVX_FAIL_UNREADABLE;
-        for (u32 i = 0; i < n; i++)
-            hash = (hash ^ block[i]) * 16777619u;
-        left -= n;
-    }
-    if (hash != h.hash || osos_file_seek(f, sizeof h, 0))
+    if (!rvx_boot_read(p, f, bytes, sizeof h, h.hash) || osos_file_seek(f, sizeof h, 0))
         return RVX_FAIL_UNREADABLE;
     p->bytes = bytes;
-    p->hash = hash;
+    p->hash = h.hash;
     struct rvx_manifest *m = p->manifest = osos_import_alloc(metadata);
     if (!m)
         return RVX_FAIL_NO_MEMORY;
@@ -658,7 +648,9 @@ static int open_module(Pkg *p, u32 i, File **file)
 {
     const struct entry *e = p->catalog + i;
     struct rvx_header h;
-    if (rvx_open_entry(p, &(struct entry){.stored = sizeof h}, file) != OK)
+    if (rvx_open_held(p, e, file) == OK)
+        return 1;
+    if (rvx_open_stored(p, &(struct entry){.stored = sizeof h}, file) != OK)
         return 0;
     File *f = *file;
     if (rvx_read_exact(p, f, &h, sizeof h) && h.hash == p->hash) {
@@ -837,6 +829,7 @@ static int in_use(const Pkg *lib)
 /* Finds, checks and starts the extensions. */
 static void load_extensions(void)
 {
+    rvx_boot_files_begin();
     scan(&rvx_packages, "/Reprise/Extensions");
     scan(&rvx_packages, "/Revola/Extensions");
     Pkg **rejected = &rvx_rejected;
@@ -928,6 +921,7 @@ void cfw_rvx_boot(const void *preferences)
     rvx_install_menus();
     rvx_indicators_bind();
     rvx_cache_bitmaps();
+    rvx_boot_files_end();
 }
 
 void rvx_release_screen(Pkg *p, u32 index)

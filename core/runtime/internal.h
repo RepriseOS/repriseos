@@ -285,7 +285,21 @@ int rvx_volume_open(Pkg *, const char *, File **);
 int rvx_asset_open(Pkg *, const char *, File **);
 void *rvx_asset_load(Pkg *, const char *, u32 *);
 int rvx_asset_read(Pkg *, const char *, u32, void *, u32, u32 *);
+/* open_entry reads from the boot's memory when that has the entry, else from
+ * the disk. open_held takes only the first, open_stored only the second. */
 int rvx_open_entry(Pkg *, const struct entry *, File **);
+int rvx_open_held(Pkg *, const struct entry *, File **);
+int rvx_open_stored(Pkg *, const struct entry *, File **);
+/* The package files the boot holds in memory (loader/boot_files.c). read: the
+ * whole file, `bytes` long, from its start, checked against the hash of what
+ * follows `header`. take: the start of the file in memory when it has the
+ * entry, until the release. bytes: the heap the files take now. */
+void rvx_boot_files_begin(void);
+void rvx_boot_files_end(void);
+int rvx_boot_read(Pkg *, void *file, u32 bytes, u32 header, u32 hash);
+u32 rvx_boot_files_bytes(void);
+const uint8_t *rvx_boot_take(const Pkg *, const struct entry *);
+void rvx_boot_release(void);
 /* reprise.bin open on its asset trailer (files.c) and the trailer's entries
  * with file offsets, on the heap until the close. Without a valid trailer the
  * open returns 0 and leaves every field zero, which the close accepts. */
