@@ -295,3 +295,9 @@
 #define RV_SITE_UI_InstanceLeaveStyle_entry 0x7afdb64c /* API 2.45 */
 #define RV_SITE_UI_AnimateViewEdge_CreateAnimation_call 0x621d4a3f /* API 2.45 */
 #define RV_SITE_UI_AnimateListClips_entry 0xec559721 /* API 2.45 */
+#define RV_SITE_Heap_TakeFreeBlock_First_word 0x164250f8 /* API 2.46 */
+#define RV_SITE_Heap_TakeFreeBlock_Abort_word 0x819bf410 /* API 2.46 */
+#define RV_SITE_Heap_InsertFreeBlock_First_word 0x2df44b0a /* API 2.46 */
+#define RV_SITE_Heap_InsertFreeBlock_Abort_word 0x45c0a2c2 /* API 2.46 */
+#define RV_SITE_Heap_AllocateBlock_UnlinkNext_word 0x6f694bc0 /* API 2.46 */
+#define RV_SITE_Heap_AllocateBlock_UnlinkNextSecond_word 0xf9db6e98 /* API 2.46 */
