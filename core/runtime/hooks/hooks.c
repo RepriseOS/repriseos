@@ -163,10 +163,11 @@ static int prepare_far(struct chain *c, const struct site *s, u32 word, u32 vect
 }
 
 /* What a handler gets as `next`. The second word is the value a PUSH site
- * adds, which rv_hook_added reads. */
+ * adds, which rv_hook_added reads. `seventh` is Apple's seventh argument:
+ * rv_hook_next takes six and hands this one on. */
 struct continuation {
     struct binding *binding;
-    u32 added, original, argc;
+    u32 added, original, argc, seventh;
 };
 
 /* The chain of the one OBSERVE site. */
@@ -177,7 +178,7 @@ static struct chain *observed;
  * the walk. rv_hook_next returns 0 at once. */
 static PATCH_ARM __attribute__((used)) u32 observe(u32 frame)
 {
-    static const struct continuation end = {NULL, 0, 0, 1};
+    static const struct continuation end = {NULL, 0, 0, 1, 0};
     for (struct binding *b = observed->head; b; b = b->next)
         ((u32(*)(u32, const void *))b->fn)(frame, &end);
     return observed->original;
@@ -515,7 +516,8 @@ invoke(const struct continuation *ctx, u32 args[8])
     u32 fn = ctx->original;
     struct continuation next;
     if (b) {
-        next = (struct continuation){b->next, ctx->added, ctx->original, ctx->argc};
+        next = (struct continuation){b->next, ctx->added, ctx->original, ctx->argc,
+                                     ctx->seventh};
         fn = b->fn;
         for (unsigned i = 7; i > ctx->argc; i--)
             args[i] = args[i - 1];
@@ -528,7 +530,7 @@ invoke(const struct continuation *ctx, u32 args[8])
 
 u32 rvx_next(const void *ctx, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f)
 {
-    u32 args[] = {a, b, c, d, e, f, 0, 0};
+    u32 args[] = {a, b, c, d, e, f, ((const struct continuation *)ctx)->seventh, 0};
     return invoke(ctx, args);
 }
 
@@ -579,7 +581,7 @@ u32 rvx_dispatch(u32 *regs, unsigned slot)
     u32 irq = cfw_rvx_lock();
     c->walkers++;
     struct continuation ctx = {c->head, copy >> 16 ? regs[copy >> 16] : 0, c->original,
-                               argc};
+                               argc, args[6]};
     if (c->kind == CALL && (c->previous & 0xfffffff0) == 0xe12fff30)
         ctx.original = regs[c->previous & 15];
     cfw_rvx_unlock(irq);
@@ -600,7 +602,7 @@ u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c)
     if (chain)
         chain->walkers++;
     struct continuation ctx = {chain ? chain->head : NULL, 0,
-                               s.address + 8 + ((int32_t)(s.word << 8) >> 6), s.argc & 15};
+                               s.address + 8 + ((int32_t)(s.word << 8) >> 6), s.argc & 15, 0};
     cfw_rvx_unlock(irq);
     return walk(&ctx, args, chain);
 }
