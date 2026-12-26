@@ -167,6 +167,8 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "cfw_records_save",
         "cfw_restart_device",
         "cfw_recovery_release",
+        "cfw_hash",
+        "rvx_next",
         "cfw_rvx_lock",
         "cfw_rvx_unlock",
         "cfw_rvx_sync",
@@ -185,7 +187,13 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
             ]
         )
     # GCC can request either the AEABI or the libgcc name before LTO completes.
-    for alias, target in [("__divsi3", "__aeabi_idiv"), ("__udivsi3", "__aeabi_uidiv")]:
+    # Handlers in extensions reach the resident function through its export.
+    aliases = [
+        ("__divsi3", "__aeabi_idiv"),
+        ("__udivsi3", "__aeabi_uidiv"),
+        ("rv_hook_next", "rvx_next"),
+    ]
+    for alias, target in aliases:
         assembly.extend([f".global {alias}", f".set {alias}, {target}"])
     (out / "imports.S").write_text("\n".join(assembly) + "\n")
     run([prefix + "gcc", *FLAGS, "-c", "imports.S", "-o", "imports.o"], out)

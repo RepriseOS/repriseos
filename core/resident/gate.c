@@ -10,7 +10,7 @@ extern void cfw_rvx_sync(const void *, const void *);
 static const struct rvx_host *host;
 
 uint32_t rvx_insert_slot;
-void *rvx_chains[RVX_HOOK_SLOTS];
+struct chain *rvx_chains[RVX_HOOK_SLOTS];
 uint32_t cfw_rvx_running;
 
 static int read_and_hash(void *f, void *dest, uint32_t n, uint32_t *hash)
@@ -18,9 +18,7 @@ static int read_and_hash(void *f, void *dest, uint32_t n, uint32_t *hash)
     uint32_t got;
     if (osos_file_read(f, dest, n, &got) || got != n)
         return 0;
-    const uint8_t *b = dest;
-    for (unsigned i = 0; i < n; i++)
-        *hash = (*hash ^ b[i]) * 16777619u;
+    *hash = cfw_hash(*hash, dest, n);
     return 1;
 }
 
@@ -40,7 +38,7 @@ static struct rvx_host *read_runtime(void *f)
         goto failed;
     unsigned previous = 0;
     for (unsigned done = 0; done < s->relocations;) {
-        uint16_t offsets[64];
+        uint16_t offsets[64] __attribute__((aligned(4)));
         unsigned n = s->relocations - done;
         if (n > sizeof offsets / sizeof *offsets)
             n = sizeof offsets / sizeof *offsets;
@@ -172,9 +170,9 @@ int cfw_rvx_crash_owner(const struct panic_frame *frame, struct cfw_crash_owner 
     return host && host->crash_owner(frame, out);
 }
 
-uint32_t rvx_dispatch(uint32_t *registers, unsigned slot)
+void rvx_leave_chain(struct chain *c)
 {
-    return host->dispatch(registers, slot);
+    host->leave_chain(c);
 }
 
 void cfw_rvx_refresh_startup(void)

@@ -155,20 +155,10 @@ static int inspect(Pkg *p, void *f)
         metadata = cat + h.entries * sizeof(struct entry);
     if (bytes < sizeof h + metadata)
         return RVX_FAIL_UNREADABLE;
-    uint8_t block[512];
-    u32 hash = 2166136261u;
-    for (u32 left = bytes - sizeof h; left;) {
-        u32 n = left < sizeof block ? left : sizeof block;
-        if (!read_exact(f, block, n))
-            return RVX_FAIL_UNREADABLE;
-        for (u32 i = 0; i < n; i++)
-            hash = (hash ^ block[i]) * 16777619u;
-        left -= n;
-    }
-    if (hash != h.hash || osos_file_seek(f, sizeof h, 0))
+    if (!rvx_boot_read(p, f, bytes, sizeof h, h.hash) || osos_file_seek(f, sizeof h, 0))
         return RVX_FAIL_UNREADABLE;
     p->bytes = bytes;
-    p->hash = hash;
+    p->hash = h.hash;
     struct rvx_manifest *m = p->manifest = osos_import_alloc(metadata);
     if (!m)
         return RVX_FAIL_NO_MEMORY;
@@ -513,6 +503,9 @@ static int valid_background(const struct rvx_module *m, const struct background 
            b->kind == RV_BACKGROUND_KIND_ABOUT;
 }
 
+/* What `loading` holds while a module loads, before and after its first call. */
+enum { READING = 1, RUNNING_CODE };
+
 static int link_module(Pkg *p, u32 index, const struct module_header *h, File *file)
 {
     struct rvx_module *m = p->modules + index;
@@ -576,6 +569,7 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
             return 0;
     cfw_rvx_sync(m->image, m->image + code);
     typedef const struct rvx_descriptor *(*entry_fn)(Pkg *);
+    m->loading = RUNNING_CODE;
     u32 outer = rvx_enter(p);
     const struct rvx_descriptor *d = ((entry_fn)(m->image + h->entry))(p);
     rvx_leave(outer);
@@ -615,6 +609,21 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
     return 1;
 }
 
+static void free_image(Pkg *p, struct rvx_module *m)
+{
+    if (!m->image)
+        return;
+    rvx_count_free(p, m->image_bytes);
+    osos_import_free(m->image);
+    m->image = NULL;
+    m->image_bytes = 0;
+    m->desc = NULL;
+    m->exports = NULL;
+    m->export_count = 0;
+    m->size = m->text = 0;
+    m->pending_unload = 0;
+}
+
 static void release(Pkg *p, struct rvx_module *m)
 {
     if (!m->image)
@@ -640,15 +649,8 @@ static void release(Pkg *p, struct rvx_module *m)
     rvx_forget_provider(p, m->image, m->size);
     rvx_forget_reload(p, m->image, m->size);
     rvx_forget_step(p, m);
-    rvx_count_free(p, m->image_bytes);
-    osos_import_free(m->image);
-    m->image = NULL;
-    m->image_bytes = 0;
-    m->desc = NULL;
-    m->exports = NULL;
-    m->export_count = 0;
-    m->size = m->text = 0;
-    m->loading = m->pending_unload = 0;
+    free_image(p, m);
+    m->loading = 0;
 }
 
 /* Opens module `i` in the package file. A computer can replace the file while
@@ -658,7 +660,9 @@ static int open_module(Pkg *p, u32 i, File **file)
 {
     const struct entry *e = p->catalog + i;
     struct rvx_header h;
-    if (rvx_open_entry(p, &(struct entry){.stored = sizeof h}, file) != OK)
+    if (rvx_open_held(p, e, file) == OK)
+        return 1;
+    if (rvx_open_stored(p, &(struct entry){.stored = sizeof h}, file) != OK)
         return 0;
     File *f = *file;
     if (rvx_read_exact(p, f, &h, sizeof h) && h.hash == p->hash) {
@@ -678,7 +682,7 @@ int rvx_load_module(Pkg *p, u32 i)
         return CONFLICT;
     if (m->image)
         return OK;
-    m->loading = 1;
+    m->loading = READING;
     rvx_trace(RV_TRACE_LOAD_BEGIN, p->owner);
     File *file;
     int ok = 0;
@@ -688,7 +692,11 @@ int rvx_load_module(Pkg *p, u32 i)
              link_module(p, i, &header, file);
         rvx_file_close(p, file);
     }
-    if (!ok)
+    /* A module that never ran has no timers, hooks or posts. Any task may load one,
+     * and only the UI task may walk the timers. */
+    if (!ok && m->loading == READING)
+        free_image(p, m);
+    else if (!ok)
         release(p, m);
     m->loading = 0;
     rvx_trace(RV_TRACE_LOAD_END, p->owner);
@@ -837,6 +845,7 @@ static int in_use(const Pkg *lib)
 /* Finds, checks and starts the extensions. */
 static void load_extensions(void)
 {
+    rvx_boot_files_begin();
     scan(&rvx_packages, "/Reprise/Extensions");
     scan(&rvx_packages, "/Revola/Extensions");
     Pkg **rejected = &rvx_rejected;
@@ -928,6 +937,7 @@ void cfw_rvx_boot(const void *preferences)
     rvx_install_menus();
     rvx_indicators_bind();
     rvx_cache_bitmaps();
+    rvx_boot_files_end();
 }
 
 void rvx_release_screen(Pkg *p, u32 index)
