@@ -97,3 +97,8 @@ static inline void rvx_showcase_clamp(uint32_t budgets[RVX_SHOWCASES], uint32_t 
         budgets[largest]--;
     }
 }
+
+void rvx_pool_bind(void);
+void rvx_queue_bind(void);
+void rvx_browse_bind(void);
+void rvx_import_bind(void);

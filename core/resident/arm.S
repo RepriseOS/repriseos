@@ -76,6 +76,16 @@ rvx_vectors:
     str r0,[sp]
     pop {r0-r12,pc}
 
+/* The fixed pools' entries (runtime/memory/pool.c) are called too often for a vector and
+ * its dispatch. They branch here, since the runtime is out of their branch range. The
+ * runtime fills in its functions before it patches the entries. */
+.global rvx_pool_jumps
+rvx_pool_jumps:
+.rept 2
+    ldr pc, [pc, #-4]
+    .word 0
+.endr
+
 /* This observation site replaces a store in the middle of the importer.
  * Its caller still owns every register, its return address and NZCV. */
 .global rvx_insert_vector

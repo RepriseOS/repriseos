@@ -2,7 +2,7 @@
 
 The runtime adjusts Apple's memory policy at boot, before the extensions start.
 The rules apply when Previous is held at start too.
-The code is in `core/runtime/memory/`. `memory.c` and `artwork.c` have the
+The code is in `core/runtime/memory/`. The comments in its files have the
 reasoning. `storage.c` tells flash adapters from Apple's hard disks by the ATA
 IDENTIFY data.
 
@@ -16,6 +16,11 @@ IDENTIFY data.
 | Game end | After a game that played its own tracks, Play resumes the music the player holds. The App and Now Playing take the player's current item when the game ends |
 | Position scan | List positions come from scanning the order instead of Apple's address index beside it, 8 bytes per entry and as large as the library for a play-all queue |
 | Artwork sharing | While the ArtworkDB loads, an image whose thumbnail chain matches one already loaded shares that chain and its thumbnails and image record go back to their pools; tracks that named the dropped image get the first image's id |
+| Import cleanup | A song whose private extension record is empty goes back to the shared one, 48 bytes per track |
+| Fixed pools | Allocating and freeing a record remember the last useful chunk of a long pool. Apple walks the whole chunk list |
+| Playlist import | Adding tracks to one playlist clears its cached orders once. Apple clears them for every track |
+| Play all | Filling an empty playing list clears its cached orders and notifies once, at the first track, and clears them again at the end. Apple does both for every track |
+| Search and lists | The arrays of the Search screen exist only while it is open. Leaving a list frees the empty row arrays |
 
 Separately, sixty constant words written by the recipe
 (`core/resident/library/trackcount.c`) widen the track count of a media-list node
@@ -27,9 +32,9 @@ to 32 bits, so libraries over 65,535 tracks import. The word starts at
 
 With artwork for every track, Apple's firmware stops playing at about 35,000
 tracks. The import and the 14 MiB cache leave no heap for the screens. With these
-rules a library of 50,000 such tracks plays on flash storage with 11.0 MB of heap
-free. A library of 70,000 tracks without artwork plays with 1.8 MB free. These
-numbers come from the emulator with 64 MB of RAM.
+rules a library of 50,000 such tracks plays on flash storage with 14.0 MB of heap
+free, and one of 70,000 such tracks with 3.6 MB free. These numbers come from the
+emulator with 64 MB of RAM.
 
 ## Core overlays
 

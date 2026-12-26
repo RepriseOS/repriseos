@@ -26,6 +26,7 @@ class PayloadTests(unittest.TestCase):
                 "reprise_directory",
                 "music_location",
                 "memory",
+                "rvx_pool",
                 "recovery",
                 "panic_backlight",
                 "rvx_crash",
