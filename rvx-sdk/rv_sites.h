@@ -326,3 +326,13 @@
 #define RV_SITE_ProgressBar_Draw_Thumb_call 0xc471832a /* API 2.51 */
 #define RV_SITE_CoverFlowView_DrawList_call 0x54d99055 /* API 2.52 */
 #define RV_SITE_ProgressBar_Draw_slot 0x1558f21b /* API 2.53 */
+#define RV_SITE_GLTile_TestDepth_entry 0xf881ef3f /* API 2.54 */
+#define RV_SITE_GLTile_TestDepthSpans_entry 0x87f9748e /* API 2.54 */
+#define RV_SITE_GLTile_FillPolygon_Tiles_branch 0x6145e40b /* API 2.54 */
+#define RV_SITE_GLTile_FillTriangle_Tiles_branch 0x0b252469 /* API 2.54 */
+#define RV_SITE_Surface_CopyRect_CopyRows_call 0xc851fcb0 /* API 2.54 */
+#define RV_SITE_NowPlaying_AssignEvents_call 0x954a0d5d /* API 2.54 */
+#define RV_SITE_UIEventMap_ReadStream_entry 0xfc610135 /* API 2.54 */
+#define RV_SITE_UIEventMap_Merge_entry 0xa7a6fb6d /* API 2.54 */
+#define RV_SITE_UIEventMap_Assign_entry 0xaf993efc /* API 2.54 */
+#define RV_SITE_ArtworkThumb_ResolveFilePath_Find_call 0x4eb1053c /* API 2.54 */
