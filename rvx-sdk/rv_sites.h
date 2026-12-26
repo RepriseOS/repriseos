@@ -316,3 +316,7 @@
 #define RV_SITE_Fat_BuildExtentMap_GetClusterRun_call 0x8fb32ca0 /* API 2.49 */
 #define RV_SITE_SongText_CompareByWeight_CompareWeights_call 0xeb2e19b4 /* API 2.49 */
 #define RV_SITE_GLShaderGenerator_Finish_FlushCode_call 0x428b5ecb /* API 2.49 */
+#define RV_SITE_AudioVoice_MixStereo16Resampled_slot 0x3742c265 /* API 2.49 */
+#define RV_SITE_AudioVoice_MixMono16Resampled_slot 0x6bec614e /* API 2.49 */
+#define RV_SITE_AudioVoice_MixStereo8Resampled_slot 0xcd80637e /* API 2.49 */
+#define RV_SITE_AudioVoice_MixMono8Resampled_slot 0x306da383 /* API 2.49 */
