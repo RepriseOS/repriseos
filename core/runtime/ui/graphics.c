@@ -12,6 +12,10 @@ static u32 fonts[3][2];
 static uint8_t fonts_built;
 static Pkg *color_owner;
 static const u32 *roles;
+static Pkg *shape_owner;
+static struct {
+    uint8_t radius, margin;
+} shape;
 /* Classic light's colours until an extension sets the colour roles, the same as
  * the Classic pack's in the extensions repository's themes/rvt/data/classic.toml.
  * Text, dim and paragraph are the colours Apple's labels, row details and text
@@ -57,6 +61,25 @@ int rvx_colors(Pkg *p, const u32 *r)
     roles = r;
     osos_ui_invalidate();
     return OK;
+}
+
+int rvx_selection_shape(Pkg *p, uint8_t radius, uint8_t margin)
+{
+    if (shape_owner && shape_owner != p)
+        return ALREADY_BOUND;
+    shape_owner = radius ? p : NULL;
+    shape.radius = radius;
+    shape.margin = radius ? margin : 0;
+    osos_ui_invalidate();
+    return OK;
+}
+
+void rvx_forget_selection_shape(Pkg *p)
+{
+    if (p == shape_owner) {
+        shape_owner = NULL;
+        shape.radius = shape.margin = 0;
+    }
 }
 
 static u32 color(uint8_t role)
@@ -184,30 +207,61 @@ static u32 mix(u32 a, u32 b, uint8_t w)
     return result;
 }
 
-/* The selection bar as View_DrawBackgroundAndBorder renders it: a line, the
- * gradient one row at a time, a line; under three rows the gradient alone. */
-static void bar(const struct rect *r)
+/* How much of pixel (x, y) from its corner a curve of radius `r` covers, 0 to
+ * 255, from 4 x 4 samples. */
+static unsigned corner(int x, int y, int r)
 {
-    if (!r || r->h <= 0)
-        return;
-    u32 start = color(8), end = color(9);
-    int lines = r->h >= 3, n = r->h - 2 * lines;
-    unsigned span = n > 1 ? (unsigned)n - 1 : 1; /* a lone row is `start` */
-    struct rect line = {r->x, r->y, r->w, 1};
-    if (lines) {
-        fill(&line, color(7));
-        line.y++;
-    }
-    for (unsigned i = 0; i < (unsigned)n; i++, line.y++) {
-        u32 c = 0xff000000;
-        for (int shift = 0; shift < 24; shift += 8) {
-            unsigned a = start >> shift & 0xff, b = end >> shift & 0xff;
-            c |= (u32)((a * (span - i) + b * i) / span) << shift;
+    unsigned n = 0;
+    for (int i = 1; i < 8; i += 2)
+        for (int j = 1; j < 8; j += 2) {
+            int dx = 8 * (r - x) - i, dy = 8 * (r - y) - j;
+            n += dx * dx + dy * dy <= 64 * r * r;
         }
-        fill(&line, c);
+    return n * 255 / 16;
+}
+
+/* The selection bar as View_DrawBackgroundAndBorder renders it: a line, the
+ * gradient one row at a time, a line; under three rows the gradient alone.
+ * With a radius both lines follow the corners: a pixel takes the line's colour
+ * as far as the pixel outside it is uncovered. */
+static void bar(const struct rect *whole, int radius)
+{
+    if (!whole || whole->w <= 0 || whole->h <= 0)
+        return;
+    struct rect r = *whole;
+    u32 start = color(8), end = color(9);
+    int lines = r.h >= 3, n = r.h - 2 * lines;
+    if (radius > r.h / 2)
+        radius = r.h / 2;
+    if (radius > r.w / 2)
+        radius = r.w / 2;
+    int span = n > 1 ? n - 1 : 1; /* a lone row is `start` */
+    for (int y = 0; y < r.h; y++) {
+        int i = y - lines, below = r.h - 1 - y, near = y < below ? y : below, in = 0;
+        u32 line = color(y < below ? 7 : 10), c = line;
+        if (i >= 0 && i < n) {
+            c = 0xff000000;
+            for (int shift = 0; shift < 24; shift += 8) {
+                int a = start >> shift & 0xff, b = end >> shift & 0xff;
+                c |= (u32)((a * (span - i) + b * i) / span) << shift;
+            }
+            line = lines ? line : c;
+        }
+        while (near < radius && in < radius && corner(in, near ? near - 1 : 0, radius) < 255) {
+            unsigned covered = corner(in, near, radius),
+                     outside = near ? corner(in, near - 1, radius) : 0;
+            if (covered) {
+                u32 edge = mix(line, c, (uint8_t)(outside * 255 / covered));
+                edge = (edge & 0xffffff) | covered << 24;
+                fill(&(struct rect){(int16_t)(r.x + in), (int16_t)(r.y + y), 1, 1}, edge);
+                fill(&(struct rect){(int16_t)(r.x + r.w - 1 - in), (int16_t)(r.y + y), 1, 1},
+                     edge);
+            }
+            in++;
+        }
+        fill(&(struct rect){(int16_t)(r.x + in), (int16_t)(r.y + y), (int16_t)(r.w - 2 * in), 1},
+             c);
     }
-    if (lines)
-        fill(&line, color(10));
 }
 
 enum { ROW_HEIGHT = 25, ROW_TEXT_LEFT = 8, PARAGRAPH_SPACING = 3 };
@@ -216,7 +270,7 @@ static void row(int y, int width, const char *label, const char *value, int sele
 {
     u32 ink = color(1), detail = color(4);
     if (selected) {
-        bar(&(struct rect){0, y, width, ROW_HEIGHT});
+        bar(&(struct rect){0, y, width, ROW_HEIGHT}, 0);
         ink = detail = color(3);
     }
     /* The line box ends in the descender space. The extra pixel centres the capitals in the row. */
@@ -612,7 +666,22 @@ void rv_gfx_fill(const struct rv_rect *rect, rv_color c)
 void rv_gfx_bar(const struct rv_rect *rect)
 {
     if (gc)
-        bar((const struct rect *)rect);
+        bar((const struct rect *)rect, 0);
+}
+
+void rv_gfx_selection(const struct rv_rect *rect)
+{
+    if (gc)
+        bar((const struct rect *)rect, shape.radius);
+}
+
+/* Text moves in once the corners reach its height: 3 pixels at radius 11. */
+void rv_ui_selection_shape(struct rv_selection_shape *out)
+{
+    *out = (struct rv_selection_shape){
+        .radius = shape.radius,
+        .margin = shape.margin,
+        .padding = shape.radius > 6 ? (uint8_t)((3 * (shape.radius - 6) + 2) / 5) : 0};
 }
 
 void rv_gfx_text(int x, int y, uint8_t font, rv_color c, const char *utf8)

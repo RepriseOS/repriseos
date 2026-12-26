@@ -329,6 +329,7 @@ void Clock_ReadMicroseconds(uint32_t *out_microseconds);
 int ComposersController_SelectRow(void *controller, int index, int reset_selection);
 void CompositeView_DrawClipped(void *view, void *draw_argument, const int32_t *clip);
 void CompositeView_FitChildren(void *view);
+void CompositeView_UpdateVisibleBounds(void *view);
 void Compositor_PresentLayers(void *compositor, int present);
 int Compositor_TakeDirtyWindow(void *compositor, void **out_window, int32_t *out_rect);
 void Condition_Broadcast(void *condition);
@@ -648,6 +649,16 @@ void *GLAlbumArtView_GetImage(void *view);
 void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t new_layout_kind);
 void GLAlbumArtView_Refresh(void *view);
 void GLAlbumArtView_UseOwnLayer(void *view);
+void *GLShaderCache_AddRecord(void *cache, uint32_t kind, const void *state, uint32_t bytes);
+void *GLShaderCache_Allocate(void *cache, uint32_t kind, const void *state, uint32_t bytes);
+void GLShaderCache_Compact(void *cache);
+void *GLShaderCache_Construct(void *cache, uint32_t code_bytes, float keep_share, uint32_t registered_limit);
+void *GLShaderCache_Destruct(void *cache);
+void *GLShaderCache_Find(void *cache, uint32_t kind, const void *state);
+void GLShaderCache_FlushCode(void *cache, void *code, uint32_t bytes);
+void GLShaderCache_Prepare(void *cache, uint32_t kind, const void *state, void *input);
+int GLShaderCache_Register(void *cache, uint32_t kind, const void *state, const void *shader);
+void GLShaderGenerator_Finish(void *generator, void *cache, const void *state);
 uint32_t GLTile_CoverAll(void *tile, void *varyings, uint8_t *coverage);
 uint32_t GLTile_CoverSpans(void *tile, void *varyings, const uint16_t *spans, uint8_t *coverage);
 void GLTile_DrawBilinear(void *tile, void *varyings, const uint8_t *coverage);
@@ -1372,6 +1383,9 @@ void Library_UnloadPhotoDatabase(void *browser, uint32_t kind);
 void ListArtworkSession_Destroy(void);
 void *ListArtworkSession_Get(void);
 int ListArtworkSession_SetSource(void *session, uint32_t selector);
+void ListView_DrawRow(void *view, void *draw_argument, const int32_t *clip, int row, const int32_t *rect, uint32_t highlighted, uint32_t selected_view);
+void ListView_DrawRows(void *view, void *draw_argument, const int32_t *clip);
+void ListView_InvalidateRow(void *view, int row);
 int ListenerList_Add(void *list, void *listener);
 int ListenerList_Remove(void *list, void *listener);
 void LoadProgress_BeginStage(void *progress, uint32_t stage);
@@ -1431,6 +1445,12 @@ int MP4Parser_SeekPrimaryTrack(void *parser, uint32_t *position_ms, uint32_t fla
 int MP4Parser_SeekToTime(void *parser, uint32_t position_ms);
 int MP4_ParseAudioSpecificConfig(const uint8_t *config, int bytes, uint8_t *out);
 uint32_t MP4_ParseSampleDescription(void *reader, void *file, uint32_t offset_low, uint32_t offset_high, void **out_description, uint8_t *slot, void *audible_context);
+void *MPScrollBarView_Construct(void *view, void *model, void *parent, void *event_target, const void *options);
+void MPScrollBarView_DrawImages(void *view);
+void MPScrollBarView_FadeIn(void *view);
+void MPScrollBarView_FadeOut(void *view);
+void MPScrollBarView_GetThumbRect(int32_t *rect, void *view);
+void MPScrollBarView_LoadImages(void);
 uint32_t MainMediaMenu_ConfigureLibraryBrowser(void *controller, uint32_t include_kinds, uint32_t exclude_kinds, int reset, uint32_t grouping, uint32_t sort, uint32_t option);
 int MainMediaMenu_DispatchCommonAction(void *controller, const char *action, uint32_t argument);
 void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
@@ -2570,7 +2590,7 @@ int VideosMenu_DispatchAction(void *controller, const char *action, uint32_t arg
 void View_BindGraphicsContext(void *view, void *context);
 void View_BindGraphicsContextToBounds(void *view, void *context);
 void View_CenterInParent(void *view);
-void *View_Construct(void *view, void *unused, void *parent, void *event_target, const void *options);
+void *View_Construct(void *view, void *model, void *parent, void *event_target, const void *options);
 void View_DecodeEdgeConstraint(const int32_t *descriptor_edge, int32_t *constraint);
 void View_DeleteWindow(void *view);
 void View_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -3001,12 +3021,17 @@ extern uint32_t LcdPanel_state[4];
 extern uint32_t LcdPanel_type;
 extern uint32_t Lcd_powered_off;
 extern void *const LibraryBrowser_vtable[];
+extern void *const ListChildView_vtable[];
 extern int32_t ListRow_TextHeights[18];
+extern void *const ListViewEx_vtable[];
+extern void *const ListView_vtable[];
 extern void *LoadProgress_Instance;
 extern const uint32_t MP3Parser_BitrateTableMPEG1[45];
 extern const uint32_t MP3Parser_BitrateTableMPEG2[45];
 extern void *const MP3Parser_vtable[];
 extern void *const MP4Parser_vtable[];
+extern void *MPScrollBarView_Images[3];
+extern void *const MPScrollBarView_vtable[];
 extern void *MainHeap;
 extern uint32_t MainMenuSettingsRows[];
 extern int32_t MeCCADecoder_MuteFrames;
@@ -3056,7 +3081,12 @@ extern void *const MediaStream_vtable[];
 extern uint8_t MemoryWindow[16];
 extern void *const MenuListModel_vtable[];
 extern void *const MenuList_vtable[];
+extern void *const MenuRowBitmapView_vtable[];
+extern const uint32_t MenuRowHolder_Descriptor[23];
+extern const int32_t MenuRow_RightOffsets[2];
+extern const int32_t MenuRow_ScrollingTitleRightOffsets[2];
 extern void *const MenuViewQuickScrollModel_vtable[];
+extern void *const MenuView_vtable[];
 extern void *const MoviesController_vtable[];
 extern void *const MoviesScreenController_vtable[];
 extern void *const MusicLoadingTask_vtable[];
@@ -3104,6 +3134,7 @@ extern void *const RootView_vtable[];
 extern void *const SbitFont_vtable[];
 extern void *const ScalableFont_vtable[];
 extern uint8_t ScreenBitmap[];
+extern void *const ScrollBarView_vtable[];
 extern void *const ScsiDiskClient_vtable[];
 extern void *SearchService_Instance;
 extern void *const SearchService_vtable[];
@@ -3161,6 +3192,7 @@ extern void *const USBRoleClient_vtable[];
 extern void *USBRoleManager_instance;
 extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
+extern void *const VariableListView_vtable[];
 extern void *const View_vtable[];
 extern uint8_t VolumeLockRecord[0x20];
 extern void *const WAVParser_vtable[];
@@ -3507,6 +3539,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ComposersController_SelectRow 0x082288a4
 #define ADDR_CompositeView_DrawClipped 0x0814da34
 #define ADDR_CompositeView_FitChildren 0x0814d634
+#define ADDR_CompositeView_UpdateVisibleBounds 0x0814d5a0
 #define ADDR_Compositor_BeginFrame 0x0826df0c
 #define ADDR_Compositor_PresentLayers 0x0826e0c0
 #define ADDR_Compositor_TakeDirtyWindow 0x0826df20
@@ -3891,6 +3924,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GLAlbumArtView_Refresh 0x08163ea8
 #define ADDR_GLAlbumArtView_UpdateActiveState 0x081641b8
 #define ADDR_GLAlbumArtView_UseOwnLayer 0x08163dec
+#define ADDR_GLShaderCache_AddRecord 0x0823a1d0
+#define ADDR_GLShaderCache_Allocate 0x0823a27c
+#define ADDR_GLShaderCache_Compact 0x08239d40
+#define ADDR_GLShaderCache_Construct 0x0823a2b4
+#define ADDR_GLShaderCache_Destruct 0x0823a31c
+#define ADDR_GLShaderCache_Find 0x08239f68
+#define ADDR_GLShaderCache_FlushCode 0x0823a0f4
+#define ADDR_GLShaderCache_Prepare 0x0823a104
+#define ADDR_GLShaderCache_Register 0x08239fe8
+#define ADDR_GLShaderGenerator_Finish 0x08239ac4
 #define ADDR_GLTile_CoverAll 0x0802d400
 #define ADDR_GLTile_CoverSpans 0x0802d510
 #define ADDR_GLTile_DrawBilinear 0x0802d850
@@ -4706,6 +4749,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ListArtworkSession_Destroy 0x082006fc
 #define ADDR_ListArtworkSession_Get 0x0820068c
 #define ADDR_ListArtworkSession_SetSource 0x082006f4
+#define ADDR_ListView_CreateFromDescriptor 0x0817aad8
+#define ADDR_ListView_DrawRow 0x0827c6f4
+#define ADDR_ListView_DrawRows 0x0827e724
+#define ADDR_ListView_InvalidateRow 0x0827df18
 #define ADDR_ListenerList_Add 0x0824e6b8
 #define ADDR_ListenerList_NotifySlot0 0x0824e788
 #define ADDR_ListenerList_NotifySlot4 0x0824e810
@@ -4775,6 +4822,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MP4Parser_SeekToTime 0x081bd1cc
 #define ADDR_MP4_ParseAudioSpecificConfig 0x080bde88
 #define ADDR_MP4_ParseSampleDescription 0x0814971c
+#define ADDR_MPScrollBarView_Construct 0x081ae920
+#define ADDR_MPScrollBarView_DrawImages 0x081ae340
+#define ADDR_MPScrollBarView_FadeIn 0x081ae63c
+#define ADDR_MPScrollBarView_FadeOut 0x081adda4
+#define ADDR_MPScrollBarView_GetThumbRect 0x081ae0c8
+#define ADDR_MPScrollBarView_LoadImages 0x081ae6cc
 #define ADDR_MainMediaMenu_ConfigureLibraryBrowser 0x08223ab8
 #define ADDR_MainMediaMenu_DispatchCommonAction 0x08223d20
 #define ADDR_MainMediaMenu_HandleAlbumsSelected 0x08225298
@@ -5252,7 +5305,6 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MenuList_SelectRow 0x0827d1b4
 #define ADDR_MenuList_SetItemTable 0x08194d1c
 #define ADDR_MenuRowBitmapView_Draw 0x081911f8
-#define ADDR_MenuView_DrawRow 0x0827c6f4
 #define ADDR_MessageQueue_Create 0x0806f244
 #define ADDR_MessageQueue_FindPending 0x0809bde8
 #define ADDR_MessageQueue_ReceiveWait 0x0806f4ac
@@ -6522,12 +6574,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_type 0x089d31b0
 #define ADDR_Lcd_powered_off 0x089d2c28
 #define ADDR_LibraryBrowser_vtable 0x0898ca84
+#define ADDR_ListChildView_vtable 0x0898f038
 #define ADDR_ListRow_TextHeights 0x08a12568
+#define ADDR_ListViewEx_vtable 0x089893b0
+#define ADDR_ListView_vtable 0x089ae744
 #define ADDR_LoadProgress_Instance 0x089d2c14
 #define ADDR_MP3Parser_BitrateTableMPEG1 0x0897f5dc
 #define ADDR_MP3Parser_BitrateTableMPEG2 0x0897f690
 #define ADDR_MP3Parser_vtable 0x089ae388
 #define ADDR_MP4Parser_vtable 0x08994a58
+#define ADDR_MPScrollBarView_Images 0x08a124c4
+#define ADDR_MPScrollBarView_vtable 0x08993fd0
 #define ADDR_MainHeap 0x089d2c78
 #define ADDR_MainMenuSettingsRows 0x08a815f0
 #define ADDR_MeCCADecoder_MuteFrames 0x22008da4
@@ -6577,7 +6634,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MemoryWindow 0x08a18d70
 #define ADDR_MenuListModel_vtable 0x08992c70
 #define ADDR_MenuList_vtable 0x08992c60
+#define ADDR_MenuRowBitmapView_vtable 0x089923e4
+#define ADDR_MenuRowHolder_Descriptor 0x08900494
+#define ADDR_MenuRow_RightOffsets 0x089092cc
+#define ADDR_MenuRow_ScrollingTitleRightOffsets 0x089092d4
 #define ADDR_MenuViewQuickScrollModel_vtable 0x0898f268
+#define ADDR_MenuView_vtable 0x089ae9b8
 #define ADDR_MoviesController_vtable 0x089a79cc
 #define ADDR_MoviesScreenController_vtable 0x089a3980
 #define ADDR_MusicLoadingTask_vtable 0x08994174
@@ -6625,6 +6687,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SbitFont_vtable 0x089af018
 #define ADDR_ScalableFont_vtable 0x0898baec
 #define ADDR_ScreenBitmap 0x08a80294
+#define ADDR_ScrollBarView_vtable 0x0898f420
 #define ADDR_ScsiDiskClient_vtable 0x0898c96c
 #define ADDR_SearchService_Instance 0x089d8694
 #define ADDR_SearchService_vtable 0x0898c044
@@ -6682,6 +6745,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USBRoleManager_instance 0x089d2f08
 #define ADDR_USB_DeviceDescriptor 0x089d8b8f
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
+#define ADDR_VariableListView_vtable 0x089944d4
 #define ADDR_View_vtable 0x089ad8ec
 #define ADDR_VolumeLockRecord 0x08a7f76c
 #define ADDR_WAVParser_vtable 0x089af230
@@ -6822,6 +6886,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_FontFile_Construct_FT_New_Face_call 0x0819338c
 #define SITE_GLAlbumArtView_Draw_slot 0x0899068c
 #define SITE_GLAlbumArtView_UseOwnLayer_slot 0x089906c4
+#define SITE_GLShaderGenerator_Finish_FlushCode_call 0x08239c00
 #define SITE_GLTile_DrawBilinear_literal 0x08252ac4
 #define SITE_GLTile_DrawNearest_literal 0x08252abc
 #define SITE_GameFiles_BuildPath_entry 0x08096f58
@@ -6916,11 +6981,17 @@ extern const uint8_t tt_driver_class[];
 #define SITE_LibraryBrowser_Destroy_entry 0x08133c30
 #define SITE_LibraryBrowser_Reset_SelectListIndex_branch 0x08131384
 #define SITE_Library_DestroyArtwork_call 0x08039e70
+#define SITE_ListView_DrawRow_slot 0x089ae910
+#define SITE_ListView_InvalidateRow_slot 0x089ae914
 #define SITE_MP4Parser_ReadEditEndTest_word 0x081bc114
 #define SITE_MP4Parser_ReadEditStartTest_word 0x081bc0f4
 #define SITE_MP4Parser_SeekAudioTrack_entry 0x081bb188
 #define SITE_MP4Parser_SeekEditEndTest_word 0x081bb5e8
 #define SITE_MP4Parser_SeekToTime_slot 0x08994a68
+#define SITE_MPScrollBarView_DrawImages_Bottom_call 0x081ae53c
+#define SITE_MPScrollBarView_DrawImages_Center_call 0x081ae5fc
+#define SITE_MPScrollBarView_DrawImages_Top_call 0x081ae4e0
+#define SITE_MPScrollBarView_DrawImages_slot 0x08994110
 #define SITE_MainMenu_Index_call 0x081d2214
 #define SITE_MainMenu_Toggle_call 0x081d225c
 #define SITE_Main_Action_slot 0x089a4c9c
@@ -7702,6 +7773,7 @@ extern const uint8_t tt_driver_class[];
 #define CatalogRecord_parent 0x20c
 #define CatalogRecord_name 0x210
 #define CatalogRecord_bytes 0x238
+#define CompositeView_visible_bounds 0xd0
 #define ContextMenuItem_item 0x0
 #define ContextMenuItem_action 0x4
 #define ContextMenuItem_flags 0x8
@@ -8097,6 +8169,27 @@ extern const uint8_t tt_driver_class[];
 #define GLAlbumArtView_own_layer_mode 0xb8
 #define GLAlbumArtView_own_layer_only 0xb9
 #define GLAlbumArtView_cover_loaded 0xba
+#define GLContext_shader_cache 0x918
+#define GLShaderCache_code 0x0
+#define GLShaderCache_code_used 0x4
+#define GLShaderCache_code_bytes 0x8
+#define GLShaderCache_records 0xc
+#define GLShaderCache_newest 0x10
+#define GLShaderCache_oldest 0x14
+#define GLShaderCache_record_count 0x18
+#define GLShaderCache_record_limit 0x1c
+#define GLShaderCache_registered_count 0x20
+#define GLShaderCache_registered_limit 0x24
+#define GLShaderCache_keep_share 0x28
+#define GLShaderCache_bytes 0x2c
+#define GLShaderRecord_newer 0x0
+#define GLShaderRecord_older 0x4
+#define GLShaderRecord_state 0x8
+#define GLShaderRecord_code 0xbc
+#define GLShaderRecord_code_bytes 0xc0
+#define GLShaderRecord_flags 0xc4
+#define GLShaderRecord_kind 0xc8
+#define GLShaderRecord_bytes 0xcc
 #define GLTexture_texels 0x0
 #define GLTexture_width_log2 0x4
 #define GLTexture_height_log2 0x8
@@ -8526,7 +8619,18 @@ extern const uint8_t tt_driver_class[];
 #define LibraryModelRefBlock_count 0x4
 #define LibraryModelRefBlock_lock 0x8
 #define LibraryModelRefBlock_bytes 0xc
+#define ListChildView_selected_row 0xe8
+#define ListChildView_has_selection 0xec
+#define ListChildView_is_selected_method 0x178
 #define ListInterface_select_method 0x174
+#define ListView_row_model 0xe8
+#define ListView_row_view 0xec
+#define ListView_selected_row_view 0xf0
+#define ListView_first_row 0x100
+#define ListView_row_end 0x104
+#define ListView_options 0x124
+#define ListView_use_selected_row_view 0x159
+#define ListView_bytes 0x1e0
 #define ListenerList_add_method 0x0
 #define ListenerList_remove_method 0x4
 #define ListenerList_notify_slot0_method 0x10
@@ -8655,6 +8759,12 @@ extern const uint8_t tt_driver_class[];
 #define MP4Track_edit_duration 0xb8
 #define MP4Track_duration_ms 0xc8
 #define MP4Track_bytes 0xd8
+#define MPScrollBarView_minimum_thumb_height 0x2e0
+#define MPScrollBarView_shown_width 0x2e4
+#define MPScrollBarView_thumb_rect 0x2e8
+#define MPScrollBarView_alpha 0x52c
+#define MPScrollBarView_fade_ended 0x578
+#define MPScrollBarView_bytes 0x580
 #define MainHeap_free_bytes 0x0
 #define MainHeap_total_bytes 0x4
 #define MainHeap_used_bytes 0x8
@@ -9220,6 +9330,19 @@ extern const uint8_t tt_driver_class[];
 #define MemoryWindow_virtual_base 0x4
 #define MemoryWindow_physical_base 0x8
 #define MemoryWindow_bytes 0xc
+#define MenuCellDescriptor_view_id 0x8
+#define MenuCellDescriptor_top_reference 0x1c
+#define MenuCellDescriptor_top_mode 0x20
+#define MenuCellDescriptor_top_offset 0x24
+#define MenuCellDescriptor_left_reference 0x28
+#define MenuCellDescriptor_left_mode 0x2c
+#define MenuCellDescriptor_left_offset 0x30
+#define MenuCellDescriptor_bottom_reference 0x34
+#define MenuCellDescriptor_bottom_mode 0x38
+#define MenuCellDescriptor_bottom_offset 0x3c
+#define MenuCellDescriptor_right_reference 0x40
+#define MenuCellDescriptor_right_mode 0x44
+#define MenuCellDescriptor_right_offset 0x48
 #define MenuList_item_blocks 0x18
 #define MenuRow_id 0x30
 #define MenuRow_style 0x60
@@ -9544,6 +9667,8 @@ extern const uint8_t tt_driver_class[];
 #define ScreenState_index 0x8
 #define ScreenState_row_offset 0xc
 #define ScreenState_bytes 0x10
+#define ScrollBarView_scrolled_view 0xb4
+#define ScrollBarView_style 0xb8
 #define ScsiDiskClient_context 0x8
 #define ScsiDiskClient_wanted 0xc
 #define ScsiDiskClient_state 0xd
@@ -9942,6 +10067,19 @@ extern const uint8_t tt_driver_class[];
 #define View_set_bounds_method 0x68
 #define View_scroll_by_method 0x144
 #define View_scroll_children_method 0x158
+#define ViewConstraints_top_reference 0x0
+#define ViewConstraints_top_mode 0x4
+#define ViewConstraints_top_offset 0x8
+#define ViewConstraints_left_reference 0xc
+#define ViewConstraints_left_mode 0x10
+#define ViewConstraints_left_offset 0x14
+#define ViewConstraints_bottom_reference 0x18
+#define ViewConstraints_bottom_mode 0x1c
+#define ViewConstraints_bottom_offset 0x20
+#define ViewConstraints_right_reference 0x24
+#define ViewConstraints_right_mode 0x28
+#define ViewConstraints_right_offset 0x2c
+#define ViewConstraints_bytes 0x30
 #define ViewDescriptor_frame 0x0
 #define ViewDescriptor_left_offset 0x0
 #define ViewDescriptor_left_reference_view 0x4
@@ -10273,6 +10411,14 @@ extern const uint8_t tt_driver_class[];
 #define FixedPool_Magic 0x46697841
 #define FontStyle_Bold 0x1
 #define FontStyle_Italic 0x2
+#define GLShaderFlags_Kept 0x1
+#define GLShaderFlags_Registered 0x2
+#define GLShaderKind_CoverSpans 0x4
+#define GLShaderKind_CoverTile 0x3
+#define GLShaderKind_DrawTile 0x5
+#define GLShaderKind_Line 0x2
+#define GLShaderKind_Point 0x1
+#define GLShaderKind_Vertex 0x6
 #define GameAPIModule_NameBytes 0x20
 #define GameAPIModule_Tail 0x13061973
 #define GameAPI_AsyncFileIO_Count 0x11
@@ -10540,6 +10686,10 @@ extern const uint8_t tt_driver_class[];
 #define LibrarySort_Composer 0x5
 #define LibrarySort_Genre 0x4
 #define LibrarySort_Title 0x1
+#define ListViewOptions_EmptyRows 0x10000
+#define ListViewOptions_SpreadRest 0x20000
+#define ListViewOptions_Stripes 0x40000
+#define ListViewOptions_Wrap 0x1
 #define Lock_bytes 0x8
 #define MMIO_BASE 0x38000000
 #define MMU_TRANSLATION_TABLE 0x2200c000
@@ -10841,6 +10991,7 @@ extern const uint8_t tt_driver_class[];
 #define ScreenLockState_NewCombination 0x2
 #define ScreenLockState_NotLoaded 0x3
 #define ScreenLockState_Unlocked 0x0
+#define ScrollBarStyle_Images 0x2
 #define ScsiDiskClientState_Granted 0x2
 #define ScsiDiskClientState_Pending 0x1
 #define ScsiDiskClientState_Refused 0x0
@@ -11019,6 +11170,12 @@ extern const uint8_t tt_driver_class[];
 #define UITask_stack_bytes 0x20000
 #define USB_Interrupt 0x13
 #define ViewBinding_ItemTable 0x3f1
+#define ViewEdgeMode_Center 0x80000042
+#define ViewEdgeMode_ContentHeight 0x80000028
+#define ViewEdgeMode_ContentWidth 0x80000024
+#define ViewEdgeMode_Height 0x80000008
+#define ViewEdgeMode_Parent 0x80000002
+#define ViewEdgeMode_Width 0x80000004
 #define ViewFlags_BackgroundStyle 0x38000
 #define ViewFlags_CenterInParent 0x100
 #define ViewFlags_Disabled 0x600
@@ -11792,6 +11949,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_SettingsList_Template 0x0dad01b2
 #define RES_SettingsList_Template_FullWidth 0x0dad01b6
 #define RES_SettingsList_Template_HalfWidth 0x0dad01b7
+#define RES_SettingsList_Template_PartialWidth 0x0dad01b8
 #define RES_SettingsList_View 0x0dad01b3
 #define RES_SettingsMenu_About_Item 0x0dad0c6b
 #define RES_SettingsMenu_Audiobooks_Item 0x0dad0c73

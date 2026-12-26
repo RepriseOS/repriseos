@@ -301,3 +301,9 @@
 #define RV_SITE_Heap_InsertFreeBlock_Abort_word 0x45c0a2c2 /* API 2.46 */
 #define RV_SITE_Heap_AllocateBlock_UnlinkNext_word 0x6f694bc0 /* API 2.46 */
 #define RV_SITE_Heap_AllocateBlock_UnlinkNextSecond_word 0xf9db6e98 /* API 2.46 */
+#define RV_SITE_View_DrawBackgroundAndBorder_CopySelection_call 0xb082db55 /* API 2.48 */
+#define RV_SITE_ListView_DrawRow_slot 0xe5a3489a /* API 2.48 */
+#define RV_SITE_ListView_InvalidateRow_slot 0xeb3f5949 /* API 2.48 */
+#define RV_SITE_MPScrollBarView_DrawImages_Top_call 0x7771e1c1 /* API 2.48 */
+#define RV_SITE_MPScrollBarView_DrawImages_Bottom_call 0x63b33bd3 /* API 2.48 */
+#define RV_SITE_MPScrollBarView_DrawImages_Center_call 0x6a4e40e1 /* API 2.48 */

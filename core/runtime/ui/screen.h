@@ -319,6 +319,7 @@ int rvx_close(Pkg *, const char *);
 void rvx_pop_frame(struct frame *);
 void rvx_select(Pkg *, const char *, u32);
 int rvx_colors(Pkg *, const u32 *);
+int rvx_selection_shape(Pkg *, uint8_t radius, uint8_t margin);
 int rvx_provider(Pkg *, const void *);
 /* Runs a row's selection. `pane` is the pane that shows the row, NULL for
  * none: a screen generated for a setting row shows its picture. */

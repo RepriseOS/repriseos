@@ -764,6 +764,11 @@ int rv_ui_set_colors(rv_extension_handle self, const rv_color *roles)
     return rvx_colors(PKG, roles);
 }
 
+int rv_ui_set_selection_shape(rv_extension_handle self, uint8_t radius, uint8_t margin)
+{
+    return rvx_selection_shape(PKG, radius, margin);
+}
+
 uint32_t rv_ui_stock_view(uint32_t view)
 {
     return rvx_stock_view(view);
