@@ -349,11 +349,11 @@ void rv_canvas_arc(const struct rv_canvas *canvas, int cx, int cy, int radius, i
     }
 }
 
-/* The selection bar's shape in lists; all zero on a core before API 2.47. */
+/* The selection bar's shape in lists; all zero on a core before API 2.48. */
 static struct rv_selection_shape selection_shape(void)
 {
     struct rv_selection_shape shape = {0};
-    /* Through a pointer: with a manifest api of 2.47 the name itself is never
+    /* Through a pointer: with a manifest api of 2.48 the name itself is never
      * NULL, and the compiler refuses to test it. */
     void (*read)(struct rv_selection_shape *) = (rv_ui_selection_shape);
     if (read)

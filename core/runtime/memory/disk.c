@@ -112,6 +112,7 @@ static u32 process_message(u32 wait, u32 quit, const void *next)
 {
     u32 result = rvx_next(next, wait, quit, 0, 0, 0, 0);
     rvx_trim_bitmaps(0);
+    rvx_canvas_drawn();
     if (idle_ticks)
         rvx_retire_later();
     return result;

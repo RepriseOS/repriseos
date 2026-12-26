@@ -192,6 +192,7 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | `rv_gfx_bmap_tile` | a BMap repeated across a width |
 | `rv_gfx_about_top` | the top of Settings > About, at `RV_GFX_ABOUT_TOP_Y` where stock has it |
 | `rv_gfx_clip()` | the part of the canvas this draw covers |
+| `rv_gfx_read(&rect, pixels)` | copies what the draw has painted in a rectangle, as RGB565 (API 2.47) |
 | `rv_gfx_color(role)`, `rv_gfx_mix(from, to, weight)` | a colour role, and a mix between two colours |
 | `rv_gfx_stock_text(color)` | the colour a stock label drawn in `color` takes in the current look |
 | `rv_gfx_stock_tint(color)` | the same for a Settings icon mask |
@@ -200,7 +201,7 @@ Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') an
 
 One extension at a time may replace the colour roles for every canvas with `rv_ui_set_colors`, as a theme does. The `RV_COLOR_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
 
-A theme can round the selection bar in lists. API 2.47 adds `rv_ui_selection_shape`, which returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values draws its bar with `rv_gfx_selection`. `rv_gfx_bar` and `rv_gfx_row` stay square. One extension at a time sets the shape with `rv_ui_set_selection_shape`. The call tells other pages about the shape. The extension changes Apple's lists itself.
+A theme can round the selection bar in lists. API 2.48 adds `rv_ui_selection_shape`, which returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values draws its bar with `rv_gfx_selection`. `rv_gfx_bar` and `rv_gfx_row` stay square. One extension at a time sets the shape with `rv_ui_set_selection_shape`. The call tells other pages about the shape. The extension changes Apple's lists itself.
 
 The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 

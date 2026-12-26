@@ -61,7 +61,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 47,
+    RVX_API = (RVX_API_MAJOR << 16) | 48,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -139,7 +139,7 @@ struct rvx_package {
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
     uint8_t disabled, boot_disabled;
-    uint8_t core_libraries; /* bit n: a module imports from core library n */
+    uint16_t core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
 };

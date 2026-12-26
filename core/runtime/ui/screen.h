@@ -200,6 +200,28 @@ extern struct frame *rvx_top;
 extern struct frame *rvx_closing;
 /* The canvas frame whose draw callback runs, NULL outside it. */
 extern struct frame *rvx_drawing;
+/* Redraws `rect` {top, left, bottom, right} of the root. From a draw callback
+ * the rectangle waits for rvx_canvas_drawn. */
+void rvx_invalidate(const int32_t *rect);
+/* On the UI task between two frames. */
+void rvx_canvas_drawn(void);
+/* The list a canvas's rv_media_list_ call runs (libraries/medialist), NULL
+ * without one: its context menu is over `frame`. `opening` while Apple builds
+ * the menu for `row`. */
+struct rvx_media_list {
+    void *controller;
+    struct frame *frame;
+    int32_t row;
+    uint8_t opening;
+};
+extern struct rvx_media_list rvx_media_list;
+struct rvx_media_list_calls {
+    /* An event of the canvas: 1 when it was a row of the list's menu. */
+    int (*chosen)(struct frame *, void *event);
+    /* One grace tick; returns whether a list still waits for one. */
+    int (*tick)(void);
+};
+const struct rvx_media_list_calls *rvx_media_list_library(void);
 /* One grace tick for the closing frames: frees those whose ticks ran out and
  * releases a screen module that no open or closing frame shows. Returns
  * whether any is left. */

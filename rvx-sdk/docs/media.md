@@ -23,6 +23,44 @@ Copy a title into a buffer with `rv_copy_utf8`; see [Value formatting](README.md
 
 `rv_input_idle_ms()` with `rv_player_playing()` tells whether the iPod is in use, for work that should wait until it is not.
 
+## Rows of a media list on a canvas
+
+A canvas that draws songs, albums or podcast episodes itself can give a row the behaviour it has in Apple's list (API 2.47).
+
+| Call | |
+|---|---|
+| `rv_media_list_menu(self, list, model, row, title)` | opens the context menu Apple's list shows while Select is held, with the rows other extensions add. `title` shows in the title bar |
+| `rv_media_list_select(self, list, model, row)` | does what Select does: a song or an episode plays and Now Playing opens, an album opens its songs |
+
+`list` is `RV_MEDIA_LIST_SONGS`, `RV_MEDIA_LIST_ALBUMS` or `RV_MEDIA_LIST_PODCAST_EPISODES`. `model` is a `LibraryModelRef`, such as `(uint8_t *)ctx->list + MediaListController_model` in a context menu action. For songs its browser has the album selected.
+
+```c
+static int input(const struct rv_context *ctx, const struct rv_input *in)
+{
+    if (in->button != RV_BUTTON_CENTER)
+        return 0;
+    if (in->kind == RV_INPUT_RELEASE)
+        rv_media_list_select(self, RV_MEDIA_LIST_SONGS, &songs, selected);
+    else if (in->kind == RV_INPUT_LONG_PRESS)
+        rv_media_list_menu(self, RV_MEDIA_LIST_SONGS, &songs, selected, album);
+    return 1;
+}
+```
+
+- The canvas must be on top. Do not make these calls from `.canvas.draw`, `.canvas.covered` or `.canvas.uncovered`.
+- Menu returns to the canvas from the context menu and from what Select opened.
+- Browse Album and Browse Artist leave for the main menu, and the canvas closes.
+- After `rv_media_list_select` on an album, the model's browser has that album selected.
+- An album's row is not checked: pass one the model has.
+- `ctx->controller` of an extension's row is Apple's list, which is not on screen. `rv_ui_push` opens above the canvas.
+
+| Returns | When |
+|---|---|
+| `RV_OK` | done |
+| `RV_BAD_ARGUMENT` | no canvas of the extension is on top, the list is unknown, or the model lacks the song or episode |
+| `RV_NO_MEMORY` | Apple's list cannot be created |
+| `RV_NOT_FOUND` | Apple opened no menu for the row |
+
 ## Library reload
 
 `rv_media_library_reload(self)` runs Apple's music reload, the same one that follows disk mode.

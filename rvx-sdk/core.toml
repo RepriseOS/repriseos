@@ -61,8 +61,8 @@ exports = [
     { name = "rv_ui_redraw", since = "2.0" },
     { name = "rv_ui_redraw_count", since = "2.0" },
     { name = "rv_ui_set_colors", since = "2.0" },
-    { name = "rv_ui_set_selection_shape", since = "2.47" },
-    { name = "rv_ui_selection_shape", since = "2.47" },
+    { name = "rv_ui_set_selection_shape", since = "2.48" },
+    { name = "rv_ui_selection_shape", since = "2.48" },
     { name = "rv_ui_stock_view", since = "2.0" },
     { name = "rv_ui_close", since = "2.38" },
     # Resource ids
@@ -100,6 +100,8 @@ exports = [
     { name = "rv_media_library_reload_offer", since = "2.0" },
     { name = "rv_media_library_step", since = "2.39" },
     { name = "rv_media_library_step_stop", since = "2.39" },
+    { name = "rv_media_list_menu", since = "2.47" },
+    { name = "rv_media_list_select", since = "2.47" },
     # Accessories
     { name = "rv_accessory_capabilities", since = "2.38" },
     { name = "rv_accessory_open", since = "2.38" },
@@ -140,7 +142,7 @@ exports = [
     { name = "rv_gfx_stock_tint", since = "2.0" },
     { name = "rv_gfx_fill", since = "2.0" },
     { name = "rv_gfx_bar", since = "2.0" },
-    { name = "rv_gfx_selection", since = "2.47" },
+    { name = "rv_gfx_selection", since = "2.48" },
     { name = "rv_gfx_text", since = "2.0" },
     { name = "rv_gfx_text_in", since = "2.0" },
     { name = "rv_gfx_measure", since = "2.0" },
@@ -154,4 +156,5 @@ exports = [
     { name = "rv_gfx_row", since = "2.0" },
     { name = "rv_gfx_about_top", since = "2.0" },
     { name = "rv_gfx_clip", since = "2.0" },
+    { name = "rv_gfx_read", since = "2.47" },
 ]
