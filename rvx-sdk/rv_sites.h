@@ -325,3 +325,4 @@
 #define RV_SITE_GLContext_BeginDraw_SelectFunctions_call 0xd58ea08c /* API 2.50 */
 #define RV_SITE_ProgressBar_Draw_Thumb_call 0xc471832a /* API 2.51 */
 #define RV_SITE_CoverFlowView_DrawList_call 0x54d99055 /* API 2.52 */
+#define RV_SITE_ProgressBar_Draw_slot 0x1558f21b /* API 2.53 */
