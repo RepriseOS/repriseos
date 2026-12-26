@@ -153,6 +153,17 @@ struct rv_editor {
 RV_MODULE_CALL enum rv_editor_event rv_editor_input(struct rv_editor *editor,
                                                     const struct rv_input *input);
 
+/* `value` moved `delta` wheel steps within 0 to `last`. It plays the click wheel
+ * sound when the value changes, as Apple's lists do for a move of their
+ * selection. Call it from the input callback. */
+static inline int rv_canvas_step(int value, int delta, int last)
+{
+    int next = rv_clamp(value + delta, 0, last);
+    if (next != value)
+        Clicker_PlayClick();
+    return next;
+}
+
 /* A picture the extension computes itself, as a BMap for rv_gfx_bmap and
  * rv_gfx_bmap_rows: RGB565 rows padded to a word after the BMap header, in a
  * word aligned block RV_CANVAS_BMAP_BYTES(width, height) long. The core copies the
