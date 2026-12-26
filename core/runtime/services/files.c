@@ -86,7 +86,7 @@ static int open_path(Pkg *p, const char *name, int mode, File **out)
     *out = NULL;
     struct osos_path path;
     osos_path_init(&path, name);
-    if (mode == 2) {
+    if (mode == RV_FILE_WRITE) {
         char *last = NULL;
         for (char *s = path.text; *s; s++)
             if (*s == '/')
@@ -106,14 +106,15 @@ static int open_path(Pkg *p, const char *name, int mode, File **out)
         osos_file_close(handle);
         return NO_MEMORY;
     }
-    f->writable = mode == 2;
+    f->writable = mode == RV_FILE_WRITE;
     return OK;
 }
 
 int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
 {
     struct osos_path path;
-    if (!out || (mode != 1 && mode != 2) || !build_path(p, name, 0, 0, &path))
+    if (!out || (mode != RV_FILE_READ && mode != RV_FILE_WRITE) ||
+        !build_path(p, name, 0, 0, &path))
         return BAD_ARGUMENT;
     return open_path(p, path.text, mode, out);
 }
@@ -123,7 +124,7 @@ int rvx_content_open(Pkg *p, const char *name, File **out)
     struct osos_path path;
     if (!out || !build_path(p, name, 1, 0, &path))
         return BAD_ARGUMENT;
-    return open_path(p, path.text, 1, out);
+    return open_path(p, path.text, RV_FILE_READ, out);
 }
 
 /* Creates the folders the manifest names under /Reprise/ that are missing. */
@@ -142,7 +143,8 @@ void rvx_content_create(Pkg *p)
 
 int rvx_firmware_open(Pkg *p, File **out)
 {
-    return out ? open_path(p, "/Reprise/Firmware/reprise.bin", 1, out) : BAD_ARGUMENT;
+    return out ? open_path(p, "/Reprise/Firmware/reprise.bin", RV_FILE_READ, out)
+               : BAD_ARGUMENT;
 }
 
 /* A path from the volume's root with "/" or "\" between its parts.
@@ -182,7 +184,7 @@ int rvx_volume_open(Pkg *p, const char *name, File **out)
     }
     if (!data[n] && (!path.text[n] || path.text[n] == '/'))
         return BAD_ARGUMENT;
-    return open_path(p, path.text, 1, out);
+    return open_path(p, path.text, RV_FILE_READ, out);
 }
 
 int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
@@ -304,9 +306,9 @@ int rvx_content_list(Pkg *p, const char *name, ListFn each, void *arg)
 
 static int decode(const uint8_t *src, u32 stored, uint8_t *out, u32 size)
 {
-    rvx_trace(RV_TRACE_DECODE_BEGIN, size);
+    rvx_trace(RV_TRACE_KIND_DECODE_BEGIN, size);
     int ok = rvx_decode(src, stored, out, size);
-    rvx_trace(RV_TRACE_DECODE_END, ok);
+    rvx_trace(RV_TRACE_KIND_DECODE_END, ok);
     return ok;
 }
 
@@ -330,7 +332,7 @@ static int open_entry(Pkg *p, const struct entry *e, const uint8_t *memory, File
             return NO_MEMORY;
         }
     } else {
-        int status = open_path(p, p->path, 1, out);
+        int status = open_path(p, p->path, RV_FILE_READ, out);
         if (status != OK)
             return status;
     }
@@ -525,9 +527,9 @@ static void *load_asset(Pkg *p, const char *name, u32 *bytes)
 
 void *rvx_asset_load(Pkg *p, const char *name, u32 *bytes)
 {
-    rvx_trace(RV_TRACE_ASSET_BEGIN, p->owner);
+    rvx_trace(RV_TRACE_KIND_ASSET_BEGIN, p->owner);
     void *out = load_asset(p, name, bytes);
-    rvx_trace(RV_TRACE_ASSET_END, p->owner);
+    rvx_trace(RV_TRACE_KIND_ASSET_END, p->owner);
     return out;
 }
 

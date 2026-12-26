@@ -9,11 +9,12 @@ address = "SITE_DiskModeController_ShowLoading_call"         # the word to patch
 kind = "call"                # call, vtable or word
 expected = 0xeb0119f6        # the word there; the core refuses a mismatch
 argc = 0                     # register arguments, at most 4; 0 for word
+stack = 0                    # Apple's stack arguments after them, at most 3; with argc 4
 ```
 
 The address takes a generated SITE_ name or a number, and the expected pointer of a vtable an ADDR_ name or a number. The names are preferred; a missing one can be added to [RepriseOS/reversing](firmware-symbols.md#adding-a-name). Expected instruction words stay numeric. The packer resolves names from the SDK header.
 
-Bind the n-th declared site as `RV_RAW_SITE(n)` in a hook declaration. `argc` is the number of Apple's register arguments the handler receives, from r0. Raw sites take register arguments only. [Hook sites](hook-sites.md) describes what each kind patches and where `next` arrives. To propose a shared site, see [Adding a named site](hook-sites.md#adding-a-named-site).
+Bind the n-th declared site as `RV_RAW_SITE(n)` in a hook declaration. `argc` is the number of Apple's register arguments the handler receives, from r0. With `argc = 4`, `stack` adds up to three of Apple's stack arguments after them. `next` comes last. A `call` site can be a `BL` with a condition: the handler runs only when the condition holds. [Hook sites](hook-sites.md) describes what each kind patches and where `next` arrives. To propose a shared site, see [Adding a named site](hook-sites.md#adding-a-named-site).
 
 ## Checks
 

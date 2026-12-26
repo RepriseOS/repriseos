@@ -2,6 +2,8 @@
 /* Apple's Settings rows that the list screens of extensions show (RV_ROW_STOCK). */
 
 #include "menus.h"
+#include "screens.h"
+#include "runtime/hooks/core_sites.h"
 
 void rvx_set_row(uint8_t *row, u32 item, uint8_t visible, int notify)
 {
@@ -134,10 +136,81 @@ static u32 set_visible(u32 item, u32 visible, const void *next)
     return 1;
 }
 
+/* Apple's equalizer and backlight pages preview the row the selection model names
+ * as they open. Over a screen without a list that row is out of range, and the
+ * model answers with a text in place of a picture. */
+static u32 preview(void *model, u32 index, const void *next)
+{
+    return index >= EQ_PresetCount ? 0 : rvx_next(next, (u32)model, index, 0, 0, 0, 0);
+}
+
+static u32 preview_backlight(void *model, u32 index, const void *next)
+{
+    return index >= SettingsBacklight_row_count
+               ? 0
+               : rvx_next(next, (u32)model, index, 0, 0, 0, 0);
+}
+
+static const struct rvx_hook previews[] = {
+    {RV_CORE_SITE_SettingsEQ_ShowPreview_SetPreviewIndex_call, (u32)preview, 0,
+     RV_HOOK_MODE_FILTER, 0},
+    {RV_CORE_SITE_SettingsBacklight_ShowPreview_SetBacklightPreviewIndex_call,
+     (u32)preview_backlight, 0, RV_HOOK_MODE_FILTER, 0},
+};
+
+void rvx_guard_previews(void)
+{
+    static uint8_t bound[sizeof previews / sizeof previews[0]];
+    for (unsigned i = 0; i < sizeof bound; i++)
+        if (!bound[i])
+            bound[i] = rvx_bind_core(&previews[i]) == OK;
+}
+
+/* The controller of `screen`, or `until` when that is above it; NULL when
+ * neither is open. */
+static void *open_controller(u32 screen, const void *until)
+{
+    void *c = rvx_top_controller();
+    while (c && c != until && rvx_screen_id(c) != screen)
+        c = RV_FIELD(c, ScreenController_below, void *);
+    return c;
+}
+
+/* Some of Apple's screens leave with a pop to the menu their row is in: Volume
+ * Limit and the lock screens to Settings, Stopwatch to Extras or the Main menu,
+ * the dialog after a new lock code to Extras.
+ * Such a pop ends on the list the row moved to, or on the screen that opened
+ * Apple's. A menu that is not open would take every screen with it and stop the
+ * firmware: the pop ends on the Main menu. */
+static u32 pop_to_screen(u32 screen, u32 push_history, u32 skip_history,
+                         const void *next)
+{
+    int settings = screen == RES_SettingsMenu_Main_Screen;
+    int menu = settings || screen == RES_MainMenus_Main_Screen ||
+               screen == RES_ExtrasMenu_Screen;
+    struct frame *f = menu ? rvx_top : NULL;
+    for (; f; f = f->parent) {
+        if (!f->native)
+            continue;
+        if ((f->stock_above == (settings ? STOCK_SETTING : STOCK_MAIN) &&
+             open_controller(screen, f->ctx.controller) == f->ctx.controller) ||
+            (settings && f->screen->kind == RV_SCREEN_KIND_LIST &&
+             core_lists_stock_count(f->screen))) {
+            screen = core_lists_screen_id(f->native, f->split);
+            break;
+        }
+    }
+    if (menu && !f && !open_controller(screen, NULL))
+        screen = RES_MainMenus_Main_Screen;
+    return rvx_next(next, screen, push_history, skip_history, 0, 0, 0);
+}
+
 /* MenuItem_SetVisible_branch and NavigatorAction_PopToScreen_call. */
 static const struct rvx_hook hooks[] = {
-    {0x9c27e8b1, (u32)set_visible, -32768, 0, 0},
-    {0xc8e9acee, (u32)rvx_pop_to_screen, -32768, 0, 0},
+    {0x9c27e8b1, (u32)set_visible, INT16_MIN, RV_HOOK_MODE_FILTER, 0},
+    {0xc8e9acee, (u32)pop_to_screen, INT16_MIN, RV_HOOK_MODE_FILTER, 0},
+    {RV_CORE_SITE_LockConfirmation_HandleMenu_PopToScreen_call, (u32)pop_to_screen,
+     INT16_MIN, RV_HOOK_MODE_FILTER, 0},
 };
 
 void rvx_stock_rows_bind(void)

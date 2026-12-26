@@ -471,7 +471,8 @@ int main(void)
     test_menu_items();
     test_date_time();
     int32_t v;
-    assert(rvx_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE + 1, &v) == BAD_ARGUMENT);
-    assert(rvx_stock_setting_set(RV_STOCK_SETTING_TIME_ZONE + 1, 0) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_get(RV_STOCK_SETTING_LANGUAGE + 1, &v) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_get(RV_STOCK_SETTING_NONE, &v) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_set(RV_STOCK_SETTING_LANGUAGE + 1, 0) == BAD_ARGUMENT);
     return 0;
 }

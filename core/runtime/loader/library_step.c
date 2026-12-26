@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Work an extension does before the music library loads: after disk mode, or
- * in a reload it asked for itself (rv_media_library_step). Apple's loading
+ * in a reload it asked for itself (rv_media_library_step_set). Apple's loading
  * task calls cfw_rvx_library_steps from the patched Library_LoadDatabases call,
  * with no library in memory. Screens, glyphs
  * and modules belong to the UI task, which polls the loading task and never
@@ -100,12 +100,14 @@ void rvx_library_disk_mode(void)
         NATIVE_CALL(DiskModeController_ShowConnected)();
     next_load = LOAD_DISK_MODE;
     reloader = NULL;
+    rvx_selection_reset();
 }
 
 void rvx_library_reloading(Pkg *p)
 {
     next_load = LOAD_RELOAD;
     reloader = p;
+    rvx_selection_reset();
 }
 
 /* UI task. Without the module the library loads as usual. Nothing opens over

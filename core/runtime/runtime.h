@@ -6,6 +6,9 @@
  * receives the file data at object + 4. */
 void cfw_rvx_boot(const void *preferences);
 void cfw_rvx_flush(void);
+/* On the UI task, right before and after Apple's sleep. */
+void cfw_rvx_sleep(void);
+void cfw_rvx_wake(void);
 void cfw_rvx_register_ui(void *bank);
 void cfw_rvx_menu_row(void *list, uint32_t table, uint32_t item, const void *row,
                       uint32_t bytes, uint32_t metadata);

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "menus.h"
+#include "pages.h"
 
 void *rvx_bank;
 
@@ -14,16 +15,13 @@ static const u32 anchors[] = {
     RES_MainMenu_Sleep_Item,       RES_MusicMenu_Search_Item,
     RES_ExtrasMenu_Stopwatch_Item, RES_SettingsMenu_Legal_Item,
     RES_VideosMenu_Settings_Item,  RES_PhotosMenu_Settings_Item};
-/* Each slot's bit in an entry's `menus`. */
-static const uint16_t slot_bits[] = {MENU_MAIN,     MENU_MUSIC,  MENU_EXTRAS,
-                                     MENU_SETTINGS, MENU_VIDEOS, MENU_PHOTOS};
 static u32 menu_mask;
 const u32 rvx_clear_bitmap[] = {BMapFormat_BGRA8888, 0x00200004, 0, 0, 1, 1, 4, 0};
 
 /* An entry's row text: what `text` returns, else its label. */
 const char *rvx_entry_label(const struct menu_entry *e, Pkg *p)
 {
-    struct context ctx = {p, NULL, NULL, NULL, -1, NULL};
+    struct context ctx = {.self = p, .row = -1};
     const char *text = e->row.text ? e->row.text(&ctx) : NULL;
     return text ? text : rvx_text(p, e->row.label);
 }
@@ -131,10 +129,13 @@ static unsigned menu_events(const struct installed *i, unsigned slot, uint8_t *b
     core_row_event_name(name, sizeof name, i->item, ".delayedselected");
     const struct menu_entry *entry = i->entry;
     if (!entry->pane && !entry->extra &&
-        (slot == 1 || slot == 4 || (slot == 0 && entry->preview))) {
-        const char *handler = slot == 4 || (slot == 0 && entry->preview == 2)
-                                  ? "HandleVideosHilited"
-                                  : "HandleMusicHilited";
+        (slot == MENU_SLOT(RV_MENU_MUSIC) || slot == MENU_SLOT(RV_MENU_VIDEOS) ||
+         (slot == MENU_SLOT(RV_MENU_MAIN) && entry->preview))) {
+        const char *handler =
+            slot == MENU_SLOT(RV_MENU_VIDEOS) || (slot == MENU_SLOT(RV_MENU_MAIN) &&
+                                                  entry->preview == RV_PREVIEW_VIDEOS)
+                ? "HandleVideosHilited"
+                : "HandleMusicHilited";
         core_write_event(&w, name, handler, NULL, NULL, 0);
     } else {
         char handler[16] = "PR";
@@ -224,12 +225,11 @@ static void attach(struct installed *i)
 int rvx_entries_valid(const Pkg *p, const struct menu_entry *e, u32 count)
 {
     for (u32 n = 0; n < count; n++, e++)
-        if (e->menus_high ||
-            (e->host ? !e->host_screen || cfw_string_equal(e->host, p->id) ||
-                           (e->menus & (e->menus - 1))
-                     : e->host_screen || e->host_after || !e->menus ||
-                           ((e->menus & MENU_PHOTOS) && e->after &&
-                            e->after != RES_PhotosMenu_Settings_Item)))
+        if (e->host ? !e->host_screen || cfw_string_equal(e->host, p->id) ||
+                          (e->menus & (e->menus - 1))
+                    : e->host_screen || e->host_after || !e->menus ||
+                          ((e->menus & MENU_PHOTOS) && e->after &&
+                           e->after != RES_PhotosMenu_Settings_Item))
             return 0;
     return 1;
 }
@@ -275,7 +275,7 @@ int rvx_guest_pane_property(const struct installed *i, void *controller, u32 fie
                             u32 type, uintptr_t *out)
 {
     const struct menu_entry *e = i->entry;
-    struct context ctx = {i->pkg, controller, NULL, NULL, -1, NULL};
+    struct context ctx = {.self = i->pkg, .controller = controller, .row = -1};
     const struct pane *pane = e->pane;
     if (field == 2 && type == Property_Bitmap) {
         /* The box view is shared by every Settings pane and keeps the last
@@ -333,6 +333,8 @@ void rvx_theme_changed(void)
             rvx_renew_bitmaps(f);
         rvx_native_refresh(f);
     }
+    if (rvx_pages_library())
+        rvx_pages_library()->forget_bitmaps();
     core_panes_refresh(NULL, 0);
     rvx_indicators_refresh(NULL);
     osos_ui_invalidate();
@@ -388,15 +390,18 @@ int rvx_menu_action(void *controller, const char *action, u32 arg, int stock)
     for (struct installed *i = rvx_installed; i; i = i->next)
         if (cfw_string_equal(i->action, action)) {
             if (arg != ActionSupportQuery) {
-                struct context ctx = {i->pkg, controller, NULL, NULL, -1, NULL};
+                struct context ctx = {
+                    .self = i->pkg, .controller = controller, .row = -1};
                 if (stock && i->entry->menus & MENU_CONTEXT)
                     rvx_context_row(&ctx, controller);
                 const struct context *prior = rvx_origin;
                 rvx_origin = &ctx;
                 int result = rvx_act(&ctx, &i->entry->row, i->entry->pane);
                 rvx_origin = prior;
-                if (stock && i->entry->menus & MENU_CONTEXT)
+                if (stock && i->entry->menus & MENU_CONTEXT) {
+                    rvx_selection_done();
                     rvx_context_done(controller, result == OK);
+                }
             }
             return 1;
         }
@@ -532,14 +537,14 @@ void cfw_rvx_menu_row(void *list, u32 table, u32 item, const void *row, u32 byte
     for (struct installed *i = rvx_installed; i; i = i->next) {
         const struct menu_entry *e = i->entry;
         /* A hosted row is in its host's list; its stock row is the fallback. */
-        if (i->host || !(e->menus & slot_bits[slot]) ||
+        if (i->host || !(e->menus & SLOT_BIT(slot)) ||
             (e->after ? e->after : anchors[slot]) != item)
             continue;
         /* Under Settings a copy of the Legal row, or of Sound Check's for a
          * row with a value, whatever row it follows; elsewhere a copy of the
          * row it follows. */
         const void *prototype = row;
-        if (slot == 3 && core_lists_prototype(value_row(e)))
+        if (slot == MENU_SLOT(RV_MENU_SETTINGS) && core_lists_prototype(value_row(e)))
             prototype = core_lists_prototype(value_row(e));
         u32 size = bytes;
         if (!i->row[slot]) {
@@ -624,19 +629,19 @@ void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
         u32 screen;
         uint8_t kind;
     } context_screens[] = {
-        {RES_NowPlaying_Screen, 5},
-        {RES_MediaLists_Songs_Screen, 6},
-        {RES_MediaLists_NestedPlaylists_Screen, 6},
-        {RES_MediaLists_Genius_Screen, 6},
-        {RES_MediaLists_GeniusPlaylist_Screen, 6},
-        {RES_MediaLists_Albums_Screen, 7},
-        {RES_MediaLists_Artists_Screen, 8},
-        {RES_MediaLists_PodcastEpisodes_Screen, 9},
-        {RES_MediaLists_iTunesUEpisodes_Screen, 10},
-        {RES_MediaLists_Audiobooks_Screen, 11},
-        {RES_MediaLists_Movies_Screen, 12},
-        {RES_MediaLists_TVEpisodes_Screen, 13},
-        {RES_MediaLists_MixedVideoTracks_Screen, 14},
+        {RES_NowPlaying_Screen, RV_MENU_NOW_PLAYING_CONTEXT},
+        {RES_MediaLists_Songs_Screen, RV_MENU_SONG_CONTEXT},
+        {RES_MediaLists_NestedPlaylists_Screen, RV_MENU_SONG_CONTEXT},
+        {RES_MediaLists_Genius_Screen, RV_MENU_SONG_CONTEXT},
+        {RES_MediaLists_GeniusPlaylist_Screen, RV_MENU_SONG_CONTEXT},
+        {RES_MediaLists_Albums_Screen, RV_MENU_ALBUM_CONTEXT},
+        {RES_MediaLists_Artists_Screen, RV_MENU_ARTIST_CONTEXT},
+        {RES_MediaLists_PodcastEpisodes_Screen, RV_MENU_PODCAST_EPISODE_CONTEXT},
+        {RES_MediaLists_iTunesUEpisodes_Screen, RV_MENU_ITUNES_U_EPISODE_CONTEXT},
+        {RES_MediaLists_Audiobooks_Screen, RV_MENU_AUDIOBOOK_CONTEXT},
+        {RES_MediaLists_Movies_Screen, RV_MENU_MOVIE_CONTEXT},
+        {RES_MediaLists_TVEpisodes_Screen, RV_MENU_TV_EPISODE_CONTEXT},
+        {RES_MediaLists_MixedVideoTracks_Screen, RV_MENU_VIDEO_PLAYLIST_CONTEXT},
     };
 
     /* A menu's slot, or MENU_SLOTS and the context menu's kind. */
@@ -646,7 +651,7 @@ void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
         slot++;
     if (slot < MENU_SLOTS) {
         found = 1;
-        bit = slot_bits[slot];
+        bit = SLOT_BIT(slot);
     }
     for (unsigned j = 0;
          !found && j < sizeof context_screens / sizeof context_screens[0]; j++)
@@ -686,7 +691,7 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
     /* Every open screen of the extension shows the value; a screen under
      * another reads it when it shows again. */
     for (struct frame *f = rvx_top; f; f = f->parent)
-        if (f->ctx.self == p || (f == rvx_top && guest_highlighted(p)))
+        if (f->ctx.self == p || f->page || (f == rvx_top && guest_highlighted(p)))
             rvx_native_refresh(f);
     for (struct installed *i = rvx_installed; i; i = i->next)
         if (i->pkg == p) {
@@ -710,7 +715,7 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
                 if (built)
                     rvx_notify_item(i->item);
             }
-            if (i->entry->row.kind == 2 && i->entry->row.key == key &&
+            if (i->entry->row.kind == RV_ROW_KIND_SETTING && i->entry->row.key == key &&
                 (i->host || (i->entry->menus & MENU_SETTINGS))) {
                 void *model = ((void *(*)(void))ADDR_SettingsModel_GetInstance)();
                 if (model)

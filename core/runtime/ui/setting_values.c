@@ -7,7 +7,7 @@ int rvx_value_shown(Pkg *p, const struct rvx_setting *s, u32 value)
 {
     if (!s || !s->available)
         return 1;
-    struct context ctx = {p, NULL, NULL, NULL, -1, NULL};
+    struct context ctx = {.self = p, .row = -1};
     return s->available(&ctx, value) != 0;
 }
 
@@ -50,7 +50,7 @@ const char *rvx_value_text(Pkg *p, const struct rvx_setting *s, u32 value, int c
     const char *(*now)(const struct context *, u32) =
         caption ? s->caption_text : s->label_text;
     if (now) {
-        struct context ctx = {p, NULL, NULL, NULL, -1, NULL};
+        struct context ctx = {.self = p, .row = -1};
         const char *text = now(&ctx, value);
         if (text)
             return text;

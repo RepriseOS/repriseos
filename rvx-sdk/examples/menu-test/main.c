@@ -19,19 +19,20 @@ static const rv_text_id paragraphs[] = {
 
 static void toggle(const struct rv_context *ctx)
 {
-    rv_setting_set_int(ctx->self, SWITCH, !rv_setting_get_int(ctx->self, SWITCH));
+    rv_setting_int_set(ctx->self, SWITCH, !rv_setting_int_get(ctx->self, SWITCH));
     rv_ui_refresh(ctx->self, NULL);
 }
 
 static const char *status(const struct rv_context *ctx)
 {
-    return rv_text(ctx->self, rv_setting_get_int(ctx->self, SWITCH) ? RV_TEXT(switch_on)
-                                                                    : RV_TEXT(switch_off));
+    return rv_text(ctx->self, rv_setting_int_get(ctx->self, SWITCH)
+                                  ? RV_TEXT(switch_on)
+                                  : RV_TEXT(switch_off));
 }
 
 static int is_on(const struct rv_context *ctx)
 {
-    return rv_setting_get_int(ctx->self, SWITCH) != 0;
+    return rv_setting_int_get(ctx->self, SWITCH) != 0;
 }
 
 static uint32_t count(const struct rv_context *ctx)
@@ -48,7 +49,7 @@ static uint32_t empty_count(const struct rv_context *ctx)
 
 static uint32_t initial(const struct rv_context *ctx)
 {
-    return rv_setting_get_int(ctx->self, PLAYING);
+    return rv_setting_int_get(ctx->self, PLAYING);
 }
 
 static enum rv_row_status playing(const struct rv_context *ctx, uint32_t index)
@@ -66,7 +67,7 @@ static const char *row(const struct rv_context *ctx, uint32_t index,
 
 static int select_track(const struct rv_context *ctx, uint32_t index)
 {
-    rv_setting_set_int(ctx->self, PLAYING, index);
+    rv_setting_int_set(ctx->self, PLAYING, index);
     rv_ui_refresh(ctx->self, NULL);
     return 0;
 }
@@ -87,9 +88,9 @@ static int open_track(const struct rv_context *ctx, uint32_t index)
 
 static void draw(const struct rv_context *ctx, int w, int h)
 {
-    rv_color fg = rv_gfx_color(RV_COLOR_TEXT);
-    rv_color bg = rv_gfx_color(RV_COLOR_BACKGROUND);
-    int level = rv_setting_get_int(ctx->self, LEVEL);
+    rv_color fg = rv_gfx_color(RV_COLOR_ROLE_TEXT);
+    rv_color bg = rv_gfx_color(RV_COLOR_ROLE_BACKGROUND);
+    int level = rv_setting_int_get(ctx->self, LEVEL);
     rv_gfx_fill(&(struct rv_rect){0, 0, w, h}, bg);
     rv_gfx_text(8, 4, RV_FONT_LARGE, fg, rv_text(ctx->self, RV_TEXT(canvas, title)));
     rv_gfx_row(34, w, rv_text(ctx->self, RV_TEXT(canvas, selection_bar)),
@@ -102,21 +103,22 @@ static void draw(const struct rv_context *ctx, int w, int h)
     rv_gfx_paragraph(
         8, 90, w - 16, RV_FONT_TEXT, fg,
         rv_text(ctx->self, RV_TEXT(canvas, help)), 3);
-    rv_gfx_bar(&(struct rv_rect){8, h - 52, (w - 16) * (level + 1) / RV_COUNT(levels), 8});
+    rv_gfx_bar(
+        &(struct rv_rect){8, h - 52, (w - 16) * (level + 1) / RV_COUNT(levels), 8}, 0);
     rv_gfx_text_in(&(struct rv_rect){8, h - 36, w - 16, 30}, RV_FONT_TITLE, fg, status(ctx),
                RV_ALIGN_CENTER);
 }
 
 static int input(const struct rv_context *ctx, const struct rv_input *event)
 {
-    if (event->kind == RV_INPUT_WHEEL) {
-        int level = rv_canvas_step(rv_setting_get_int(ctx->self, LEVEL), event->delta,
+    if (event->kind == RV_INPUT_KIND_WHEEL) {
+        int level = rv_canvas_step(rv_setting_int_get(ctx->self, LEVEL), event->delta,
                                    RV_COUNT(levels) - 1);
-        rv_setting_set_int(ctx->self, LEVEL, level);
+        rv_setting_int_set(ctx->self, LEVEL, level);
         rv_ui_refresh(ctx->self, NULL);
         return 1;
     }
-    if (event->kind == RV_INPUT_RELEASE && event->button == RV_BUTTON_CENTER) {
+    if (event->kind == RV_INPUT_KIND_RELEASE && event->button == RV_BUTTON_CENTER) {
         toggle(ctx);
         return 1;
     }
@@ -234,12 +236,8 @@ static const struct rv_menu_entry entries[] = {
         RV_MENU_SETTINGS, RV_SETTINGS_BRIGHTNESS, RV_ROW_PUSH(RV_TEXT(menu_test), "home"),
         .pane = RV_PANE(.caption = RV_TEXT(gallery), .bitmap = RV_BITMAP("info"))),
 };
-static const struct rv_descriptor extension = {
-    .size = sizeof extension,
-    RV_SETTINGS(settings),
-    RV_SCREENS(screens),
-    RV_ENTRIES(entries),
-};
+RV_DESCRIPTOR(extension, RV_SETTINGS(settings), RV_SCREENS(screens),
+              RV_ENTRIES(entries));
 
 const struct rv_descriptor *rv_module_entry(rv_extension_handle self)
 {

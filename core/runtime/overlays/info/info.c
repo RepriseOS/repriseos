@@ -429,9 +429,8 @@ static const char *licence_text(const struct context *ctx, u32 index)
     return info_body && index < LICENCE_PARTS ? parts[index] : NULL;
 }
 
-/* A page's texts stay until the next page loads its own or Info closes: the
- * page that closes may report it after the next one opened. */
-static void list_closed(const struct context *ctx)
+/* A page's texts stay until the next page loads its own or Info closes. */
+static void list_released(const struct context *ctx)
 {
     (void)ctx;
     info_release(&info_body);
@@ -495,7 +494,7 @@ static const struct screen screens[] = {
               .count = sizeof info_rows / sizeof info_rows[0],
               .panes = info_panes,
               .available = list_available},
-     .closed = list_closed},
+     .released = list_released},
     {.id = "info.repriseos",
      .title_text = repriseos_title,
      .kind = RV_SCREEN_KIND_DYNAMIC_LIST,

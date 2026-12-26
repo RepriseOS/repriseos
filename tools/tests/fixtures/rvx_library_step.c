@@ -51,6 +51,12 @@ u32 rvx_next(const void *next, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f)
     return ++stops;
 }
 
+static int selections;
+
+void rvx_selection_reset(void)
+{
+    selections++;
+}
 static struct rvx_manifest manifest = {.modules = 2};
 static const struct module_record records[] = {{.trigger = 0}, {.trigger = 2}};
 static struct rvx_module modules[2][2];
@@ -118,7 +124,7 @@ int rvx_log_drain(Pkg *p) { (void)p; return drains++; }
 static int logged;
 uint32_t rv_log_write(rv_extension_handle self, uint32_t level, const char *format, ...)
 {
-    assert(self && level == RV_LOG_ERROR && format);
+    assert(self && level == RV_LOG_LEVEL_ERROR && format);
     return ++logged;
 }
 
@@ -142,6 +148,7 @@ int main(void)
     struct rv_library_step step = {sizeof step, 1, "import", wanted};
     /* No step: the load stays as Apple's, without a mount. */
     rvx_library_disk_mode();
+    assert(selections == 1);
     assert(!load() && !mounted && !skips);
 
     struct rv_library_step bad = step;

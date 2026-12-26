@@ -5,13 +5,15 @@
  * turns: at boot, or behind the read of the module's own file. Nothing later
  * reads it again. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
- * imports from. The indicators and log libraries have no importer: see
- * rvx_indicators_bind and rvx_log_library. The log library is the one a
+ * imports from. The indicators, events and log libraries need no importer: see
+ * rvx_indicators_bind, rvx_events_add and rvx_log_library. The log library is the one a
  * Logging switch reads after the boot. */
 
 #include "runtime/internal.h"
-#include "runtime/ui/screen.h"
+#include "runtime/ui/pages.h"
+#include "runtime/services/ui_timer.h"
 #include "osos.h"
+#include "rv_events.h"
 #include "rvx_libraries.inc"
 
 static struct {
@@ -122,9 +124,35 @@ void rvx_indicators_refresh(Pkg *p)
         ((const struct rvx_indicators_calls *)l->calls)->refresh(p);
 }
 
+int rvx_events_add(Pkg *p, const struct rvx_module *m, uint32_t events, int background)
+{
+    const struct rvx_library *l = load(RVX_LIBRARY_EVENTS);
+    return l &&
+           ((const struct rvx_events_calls *)l->calls)->add(p, m, events, background);
+}
+
+void rvx_event_feed(uint32_t event, uint32_t value)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_EVENTS);
+    if (l)
+        ((const struct rvx_events_calls *)l->calls)->feed(event, value);
+}
+
+void rvx_woke(void)
+{
+    rvx_ui_timers_wake();
+    rvx_event_feed(RV_EVENT_WAKE, 0);
+}
+
 const struct rvx_media_list_calls *rvx_media_list_library(void)
 {
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_MEDIALIST);
+    return l ? l->calls : NULL;
+}
+
+const struct rvx_pages_calls *rvx_pages_library(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_PAGES);
     return l ? l->calls : NULL;
 }
 

@@ -14,9 +14,10 @@
 | `stability` | optional: `alpha`, `beta` or `stable`, the author's word |
 | `note` | optional: one line under the version, such as "Ported from Rockbox" |
 | `content` | optional: a folder under `/Reprise/` the extension reads, or a list of up to four. A name is a capital letter and 1 to 15 lower-case letters or digits, such as `Themes`. `Extensions`, `Data`, `Settings`, `Firmware`, `Crashes` and `Logs` are the core's. RepriseOS creates a missing folder when the extension starts. One extension owns a folder: a second extension that names it fails to start |
+| `capabilities` | what the extension uses of the iPod, see [Capabilities](#capabilities) |
 | `[libraries]` | optional: two lists, `required` and `optional`, of the library ids whose functions the modules call; at most four ids in all; see [Libraries](modules.md#libraries) |
 | `exports` | a library's functions, by C name |
-| `[[module]]` | one table per module, at most 15. The first is `name = "main"`, `trigger = "always"`. Each other one has a unique `name` (`[a-z0-9_-]+`), a `trigger` of `screen` or `manual`, for `screen` a `screens` list of the screen ids that load it, and optionally `preload`; see [Triggers](modules.md#triggers) |
+| `[[module]]` | one table per module, at most 15. The first is `name = "main"`, `trigger = "always"`. Each other one has a unique `name` (`[a-z0-9_-]+`), a `trigger` of `screen` or `manual`, for `screen` a `screens` list of the screen ids that load it, and optionally `preload`, see [Triggers](modules.md#triggers), and `events`, see [Events](events.md) |
 | `[[asset]]` | `name`, `file`, and optionally `kind`, `preload` and `compress`, see [Assets](assets.md) |
 | `[[site]]` | a raw hook site, see [Raw sites](raw-sites.md) |
 
@@ -30,7 +31,7 @@ version = "0.1.0"
 author = "Your Name"
 license = "GPL-3.0-only"
 repository = "https://github.com/RepriseOS/extensions"
-api = "2.12"
+api = "3.0"
 category = "effects"
 
 [[module]]
@@ -47,6 +48,24 @@ name = "settings-balance"
 file = "assets/settings-balance.png"
 kind = "icon"
 ```
+
+## Capabilities
+
+`capabilities` lists what the extension uses of the iPod. The packer compares the list with the calls the modules make. When the two differ it stops and prints the right list.
+
+| Capability | An extension needs it for |
+|---|---|
+| `interface` | `rv_ui_renderer_set` |
+| `player` | `rv_player_` and `rv_queue_`. The inline helpers of `rv_media.h` need none |
+| `stock-settings` | `rv_stock_setting_`, `rv_stock_menu_item_` and `rv_stock_date_time_set` |
+| `alarms` | `rv_alarm_` and `rv_sleep_timer_` |
+| `usb` | `rv_usb_` |
+| `accessory` | `rv_accessory_` |
+| `pcm` | `rv_pcm_` |
+| `colors` | the interface's colours and shapes, `rv_ui_look_set` |
+| `manage-extensions` | `reprise_extension_logging_set`, `reprise_extension_startup_set` and `reprise_restart` |
+| `raw-sites` | a `[[site]]` |
+| `background` | the `minute` event while the screen is dark, see [Events](events.md#in-the-dark). The packer takes the author's word for it |
 
 ## Credits
 

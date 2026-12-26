@@ -16,7 +16,7 @@ passes the core's core.toml, then the manifest of each library the extension
 lists. A word that names one of their exports (linked as 0 from the imports
 script) becomes an import the core fills in with the export's address. A
 library's own exports come from its ELF symbol table. The file layout and the lz codec are in the
-core's loader/rvx.h. Ships in the SDK tarball with manifest.py, bitmap.py,
+core's loader/rvx.h. Ships in the SDK tarball with manifest.py, manifest_lists.py, bitmap.py,
 translations.py, credits.py and licences/ beside it.
 
 translations/en.toml beside manifest.toml names the texts the modules show by
@@ -38,6 +38,7 @@ from pathlib import Path
 import bitmap
 import credits
 import manifest
+import manifest_lists
 import tomllib
 import translations
 
@@ -46,7 +47,10 @@ FORMAT = 1
 HEADER = struct.Struct("<7I")
 ENTRY = struct.Struct("<IBBBBIII")
 MODULE = struct.Struct("<7I")
-IMPORT = struct.Struct("<3I")  # image offset, library id hash, name hash
+# Image offset, library id hash, name hash. The offset is a multiple of 4. Bit 0
+# marks a weak import, which stays 0 when the core finds nothing.
+IMPORT = struct.Struct("<3I")
+WEAK = 1
 EXPORT = struct.Struct("<2I")  # name hash, image offset with the Thumb bit
 HEADER_FIELDS = (
     "magic",
@@ -76,6 +80,8 @@ WINDOW = 4096
 MIN_MATCH = 3
 CHAIN = 48  # earlier positions tried per match search
 SYMBOLS = ("__data_start", "__data_end", "__bss_end", "rv_module_entry")
+# Around the section RV_DESCRIPTOR places the descriptor in (rvx.lds).
+DESCRIPTOR = ("__rv_descriptor_start", "__rv_descriptor_end")
 RELOCATION_SECTIONS = {
     ".rel.text",
     ".rel.rodata",
@@ -330,12 +336,13 @@ def relocations(prefix, elf, imported=None):
     )
 
 
-def module_image(values, image, offsets, imports=(), exports=()):
+def module_image(values, image, offsets, imports=(), exports=(), weak=()):
     """The payload of one module: struct rvx_module, text and data, then the
     relocation, import and export tables. `values` are its symbols, `image`
     the raw binary from address 0, `imports` (offset, library id, name)
     triples of words linked as 0 that the core points at the library's
-    function, `exports` the names of its own functions a library offers."""
+    function, `exports` the names of its own functions a library offers, `weak`
+    the imports that may stay 0."""
     for name in SYMBOLS:
         if name not in values:
             raise ValueError(f"missing symbol {name}")
@@ -367,7 +374,11 @@ def module_image(values, image, offsets, imports=(), exports=()):
         if struct.unpack_from("<I", body, offset)[0]:
             raise ValueError(f"import {name} at {offset:#x} is not linked as 0")
         import_table.append(
-            IMPORT.pack(offset, fnv1a(library.encode()), fnv1a(name.encode()))
+            IMPORT.pack(
+                offset | (WEAK if name in weak else 0),
+                fnv1a(library.encode()),
+                fnv1a(name.encode()),
+            )
         )
     export_table = []
     for name in exports:
@@ -612,13 +623,30 @@ def stale_literals(payload, catalog, folders=()):
     )
 
 
-def read_module(prefix, elf, scratch, imported=None, exports=()):
+def check_descriptor(values, image, name):
+    """A module has at most one descriptor, defined with RV_DESCRIPTOR. Its first
+    word is its size, so it fills its section alone."""
+    start, end = (values.get(symbol, 0) for symbol in DESCRIPTOR)
+    if (
+        end != start
+        and int.from_bytes(image[start : start + 4], "little") != end - start
+    ):
+        raise ValueError(f"{name} has more than one RV_DESCRIPTOR")
+
+
+def module_imports(prefix, elf, imported):
+    """The names of the library functions the module calls."""
+    return {name for _, _, name in relocations(prefix, elf, imported)[1]}
+
+
+def read_module(prefix, elf, scratch, imported=None, exports=(), weak=()):
     values = symbols(prefix, elf)
     run([prefix + "objcopy", "-O", "binary", elf, scratch])
     image = scratch.read_bytes()
     scratch.unlink()
     offsets, imports = relocations(prefix, elf, imported)
-    return module_image(values, image, offsets, imports, exports)
+    check_descriptor(values, image, Path(elf).name)
+    return module_image(values, image, offsets, imports, exports, weak)
 
 
 def imported_names(document, libraries):
@@ -741,11 +769,17 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
     else:
         exports = ()
     imported = imported_names(document, library_documents)
+    weak = manifest.weak_names(document, library_documents)
     scratch = out.with_suffix(".bin")
     modules = []
+    used = set()
     for name, elf in zip(names, elves):
         check_text_count(prefix, elf, catalog)
-        modules.append((name, read_module(prefix, elf, scratch, imported, exports)))
+        modules.append(
+            (name, read_module(prefix, elf, scratch, imported, exports, weak))
+        )
+        used |= module_imports(prefix, elf, imported)
+    manifest_lists.check_capabilities(document, used)
     folders = manifest.content_folders(document)
     for name, payload in modules:
         for text in stale_literals(payload, catalog, folders):

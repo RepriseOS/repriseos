@@ -17,34 +17,33 @@
  *
  * An accessory task has a stack of 8 KiB. A callback and the calls it makes
  * may use 4 KiB of it. rv_log_write holds a line of 512 bytes there while
- * it runs. A buffer the size of a message is static or comes from rv_alloc.
- *
- * API 2.38. */
+ * it runs. A buffer the size of a message is static or comes from rv_alloc. */
 
 #ifndef RV_ACCESSORY_H
 #define RV_ACCESSORY_H
 #include "rv_api.h"
 
 enum rv_accessory_transport {
-    RV_ACCESSORY_USB_HID = 1, /* iAP-over-HID reports on Apple's HID interface */
+    RV_ACCESSORY_TRANSPORT_NONE,
+    RV_ACCESSORY_TRANSPORT_USB_HID = 1, /* iAP-over-HID reports on Apple's HID interface */
     /* iAP1 frames on the dock's serial pins, shared with Apple's iAP. */
-    RV_ACCESSORY_SERIAL = 2,
+    RV_ACCESSORY_TRANSPORT_SERIAL = 2,
     /* Bytes on the dock's serial pins, for the extension alone. */
-    RV_ACCESSORY_SERIAL_RAW = 3,
+    RV_ACCESSORY_TRANSPORT_SERIAL_RAW = 3,
 };
 
 /* What this core does, as bits of rv_accessory_capabilities. */
 enum rv_accessory_capability {
-    RV_ACCESSORY_HAS_USB_HID = 1u << 0,
-    RV_ACCESSORY_HAS_IDENTITY = 1u << 1,       /* rv_accessory_config.identity */
-    RV_ACCESSORY_HAS_USB_210 = 1u << 2,        /* RV_ACCESSORY_USB_210 */
-    RV_ACCESSORY_HAS_ACCESSORY_ONLY = 1u << 3, /* RV_ACCESSORY_ACCESSORY_ONLY */
-    RV_ACCESSORY_HAS_VENDOR_READS = 1u << 4,   /* rv_accessory_config.vendor */
-    RV_ACCESSORY_HAS_DIGITAL_AUDIO = 1u << 5,  /* rv_accessory_audio */
-    RV_ACCESSORY_HAS_SERIAL = 1u << 6,         /* RV_ACCESSORY_SERIAL */
-    RV_ACCESSORY_HAS_SERIAL_RAW = 1u << 7,     /* RV_ACCESSORY_SERIAL_RAW */
-    RV_ACCESSORY_HAS_ACCESSORY_POWER = 1u << 8, /* rv_accessory_power */
-    RV_ACCESSORY_HAS_SWITCH_ON_VENDOR = 1u << 9, /* RV_ACCESSORY_SWITCH_ON_VENDOR */
+    RV_ACCESSORY_CAPABILITY_USB_HID = 1u << 0,
+    RV_ACCESSORY_CAPABILITY_IDENTITY = 1u << 1,       /* rv_accessory_config.identity */
+    RV_ACCESSORY_CAPABILITY_USB_210 = 1u << 2,        /* RV_ACCESSORY_FLAG_USB_210 */
+    RV_ACCESSORY_CAPABILITY_ACCESSORY_ONLY = 1u << 3, /* RV_ACCESSORY_FLAG_ACCESSORY_ONLY */
+    RV_ACCESSORY_CAPABILITY_VENDOR_READS = 1u << 4,   /* rv_accessory_config.vendor */
+    RV_ACCESSORY_CAPABILITY_DIGITAL_AUDIO = 1u << 5,  /* rv_accessory_audio_set */
+    RV_ACCESSORY_CAPABILITY_SERIAL = 1u << 6,         /* RV_ACCESSORY_TRANSPORT_SERIAL */
+    RV_ACCESSORY_CAPABILITY_SERIAL_RAW = 1u << 7,     /* RV_ACCESSORY_TRANSPORT_SERIAL_RAW */
+    RV_ACCESSORY_CAPABILITY_ACCESSORY_POWER = 1u << 8, /* rv_accessory_power_set */
+    RV_ACCESSORY_CAPABILITY_SWITCH_ON_VENDOR = 1u << 9, /* RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR */
 };
 
 /* How the iPod presents itself while the session is open. A computer syncs
@@ -57,20 +56,20 @@ enum rv_accessory_identity {
 enum rv_accessory_flag {
     /* The extension alone sends to the accessory. Apple's iAP sends are
      * dropped while the session is open. */
-    RV_ACCESSORY_CLAIM_TX = 1u << 0,
+    RV_ACCESSORY_FLAG_CLAIM_TX = 1u << 0,
     /* USB 2.10 in the device descriptor, and a BOS descriptor with the USB
      * 2.0 extension capability and LPM off. */
-    RV_ACCESSORY_USB_210 = 1u << 1,
+    RV_ACCESSORY_FLAG_USB_210 = 1u << 1,
     /* One configuration with the HID and audio interfaces and no disk. A
      * computer finds no disk to sync while it is set. */
-    RV_ACCESSORY_ACCESSORY_ONLY = 1u << 2,
+    RV_ACCESSORY_FLAG_ACCESSORY_ONLY = 1u << 2,
     /* A host that sends one of the config's `vendor` requests without the HID
-     * configuration selected gets RV_ACCESSORY_ACCESSORY_ONLY until the cable
+     * configuration selected gets RV_ACCESSORY_FLAG_ACCESSORY_ONLY until the cable
      * goes. The core answers the request and restarts the USB connection
      * after 0.3 seconds. A host that selects the HID configuration by then
      * keeps its connection. The iPod enters disk mode at a computer's first
      * disk command. */
-    RV_ACCESSORY_SWITCH_ON_VENDOR = 1u << 3,
+    RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR = 1u << 3,
 };
 
 /* The answer to a vendor IN request (bmRequestType 0xc0) with this bRequest,
@@ -85,7 +84,7 @@ struct rv_accessory_vendor_reply {
  * with mask[n] equals prefix[n] for each n below length. On USB a message
  * starts with the payload of its first report. An iAP2 link packet there
  * starts with FF 5A, and the iAP2 detect is FF 55 02 00 EE 10. On
- * RV_ACCESSORY_SERIAL a message is an iAP1 frame: FF 55, a length byte, the
+ * RV_ACCESSORY_TRANSPORT_SERIAL a message is an iAP1 frame: FF 55, a length byte, the
  * payload with the lingo as its first byte, and a checksum. A payload over
  * 255 bytes has 00 and a 16-bit length in place of the length byte. Claimed
  * messages go to `received`. Other messages go to Apple's iAP, which takes
@@ -110,19 +109,19 @@ enum {
 /* rv_accessory_serial.format: 8 data bits, no parity and 1 stop bit, or
  * these bits. */
 enum rv_accessory_serial_format {
-    RV_ACCESSORY_SERIAL_8N1 = 0,
-    RV_ACCESSORY_SERIAL_7_BITS = 1u << 0,
-    RV_ACCESSORY_SERIAL_EVEN = 1u << 1, /* even parity */
-    RV_ACCESSORY_SERIAL_ODD = 1u << 2,  /* odd parity */
-    RV_ACCESSORY_SERIAL_2_STOP = 1u << 3,
+    RV_ACCESSORY_SERIAL_FORMAT_8N1 = 0,
+    RV_ACCESSORY_SERIAL_FORMAT_7_BITS = 1u << 0,
+    RV_ACCESSORY_SERIAL_FORMAT_EVEN = 1u << 1, /* even parity */
+    RV_ACCESSORY_SERIAL_FORMAT_ODD = 1u << 2,  /* odd parity */
+    RV_ACCESSORY_SERIAL_FORMAT_2_STOP = 1u << 3,
 };
 
 /* The serial line. `rate` is in bits per second. With rate 0, an
- * RV_ACCESSORY_SERIAL session uses Apple's autobaud, which locks on the
+ * RV_ACCESSORY_TRANSPORT_SERIAL session uses Apple's autobaud, which locks on the
  * accessory's first FF at 9600 to 57600. Another rate fixes the line. The
  * core reaches rates from 2930 to 750000 within 2 % over a frame, with gaps.
  * Among the usual rates, 230400, 460800 and 500000 miss.
- * RV_ACCESSORY_SERIAL_RAW needs a rate. RV_ACCESSORY_SERIAL uses 8N1. */
+ * RV_ACCESSORY_TRANSPORT_SERIAL_RAW needs a rate. RV_ACCESSORY_TRANSPORT_SERIAL uses 8N1. */
 struct rv_accessory_serial {
     uint32_t rate;
     uint8_t format; /* rv_accessory_serial_format bits */
@@ -135,7 +134,7 @@ struct rv_accessory_config {
     uint8_t identity;     /* rv_accessory_identity; IPOD on the serial pins */
     uint8_t flags;        /* rv_accessory_flag bits; only CLAIM_TX on the serial pins */
     uint8_t vendor_count; /* at most 4; 0 on the serial pins */
-    /* At least one used; none on RV_ACCESSORY_SERIAL_RAW. */
+    /* At least one used; none on RV_ACCESSORY_TRANSPORT_SERIAL_RAW. */
     struct rv_accessory_claim claims[RV_ACCESSORY_CLAIMS];
     uint8_t reserved[2];
     union {
@@ -145,23 +144,24 @@ struct rv_accessory_config {
 };
 
 enum rv_accessory_event {
+    RV_ACCESSORY_EVENT_NONE,
     /* USB: the host selected the configuration with the HID interface.
      * `value` is 1 at high speed. A computer selects the disk configuration,
-     * and no ACTIVE follows. RV_ACCESSORY_SERIAL: the first good frame
-     * came in, and `value` is the line's rate. RV_ACCESSORY_SERIAL_RAW: the
+     * and no ACTIVE follows. RV_ACCESSORY_TRANSPORT_SERIAL: the first good frame
+     * came in, and `value` is the line's rate. RV_ACCESSORY_TRANSPORT_SERIAL_RAW: the
      * session opened or the line restarted, and `value` is the rate. */
-    RV_ACCESSORY_ACTIVE = 1,
+    RV_ACCESSORY_EVENT_ACTIVE = 1,
     /* USB: the HID interface stopped: unplug, USB reset, another
      * configuration or a restart of the connection. Serial: an accessory
      * went in or out, or rv_accessory_reconnect restarted the line. Queued
      * sends fail. */
-    RV_ACCESSORY_INACTIVE,
+    RV_ACCESSORY_EVENT_INACTIVE,
 };
 
 /* All four run on the session's accessory task with `arg` from
  * rv_accessory_open. `received` gets one whole message, and `data` is valid
  * during the call. A message follows its connection's ACTIVE. On
- * RV_ACCESSORY_SERIAL_RAW it gets the bytes that came in since the last call,
+ * RV_ACCESSORY_TRANSPORT_SERIAL_RAW it gets the bytes that came in since the last call,
  * in order.
  * `tick` runs every RV_ACCESSORY_TICK_MS from ACTIVE to INACTIVE, for the
  * protocol's timers. Ticks pause while a send waits for the host. `now_ms`
@@ -202,7 +202,7 @@ struct rv_accessory_status {
     uint32_t received;    /* messages delivered to `received` */
     /* Messages too long (on USB in their middle reports), with a bad
      * checksum, left from an earlier connection or without a free slot; on
-     * RV_ACCESSORY_SERIAL_RAW, runs of up to 64 bytes without a free slot and
+     * RV_ACCESSORY_TRANSPORT_SERIAL_RAW, runs of up to 64 bytes without a free slot and
      * overruns of the UART. */
     uint32_t dropped;
     uint32_t sent;        /* sends that ended with RV_OK */
@@ -216,7 +216,7 @@ struct rv_accessory_status {
 
 struct rv_accessory;
 
-/* The RV_ACCESSORY_HAS_* bits of this core. Any task. */
+/* The RV_ACCESSORY_CAPABILITY_* bits of this core. Any task. */
 uint32_t (rv_accessory_capabilities)(void);
 
 /* Opens the session of the config's transport. The core copies `config` and
@@ -251,7 +251,7 @@ void (rv_accessory_close)(rv_extension_handle self, struct rv_accessory *session
 
 /* Queues one message of 1 to 1024 bytes. Apple's HID code splits it into
  * reports. On the serial pins the bytes go out as they are:
- * RV_ACCESSORY_SERIAL takes a whole iAP1 frame with its checksum.
+ * RV_ACCESSORY_TRANSPORT_SERIAL takes a whole iAP1 frame with its checksum.
  * RV_CONFLICT while four sends wait. RV_NOT_BOUND while the connection is
  * inactive. RV_BAD_ARGUMENT for an empty or longer message. Any task but the
  * USB and serial tasks. */
@@ -265,12 +265,12 @@ int (rv_accessory_send)(rv_extension_handle self, struct rv_accessory *session,
  * The player then sets the sample rate of each track's playback.
  * RV_NOT_BOUND while the interface is inactive. RV_BAD_ARGUMENT for another
  * rate. UI task. */
-int (rv_accessory_audio)(rv_extension_handle self, struct rv_accessory *session, int on,
+int (rv_accessory_audio_set)(rv_extension_handle self, struct rv_accessory *session, int on,
                          uint32_t rate);
 
-/* Turns RV_ACCESSORY_CLAIM_TX on or off: with `on` set, Apple's iAP sends are
+/* Turns RV_ACCESSORY_FLAG_CLAIM_TX on or off: with `on` set, Apple's iAP sends are
  * dropped. Any task. */
-void (rv_accessory_claim_tx)(rv_extension_handle self, struct rv_accessory *session, int on);
+void (rv_accessory_tx_claim)(rv_extension_handle self, struct rv_accessory *session, int on);
 
 /* Restarts the USB connection, as a replug does: the host sees a disconnect
  * of half a second and enumerates again. RV_NOT_BOUND without a cable, or
@@ -284,7 +284,7 @@ int (rv_accessory_reconnect)(rv_extension_handle self, struct rv_accessory *sess
  * Apple's iAP switches the supply too, on when an accessory goes in or out:
  * switch it off again after ACTIVE. A serial session only.
  * RV_UNSUPPORTED on USB. UI task. */
-int (rv_accessory_power)(rv_extension_handle self, struct rv_accessory *session, int on);
+int (rv_accessory_power_set)(rv_extension_handle self, struct rv_accessory *session, int on);
 
 /* Writes the session's state into the first `status->struct_size` bytes of
  * `status`. Without a session the fields are 0. Any task. */

@@ -1,26 +1,26 @@
 # USB connections
 
-`rv_usb.h` (API 2.37) decides what a computer gets when it is plugged in: the disk, a charge only, or a USB function an extension hosts, such as an audio output, media keys or MIDI. Apple's disk mode stays the default while no extension watches.
+`rv_usb.h` decides what a computer gets when it is plugged in: the disk, a charge only, or a USB function an extension hosts, such as an audio output, media keys or MIDI. Apple's disk mode stays the default while no extension watches.
 
 ## Picking a connection
 
 | Call | Does | Task |
 |---|---|---|
-| `rv_usb_watch` | Registers the picker's event callback and its `arg` (API 2.38), or ends the watch with NULL | UI |
-| `rv_usb_select` | Answers `RV_USB_COMPUTER` for the current cable | UI |
-| `rv_usb_capabilities` | The `RV_USB_HAS_*` bits of this core | any |
+| `rv_usb_watch` | Registers the picker's event callback and its `arg`, or ends the watch with NULL | UI |
+| `rv_usb_select` | Answers `RV_USB_EVENT_COMPUTER` for the current cable | UI |
+| `rv_usb_capabilities` | The `RV_USB_CAPABILITY_*` bits of this core | any |
 
-A computer that asks for the disk raises `RV_USB_COMPUTER`. The core holds Apple's disk mode request until the picker selects a mode, and the computer waits for the disk meanwhile. Chargers and cars on Apple's accessory configuration ask for no disk, so they raise no event.
+A computer that asks for the disk raises `RV_USB_EVENT_COMPUTER`. The core holds Apple's disk mode request until the picker selects a mode, and the computer waits for the disk meanwhile. Chargers and cars on Apple's accessory configuration ask for no disk, so they raise no event.
 
 | Mode | Result |
 |---|---|
-| `RV_USB_DISK` | Apple's disk mode, as without the picker |
-| `RV_USB_CHARGE` | The iPod keeps the disk and charges until `RV_USB_DISCONNECTED` |
-| `RV_USB_FUNCTION` | The iPod reconnects as the open function; `RV_NOT_FOUND` while none is open, `RV_CONFLICT` when the reconnect is refused |
+| `RV_USB_MODE_DISK` | Apple's disk mode, as without the picker |
+| `RV_USB_MODE_CHARGE` | The iPod keeps the disk and charges until `RV_USB_EVENT_DISCONNECTED` |
+| `RV_USB_MODE_FUNCTION` | The iPod reconnects as the open function; `RV_NOT_FOUND` while none is open, `RV_CONFLICT` when the reconnect is refused |
 
 After an error `rv_usb_select` leaves the question open and the computer keeps waiting. Select another mode then.
 
-`RV_USB_DISCONNECTED` follows when the cable comes out. It also follows when a connected function loses the computer or when the computer does not answer for 30 seconds. A car that asks for the disk and then selects the accessory configuration also raises it. With the cable in, a function reconnects as Apple's, and the computer can raise `RV_USB_COMPUTER` again.
+`RV_USB_EVENT_DISCONNECTED` follows when the cable comes out. It also follows when a connected function loses the computer or when the computer does not answer for 30 seconds. A car that asks for the disk and then selects the accessory configuration also raises it. With the cable in, a function reconnects as Apple's, and the computer can raise `RV_USB_EVENT_COMPUTER` again.
 
 One extension picks at a time. `rv_usb_watch` returns `RV_ALREADY_BOUND` while another extension watches and `RV_CONFLICT` while this one does. The core ends the watch when the module that holds the callback or `arg` unloads. A computer waiting for the choice then gets the disk, unless a holder keeps it. A function connection reconnects as Apple's.
 
@@ -28,7 +28,7 @@ The callback may select at once, for a fixed preference, or open a dialog and se
 
 ## Keeping the disk
 
-`rv_usb_hold_disk(self, 1)` keeps the disk on the iPod for every computer. USB Debug uses it for its Disk Mode switch. Apple posts no disk request while a holder keeps the disk, so a picker gets no `RV_USB_COMPUTER`. A hold that starts during a question makes `rv_usb_select` return `RV_CONFLICT` for `RV_USB_DISK` and `RV_USB_FUNCTION`. `rv_usb_hold_disk` returns `RV_ALREADY_BOUND` while another extension holds the disk. While a computer has the disk, `rv_usb_watch` and `rv_usb_hold_disk(self, 1)` return `RV_CONFLICT`.
+`rv_usb_disk_hold(self, 1)` keeps the disk on the iPod for every computer. USB Debug uses it for its Disk Mode switch. Apple posts no disk request while a holder keeps the disk, so a picker gets no `RV_USB_EVENT_COMPUTER`. A hold that starts during a question makes `rv_usb_select` return `RV_CONFLICT` for `RV_USB_MODE_DISK` and `RV_USB_MODE_FUNCTION`. `rv_usb_disk_hold` returns `RV_ALREADY_BOUND` while another extension holds the disk. While a computer has the disk, `rv_usb_watch` and `rv_usb_disk_hold(self, 1)` return `RV_CONFLICT`.
 
 ## Hosting a function
 
@@ -46,14 +46,14 @@ Apple's controller has fixed endpoint addresses:
 
 | Endpoint | Types |
 |---|---|
-| `RV_USB_EP_02` | bulk, interrupt or isochronous OUT |
-| `RV_USB_EP_83` | bulk or interrupt IN |
+| `RV_USB_ENDPOINT_02` | bulk, interrupt or isochronous OUT |
+| `RV_USB_ENDPOINT_83` | bulk or interrupt IN |
 
 The core keeps endpoint 0. It answers the standard device requests, GET_STATUS, GET_INTERFACE and SET_INTERFACE. It stalls the other standard interface requests without a data stage. `control` gets the IN requests the core leaves (class, vendor, a HID report descriptor), the class and vendor requests without a data stage, and the class requests with a data stage to interface 0. A negative return stalls, and so does 0 for an IN request. IN requests and requests without a data stage stall before SET_CONFIGURATION. Vendor request 0x40 to the device (type 0x40) stays Apple's. A vendor read from the device (type 0xc0) that `control` refuses goes to Apple and USB Debug. Both `control` and `event` run on Apple's USB device task between the host's packets, and they return without waiting. The stack there is Apple's. Keep buffers static. Screens and the player belong to the UI task: `control`, `event` and a transfer's `done` hand that work over with [`rv_ui_post`](ui.md#timers).
 
 | Limit | |
 |---|---|
-| Descriptors | `RV_USB_DESCRIPTOR_BYTES` (247); endpoint descriptors of 7 bytes, or 9 as in the Audio 1.0 and MIDI 1.0 classes (API 2.38) |
+| Descriptors | `RV_USB_DESCRIPTOR_BYTES` (247); endpoint descriptors of 7 bytes, or 9 as in the Audio 1.0 and MIDI 1.0 classes |
 | Interfaces | 4 |
 | Strings | 8 ASCII strings, at index `RV_USB_STRING_FIRST` (0x10) and up |
 | Control IN reply | 255 bytes |
@@ -63,13 +63,13 @@ The core keeps endpoint 0. It answers the standard device requests, GET_STATUS, 
 
 ### Isochronous OUT
 
-An isochronous endpoint on `RV_USB_EP_02` streams into `iso_ring`, an `rv_pcm_ring` of four-byte frames (`rv_pcm.h`). A packet's last bytes after its whole frames are dropped. The interface's alternates with the endpoint start the stream, and alternate 0 stops it. The core takes each packet in its interrupt handler and arms the next, so no extension code runs in an interrupt. A packet that finds the ring short of room is dropped. Allocate the ring's `frames` before `rv_usb_open`: it returns `RV_BAD_ARGUMENT` unless `frames` is set and `size` is a power of two that holds at least one packet. Keep the ring unchanged until `rv_usb_close` returns.
+An isochronous endpoint on `RV_USB_ENDPOINT_02` streams into `iso_ring`, an `rv_pcm_ring` of four-byte frames (`rv_pcm.h`). A packet's last bytes after its whole frames are dropped. The interface's alternates with the endpoint start the stream, and alternate 0 stops it. The core takes each packet in its interrupt handler and arms the next, so no extension code runs in an interrupt. A packet that finds the ring short of room is dropped. Allocate the ring's `frames` before `rv_usb_open`: it returns `RV_BAD_ARGUMENT` unless `frames` is set and `size` is a power of two that holds at least one packet. Keep the ring unchanged until `rv_usb_close` returns.
 
-Use the ring as a PCM source with `RV_PCM_FOLLOW` and the output follows the computer's clock: see [PCM output](pcm.md). Declare the endpoint adaptive (`bmAttributes` 9), with one isochronous endpoint: Apple's controller takes one.
+Use the ring as a PCM source with `RV_PCM_FLAG_FOLLOW` and the output follows the computer's clock: see [PCM output](pcm.md). Declare the endpoint adaptive (`bmAttributes` 9), with one isochronous endpoint: Apple's controller takes one.
 
 ### Transfers
 
-A transfer is an `rv_usb_transfer` the extension owns. `rv_usb_submit` queues it behind the others of its endpoint. The core's USB worker task calls `done` when it ends, with `result` and `actual`. A transfer that meets a disconnect ends with `RV_NOT_BOUND`. `rv_usb_close` ends the queued transfers without `done`. `done` may submit again. The worker task has a stack of 8 KiB (API 2.38). Keep transfer-sized buffers static. `rv_usb_submit` returns `RV_BAD_ARGUMENT` for NULL data. While a transfer is queued, the worker checks it on every scheduler tick, so queue a transfer when there is data and not ahead of it.
+A transfer is an `rv_usb_transfer` the extension owns. `rv_usb_submit` queues it behind the others of its endpoint. The core's USB worker task calls `done` when it ends, with `result` and `actual`. A transfer that meets a disconnect ends with `RV_NOT_BOUND`. `rv_usb_close` ends the queued transfers without `done`. `done` may submit again. The worker task has a stack of 8 KiB. Keep transfer-sized buffers static. `rv_usb_submit` returns `RV_BAD_ARGUMENT` for NULL data. While a transfer is queued, the worker checks it on every scheduler tick, so queue a transfer when there is data and not ahead of it.
 
 ## Example: media keys
 
@@ -95,7 +95,7 @@ static void press(uint16_t usage) /* 0xcd Play/Pause, 0xb5 Next, 0xb6 Previous *
     releasing = 1;
     report[0] = usage & 0xff;
     report[1] = usage >> 8;
-    key = (struct rv_usb_transfer){.data = report, .bytes = 2, .endpoint = RV_USB_EP_83,
+    key = (struct rv_usb_transfer){.data = report, .bytes = 2, .endpoint = RV_USB_ENDPOINT_83,
                                    .done = key_done};
     if (rv_usb_submit(self, &key) != RV_OK)
         releasing = 0;

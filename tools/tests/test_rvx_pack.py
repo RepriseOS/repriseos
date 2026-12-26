@@ -59,10 +59,10 @@ class PackTests(unittest.TestCase):
             )
 
     def test_refuses_a_manifest_below_the_layout_floor(self):
-        for api in ("1.101", "2.11"):
+        for api in ("1.101", "2.49"):
             with (
                 self.subTest(api),
-                self.assertRaisesRegex(ValueError, 'set api = "2.12" or newer'),
+                self.assertRaisesRegex(ValueError, 'set api = "3.0" or newer'),
             ):
                 self.pack(api)
 
@@ -71,7 +71,7 @@ class PackTests(unittest.TestCase):
         with self.assertRaisesRegex(
             ValueError, "the manifest's modules are main, in that order"
         ):
-            self.pack("2.12")
+            self.pack("3.0")
 
     def test_stale_literals_name_english_texts_but_not_content_folders(self):
         class Catalog:
@@ -99,7 +99,7 @@ class PackTests(unittest.TestCase):
 
 class RepositoryTests(unittest.TestCase):
     def compile(self, repository):
-        document = tomllib.loads(MANIFEST.format(api="2.5"))
+        document = tomllib.loads(MANIFEST.format(api="3.0"))
         if repository is None:
             del document["repository"]
         else:
@@ -122,7 +122,7 @@ class RepositoryTests(unittest.TestCase):
 
 
 class CategoryTests(unittest.TestCase):
-    def header(self, api="2.6", **change):
+    def header(self, api="3.0", **change):
         document = {**tomllib.loads(MANIFEST.format(api=api)), **change}
         for key in [k for k, v in change.items() if v is None]:
             del document[key]
@@ -149,17 +149,32 @@ class CategoryTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ValueError):
                 self.header(**change)
 
-    def test_refuses_the_flag_and_codecs_below_2_6(self):
-        for change in (
-            {"category": "codecs"},
-            {"category": None, "library": True, "exports": ["probe_f"]},
-        ):
-            with self.subTest(change), self.assertRaisesRegex(ValueError, "2.6"):
-                self.header(api="2.5", **change)
+
+class WeakImportTests(unittest.TestCase):
+    LIBRARY = {"id": "codec", "library": True, "exports": ["codec_open"]}
+    CORE = {
+        "id": manifest.CORE_LIBRARY_ID,
+        "library": True,
+        "exports": [
+            {"name": "rv_old", "since": "3.0"},
+            {"name": "rv_new", "since": "3.1"},
+        ],
+    }
+
+    def weak(self, api, **lists):
+        user = {"id": "probe", "api": api, "libraries": lists}
+        return manifest.weak_names(user, [self.LIBRARY, self.CORE])
+
+    def test_exports_newer_than_the_api_are_weak(self):
+        self.assertEqual(self.weak("3.0", required=["codec"]), {"rv_new"})
+        self.assertEqual(self.weak("3.1", required=["codec"]), set())
+
+    def test_an_optional_librarys_exports_are_weak(self):
+        self.assertEqual(self.weak("3.1", optional=["codec"]), {"codec_open"})
 
 
 class ManifestCreditsTests(unittest.TestCase):
-    DOCUMENT = tomllib.loads(MANIFEST.format(api="2.12"))
+    DOCUMENT = tomllib.loads(MANIFEST.format(api="3.0"))
 
     def test_license_is_the_sdks(self):
         for spdx in ("MIT", "GPL-3.0-or-later", "Apache-2.0"):

@@ -1,0 +1,104 @@
+# Interfaces
+
+An interface draws the screens of all other extensions and of RepriseOS. Lists, choices, sliders, text pages, dialogs, progress and status screens then have its look. [`examples/interface`](../examples/interface/main.c) is a complete one.
+
+```c
+#include "rv_page.h"
+
+static const struct rv_screen screens[] = {
+    RV_SCREEN_CANVAS("page", RV_TEXT(title), draw, input, .canvas.full_screen = 1,
+                     .opened = opened, .released = released),
+};
+
+rv_ui_renderer_set(self, "page", RV_PAGES_ALL); /* NULL gives the screens up */
+```
+
+The canvas is drawn once per open page. Its callbacks get the page in `ctx->arg`:
+
+```c
+static void draw(const struct rv_context *ctx, int width, int height)
+{
+    struct rv_page *page = ctx->arg;
+    rv_gfx_text(8, 4, RV_FONT_TITLE, text, rv_page_text(page, RV_PAGE_TEXT_TITLE));
+    for (uint32_t i = 0; i < page->count; i++) {
+        struct rv_page_row row;
+        if (rv_page_row(page, i, &row) == RV_OK)
+            draw_row(i, row.label, row.value, i == page->selected);
+    }
+}
+```
+
+| Call | |
+|---|---|
+| `rv_ui_renderer_set` | starts or stops drawing the kinds of screen named in `kinds` |
+| `rv_page_row` | a row, paragraph, button or slider position |
+| `rv_page_text` | the title, caption, message, detail or the text of an empty list |
+| `rv_page_bitmap` | the icon of a status page, or the picture of the highlighted row |
+
+One extension at a time is the interface. A second one gets `RV_ALREADY_BOUND`.
+
+## Pages
+
+| Kind | `count` | `selected` | `value`, `maximum` |
+|---|---|---|---|
+| List, dynamic list | rows | the highlighted row | |
+| Choice, multi-choice | rows; `checked` marks the chosen ones | the highlighted row | |
+| Slider | positions | the position | the position and the last one |
+| Text | paragraphs | | |
+| Dialog | buttons | the highlighted button | |
+| Progress, status | 0 | | the bar; `maximum` 0 shows the detail |
+
+- `menu` is 1 while the screen's long-press menu is open. Draw the rows as a list then, whatever the kind.
+- A text page scrolls by `scroll` pixels. Set `scroll_max` in the draw callback to the text's height below the screen.
+- The core redraws a progress page every 250 ms, for a spinner.
+- Keep what a page needs between two draws in `page->data`. Allocate it in `opened`, free it in `released`. `data` is still NULL in a draw before `opened`, and in the `released` of a page that closed in its own `opened`.
+- Texts are valid until the next `rv_page_` call. Draw one before you ask for the next.
+- The picture of `rv_page_bitmap` is valid until the callback returns. Ask again in every draw.
+- `value` and `maximum` of a bar are scaled down together above `RV_PAGE_BAR_MAX`.
+
+## Input
+
+The interface's `input` sees every event first and returns 1 for the ones it used. For the others the core does what the stock screen does.
+
+| Event | The core |
+|---|---|
+| Wheel | moves the highlight, the slider or the text, with the click sound |
+| Select | acts when the button is released; closes a slider |
+| Held Select | opens the long-press menu on the same page |
+| Menu | closes the menu or the page; on a progress page it asks the page's `cancel` |
+
+A status screen's own `input` runs before the interface's.
+
+## Which screens stay stock
+
+- Canvases and Apple's screens.
+- Every screen opened while the music library loads.
+- A page for which there is no memory.
+- The screens that were open before `rv_ui_renderer_set`.
+
+## Apple's screens
+
+`rv_stock_screen_open(self, item)` does what choosing one of Apple's rows does. The screen opens over the page and Menu returns to it.
+
+```c
+#include "rv_menus.h"
+
+rv_stock_screen_open(self, RV_MAIN_PHOTOS);
+rv_stock_screen_open(self, RV_SETTINGS_EQ);
+rv_stock_screen_open(self, RV_SETTINGS_SHUFFLE); /* steps the setting */
+```
+
+- `RV_MAIN_` names every row the Main menu can show, also those the user turned off. The rows of Music are `RES_MainMenu_Albums_Item`, `RES_MainMenu_Artists_Item` and so on.
+- `RV_SETTINGS_` names the rows of Settings.
+- Apple's rows in a list (`RV_ROW_STOCK`) come with Apple's title and value. Select does this for them.
+
+## Turning it off
+
+Give the user a row that turns the interface off, on a page the interface draws. `rv_ui_renderer_set(self, NULL, 0)` works in every callback. The open pages close, and the stock menu below them shows. It returns `RV_CONFLICT` while a dialog, progress or status page is open, because that page may wait for an answer. Try again when it has closed.
+
+## Drawing
+
+- The font holds only characters that are in a text. Draw arrows, dots and check marks as shapes.
+- The interface's pictures (`rv_gfx_bitmap`) are kept once for all pages, until the last page closes.
+- Free large pictures in `covered` and load them again in `uncovered`.
+- Nothing in a draw callback may read the disk or wait.

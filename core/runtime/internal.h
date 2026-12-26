@@ -35,6 +35,9 @@ struct rvx_setting {
 
 struct rvx_descriptor {
     u32 size;
+    /* Of a setting, row, screen, entry, context row, indicator, pane, pane
+     * extra, background and bitmap, as the module was built. */
+    uint16_t sizes[10];
     const struct rvx_hook *hooks;
     u32 count;
     const struct rvx_setting *settings;
@@ -48,6 +51,7 @@ struct rvx_descriptor {
     const void *indicators; /* struct rv_indicator */
     u32 indicator_count;
     const void *service;
+    void (*event)(u32, u32);
 };
 
 struct rvx_site {
@@ -60,11 +64,9 @@ enum {
     RVX_RAW_MAX = 8,
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
-    RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 54,
-    /* 2.12 makes every descriptor text a text id: an image an older SDK packed
-     * holds pointers there. */
-    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
+    RVX_API_MAJOR = 3,
+    RVX_API = (RVX_API_MAJOR << 16) | 0,
+    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 0
 };
 
 enum {
@@ -78,11 +80,9 @@ enum {
     ALREADY_BOUND
 };
 
-/* rvx_manifest flags: bits 0-1 hold the stability. A library has category 0.
- * An SDK before API 2.6 packed a library as category 5 without the flag. */
+/* rvx_manifest flags: bits 0-1 hold the stability. A library has category 0. */
 #define RVX_MANAGER_ID "extension-management"
 #define RVX_MANIFEST_LIBRARY (1u << 2)
-#define RVX_CATEGORY_OLD_LIBRARY 5
 
 struct rvx_manifest {
     u32 magic, version, minimum_api, flags, modules, sites, strings;
@@ -221,6 +221,7 @@ const void *rvx_service(Pkg *, u32);
 const void *rvx_extension_service(const char *);
 void *rvx_alloc(Pkg *, u32);
 void rvx_free(Pkg *, void *);
+void rvx_free_all(Pkg *);
 void rvx_cleanup(Pkg *);
 void rvx_resources_relabel(Pkg *);
 int rvx_file_open(Pkg *, const char *, int, File **);
@@ -360,6 +361,23 @@ const struct rvx_library *rvx_library_at(u32 index);
  * 0 when the library does not load or lacks it. */
 u32 rvx_library_export(u32 index, u32 symbol);
 void rvx_libraries_forget(Pkg *, const struct rvx_module *);
+
+/* The calls of the core library events, which loads for the first module whose
+ * manifest lists events. */
+struct rvx_events_calls {
+    int (*add)(Pkg *, const struct rvx_module *, uint32_t events, int background);
+    void (*feed)(uint32_t event, uint32_t value);
+};
+
+/* 0 without memory or without the library. */
+int rvx_events_add(Pkg *, const struct rvx_module *, uint32_t events, int background);
+/* An event of the core itself, enum rv_event. Any task that may wait. */
+void rvx_event_feed(uint32_t event, uint32_t value);
+/* After a sleep: the timers go on, then WAKE. */
+void rvx_woke(void);
+/* One call on the UI task for the core. It has a place of its own (posts.c): one
+ * caller, which asks again only after `call` has started. */
+void rvx_post_core(void (*call)(void));
 /* Frees the idle libraries no started package imports from. After the boot
  * started the extensions. */
 void rvx_libraries_settle(void);
@@ -412,12 +430,11 @@ extern const struct rvx_log_calls rvx_log_calls;
 const struct rvx_log_calls *rvx_log_library(int load);
 int rvx_set_logging(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
-/* The calls rv_ui_post queued for the UI task (services.c). */
+/* The calls rv_ui_post queued for the UI task (posts.c). */
 void rvx_posts_bind(void);
 void rvx_drop_posts(Pkg *, const struct rvx_module *);
 
-
-_Static_assert(sizeof(struct rvx_descriptor) == 56 &&
+_Static_assert(sizeof(struct rvx_descriptor) == 80 &&
                    sizeof(struct rvx_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
@@ -440,8 +457,8 @@ void rvx_indicators_refresh(Pkg *p);
 /* The running marker names the extension whose code the runtime calls
  * directly, with the task that makes the call (crash.c). A crash on that task
  * outside every extension image is attributed to it. One task holds the
- * marker at a time: rvx_enter on another task leaves it alone. Pass
- * rvx_enter's result to rvx_leave on the same task. */
+ * marker at a time: rvx_enter on another task leaves it alone, as it does for
+ * NULL, the core. Pass rvx_enter's result to rvx_leave on the same task. */
 extern u32 cfw_rvx_running;
 u32 rvx_enter(const Pkg *p);
 void rvx_leave(u32 outer);
@@ -473,8 +490,8 @@ int rvx_trim_bitmaps(u32 request);
 
 void rvx_forget_provider(Pkg *, const void *, u32);
 void rvx_forget_colors(Pkg *, const void *, u32);
-/* The selection bar back to square when `p` shaped it. */
-void rvx_forget_selection_shape(Pkg *);
+/* The stock colours and the square bar again when `p` set the look. */
+void rvx_forget_look(Pkg *);
 /* The music reload behind the runtime's loading screen, and its dialog
  * (reload.c). */
 int rvx_library_reload(Pkg *);
@@ -488,6 +505,8 @@ int rvx_library_step_stop(void);
 void rvx_forget_step(const Pkg *, const struct rvx_module *);
 void rvx_library_disk_mode(void);
 void rvx_library_reloading(Pkg *);
+/* The songs a menu's selection holds go: for a new menu, or when their records end. */
+void rvx_selection_reset(void); /* ui/selection.c */
 /* The core pool's and every extension's characters in every font. UI task. */
 void rvx_text_build(void);
 int rvx_decode(const uint8_t *, u32, uint8_t *, u32);

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* A theme's say over every extension's bitmap assets, the core's own included,
- * through rv_asset_set_provider. */
+ * through rv_asset_provider_set. */
 
 #ifndef RV_THEME_H
 #define RV_THEME_H

@@ -1,14 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Rows of Apple's media lists for a canvas (rv_media_list_*). A call creates
- * the controller of Apple's list for the canvas's model and never pushes it.
+/* Rows of Apple's media lists for a canvas (rv_media_menu_open and
+ * rv_media_row_select). A call creates the controller of Apple's list for the
+ * canvas's model and never pushes it.
  * Its own methods then open the row's context menu or do what Select does.
  *
  * Apple drops a controller's named events unless the controller is on top.
  * Here the canvas is, so the list's event method runs them itself, and the
  * canvas hands on the rows chosen in the context menu. */
 
-#include "runtime/ui/screen.h"
+#include "runtime/ui/pages.h"
 #include "runtime/ui/screens.h"
 #include "osos.h"
 #include "resident/patch.h"
@@ -167,14 +168,57 @@ static int chosen(struct frame *f, void *event)
     return 1;
 }
 
-/* The list of `kind` on the model `ref` refers to, over the caller's canvas. */
-static int create(rv_extension_handle self, enum rv_media_list kind, const void *ref,
-                  int32_t row, struct list **out)
+static int model_get(const struct rv_media_selection *selection, uint32_t index,
+                     struct MediaItem *out)
 {
+    void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)selection->owner);
+    if (selection->value == RV_MEDIA_LIST_ALBUMS)
+        return RV_UNSUPPORTED;
+    if (!model || index > INT32_MAX)
+        return RV_NOT_FOUND;
+    osos_song_model_get_item(model, (int)index, (struct osos_media_item *)out);
+    return NATIVE_CALL(MediaItem_IsValid)(out) ? RV_OK : RV_NOT_FOUND;
+}
+
+static int model_count(const struct rv_media_selection *selection, uint32_t *count)
+{
+    void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)selection->owner);
+    if (selection->value == RV_MEDIA_LIST_ALBUMS)
+        return RV_UNSUPPORTED;
+    void *browser = model ? RV_FIELD(model, LibraryBrowser_browser, void *) : NULL;
+    *count = browser ? NATIVE_CALL(MediaBrowser_CountSongs)(browser) : 0;
+    return RV_OK;
+}
+
+int rv_media_selection_model(rv_extension_handle self, enum rv_media_list list,
+                             const void *model, struct rv_media_selection *out)
+{
+    if (!self || !model || !out || list == RV_MEDIA_LIST_NONE ||
+        (u32)list >= sizeof kinds / sizeof kinds[0])
+        return RV_BAD_ARGUMENT;
+    *out = (struct rv_media_selection){.size = sizeof *out,
+                                       .owner = model,
+                                       .value = list,
+                                       .count = model_count,
+                                       .get = model_get};
+    return RV_OK;
+}
+
+/* Apple's list of the selection, over the caller's canvas. */
+static int create(rv_extension_handle self, const struct rv_media_selection *selection,
+                  uint32_t index, struct list **out)
+{
+    if (!selection || selection->size < sizeof *selection)
+        return RV_BAD_ARGUMENT;
+    if (selection->get != model_get)
+        return RV_UNSUPPORTED;
+    u32 kind = selection->value;
+    const void *ref = selection->owner;
+    int32_t row = (int32_t)index;
     struct frame *f = rvx_shown();
-    if (!f || f->ctx.self != (Pkg *)self || f->screen->kind != RV_SCREEN_KIND_CANVAS ||
-        !f->ctx.controller || f->covered || f->ctx.controller != rvx_top_controller() ||
-        (u32)kind >= sizeof kinds / sizeof kinds[0] || !ref || row < 0)
+    if (!f || rvx_drawer(f) != (Pkg *)self ||
+        f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->ctx.controller || f->covered ||
+        f->ctx.controller != rvx_top_controller() || row < 0)
         return RV_BAD_ARGUMENT;
     void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)ref);
     if (!model)
@@ -250,11 +294,12 @@ static PATCH_ARM int32_t given_index(void *selection)
 
 typedef int (*RowMethod)(void *, int32_t, int);
 
-int rv_media_list_menu(rv_extension_handle self, enum rv_media_list kind,
-                       const void *model, int32_t row, const char *title)
+int rv_media_menu_open(rv_extension_handle self,
+                       const struct rv_media_selection *selection, uint32_t index,
+                       const char *title)
 {
     struct list *l;
-    int result = create(self, kind, model, row, &l);
+    int result = create(self, selection, index, &l);
     if (result != RV_OK)
         return result;
     /* The title bar shows the title of the list that opened last, which this
@@ -265,7 +310,7 @@ int rv_media_list_menu(rv_extension_handle self, enum rv_media_list kind,
     NATIVE_CALL(MediaListSelection_SetTitle)(
         NATIVE_CALL(MediaListSelection_GetInstance)(), string);
     NATIVE_CALL(NativeString_Destroy)(string);
-    if (kinds[kind].selection) {
+    if (kinds[selection->value].selection) {
         index_slot = RV_FIELD(NATIVE_CALL(UI_GetSelectionModel)(), 0, uintptr_t *) +
                      SelectionModel_current_index_method / 4;
         index_method = *index_slot;
@@ -274,7 +319,7 @@ int rv_media_list_menu(rv_extension_handle self, enum rv_media_list kind,
     rvx_media_list.opening = 1;
     u32 slides = rvx_slide_begin(1);
     ((RowMethod)l->stock[MediaListController_show_context_menu_method / 4])(
-        l->controller, row, 0);
+        l->controller, rvx_media_list.row, 0);
     rvx_slide_end(slides);
     rvx_media_list.opening = 0;
     restore_index();
@@ -282,19 +327,19 @@ int rv_media_list_menu(rv_extension_handle self, enum rv_media_list kind,
     return l->frame->covered ? RV_OK : RV_NOT_FOUND;
 }
 
-int rv_media_list_select(rv_extension_handle self, enum rv_media_list kind,
-                         const void *model, int32_t row)
+int rv_media_row_select(rv_extension_handle self,
+                        const struct rv_media_selection *selection, uint32_t index)
 {
     struct list *l;
-    int result = create(self, kind, model, row, &l);
+    int result = create(self, selection, index, &l);
     if (result != RV_OK)
         return result;
     /* An album's songs open at their first row, not at the row Songs saved. */
-    if (kind == RV_MEDIA_LIST_ALBUMS)
+    if (selection->value == RV_MEDIA_LIST_ALBUMS)
         NATIVE_CALL(UI_SetScreenState)(NATIVE_CALL(UI_GetLayoutManager)(),
                                        RES_MediaLists_Songs_Screen, 0, 0, 0, 0);
-    ((RowMethod)l->stock[MediaListController_select_row_method / 4])(l->controller, row,
-                                                                     1);
+    ((RowMethod)l->stock[MediaListController_select_row_method / 4])(
+        l->controller, rvx_media_list.row, 1);
     return RV_OK;
 }
 

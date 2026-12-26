@@ -11,16 +11,16 @@
 #include "osos-2.0.5.h"
 #include "rv_api.h"
 
-/* Settings > Backlight's choices in seconds, and the 15 s Apple keeps without
- * a row; -1 is Always On. */
+/* Settings > Backlight's choices in seconds; -1 is Always On. Apple also knows
+ * 15 s, which has no row: with it stored, the Settings list faults on the
+ * Backlight row's preview. */
 static const struct {
     int16_t seconds;
     uint16_t id;
 } backlight[] = {
-    {0, BacklightTimer_AlwaysOff}, {2, BacklightTimer_2s},
-    {5, BacklightTimer_5s},        {10, BacklightTimer_10s},
-    {15, BacklightTimer_15s},      {20, BacklightTimer_20s},
-    {30, BacklightTimer_30s},      {-1, BacklightTimer_AlwaysOn},
+    {0, BacklightTimer_AlwaysOff}, {2, BacklightTimer_2s},   {5, BacklightTimer_5s},
+    {10, BacklightTimer_10s},      {20, BacklightTimer_20s}, {30, BacklightTimer_30s},
+    {-1, BacklightTimer_AlwaysOn},
 };
 
 /* Clicker by where the click sounds: off, speaker, headphones, both. Apple's
@@ -571,8 +571,10 @@ int rv_stock_setting_get(enum rv_stock_setting setting, int32_t *value)
     return rvx_stock_setting_get(setting, value);
 }
 
-int rv_stock_setting_set(enum rv_stock_setting setting, int32_t value)
+int rv_stock_setting_set(rv_extension_handle self, enum rv_stock_setting setting,
+                         int32_t value)
 {
+    (void)self;
     return rvx_stock_setting_set(setting, value);
 }
 
@@ -581,8 +583,9 @@ int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
     return rvx_stock_menu_item_get(item, shown);
 }
 
-int rv_stock_menu_item_set(uint32_t item, int32_t shown)
+int rv_stock_menu_item_set(rv_extension_handle self, uint32_t item, int32_t shown)
 {
+    (void)self;
     return rvx_stock_menu_item_set(item, shown);
 }
 
@@ -591,8 +594,9 @@ int rv_stock_date_time_get(struct rv_date_time *now)
     return rvx_stock_date_time_get(now);
 }
 
-int rv_stock_date_time_set(const struct rv_date_time *now)
+int rv_stock_date_time_set(rv_extension_handle self, const struct rv_date_time *now)
 {
+    (void)self;
     return rvx_stock_date_time_set(now);
 }
 

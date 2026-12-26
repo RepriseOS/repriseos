@@ -58,14 +58,15 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.layout` | `RV_LAYOUT_FULL` or `RV_LAYOUT_SPLIT` for a list kind; `RV_LAYOUT_AUTO` follows the screen it opens from |
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `rv_ui_refresh`; a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
 | `.transition` | how a slider or canvas opens; see the table below |
-| `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_BACKGROUND` |
-| `.canvas.full_screen` | 1 for a canvas with no title bar (API 2.22). It fills the screen, 320 x 240. It opens as Extras > Games opens a game: the whole screen slides. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.closed` runs up to 2 s after it closes. |
-| `.canvas.covered`, `.canvas.uncovered` | for a canvas (API 2.24): `covered` runs when another screen, the extension's or Apple's, comes over it. `uncovered` runs when the canvas shows again after that screen closed. Each runs once per change, and only before `.closed`. |
-| `.canvas.tick`, `.canvas.tick_ms` | for a canvas (API 2.24): `tick(ctx, elapsed_ms)` runs every `tick_ms` while the canvas is on top. It starts at `.settled`, stops while the canvas is covered and ends when it closes. See [Canvases](#canvases). |
+| `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_ROLE_BACKGROUND` |
+| `.canvas.full_screen` | 1 for a canvas with no title bar. It fills the screen, 320 x 240. It opens as Extras > Games opens a game: the whole screen slides. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.released` runs up to 2 s after it closes. |
+| `.canvas.covered`, `.canvas.uncovered` | for a canvas: `covered` runs when another screen, the extension's or Apple's, comes over it. `uncovered` runs when the canvas shows again after that screen closed. Each runs once per change, and only before `.closed`. |
+| `.canvas.tick`, `.canvas.tick_ms` | for a canvas: `tick(ctx, elapsed_ms)` runs every `tick_ms` while the canvas is on top. It starts at `.settled`, stops while the canvas is covered and ends when it closes. See [Canvases](#canvases). |
 | `.caption`, `.caption_text`, `.bitmap` | the line of text and the icon beside a list in the split layout; the callback gives the line as it is now |
 | `.title_text` | the title as it is now, for a screen whose title is made at run time; `.title` may then be 0 |
 | `.opened` | runs after the screen was pushed |
-| `.closed` | runs after the screen closed for good; on a canvas, after the last call of its draw callback, so free drawing resources there. A screen of any other kind may get callbacks after `.closed`, while it slides out; they get a NULL controller, arg, item and list, and row -1. |
+| `.closed` | runs as the screen leaves, and only after `.opened`. Stop sound, timers and loading there. The screen slides out after it. The callbacks that draw it or give its texts, rows and values go on, with `ctx->leaving` 1. |
+| `.released` | the last callback, up to 2 s after `.closed`. Free what the screen shows and `arg` there. It runs once for every push that returned `RV_OK`. |
 | `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms |
 | `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |
 
@@ -77,13 +78,13 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes. It returns `const char *`: the text of an id comes from `rv_text(self, id)`.
 
-Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. `rv_ui_pop` closes the extension's own top screen. A screen another one covers closes when it is on top again. Pushing it again before then keeps it open. `rv_ui_pop` takes no screen id. `rv_ui_close(self, id)` closes the extension's open screen with that id wherever it is among the open screens (API 2.38). On top it closes at once. Under another screen it closes when it is on top again. With several open screens of that id it closes the newest. It returns `RV_NOT_FOUND` when no screen with the id is open. Code that closes one screen from a timer or an event calls `rv_ui_close`. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time. A text page's `.text.paragraph_text(ctx, index)` gives paragraph `index` as it is now, NULL for the declared one. The core builds the characters of a text page's paragraphs when the page opens. A paragraph may use any character of the text font. Characters a paragraph gains after the page opened may not draw. A line break inside a paragraph starts a new line.
+Screen ids are local to the extension. `rv_ui_push(self, id, arg)` opens one from the UI task. Over a lock screen it returns `RV_CONFLICT` and opens nothing. `rv_ui_popup_should_wait()` answers 1 over a game, a video or a lock screen. Ask it before a timer or an event opens a screen that can wait. A screen over a game ends the game, and the Games list is below it. `rv_ui_pop` closes the extension's own top screen. A screen another one covers closes when it is on top again. Pushing it again before then ends it and opens a new one. `rv_ui_pop` takes no screen id. `rv_ui_close(self, id)` closes the extension's open screen with that id wherever it is among the open screens. On top it closes at once. Under another screen it closes when it is on top again. With several open screens of that id it closes the newest. It returns `RV_NOT_FOUND` when no screen with the id is open. Code that closes one screen from a timer or an event calls `rv_ui_close`. Labels and paragraphs are read from the module while a screen is open. Keep them valid for that time. A text page's `.text.paragraph_text(ctx, index)` gives paragraph `index` as it is now, NULL for the declared one. The core builds the characters of a text page's paragraphs when the page opens. A paragraph may use any character of the text font. Characters a paragraph gains after the page opened may not draw. A line break inside a paragraph starts a new line.
 
 ## Entries
 
 `RV_MENU_ENTRY(menu, after, row)` puts a row into a stock menu. `RV_MENUS_ENTRY(menus, 0, row)` puts it into every menu of a mask of `RV_MENU_BIT(menu)` bits. See [Menu placement](menus.md).
 
-The menus are `RV_MENU_MAIN`, `RV_MENU_MUSIC`, `RV_MENU_EXTRAS`, `RV_MENU_SETTINGS`, `RV_MENU_VIDEOS` and `RV_MENU_PHOTOS` (API 2.29). The context menus are `RV_MENU_NOW_PLAYING_CONTEXT`, `RV_MENU_SONG_CONTEXT`, `RV_MENU_ALBUM_CONTEXT`, `RV_MENU_ARTIST_CONTEXT`, `RV_MENU_PODCAST_EPISODE_CONTEXT`, `RV_MENU_ITUNES_U_EPISODE_CONTEXT`, `RV_MENU_AUDIOBOOK_CONTEXT`, `RV_MENU_MOVIE_CONTEXT`, `RV_MENU_TV_EPISODE_CONTEXT` and `RV_MENU_VIDEO_PLAYLIST_CONTEXT`. A context menu row receives the item in its `rv_context`.
+The menus are `RV_MENU_MAIN`, `RV_MENU_MUSIC`, `RV_MENU_EXTRAS`, `RV_MENU_SETTINGS`, `RV_MENU_VIDEOS` and `RV_MENU_PHOTOS`. The context menus are `RV_MENU_NOW_PLAYING_CONTEXT`, `RV_MENU_SONG_CONTEXT`, `RV_MENU_ALBUM_CONTEXT`, `RV_MENU_ARTIST_CONTEXT`, `RV_MENU_PODCAST_EPISODE_CONTEXT`, `RV_MENU_ITUNES_U_EPISODE_CONTEXT`, `RV_MENU_AUDIOBOOK_CONTEXT`, `RV_MENU_MOVIE_CONTEXT`, `RV_MENU_TV_EPISODE_CONTEXT` and `RV_MENU_VIDEO_PLAYLIST_CONTEXT`. A context menu row receives the item in its `rv_context`.
 
 | Entry field | |
 |---|---|
@@ -147,11 +148,11 @@ The core's own Reload/Later dialog for the music library is `rv_media_library_re
 
 ## Status screens
 
-`RV_SCREEN_STATUS` (API 2.37) shows Apple's disk-mode Connected layout: an icon, a large line, and a small line or a value bar. Set `.bitmap` to a colour bitmap asset (no `kind`) of at most 128 by 128, or `.status.stock_icon` to a stock bitmap id. The bitmap sits where the stock Connected icon does: a 94 by 101 bitmap with a 94-pixel disc from row 7 lines up with the disk-mode screen's disc. For a Settings icon mask or a larger bitmap the screen shows `.status.stock_icon`, or no icon without one. The first line is required. Use `.status.message_text` and `.status.detail_text` for dynamic text.
+`RV_SCREEN_STATUS` shows Apple's disk-mode Connected layout: an icon, a large line, and a small line or a value bar. Set `.bitmap` to a colour bitmap asset (no `kind`) of at most 128 by 128, or `.status.stock_icon` to a stock bitmap id. The bitmap sits where the stock Connected icon does: a 94 by 101 bitmap with a 94-pixel disc from row 7 lines up with the disk-mode screen's disc. For a Settings icon mask or a larger bitmap the screen shows `.status.stock_icon`, or no icon without one. The first line is required. Use `.status.message_text` and `.status.detail_text` for dynamic text.
 
-The optional `.status.bar(ctx, &value, &maximum)` supplies the value bar. With a detail line, a zero maximum shows that line. Call `rv_ui_refresh` when the values change: the screen reads the lines and the bar then. With both a detail line and a bar, the core also asks `bar` every 250 ms. The `.status.input` callback gets wheel and button events, not `RV_INPUT_HOLD`, and consumes one by returning 1. Unconsumed events follow the system bindings, and a held Menu goes to the main menu.
+The optional `.status.bar(ctx, &value, &maximum)` supplies the value bar. With a detail line, a zero maximum shows that line. Call `rv_ui_refresh` when the values change: the screen reads the lines and the bar then. With both a detail line and a bar, the core also asks `bar` every 250 ms. The `.status.input` callback gets wheel and button events, not `RV_INPUT_KIND_HOLD`, and consumes one by returning 1. Unconsumed events follow the system bindings, and a held Menu goes to the main menu.
 
-By default the screen follows the Backlight setting and the iPod sleeps as on any screen. `.status.keep_awake` changes that. With `RV_KEEP_AWAKE_BACKLIGHT_ON` the backlight stays on and the iPod stays awake, as on the stock disk-mode screen. With `RV_KEEP_AWAKE_BACKLIGHT_SETTING` the iPod stays awake and the backlight follows the Backlight setting. With either value the iPod stays awake for as long as the screen is open, also while another screen covers it. The backlight stays on only while the screen is on top. A progress screen takes the same values in `.progress.keep_awake` (API 2.38).
+By default the screen follows the Backlight setting and the iPod sleeps as on any screen. `.status.keep_awake` changes that. With `RV_KEEP_AWAKE_BACKLIGHT_ON` the backlight stays on and the iPod stays awake, as on the stock disk-mode screen. With `RV_KEEP_AWAKE_BACKLIGHT_SETTING` the iPod stays awake and the backlight follows the Backlight setting. With either value the iPod stays awake for as long as the screen is open, also while another screen covers it. The backlight stays on only while the screen is on top. A progress screen takes the same values in `.progress.keep_awake`.
 
 See [Status](../examples/status/main.c) for a wheel-controlled value.
 
@@ -167,7 +168,7 @@ See [Status](../examples/status/main.c) for a wheel-controlled value.
 | | |
 |---|---|
 | `bar` | NULL shows no bar; whether there is one is fixed when the screen is first built. It must not push or pop a screen |
-| `.progress.keep_awake` | keeps the iPod awake while the screen is open, see [Status screens](#status-screens) (API 2.38) |
+| `.progress.keep_awake` | keeps the iPod awake while the screen is open, see [Status screens](#status-screens) |
 | `.progress.cancel` | Menu's release; returns 1 to close the screen, 0 to leave it up until `rv_ui_pop`, and 0 when it pushed or popped a screen itself. NULL: Menu does nothing |
 | other buttons | do nothing, so Previous, Next and Play-Pause leave playback alone while the screen shows |
 
@@ -192,14 +193,14 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | `rv_gfx_bmap_tile` | a BMap repeated across a width |
 | `rv_gfx_about_top` | the top of Settings > About, at `RV_GFX_ABOUT_TOP_Y` where stock has it |
 | `rv_gfx_clip()` | the part of the canvas this draw covers |
-| `rv_gfx_read(&rect, pixels)` | copies what the draw has painted in a rectangle, as RGB565 (API 2.47) |
+| `rv_gfx_read(&rect, pixels)` | copies what the draw has painted in a rectangle, as RGB565 |
 | `rv_gfx_color(role)`, `rv_gfx_mix(from, to, weight)` | a colour role, and a mix between two colours |
 | `rv_gfx_stock_text(color)` | the colour a stock label drawn in `color` takes in the current look |
 | `rv_gfx_stock_tint(color)` | the same for a Settings icon mask |
 
 Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') and `RV_FONT_LARGE` (the preview pane's large caption). `rv_gfx_text_in` aligns by `RV_ALIGN_LEFT`, `RV_ALIGN_CENTER` or `RV_ALIGN_RIGHT`.
 
-One extension at a time may replace the colour roles for every canvas with `rv_ui_set_colors`, as a theme does. The `RV_COLOR_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
+One extension at a time may replace the colour roles for every canvas with `rv_ui_colors_set`, as a theme does. The `RV_COLOR_ROLE_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
 
 A theme can round the selection bar in lists. API 2.48 adds `rv_ui_selection_shape`, which returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values draws its bar with `rv_gfx_selection`. `rv_gfx_bar` and `rv_gfx_row` stay square. One extension at a time sets the shape with `rv_ui_set_selection_shape`. The call tells other pages about the shape. The extension changes Apple's lists itself.
 
@@ -207,15 +208,15 @@ The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pict
 
 The core paints a canvas's background over the whole screen before each draw. The draw callback gets the area below the title bar, with y = 0 at its top. On a full-screen canvas it gets the whole screen. The callback may then run twice for one redraw, once for the top 20 rows and once for the rest. `rv_gfx_clip()` gives the part each call covers.
 
-- The background is a colour role, the background of Settings > About as the theme draws it, or a bitmap asset on `RV_COLOR_BACKGROUND`.
+- The background is a colour role, the background of Settings > About as the theme draws it, or a bitmap asset on `RV_COLOR_ROLE_BACKGROUND`.
 - A bitmap background has its top left at the screen's. A full-screen bitmap is 320 x 240.
 - The bitmap stays decoded while the screen is open and while it closes.
 
-Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_HOLD`, 1 when the switch locked). A long press of Menu goes to the system. `RV_INPUT_LONG_PRESS` arrives after a key is held for about a second, with no release after it. `RV_INPUT_HOLD` arrives when the hold switch moves, also while an Apple screen covers the canvas. [`rv_canvas_step`](canvas.md#input) moves the selection of a canvas. It plays the click wheel sound. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
+Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_KIND_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_KIND_HOLD`, 1 when the switch locked). A long press of Menu goes to the system. `RV_INPUT_KIND_LONG_PRESS` arrives after a key is held for about a second, with no release after it. `RV_INPUT_KIND_HOLD` arrives when the hold switch moves, also while an Apple screen covers the canvas. [`rv_canvas_step`](canvas.md#input) moves the selection of a canvas. It plays the click wheel sound. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
 
 API 2.40 adds the buttons of a headphone remote. `RV_BUTTON_VOLUME_UP` and `RV_BUTTON_VOLUME_DOWN` are its volume keys, and those of an accessory. `RV_BUTTON_REMOTE_CENTER` is its centre button. They reach an extension whose manifest `api` is 2.40 or later. A volume key the callback leaves moves the iPod's volume. A centre button event it leaves controls the iPod's player.
 
-A click of the centre button arrives as `RV_INPUT_PRESS` and then `RV_INPUT_RELEASE`. Act on the release. Two clicks arrive as `RV_INPUT_DOUBLE_CLICK`, three as `RV_INPUT_TRIPLE_CLICK`, and two clicks with the second held as `RV_INPUT_DOUBLE_CLICK_HOLD`. The callback's return value counts for each of the centre button's events, its release too.
+A click of the centre button arrives as `RV_INPUT_KIND_PRESS` and then `RV_INPUT_KIND_RELEASE`. Act on the release. Two clicks arrive as `RV_INPUT_KIND_DOUBLE_CLICK`, three as `RV_INPUT_KIND_TRIPLE_CLICK`, and two clicks with the second held as `RV_INPUT_KIND_DOUBLE_CLICK_HOLD`. The callback's return value counts for each of the centre button's events, its release too.
 
 `rv_ui_invalidate(self, &rect)` redraws part of the canvas, NULL all of it.
 
@@ -245,10 +246,10 @@ RV_SCREEN_CANVAS("dial", RV_TEXT(dial), draw, input,
 
 - `rv_timer_stop(self, timer)` ends one.
 - A one-shot timer ends by itself once it fired. Stop it only before then. Its handle is stale after that, and stopping it may stop a newer timer of the extension. A callback that fires once clears the stored handle first.
-- `rv_timer_cancel(self, &timer)` stops a timer the extension keeps and clears it.
+- `rv_timer_stop(self, &timer)` stops a timer the extension keeps and clears it.
 - The core stops a module's timers before the module unloads.
 
-`rv_ui_post(self, callback, arg)` calls `callback(arg)` once on the UI task, soon after the call (API 2.38). Accessory, USB and PCM callbacks run on other tasks, and screens, the player and timers belong to the UI task. Such a callback posts the work.
+`rv_ui_post(self, callback, arg)` calls `callback(arg)` once on the UI task, soon after the call. Accessory, USB and PCM callbacks run on other tasks, and screens, the player and timers belong to the UI task. Such a callback posts the work.
 
 - Call it on any task. An interrupt handler and code between `rv_irq_save` and `rv_irq_restore` leave it out, because it takes Apple's timer locks.
 - The core queues up to 8 calls for all extensions and runs them in order. It returns `RV_NO_MEMORY` when the queue is full.

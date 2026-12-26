@@ -9,7 +9,7 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 | `size` | `sizeof(struct rv_descriptor)` as built; the core refuses another size |
 | `hooks`, `hook_count` | `RV_HOOKS(array)`; bound in order; a conflict fails the load. Settings > Extensions names the extension that holds the site |
 | `settings`, `setting_count` | `RV_SETTINGS(array)` |
-| `screens`, `screen_count` | `RV_SCREENS(array)`; a screen kind the core does not know fails the load (API 2.38) |
+| `screens`, `screen_count` | `RV_SCREENS(array)`; a screen kind the core does not know fails the load |
 | `entries`, `entry_count` | `RV_ENTRIES(array)` |
 | `indicators`, `indicator_count` | `RV_INDICATORS(array)`, see [Status indicators](indicators.md) |
 | `unload` | called before the hooks are unbound; may be NULL |
@@ -22,7 +22,7 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 
 - A core older than the manifest's `api` leaves the extension off.
 - `rvx-pack` refuses an `api` newer than the SDK, of another major, or below 2.12.
-- The struct layouts and exports that v0.5.5 released (API 2.21) are fixed. A later minor adds a field in reserved space, or at the end of a struct that carries its size. A later minor adds exports, and the core finds an export by its name.
+- The struct layouts and exports that v0.5.5 released are fixed. A later minor adds a field in reserved space, or at the end of a struct that carries its size. A later minor adds exports, and the core finds an export by its name.
 - The core refuses an extension packed with an SDK older than API 2.12, the oldest layout it reads. Settings > Extensions lists it as Incompatible.
 - API added after the last release may change until a release ships it.
 
@@ -50,7 +50,7 @@ Each module's symbols are private. A module exposes functions by pointing its de
 
 - Call it from another module, usually `main`.
 - No code of the unloading module may wait on the stack then. A service function of it that called into `main` is such code.
-- A call from the module's own code, such as its timer or read callback, unloads the module within a second, after that code has returned (API 2.38). An `rv_module_load` before then keeps the module loaded with its state.
+- A call from the module's own code, such as its timer or read callback, unloads the module within a second, after that code has returned. An `rv_module_load` before then keeps the module loaded with its state.
 
 Between extensions, `rv_extension_service(id)` returns the `service` of the main module of the extension with manifest id `id` while it runs, or NULL. Call it on the UI task each time the table is needed. Use it for a dependency the caller works without. An extension that needs another to work lists it under `[libraries]`. The provider declares the table's struct and its manifest id in a header the caller includes.
 
@@ -58,7 +58,7 @@ Between extensions, `rv_extension_service(id)` returns the `service` of the main
 struct worker_service { int (*run)(const struct job *job); };
 /* in the manual module */
 static const struct worker_service service = {run};
-static const struct rv_descriptor module = {.size = sizeof module, .service = &service};
+RV_DESCRIPTOR(module, .service = &service);
 /* in main, after rv_module_load(self, 1) */
 const struct worker_service *worker = rv_module_service(self, 1);
 ```
@@ -118,23 +118,22 @@ The core answers the library id `reprise` itself. List it under `optional`. `rep
 
 | Function | Returns |
 |---|---|
-| `reprise_legacy_preference(key, data, capacity)` | the stored value of an old firmware preference, copied into `data`; the bytes copied, 0 when absent |
 | `reprise_extension_count()` | the number of installed extensions, refused files included |
 | `reprise_extension(index, &out)` | an installed extension: its manifest texts, its state or the reason it fails to start, and the heap it holds and has held at most; 0 past the last |
 | `reprise_extension_library(index, n, &optional)` | the id of manifest library `n` of extension `index`, required ones first; NULL past the last |
 | `reprise_extension_loaded(index)` | 1 if the package started and remains loaded, 0 otherwise. Unused libraries still report `RUNNING` through `reprise_extension` for compatibility. |
 | `reprise_core_bytes()` | the heap of the runtime image and its own screens |
 | `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: `REPRISE_SWITCH_NONE` when it declares none or is not running, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
-| `reprise_extension_set_logging(index, state)` | stores `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full; `RV_BAD_ARGUMENT` for another `state` |
-| `reprise_extension_startup(index)` | whether extension `index` starts at the next boot (API 2.34): `REPRISE_SWITCH_NONE` for a library, a refused file or the Extensions manager, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
-| `reprise_extension_set_startup(index, state)` | saves `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in `/Reprise/Data/Core/Extensions`: `RV_OK`; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`; `RV_CONFLICT` when the file cannot be read or written; `RV_NO_MEMORY` when it is full |
+| `reprise_extension_logging_set(index, state)` | stores `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full; `RV_BAD_ARGUMENT` for another `state` |
+| `reprise_extension_startup(index)` | whether extension `index` starts at the next boot: `REPRISE_SWITCH_NONE` for a library, a refused file or the Extensions manager, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
+| `reprise_extension_startup_set(index, state)` | saves `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in `/Reprise/Data/Core/Extensions`: `RV_OK`; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`; `RV_CONFLICT` when the file cannot be read or written; `RV_NO_MEMORY` when it is full |
 | `reprise_extension_pending(index)` | 1 if the saved choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |
 | `reprise_restart_pending()` | 1 if any extension has a pending choice |
 | `reprise_restart()` | saves the settings and restarts the iPod while a change is pending; otherwise `RV_CONFLICT` |
 
-The switch getters and setters share `enum reprise_switch` (API 2.38). `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
+The switch getters and setters share `enum reprise_switch`. `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
 
-Only `extension-management` can import `reprise_extension_set_startup` and `reprise_restart`. The Extensions extension shows these functions in Settings > Extensions.
+Only `extension-management` can import `reprise_extension_startup_set` and `reprise_restart`. The Extensions extension shows these functions in Settings > Extensions.
 
 ## Build rules
 
@@ -205,7 +204,7 @@ A handler that picks a view by id passes the id through `rv_ui_stock_view` first
 
 ## Resources for Apple tables
 
-`rv_resource_text(self, id)` (API 2.19) returns a string resource id for an extension text such as `RV_TEXT(title)` or a stock text such as `RV_TEXT_STOCK(custom)`. The resource keeps its id when the language changes. The runtime updates its text before Apple rebuilds the views. Missing or empty text returns 0.
+`rv_resource_text(self, id)` returns a string resource id for an extension text such as `RV_TEXT(title)` or a stock text such as `RV_TEXT_STOCK(custom)`. The resource keeps its id when the language changes. The runtime updates its text before Apple rebuilds the views. Missing or empty text returns 0.
 
 `rv_resource_string(self, text)` copies a literal string and keeps that copy across language changes. Use it for tables Apple reads by resource id, such as a row added with `RV_HOOK_POINTER`.
 

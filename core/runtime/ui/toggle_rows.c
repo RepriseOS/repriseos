@@ -6,7 +6,7 @@
 static struct installed *visibility_entry(unsigned menu, unsigned index)
 {
     for (struct installed *i = rvx_installed; i; i = i->next) {
-        if (i->entry->shown && (i->entry->menus & (1u << menu))) {
+        if (i->entry->shown && (i->entry->menus & SLOT_BIT(menu))) {
             if (!index--)
                 return i;
         }
@@ -18,7 +18,7 @@ unsigned cfw_rvx_visible_rows(unsigned menu)
 {
     unsigned n = 0;
     for (struct installed *i = rvx_installed; i; i = i->next)
-        n += i->entry->shown && (i->entry->menus & (1u << menu));
+        n += i->entry->shown && (i->entry->menus & SLOT_BIT(menu));
     return n;
 }
 
@@ -44,12 +44,14 @@ int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int sel
  * follows, unanchored ones come just before Reset Menu. */
 static const u32 *toggle_table(unsigned menu)
 {
-    return (const u32 *)(menu ? ADDR_MusicMenuSettingsRows : ADDR_MainMenuSettingsRows);
+    return (const u32 *)(menu == MENU_SLOT(RV_MENU_MUSIC) ? ADDR_MusicMenuSettingsRows
+                                                          : ADDR_MainMenuSettingsRows);
 }
 
 static u32 toggle_count(unsigned menu)
 {
-    return menu ? MusicMenuSettings_row_count : MainMenuSettings_row_count;
+    return menu == MENU_SLOT(RV_MENU_MUSIC) ? MusicMenuSettings_row_count
+                                            : MainMenuSettings_row_count;
 }
 
 static int toggle_anchored(unsigned menu, u32 after)
@@ -71,7 +73,7 @@ uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anch
             return a;
         unsigned n = 0;
         for (struct installed *i = rvx_installed; i; i = i->next) {
-            if (!i->entry->shown || !(i->entry->menus & (1u << menu)))
+            if (!i->entry->shown || !(i->entry->menus & SLOT_BIT(menu)))
                 continue;
             u32 after = i->entry->after ? i->entry->after : rvx_menu_anchor(menu);
             int here = reset ? !toggle_anchored(menu, after)

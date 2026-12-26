@@ -305,7 +305,7 @@ static void off_path(void)
     declared = 0;
     Pkg *p = make();
     assert(p->logging == 0);
-    assert(rv_log_write(H(p), RV_LOG_INFO, "x") == 0);
+    assert(rv_log_write(H(p), RV_LOG_LEVEL_INFO, "x") == 0);
     rv_log_start(H(p));
     assert(rvx_log_drain(p) == NOT_FOUND);
     declared = 1;

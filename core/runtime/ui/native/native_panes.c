@@ -111,7 +111,7 @@ static const struct kind {
 
 static uint32_t copies[PANE_KINDS]; /* the template copies made so far */
 
-/* A menu with a pane, in the order of menus.c's slots: the stock row layout
+/* A menu with a pane, by its slot: the stock row layout
  * its shared layouts clone, the screen whose SLst lists it, the pane
  * instance's template in that layout, the kind a row without a picture gets,
  * the layout name the rows' bindings switch to and the offset at which the
@@ -128,22 +128,29 @@ struct menu {
 };
 
 static const struct menu menus[] = {
-    {PANE_SQUARE, MainMediaMenuScreenController_screen_definition,
-     RES_MainMenus_Main_Radio_Layout, RES_MainMenus_Main_Screen,
-     RES_MainMenuPreview_Radio_Template, "RVX_MainPane"},
-    {PANE_SQUARE, MainMediaMenuScreenController_screen_definition, RES_MusicMenu_Songs_Layout,
-     RES_MainMenus_Music_Screen, RES_MediaMenuPreview_Template, "RVX_MusicPane"},
-    {PANE_WIDE, ExtrasMenuScreenController_screen_definition, RES_ExtrasMenu_Games_Layout,
-     RES_ExtrasMenu_Screen, RES_ExtrasPreview_Games_Template, "RVX_ExtrasPane"},
-    {PANE_ICON, SettingsMenuListScreenController_screen_definition,
-     RES_SettingsMenus_Legal_Layout, RES_SettingsMenu_Main_Screen,
-     RES_SettingsPreview_Template, "RVX_SettingsPane"},
-    {PANE_SQUARE, MainMediaMenuScreenController_screen_definition,
-     RES_VideosMenu_Movies_Layout, RES_VideosMenu_Screen, RES_MediaMenuPreview_Template,
-     "RVX_VideosPane"},
+    [MENU_SLOT(
+        RV_MENU_MAIN)] = {PANE_SQUARE, MainMediaMenuScreenController_screen_definition,
+                          RES_MainMenus_Main_Radio_Layout, RES_MainMenus_Main_Screen,
+                          RES_MainMenuPreview_Radio_Template, "RVX_MainPane"},
+    [MENU_SLOT(
+        RV_MENU_MUSIC)] = {PANE_SQUARE, MainMediaMenuScreenController_screen_definition,
+                           RES_MusicMenu_Songs_Layout, RES_MainMenus_Music_Screen,
+                           RES_MediaMenuPreview_Template, "RVX_MusicPane"},
+    [MENU_SLOT(RV_MENU_EXTRAS)] = {PANE_WIDE,
+                                   ExtrasMenuScreenController_screen_definition,
+                                   RES_ExtrasMenu_Games_Layout, RES_ExtrasMenu_Screen,
+                                   RES_ExtrasPreview_Games_Template, "RVX_ExtrasPane"},
+    [MENU_SLOT(RV_MENU_SETTINGS)] = {PANE_ICON,
+                                     SettingsMenuListScreenController_screen_definition,
+                                     RES_SettingsMenus_Legal_Layout,
+                                     RES_SettingsMenu_Main_Screen,
+                                     RES_SettingsPreview_Template, "RVX_SettingsPane"},
+    [MENU_SLOT(RV_MENU_VIDEOS)] = {PANE_SQUARE,
+                                   MainMediaMenuScreenController_screen_definition,
+                                   RES_VideosMenu_Movies_Layout, RES_VideosMenu_Screen,
+                                   RES_MediaMenuPreview_Template, "RVX_VideosPane"},
 };
 #define MENUS (sizeof menus / sizeof menus[0])
-#define SETTINGS_SLOT 3
 
 /* A shared layout built so far, one per menu and kind. */
 struct pane_layout {
@@ -486,7 +493,7 @@ const void *rvx_native_icon(const u32 *image, u32 bytes)
 static const char *line_of(const struct shown *s, uint32_t role)
 {
     const struct menu_entry *e = s->entry;
-    struct context ctx = {s->pkg, NULL, NULL, NULL, -1, NULL};
+    struct context ctx = {.self = s->pkg, .row = -1};
     const struct pane *pane = e->pane;
     const struct pane_extra *extra = e->extra;
     const char *text = NULL;
@@ -513,7 +520,7 @@ static const char *line_of(const struct shown *s, uint32_t role)
 static void load(struct shown *s, int caption_change, void **old)
 {
     const struct menu_entry *e = s->entry;
-    struct context ctx = {s->pkg, NULL, NULL, NULL, -1, NULL};
+    struct context ctx = {.self = s->pkg, .row = -1};
     const struct pane *pane = e->pane;
     const struct pane_extra *extra = e->extra;
     u32 bytes = 0;
@@ -560,7 +567,7 @@ static unsigned slot_of(const struct menu_entry *e, void *controller)
 {
     unsigned slot = MENUS;
     for (unsigned s = 0; s < MENUS; s++)
-        if (e->menus & 1u << s)
+        if (e->menus & SLOT_BIT(s))
             slot = slot == MENUS || definition_of(&menus[s], controller) ? s : slot;
     return slot;
 }
@@ -584,7 +591,7 @@ void core_panes_show(uint32_t item, void *controller)
      * Settings preview over that menu's own instance. There the menu's pane
      * shows it instead. */
     int kind = s->kind;
-    if (kind == PANE_ICON && slot != SETTINGS_SLOT)
+    if (kind == PANE_ICON && slot != MENU_SLOT(RV_MENU_SETTINGS))
         kind = -1;
     if ((kind == PANE_ICON || (kind < 0 && m->kind == PANE_ICON)) &&
         (kind < 0 || e->pane->plain))

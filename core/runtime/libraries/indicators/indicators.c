@@ -211,7 +211,7 @@ static u32 collect(const char **texts, const struct rv_bitmap **icons, Pkg **fro
         const struct rv_indicator *list = indicators_of(p, &count);
         for (u32 i = 0; i < count && n < PARTS; i++) {
             const struct rv_indicator *d = &list[i];
-            struct context ctx = {p, NULL, NULL, NULL, -1, NULL};
+            struct context ctx = {.self = p, .row = -1};
             u32 outer = rvx_enter(p);
             int shown = !d->available || d->available((const struct rv_context *)&ctx);
             const char *text = shown && d->text ? d->text((const struct rv_context *)&ctx) : NULL;
@@ -385,7 +385,8 @@ static u32 property(u32 model, u32 type, u32 which, u32 out, const void *next)
 
 /* Runs first, so it sees the icon other filters return. */
 static const struct rvx_hook property_hook = {RV_SITE_NowPlayingModel_Property_slot,
-                                              (u32)property, INT16_MIN, 0, 0};
+                                              (u32)property, INT16_MIN,
+                                              RV_HOOK_MODE_FILTER, 0};
 
 /* Tells Now Playing to ask for the shuffle icon again. */
 static void notify(void)

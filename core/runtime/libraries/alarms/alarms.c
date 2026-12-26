@@ -198,18 +198,21 @@ int rv_alarm_get(int index, struct rv_alarm *alarm)
     return rvx_alarm_get(index, alarm);
 }
 
-int rv_alarm_set(int index, const struct rv_alarm *alarm)
+int rv_alarm_set(rv_extension_handle self, int index, const struct rv_alarm *alarm)
 {
+    (void)self;
     return rvx_alarm_set(index, alarm);
 }
 
-int rv_alarm_add(const struct rv_alarm *alarm, int *index)
+int rv_alarm_add(rv_extension_handle self, const struct rv_alarm *alarm, int *index)
 {
+    (void)self;
     return rvx_alarm_add(alarm, index);
 }
 
-int rv_alarm_remove(int index)
+int rv_alarm_remove(rv_extension_handle self, int index)
 {
+    (void)self;
     return rvx_alarm_remove(index);
 }
 

@@ -1,6 +1,6 @@
 # Alarms
 
-The calls on this page read and change Apple's alarms and Sleep Timer, the ones in Extras > Alarms (API 2.30). They run on the UI task.
+The calls on this page read and change Apple's alarms and Sleep Timer, the ones in Extras > Alarms. They run on the UI task.
 
 ## Alarms
 
@@ -16,7 +16,7 @@ The calls on this page read and change Apple's alarms and Sleep Timer, the ones 
 | `tone` | the sound, an index of `rv_alarm_tone_name`; -1 for none |
 | `playlist` | the playlist's row in Music > Playlists less one; -1 for none |
 
-`rv_alarm_add(&alarm, &index)` adds an alarm and writes its index to `index`, which may be NULL (API 2.38). `rv_alarm_set(index, &alarm)` changes one, and `rv_alarm_remove(index)` deletes one. They work as Apple's alarm screen does. A time that has passed moves to the next ring of the alarm's repeat.
+`rv_alarm_add(&alarm, &index)` adds an alarm and writes its index to `index`, which may be NULL. `rv_alarm_set(index, &alarm)` changes one, and `rv_alarm_remove(index)` deletes one. They work as Apple's alarm screen does. A time that has passed moves to the next ring of the alarm's repeat.
 
 - A field out of range returns `RV_BAD_ARGUMENT`.
 - `rv_alarm_add` returns `RV_NO_MEMORY` when the iPod cannot create the alarm.
@@ -37,7 +37,7 @@ An index is the alarm's place in the list at the time of the call. Use it within
 - To change an alarm later, find it again by its `time`, `repeat` and `label`.
 - An alarm an extension adds is an ordinary alarm of Extras > Alarms. It stays when the extension is turned off or removed.
 
-`rv_alarm_tone_count()` and `rv_alarm_tone_name(index, out, capacity)` list Apple's alarm sounds by name. The name is cut at a character boundary to fit `capacity` with its NUL. The call returns the bytes written before the NUL (API 2.38).
+`rv_alarm_tone_count()` and `rv_alarm_tone_name(index, out, capacity)` list Apple's alarm sounds by name. The name is cut at a character boundary to fit `capacity` with its NUL. The call returns the bytes written before the NUL.
 
 ## Sleep Timer
 

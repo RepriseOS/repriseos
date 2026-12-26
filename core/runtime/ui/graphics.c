@@ -10,12 +10,8 @@ static int left, top;
 static struct rect area;
 static u32 fonts[3][2];
 static uint8_t fonts_built;
-static Pkg *color_owner;
-static const u32 *roles;
-static Pkg *shape_owner;
-static struct {
-    uint8_t radius, margin;
-} shape;
+static Pkg *look_owner;
+static struct rv_look look;
 /* Classic light's colours until an extension sets the colour roles, the same as
  * the Classic pack's in the extensions repository's themes/rvt/data/classic.toml.
  * Text, dim and paragraph are the colours Apple's labels, row details and text
@@ -24,20 +20,20 @@ static struct {
  * and separator are white moved toward text by 28 and 46 of 255. The accent
  * wash is white moved toward Classic's accent fill #236cc5 by 40. */
 static const u32 palette[RV_COLOR_ROLE_COUNT] = {
-    [RV_COLOR_BACKGROUND] = 0xffffffff,
-    [RV_COLOR_TEXT] = 0xff000000,
-    [RV_COLOR_HIGHLIGHT] = 0xff0084dc,
-    [RV_COLOR_HIGHLIGHT_TEXT] = 0xffffffff,
-    [RV_COLOR_DIM] = 0xff6d6d6d,
-    [RV_COLOR_PARAGRAPH] = 0xff474747,
-    [RV_COLOR_ACCENT_TEXT] = 0xff3185d0,
-    [RV_COLOR_SELECTION_TOP_LINE] = 0xff000000 | SelectionBarColor_TopLine,
-    [RV_COLOR_SELECTION_START] = 0xff000000 | SelectionBarColor_GradientStart,
-    [RV_COLOR_SELECTION_END] = 0xff000000 | SelectionBarColor_GradientEnd,
-    [RV_COLOR_SELECTION_BOTTOM_LINE] = 0xff000000 | SelectionBarColor_BottomLine,
-    [RV_COLOR_FILL] = 0xffe3e3e3,
-    [RV_COLOR_SEPARATOR] = 0xffd1d1d1,
-    [RV_COLOR_ACCENT_WASH] = 0xffdce8f6,
+    [RV_COLOR_ROLE_BACKGROUND] = 0xffffffff,
+    [RV_COLOR_ROLE_TEXT] = 0xff000000,
+    [RV_COLOR_ROLE_HIGHLIGHT] = 0xff0084dc,
+    [RV_COLOR_ROLE_HIGHLIGHT_TEXT] = 0xffffffff,
+    [RV_COLOR_ROLE_DIM] = 0xff6d6d6d,
+    [RV_COLOR_ROLE_PARAGRAPH] = 0xff474747,
+    [RV_COLOR_ROLE_ACCENT_TEXT] = 0xff3185d0,
+    [RV_COLOR_ROLE_SELECTION_TOP_LINE] = 0xff000000 | SelectionBarColor_TopLine,
+    [RV_COLOR_ROLE_SELECTION_START] = 0xff000000 | SelectionBarColor_GradientStart,
+    [RV_COLOR_ROLE_SELECTION_END] = 0xff000000 | SelectionBarColor_GradientEnd,
+    [RV_COLOR_ROLE_SELECTION_BOTTOM_LINE] = 0xff000000 | SelectionBarColor_BottomLine,
+    [RV_COLOR_ROLE_FILL] = 0xffe3e3e3,
+    [RV_COLOR_ROLE_SEPARATOR] = 0xffd1d1d1,
+    [RV_COLOR_ROLE_ACCENT_WASH] = 0xffdce8f6,
 };
 
 void rvx_begin_draw(void *context, const int32_t *bounds)
@@ -53,38 +49,32 @@ void rvx_end_draw(void)
     gc = NULL;
 }
 
-int rvx_colors(Pkg *p, const u32 *r)
+int rvx_look(Pkg *p, const struct rv_look *l)
 {
-    if (color_owner && color_owner != p)
+    if (l && (l->size < sizeof *l || l->reserved))
+        return BAD_ARGUMENT;
+    if (look_owner && look_owner != p)
         return ALREADY_BOUND;
-    color_owner = r ? p : NULL;
-    roles = r;
+    int set = l && (l->colors || l->radius);
+    look_owner = set ? p : NULL;
+    look = set ? *l : (struct rv_look){0};
     osos_ui_invalidate();
     return OK;
 }
 
-int rvx_selection_shape(Pkg *p, uint8_t radius, uint8_t margin)
+void rvx_forget_look(Pkg *p)
 {
-    if (shape_owner && shape_owner != p)
-        return ALREADY_BOUND;
-    shape_owner = radius ? p : NULL;
-    shape.radius = radius;
-    shape.margin = radius ? margin : 0;
-    osos_ui_invalidate();
-    return OK;
-}
-
-void rvx_forget_selection_shape(Pkg *p)
-{
-    if (p == shape_owner) {
-        shape_owner = NULL;
-        shape.radius = shape.margin = 0;
+    if (p == look_owner) {
+        look_owner = NULL;
+        look = (struct rv_look){0};
     }
 }
 
 static u32 color(uint8_t role)
 {
-    return (roles ? roles : palette)[role < RV_COLOR_ROLE_COUNT ? role : RV_COLOR_TEXT];
+    return (look.colors
+                ? look.colors
+                : palette)[role < RV_COLOR_ROLE_COUNT ? role : RV_COLOR_ROLE_TEXT];
 }
 
 static void rgba(u32 c, uint8_t out[4])
@@ -442,86 +432,9 @@ static void tile(int x, int y, int w, const void *b)
     copy(x, y, b, 0, w, 255);
 }
 
-static void *renew_load(void *f, const char *name, u32 *bytes)
-{
-    return rvx_bitmap_load(((struct frame *)f)->ctx.self, name, bytes);
-}
-
-static void renew_release(void *f, void *data)
-{
-    rvx_free(((struct frame *)f)->ctx.self, data);
-}
-
-void rvx_renew_bitmaps(struct frame *f)
-{
-    bitmaps_renew(f->bitmaps, renew_load, renew_release, f);
-}
-
-/* The bytes of a cache entry with its name copied behind it. */
-static u32 entry_bytes(const char *name)
-{
-    u32 n = 0;
-    while (name[n])
-        n++;
-    return sizeof(struct cached_bitmap) + n + 1;
-}
-
-void rvx_clear_bitmaps(struct frame *f)
-{
-    while (f->bitmaps) {
-        struct cached_bitmap *b = f->bitmaps;
-        f->bitmaps = b->next;
-        rvx_free(f->ctx.self, b->data);
-        rvx_count_free(f->ctx.self, entry_bytes(b->name));
-        osos_import_free(b);
-    }
-}
-
-const void *rvx_frame_bitmap(struct frame *f, const struct bitmap *bitmap, u32 *size)
-{
-    if (!bitmap || !bitmap->name || !f)
-        return NULL;
-    u32 id = rvx_hash(bitmap->name);
-    for (struct cached_bitmap *b = f->bitmaps; b; b = b->next)
-        if (b->id == id) {
-            if (size)
-                *size = b->size;
-            return b->data;
-        }
-    u32 bytes;
-    void *data = rvx_bitmap_load(f->ctx.self, bitmap->name, &bytes);
-    if (!data)
-        return NULL;
-    /* A BMap whose rows fit the block it was loaded into. */
-    int fits = bytes >= BMap_payload && rvx_bmap_whole(data) &&
-               *(const u32 *)((const uint8_t *)data + BMap_payload_bytes) <=
-                   bytes - BMap_payload;
-    /* The name is copied: a pane's `bitmap_for` may reuse its buffer, and a
-     * theme change decodes the bitmap again by name. */
-    u32 entry = entry_bytes(bitmap->name);
-    struct cached_bitmap *b = fits ? osos_import_alloc(entry) : NULL;
-    if (!b) {
-        rvx_free(f->ctx.self, data);
-        return NULL;
-    }
-    rvx_count_alloc(f->ctx.self, entry);
-    char *name = (char *)(b + 1);
-    for (u32 i = 0; i + sizeof *b < entry; i++)
-        name[i] = bitmap->name[i];
-    b->size = bytes;
-    if (size)
-        *size = bytes;
-    b->id = id;
-    b->name = name;
-    b->data = data;
-    b->next = f->bitmaps;
-    f->bitmaps = b;
-    return data;
-}
-
 static void bitmap(int x, int y, const struct bitmap *bitmap)
 {
-    bmap(x, y, rvx_frame_bitmap(rvx_drawing, bitmap, NULL));
+    bmap(x, y, rvx_drawn_bitmap(bitmap, NULL));
 }
 
 /* Runs CALL site `id` (context, rgba, view) on a scratch context and reads back
@@ -580,7 +493,7 @@ static void about_top(int y, int width, const char *left_text, const char *right
         const void *box =
             (const void *)osos_ui_bitmap(RES_SettingsPreview_Background_Image);
         u32 bytes = 0;
-        const void *glyph = rvx_frame_bitmap(rvx_drawing, icon, &bytes);
+        const void *glyph = rvx_drawn_bitmap(icon, &bytes);
         rows(box_x, box_y, box, ABOUT_TOP_BOX, 0);
         if (rvx_is_pane_icon(glyph, bytes))
             rows(box_x, box_y, glyph, ABOUT_TOP_BOX, stock_tint(0xffffffff));
@@ -601,7 +514,7 @@ void rvx_paint_background(int screen_y)
         return;
     }
     uint8_t role =
-        b && b->kind == RV_BACKGROUND_KIND_ROLE ? b->role : RV_COLOR_BACKGROUND;
+        b && b->kind == RV_BACKGROUND_KIND_ROLE ? b->role : RV_COLOR_ROLE_BACKGROUND;
     fill(&(struct rect){0, -screen_y, area.w, RVX_SCREEN_HEIGHT}, color(role));
     if (b && b->kind == RV_BACKGROUND_KIND_BITMAP)
         bitmap(0, -screen_y, b->bitmap);
@@ -663,25 +576,19 @@ void rv_gfx_fill(const struct rv_rect *rect, rv_color c)
         fill((const struct rect *)rect, c);
 }
 
-void rv_gfx_bar(const struct rv_rect *rect)
+void rv_gfx_bar(const struct rv_rect *rect, uint8_t radius)
 {
     if (gc)
-        bar((const struct rect *)rect, 0);
-}
-
-void rv_gfx_selection(const struct rv_rect *rect)
-{
-    if (gc)
-        bar((const struct rect *)rect, shape.radius);
+        bar((const struct rect *)rect, radius);
 }
 
 /* Text moves in once the corners reach its height: 3 pixels at radius 11. */
 void rv_ui_selection_shape(struct rv_selection_shape *out)
 {
     *out = (struct rv_selection_shape){
-        .radius = shape.radius,
-        .margin = shape.margin,
-        .padding = shape.radius > 6 ? (uint8_t)((3 * (shape.radius - 6) + 2) / 5) : 0};
+        .radius = look.radius,
+        .margin = look.margin,
+        .padding = look.radius > 6 ? (uint8_t)((3 * (look.radius - 6) + 2) / 5) : 0};
 }
 
 void rv_gfx_text(int x, int y, uint8_t font, rv_color c, const char *utf8)
@@ -792,8 +699,9 @@ int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
 
 void rvx_forget_colors(Pkg *p, const void *start, u32 bytes)
 {
-    if (p == color_owner && (uintptr_t)roles - (uintptr_t)start < bytes) {
-        roles = NULL;
-        color_owner = NULL;
+    if (p == look_owner && (uintptr_t)look.colors - (uintptr_t)start < bytes) {
+        look.colors = NULL;
+        if (!look.radius)
+            look_owner = NULL;
     }
 }

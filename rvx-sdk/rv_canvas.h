@@ -19,16 +19,16 @@
  * theme may change them, then the zero line halfway between the separator and
  * dim. */
 enum rv_canvas_color {
-    RV_CANVAS_BACKGROUND,
-    RV_CANVAS_ACCENT,      /* the accent as text: a curve, the selected label */
-    RV_CANVAS_TEXT,
-    RV_CANVAS_ON_BAR,      /* text on the selection bar */
-    RV_CANVAS_PARAGRAPH,   /* titles, scales */
-    RV_CANVAS_DIM,         /* what has no effect: an unselected curve, an inactive value */
-    RV_CANVAS_SEPARATOR,   /* lines between cells, an off band */
-    RV_CANVAS_FILL,        /* the plot grid, the groove a bar moves in */
-    RV_CANVAS_ACCENT_WASH, /* the background tinted toward the accent: the selected cell or band */
-    RV_CANVAS_ZERO,        /* the zero line of a plot */
+    RV_CANVAS_COLOR_BACKGROUND,
+    RV_CANVAS_COLOR_ACCENT,      /* the accent as text: a curve, the selected label */
+    RV_CANVAS_COLOR_TEXT,
+    RV_CANVAS_COLOR_ON_BAR,      /* text on the selection bar */
+    RV_CANVAS_COLOR_PARAGRAPH,   /* titles, scales */
+    RV_CANVAS_COLOR_DIM,         /* what has no effect: an unselected curve, an inactive value */
+    RV_CANVAS_COLOR_SEPARATOR,   /* lines between cells, an off band */
+    RV_CANVAS_COLOR_FILL,        /* the plot grid, the groove a bar moves in */
+    RV_CANVAS_COLOR_ACCENT_WASH, /* the background tinted toward the accent: the selected cell or band */
+    RV_CANVAS_COLOR_ZERO,        /* the zero line of a plot */
     RV_CANVAS_COLOR_COUNT,
 };
 
@@ -108,13 +108,13 @@ RV_MODULE_CALL void rv_plot_curve(const struct rv_canvas *canvas, const struct r
 /* A row of cells across the canvas, each a paragraph-coloured title over a
  * large value. A separator line lies above and dividers between them. While
  * the selection bar in lists is rounded, each cell is a tile instead. A state
- * is one of the first three, with RV_CELL_MUTED added when the value plays no
+ * is one of the first three, with RV_CELL_STATE_MUTED added when the value plays no
  * part in what is chosen. */
 enum rv_cell_state {
-    RV_CELL_IDLE,
-    RV_CELL_SELECTED, /* tinted toward the accent: the wheel would edit it */
-    RV_CELL_EDITING,  /* a highlighted list row: the wheel edits it */
-    RV_CELL_MUTED = 4, /* the value reads inactive */
+    RV_CELL_STATE_IDLE,
+    RV_CELL_STATE_SELECTED, /* tinted toward the accent: the wheel would edit it */
+    RV_CELL_STATE_EDITING,  /* a highlighted list row: the wheel edits it */
+    RV_CELL_STATE_MUTED = 4, /* the value reads inactive */
 };
 RV_MODULE_CALL void rv_canvas_cells(const struct rv_canvas *canvas, int y, int height,
                                     const char *const *titles, const char *const *values,
@@ -140,12 +140,12 @@ RV_MODULE_CALL void rv_canvas_tile(const struct rv_canvas *canvas, int x, int y,
  * wheel is reported with the level it turned at in `depth`. Other releases
  * and the playback keys are the system's; the hold switch is consumed. */
 enum rv_editor_event {
-    RV_EDITOR_IGNORED, /* the input callback returns 0 */
-    RV_EDITOR_CONSUMED,
-    RV_EDITOR_WHEEL, /* input->delta at depth */
-    RV_EDITOR_DEEPER,
-    RV_EDITOR_BACK,
-    RV_EDITOR_RESET, /* what `depth` highlights returns to its default */
+    RV_EDITOR_EVENT_IGNORED, /* the input callback returns 0 */
+    RV_EDITOR_EVENT_CONSUMED,
+    RV_EDITOR_EVENT_WHEEL, /* input->delta at depth */
+    RV_EDITOR_EVENT_DEEPER,
+    RV_EDITOR_EVENT_BACK,
+    RV_EDITOR_EVENT_RESET, /* what `depth` highlights returns to its default */
 };
 struct rv_editor {
     uint8_t depth, depths;

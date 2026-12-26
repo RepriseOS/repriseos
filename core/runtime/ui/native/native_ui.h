@@ -8,6 +8,11 @@
 #include "rv_api.h"
 #include "osos-2.0.5.h"
 
+/* The place of a menu with a row table in the core's tables, Main first. */
+#define MENU_SLOT(menu) ((unsigned)((menu) - RV_MENU_MAIN))
+/* The bit of slot `slot` in an entry's `menus`. */
+#define SLOT_BIT(slot) RV_MENU_BIT(RV_MENU_MAIN + (slot))
+
 /* screen.h mirrors the SDK's UI structs field for field. */
 _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                    offsetof(struct row, id) == offsetof(struct rv_row, id) &&
@@ -21,8 +26,10 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                    sizeof(struct menu_entry) == sizeof(struct rv_menu_entry) &&
                    offsetof(struct menu_entry, preview) ==
                        offsetof(struct rv_menu_entry, preview) &&
-                   offsetof(struct menu_entry, menus_high) ==
-                       offsetof(struct rv_menu_entry, menus_high) &&
+                   offsetof(struct menu_entry, shown) ==
+                       offsetof(struct rv_menu_entry, shown_by) &&
+                   offsetof(struct menu_entry, row) ==
+                       offsetof(struct rv_menu_entry, row) &&
                    offsetof(struct menu_entry, host) ==
                        offsetof(struct rv_menu_entry, host) &&
                    sizeof(struct screen) == sizeof(struct rv_screen),
@@ -231,6 +238,8 @@ const uint8_t *core_lists_prototype(int value);
 /* Apple's row `id` of the stock Settings table, the bytes its lists and menu
  * registry hold; NULL for no such row. */
 const uint8_t *core_lists_settings_row(uint32_t id);
+/* The Settings layout stock row `item`'s highlight switches to, 0 for none. */
+uint32_t core_lists_stock_layout(uint32_t item);
 /* How many stock Settings rows (RV_ROW_STOCK) a list screen declares. */
 uint32_t core_lists_stock_count(const struct screen *d);
 

@@ -2,13 +2,15 @@
 #pragma once
 #include "runtime/internal.h"
 #include "bitmaps.h"
+#include "rv_api.h"
 
 struct context {
     Pkg *self;
     void *controller, *arg;
-    const void *item;
+    const struct rv_media_selection *selection;
     int32_t row;
     void *list;
+    u32 leaving; /* from `closed` on */
 };
 
 /* Texts are ids into the owner's pool (text.c); the _text callbacks beside
@@ -52,14 +54,13 @@ struct pane_extra {
 };
 
 struct menu_entry {
-    uint16_t menus, shown;
-    u32 after;
+    u32 menus, after;
+    uint16_t shown, reserved;
     struct row row;
     const struct pane *pane;
     const struct pane_extra *extra;
     int (*available)(const struct context *);
-    uint8_t preview, reserved;
-    uint16_t menus_high; /* 0 */
+    uint8_t preview, reserved2[3];
     const char *host, *host_screen, *host_after;
 };
 
@@ -164,18 +165,28 @@ struct screen {
     const char *(*caption_text)(const struct context *);
     const struct bitmap *bitmap;
     void (*opened)(const struct context *), (*closed)(const struct context *);
+    void (*released)(const struct context *);
     void (*settled)(const struct context *);
     const struct context_row *context_rows;
     u32 context_count;
 };
 
+struct rvx_page;
 struct frame {
     struct frame *parent;
     struct context ctx;
     const struct screen *screen;
+    /* A drawn page (pages.h): its declaration, with `screen` the canvas below,
+     * the library's record of `room` bytes and the interface. Else all zero. */
+    const struct screen *page;
+    struct rvx_page *drawn;
+    Pkg *drawer;
+    u32 room;
     struct screen setting_screen;
     u32 selected, module;
+    u32 pass; /* rvx_ui_pass when the controller was destroyed */
     u32 reveal_layout; /* full layout after a reveal, zero for an ordinary push */
+    struct rv_media_selection selection; /* with its item, ctx.selection */
     u32 media_item[6];
     struct core_screen *native;
     char (*context_actions)[11];
@@ -191,9 +202,14 @@ struct frame {
     uint8_t pop_pending;    /* ui_pop while covered: pops once on top again */
     uint8_t bar_layout;     /* a progress screen on its bar layout */
     uint8_t retiring;       /* closing: grace ticks left before it is freed */
+    uint8_t opened;         /* `opened` ran and `closed` did not */
+    uint8_t released;       /* `released` ran: the frame answers nothing more */
     uint8_t settled;        /* a canvas whose open transition ended */
     uint8_t covered;        /* a canvas another screen covers */
+    uint8_t stock_look;     /* never a drawn page */
+    uint8_t stock_above;    /* a screen that opened Apple's screen above it: */
 };
+enum { STOCK_SETTING = 1, STOCK_MAIN }; /* `stock_above`: by which menu's row */
 extern struct frame *rvx_top;
 /* Frames whose controller was destroyed, newest first through `parent`, kept
  * until rvx_retire_frames frees them. */
@@ -205,6 +221,10 @@ extern struct frame *rvx_drawing;
 void rvx_invalidate(const int32_t *rect);
 /* On the UI task between two frames. */
 void rvx_canvas_drawn(void);
+/* Counts those calls: what one pop destroys has the same count. */
+extern u32 rvx_ui_pass;
+/* Redraws canvas `f`, which shows. */
+void rvx_canvas_redraw(struct frame *f);
 /* The list a canvas's rv_media_list_ call runs (libraries/medialist), NULL
  * without one: its context menu is over `frame`. `opening` while Apple builds
  * the menu for `row`. */
@@ -233,10 +253,13 @@ void rvx_retire_later(void);
 int rvx_module_open(const Pkg *, u32 module);
 extern void *rvx_bank;
 /* NavigatorAction_PopToScreen filter: a pop to the Settings menu ends on the
- * newest open list holding a moved Settings row. */
-u32 rvx_pop_to_screen(u32 screen, u32 push_history, u32 skip_history, const void *next);
+ * newest open list holding a moved Settings row, or on the canvas that opened
+ * the page. */
 void rvx_register_controller(void);
 struct frame *rvx_shown(void);
+u32 rvx_screen_id(void *controller);
+/* Binds the check of the row Apple's equalizer page previews (stock_rows.c). */
+void rvx_guard_previews(void);
 
 /* The screen's height and the title bar's across its top, which a canvas's
  * drawing starts below. */
@@ -271,8 +294,9 @@ void rvx_follow_bar(struct frame *);
 int rvx_progress_ticks(const struct screen *);
 void rvx_progress_attach(struct frame *);
 /* Opens a screen of the runtime's own, with no package as its owner, over
- * `controller` or the top screen when NULL. */
-int rvx_open_core(const struct screen *, void *arg, void *controller);
+ * `controller` or the top screen when NULL. With `stock_look` no interface
+ * draws it. */
+int rvx_open_core(const struct screen *, void *arg, void *controller, int stock_look);
 int rvx_native_action(void *, const char *, u32);
 void rvx_native_refresh(struct frame *);
 int32_t rvx_highlighted(const struct frame *);
@@ -309,6 +333,25 @@ int32_t rvx_row_of_choice(const struct frame *, int32_t value);
 const char *rvx_pane_caption(const struct pane *, Pkg *, const struct context *);
 const char *rvx_entry_label(const struct menu_entry *, Pkg *);
 const void *rvx_frame_bitmap(struct frame *, const struct bitmap *, u32 *size);
+/* `bitmap` of `owner` from `list`, decoded into it when it is new. */
+const void *rvx_cached_bitmap(Pkg *owner, struct cached_bitmap **list,
+                              const struct bitmap *bitmap, u32 *size);
+void rvx_clear_cached_bitmaps(struct cached_bitmap **list);
+/* Drops the entries of pictures that did not load. */
+void rvx_forget_missing_bitmaps(struct cached_bitmap **list);
+/* `bitmap` for the canvas that draws: the pages of an interface share theirs. */
+const void *rvx_drawn_bitmap(const struct bitmap *bitmap, u32 *size);
+/* The pictures an interface draws its pages with, kept once for all pages. */
+extern struct cached_bitmap *rvx_interface_bitmaps;
+/* The icon of status screen `f`, NULL for none. */
+const void *rvx_status_icon(struct frame *f);
+/* The text of choice `index` of a choice, multi-choice or slider screen, or
+ * with `caption` its caption. */
+const char *rvx_choice_text(const struct frame *, u32 index, int caption);
+/* Paragraph `index` of a text page. */
+const char *rvx_paragraph_text(struct frame *, u32 index);
+/* Moves slider `f` by `steps`; 1 when the value changed. */
+int rvx_slide(struct frame *f, int steps);
 int rvx_push(Pkg *, const char *, void *);
 /* The runtime's own rows (info.c), owned by no package; their screens are
  * core overlays (overlay.c). */
@@ -316,10 +359,13 @@ extern const struct menu_entry rvx_core_entries[];
 extern const u32 rvx_core_entry_count;
 void rvx_pop(Pkg *);
 int rvx_close(Pkg *, const char *);
+int rvx_is_top(const Pkg *, const char *id);
 void rvx_pop_frame(struct frame *);
+/* Closes `f` from a timer, in no callback. */
+void rvx_pop_later(struct frame *);
 void rvx_select(Pkg *, const char *, u32);
-int rvx_colors(Pkg *, const u32 *);
-int rvx_selection_shape(Pkg *, uint8_t radius, uint8_t margin);
+struct rv_look;
+int rvx_look(Pkg *, const struct rv_look *);
 int rvx_provider(Pkg *, const void *);
 /* Runs a row's selection. `pane` is the pane that shows the row, NULL for
  * none: a screen generated for a setting row shows its picture. */

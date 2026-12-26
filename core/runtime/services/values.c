@@ -187,13 +187,13 @@ void cfw_rvx_flush(void)
             char name[15];
             filename(v->key, name);
             File *f;
-            rvx_trace(RV_TRACE_FLUSH_BEGIN, 2 + v->bytes);
+            rvx_trace(RV_TRACE_KIND_FLUSH_BEGIN, 2 + v->bytes);
             if (rvx_file_open(p, name, 2, &f) == OK) {
                 if (rvx_file_write(p, f, &v->type, 2 + v->bytes) == OK)
                     v->dirty = 0;
                 rvx_file_close(p, f);
             }
-            rvx_trace(RV_TRACE_FLUSH_END, !v->dirty);
+            rvx_trace(RV_TRACE_KIND_FLUSH_END, !v->dirty);
         }
     }
 }

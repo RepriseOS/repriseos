@@ -5,15 +5,14 @@
 #include "push.h"
 #include "resident/patch.h"
 
-typedef void (*TimerOp)(void *);
 
 /* screens.c */
 /* The open screen of `controller`, NULL for one of Apple's. */
 struct frame *rvx_frame_of(void *controller);
 /* The controller on top of the navigation stack. */
 void *rvx_top_controller(void);
-/* Runs the screen's `closed`. */
-void rvx_screen_closed(struct frame *f);
+int rvx_locked(void);
+int rvx_leave_game(void);
 /* Records a push milestone of `f`. The last one runs `settled`. */
 void rvx_advance_push(struct frame *f, void *controller, enum push_milestone milestone);
 /* Methods of the screens' controller classes. */
@@ -21,15 +20,14 @@ PATCH_ARM int rvx_screen_event(void *controller, void *e);
 PATCH_ARM u32 rvx_screen_destroy(void *controller, u32 mode);
 PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving);
 
+/* A frame for a screen of `p`, which the caller sets, and its push over
+ * `parent`, the top controller for NULL. A failed push frees the frame. */
+struct frame *rvx_new_frame(Pkg *p, void *arg);
+int rvx_present(struct frame *f, void *parent);
+/* Opens screen `id` of `p`, a core overlay's for NULL. */
+int rvx_open(Pkg *p, const char *id, void *arg, void *controller);
+
 /* canvas.c */
-/* Runs the popped canvas's `closed` if it is due and forgets it. */
-void rvx_canvas_drop(void);
-/* Canvas `f` popped: keeps it for its last draw. Runs a due `closed` of the
- * canvas popped before it. */
-void rvx_canvas_popped(struct frame *f);
-/* Each grace tick, before frames are freed: drops the popped canvas when this
- * tick frees it. */
-void rvx_canvas_retiring(void);
 /* Ticks canvas `f`, when it has a tick, counting from this moment. */
 void rvx_canvas_start_tick(struct frame *f);
 /* Stops the ticks of `f`. */

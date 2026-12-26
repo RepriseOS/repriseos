@@ -70,13 +70,16 @@ boot, or when the switch turns on, which reads the disk.
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,328 |
 | `alarms` | `rv_alarm_*` | 1,848 |
+| `events` | `rv_event_*`, and the events a manifest lists | 5,420 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,732 |
-| `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
+| `medialist` | `rv_media_selection_model`, `rv_media_menu_open`, `rv_media_row_select` | 1,788 |
+| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_stock_screen_open` | 6,332 |
 | `pcm` | `rv_pcm_*` | 1,700 |
+| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,780 |
 | `settings` | `rv_stock_*` | 2,816 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 With none of them loaded the runtime keeps about 28 KB off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
-`rv_usb_hold_disk`) stay in the runtime.
+`rv_usb_disk_hold`) stay in the runtime.

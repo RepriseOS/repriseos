@@ -24,7 +24,7 @@ SDK_OBJECTS := $(patsubst %.c,$(OUT)/%.o,$(SDK_SOURCES))
 
 # The id, modules, libraries and assets, as the manifest says; not
 # read for `make clean`, which must work whatever the manifest holds.
-$(OUT)/manifest.mk: manifest.toml $(wildcard credits.toml) $(SDK)/manifest.py $(SDK)/credits.py | $(OUT)
+$(OUT)/manifest.mk: manifest.toml $(wildcard credits.toml) $(SDK)/manifest.py $(SDK)/manifest_lists.py $(SDK)/credits.py | $(OUT)
 	$(PYTHON) $(SDK)/manifest.py makefile $< > $@
 ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
 include $(OUT)/manifest.mk

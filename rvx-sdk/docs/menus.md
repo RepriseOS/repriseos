@@ -39,7 +39,7 @@ The keys must be distinct and nonzero. Settings > Main Menu and Music Menu list 
 
 An Extras item on Main works the same way with matching anchors, such as `RV_EXTRAS_STOPWATCH` and `RV_MAIN_STOPWATCH`. `RV_MENU_VIDEOS` places a row in Main > Videos after an `RV_VIDEOS_*` anchor, by default after Settings. Video anchors on Main, such as `RV_MAIN_MOVIES`, place a Main Menu row.
 
-`RV_MENU_PHOTOS` (API 2.29) places a row in Main > Photos after Settings, before the albums. `RV_PHOTOS_SETTINGS` and 0 are its only anchors. The row keeps Apple's photo pane beside the list. The Photos menu shows while the library has photos. With no photos, Apple shows its own screen with Settings alone, and the row does not appear.
+`RV_MENU_PHOTOS` places a row in Main > Photos after Settings, before the albums. `RV_PHOTOS_SETTINGS` and 0 are its only anchors. The row keeps Apple's photo pane beside the list. The Photos menu shows while the library has photos. With no photos, Apple shows its own screen with Settings alone, and the row does not appear.
 
 ## Apple's screen ids
 
@@ -158,6 +158,8 @@ The place is decided when the extensions start at boot. Installing or removing t
 A hosted entry takes one row record of the guest's memory. Once the host's list is built, it takes a 152-byte row copy as well.
 
 ## Moved stock rows
+
+An extension can also open Apple's screens without taking the row: [`rv_stock_screen_open`](interface.md#apples-screens).
 
 A list screen of the main module can take one of Apple's Settings rows: `RV_ROW_STOCK(RV_SETTINGS_SOUND_CHECK, .id = "sound-check")`. The list needs an `id`.
 

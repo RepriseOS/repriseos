@@ -2,6 +2,9 @@
 /* Opens, shows and closes the screens of extensions and of the core. */
 
 #include "screens.h"
+#include "menus.h"
+#include "pages.h"
+#include "runtime/services/ui_timer.h"
 #include "resident/cfw.h"
 #include "osos.h"
 
@@ -19,15 +22,30 @@ struct frame *rvx_shown(void)
     return f;
 }
 
-/* Runs the screen's `closed`. Callbacks after it get a NULL arg, item and
- * list, and row -1. Destroy clears the controller. */
-void rvx_screen_closed(struct frame *f)
+/* Runs the screen's `closed`, once and only after its `opened`. */
+static void screen_closed(struct frame *f)
 {
-    if (f->screen->closed)
-        f->screen->closed(&f->ctx);
-    f->ctx.arg = f->ctx.list = NULL;
-    f->ctx.item = NULL;
-    f->ctx.row = -1;
+    f->ctx.leaving = 1;
+    if (!f->opened)
+        return;
+    f->opened = 0;
+    if (rvx_page_of(f)->closed)
+        rvx_page_of(f)->closed(&f->ctx);
+    if (f->page)
+        rvx_pages_library()->event(f, RVX_PAGE_CLOSED);
+}
+
+/* Runs the screen's `released`, its last callback, once. */
+static void screen_released(struct frame *f)
+{
+    if (f->released)
+        return;
+    screen_closed(f);
+    f->released = 1;
+    if (rvx_page_of(f)->released)
+        rvx_page_of(f)->released(&f->ctx);
+    if (f->page)
+        rvx_pages_library()->event(f, RVX_PAGE_RELEASED);
 }
 
 /* The transition that opens slider or canvas `f` on `screen` over the layout
@@ -107,8 +125,11 @@ void rvx_advance_push(struct frame *f, void *controller, enum push_milestone mil
     }
     if (canvas)
         f->settled = 1;
-    if (f->screen->settled)
-        f->screen->settled(&f->ctx);
+    const struct screen *d = rvx_page_of(f);
+    if (d->settled && (!f->page || d->kind == RV_SCREEN_KIND_SLIDER))
+        d->settled(&f->ctx);
+    if (f->page && rvx_frame_of(controller) == f && !f->leaving)
+        rvx_pages_library()->event(f, RVX_PAGE_SETTLED);
     if (canvas && rvx_frame_of(controller) == f && !f->leaving && !f->covered)
         rvx_canvas_start_tick(f);
 }
@@ -146,7 +167,10 @@ void rvx_highlight(struct frame *f, u32 row)
     if (!rows)
         return;
     f->selected = row < rows ? row : rows - 1;
-    osos_ui_list_select(f->selected);
+    if (f->page)
+        rvx_native_refresh(f);
+    else
+        osos_ui_list_select(f->selected);
 }
 
 /* The highlighted row of `f`, or -1 on a covered screen: Apple saves and
@@ -175,23 +199,84 @@ static PATCH_ARM u32 activate(void *controller, u32 entering)
     return result;
 }
 
-static int present(struct frame *f, void *parent)
+/* A released screen that a pop still waits for shows nothing and takes no
+ * input; the notifications of its transitions go to Apple's class. */
+static PATCH_ARM int released_event(void *controller, void *e)
 {
-    rvx_canvas_drop();
+    struct frame *f = rvx_frame_of(controller);
+    u32 kind = RV_FIELD(e, InputEvent_kind, u32);
+    if (!f || kind == InputEvent_Wheel ||
+        (kind >= InputEvent_ButtonDown && kind <= InputEvent_ButtonUp))
+        return 1;
+    typedef int (*Event)(void *, void *);
+    return ((Event)f->native_methods[ScreenController_event_method / 4])(controller, e);
+}
+
+static PATCH_ARM int released_action(void *controller, const char *name, u32 argument)
+{
+    (void)controller, (void)name, (void)argument;
+    return 1;
+}
+
+/* A screen may keep its state in the extension's own variables. An instance
+ * that waits to close, or slides out, gives them up before the next opens. */
+static void release_older(const struct frame *next)
+{
+    struct frame *const lists[] = {rvx_top, rvx_closing};
+    for (unsigned l = 0; l < 2; l++)
+        for (struct frame *f = lists[l]; f; f = f->parent)
+            if (f->ctx.self == next->ctx.self && rvx_page_of(f) == next->screen &&
+                (l || f->pop_pending || f->leaving)) {
+                screen_released(f);
+                if (l || !f->native_methods)
+                    continue;
+                uintptr_t *methods = f->stock_methods + 3;
+                methods[ScreenController_event_method / 4] = (uintptr_t)released_event;
+                methods[ScreenController_action_method / 4] =
+                    (uintptr_t)released_action;
+                methods[ScreenController_activate_method / 4] =
+                    f->native_methods[ScreenController_activate_method / 4];
+            }
+}
+
+static void discard(struct frame *f)
+{
+    rvx_clear_bitmaps(f);
+    if (f->page)
+        rvx_pages_library()->free(f);
+    osos_import_free(f);
+}
+
+/* There was no memory for the page's canvas: the screen is stock again. */
+static void unwrap(struct frame *f)
+{
+    rvx_pages_library()->free(f);
+    f->screen = f->page;
+    f->page = NULL;
+    f->drawn = NULL;
+    f->drawer = NULL;
+    f->native = NULL;
+    f->room = 0;
+    f->stock_look = 1;
+}
+
+int rvx_present(struct frame *f, void *parent)
+{
+    release_older(f);
+    if (rvx_leave_game())
+        parent = NULL;
     if (!parent) {
         void *nav = ((void *(*)(void))ADDR_Navigator_Get)();
         parent = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
     }
     if (!parent) {
-        osos_import_free(f);
+        discard(f);
         return NOT_FOUND;
     }
     f->parent = rvx_top;
     uint8_t from =
         RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_kind, uint8_t);
     f->split = core_lists_kind(f->screen->kind) && split_from(f->screen, parent);
-    int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
-                 f->screen->kind != RV_SCREEN_KIND_STOCK;
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
     int status = f->screen->kind == RV_SCREEN_KIND_STATUS;
     int progress = status || f->screen->kind == RV_SCREEN_KIND_PROGRESS;
@@ -208,6 +293,12 @@ static int present(struct frame *f, void *parent)
         u32 value = rvx_shown_value(f->ctx.self, f->screen->choice.key);
         f->selected = value < f->screen->choice.count ? value : 0;
     }
+    if (rvx_pages_library())
+        rvx_pages_library()->wrap(f);
+    if (f->page)
+        dialog = status = progress = 0;
+    int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
+                 f->screen->kind != RV_SCREEN_KIND_STOCK;
     rvx_input_reset();
     void *c = NULL;
     if (native || f->screen->kind == RV_SCREEN_KIND_STOCK) {
@@ -220,7 +311,7 @@ static int present(struct frame *f, void *parent)
             u32 screen, layout;
             if (!rvx_prepare_native(f, &screen, &layout)) {
                 osos_import_free(f->stock_methods);
-                osos_import_free(f);
+                discard(f);
                 return NO_MEMORY;
             }
             rvx_top = f;
@@ -270,6 +361,8 @@ static int present(struct frame *f, void *parent)
         u32 screen, layout;
         rvx_top = f;
         if (rvx_prepare_native(f, &screen, &layout)) {
+            if (f->page)
+                rvx_pages_library()->take_layout(f);
             u32 opens_on = layout;
             u32 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_CANVAS, from);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
@@ -282,8 +375,11 @@ static int present(struct frame *f, void *parent)
     }
     if (!c) {
         rvx_top = f->parent;
-        rvx_clear_bitmaps(f);
-        osos_import_free(f);
+        if (f->page) {
+            unwrap(f);
+            return rvx_present(f, parent);
+        }
+        discard(f);
         return NO_MEMORY;
     }
     f->ctx.controller = c;
@@ -295,8 +391,13 @@ static int present(struct frame *f, void *parent)
      * again each time it opens. */
     if (f->screen->kind == RV_SCREEN_KIND_TEXT || dialog || progress)
         rvx_native_refresh(f);
-    int initial =
-        f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST && f->screen->dynamic.initial;
+    if (f->page) {
+        rvx_pages_library()->start(f);
+        if (rvx_progress_ticks(f->page))
+            rvx_progress_attach(f);
+    }
+    int initial = f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
+                  f->screen->dynamic.initial && rvx_row_count(f);
     if (initial)
         f->selected = f->screen->dynamic.initial(&f->ctx);
     /* The list restores this row as it opens, before it slides in. */
@@ -314,14 +415,17 @@ static int present(struct frame *f, void *parent)
     if (rvx_frame_of(c) != f || f->leaving)
         return OK;
     int track_push = f->push_wait & PUSH_OPENED;
-    if (f->screen->opened)
-        f->screen->opened(&f->ctx);
+    f->opened = 1;
+    if (rvx_page_of(f)->opened)
+        rvx_page_of(f)->opened(&f->ctx);
+    if (f->page && f->opened && rvx_frame_of(c) == f)
+        rvx_pages_library()->event(f, RVX_PAGE_OPENED);
     if (track_push && rvx_frame_of(c) == f)
         rvx_advance_push(f, c, PUSH_OPENED);
     return OK;
 }
 
-static struct frame *frame(Pkg *p, void *arg)
+struct frame *rvx_new_frame(Pkg *p, void *arg)
 {
     struct frame *f = osos_import_alloc(sizeof *f);
     if (f) {
@@ -331,47 +435,45 @@ static struct frame *frame(Pkg *p, void *arg)
             f->ctx = rvx_top->ctx;
         else
             f->ctx.row = -1;
-        if (f->ctx.item) {
-            for (unsigned i = 0; i < 6; i++)
-                f->media_item[i] = ((const u32 *)f->ctx.item)[i];
-            f->ctx.item = f->media_item;
+        if (f->ctx.selection) {
+            f->selection = *f->ctx.selection;
+            f->ctx.selection = &f->selection;
+            rvx_selection_keep(&f->selection);
+            const u32 *item = (const u32 *)f->selection.item;
+            for (unsigned i = 0; item && i < 6; i++)
+                f->media_item[i] = item[i];
+            if (item)
+                f->selection.item = (const struct MediaItem *)f->media_item;
         }
         f->ctx.self = p;
         f->ctx.arg = arg;
+        f->ctx.leaving = 0;
     }
     return f;
 }
 
-int rvx_open_core(const struct screen *s, void *arg, void *controller)
+int rvx_open_core(const struct screen *s, void *arg, void *controller, int stock_look)
 {
-    struct frame *f = frame(NULL, arg);
+    struct frame *f = rvx_new_frame(NULL, arg);
     if (!f)
         return NO_MEMORY;
     f->module = 0;
     f->screen = s;
-    return present(f, controller);
+    f->stock_look = (uint8_t)stock_look;
+    return rvx_present(f, controller);
 }
 
-static int open_id(Pkg *p, const char *id, void *arg, void *controller)
+int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
 {
     if (!id)
         return BAD_ARGUMENT;
     if (!p) {
         const struct screen *s = rvx_overlay_screen(id);
-        int result = s ? rvx_open_core(s, arg, controller) : NOT_FOUND;
+        int result = s ? rvx_open_core(s, arg, controller, 0) : NOT_FOUND;
         if (result != OK)
             rvx_overlay_retire();
         return result;
     }
-    /* A screen waiting to close stays instead of opening a second copy. */
-    for (struct frame *f = rvx_top; f; f = f->parent)
-        if (f->ctx.self == p && f->pop_pending && !f->leaving &&
-            cfw_string_equal(f->screen->id, id)) {
-            f->pop_pending = 0;
-            f->ctx.arg = arg;
-            rvx_native_refresh(f);
-            return OK;
-        }
     for (unsigned i = 0; i < p->manifest->modules; i++) {
         struct rvx_module *m = p->modules + i;
         if (!m->image && p->records[i].trigger == 1) {
@@ -391,12 +493,12 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
         const struct screen *screens = m->desc->screens;
         for (u32 j = 0; j < m->desc->screen_count; j++)
             if (cfw_string_equal(screens[j].id, id)) {
-                struct frame *f = frame(p, arg);
+                struct frame *f = rvx_new_frame(p, arg);
                 if (!f)
                     return NO_MEMORY;
                 f->module = i;
                 f->screen = screens + j;
-                return present(f, controller);
+                return rvx_present(f, controller);
             }
     }
     return NOT_FOUND;
@@ -404,7 +506,9 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
 
 int rvx_push(Pkg *p, const char *id, void *arg)
 {
-    return open_id(p, id, arg, rvx_origin ? rvx_origin->controller : NULL);
+    if (rvx_drawing || rvx_locked())
+        return CONFLICT;
+    return rvx_open(p, id, arg, rvx_origin ? rvx_origin->controller : NULL);
 }
 
 /* A covered screen pops from a timer once it is on top again. Apple defers a
@@ -412,44 +516,44 @@ int rvx_push(Pkg *p, const char *id, void *arg)
  * Navigator_PopControllers pass that enters it, as on backlight on, then pops
  * twice and faults. */
 enum { POP_POLL_MS = 250 };
-static struct {
-    const void *vtable;
-} popper;
-static u32 pop_timer[EventTimer_bytes / 4];
-static uint8_t pop_ready;
 
-static void arm_pop(void)
+/* A page whose interface gave the pages up has nothing to slide out with. */
+static int dead(const struct frame *f)
 {
-    if (!pop_ready) {
-        typedef void (*TimerInit)(void *, void *, u32, void *);
-        ((TimerInit)ADDR_UI_InitializeEventTimer)(&popper, pop_timer, POP_POLL_MS, NULL);
-        ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(pop_timer, POP_POLL_MS);
-        pop_ready = 1;
-    }
-    if (!((int (*)(void *))ADDR_Timer_IsRunning)(pop_timer))
-        ((TimerOp)ADDR_Timer_Start)(pop_timer);
+    return f->page && rvx_pages_library()->dead(f);
 }
 
-static PATCH_ARM u32 pop_tick(void *self, const uint8_t *event)
+static void pop_top(struct frame *f)
 {
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
+    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
+                                LayoutManager_saved_transition, uint16_t);
+    int instant = dead(f) && *saved == Transition_Standard;
+    if (instant)
+        *saved = Transition_Instant;
+    ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
+    if (instant && *saved == Transition_Instant)
+        *saved = Transition_Standard;
+}
+
+static void pop_tick(struct rvx_ui_timer *timer)
+{
     int waiting = 0;
     for (struct frame *f = rvx_top; f; f = f->parent)
         waiting |= f->pop_pending && !f->leaving;
     struct frame *f = rvx_shown();
     if (f && f->pop_pending && f->ctx.controller == rvx_top_controller()) {
         f->pop_pending = 0;
-        ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
+        pop_top(f);
     }
+    f = rvx_shown();
     if (waiting)
-        arm_pop();
-    return 1;
+        rvx_ui_timer_arm(timer, f && f->pop_pending && dead(f) &&
+                                        f->ctx.controller == rvx_top_controller()
+                                    ? 1
+                                    : POP_POLL_MS);
 }
 
-static const void *const pop_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = pop_tick};
+static struct rvx_ui_timer pop_timer = {.fired = pop_tick};
 
 /* Closes `f`: at once when it is the shown screen, else once it is on top
  * again. */
@@ -462,14 +566,21 @@ void rvx_pop_frame(struct frame *f)
         return;
     }
     f->pop_pending = 1;
-    popper.vtable = pop_vtable;
-    arm_pop();
+    rvx_ui_timer_arm(&pop_timer, POP_POLL_MS);
+}
+
+void rvx_pop_later(struct frame *f)
+{
+    if (f->leaving)
+        return;
+    f->pop_pending = 1;
+    rvx_ui_timer_start(&pop_timer, 1);
 }
 
 void rvx_pop(Pkg *p)
 {
     struct frame *f = rvx_shown();
-    while (f && f->ctx.self != p)
+    while (f && (f->ctx.self != p || f->ctx.leaving))
         f = f->parent;
     rvx_pop_frame(f);
 }
@@ -478,11 +589,20 @@ void rvx_pop(Pkg *p)
 int rvx_close(Pkg *p, const char *id)
 {
     for (struct frame *f = rvx_top; id && f; f = f->parent)
-        if (f->ctx.self == p && !f->leaving && cfw_string_equal(f->screen->id, id)) {
+        if (f->ctx.self == p && !f->leaving && !f->ctx.leaving &&
+            cfw_string_equal(rvx_page_of(f)->id, id)) {
             rvx_pop_frame(f);
             return OK;
         }
     return NOT_FOUND;
+}
+
+int rvx_is_top(const Pkg *p, const char *id)
+{
+    const struct frame *f = rvx_shown();
+    return f && f->ctx.self == p && !f->ctx.leaving &&
+           f->ctx.controller == rvx_top_controller() &&
+           (!id || cfw_string_equal(rvx_page_of(f)->id, id));
 }
 
 /* ui_select: a dynamic list's row, clamped to its count; on a covered list it
@@ -490,9 +610,10 @@ int rvx_close(Pkg *p, const char *id)
 void rvx_select(Pkg *p, const char *id, u32 row)
 {
     for (struct frame *f = rvx_top; f; f = f->parent)
-        if (f->ctx.self == p && id && f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
-            cfw_string_equal(f->screen->id, id)) {
-            if (f->ctx.controller == rvx_top_controller()) {
+        if (f->ctx.self == p && id && !f->ctx.leaving &&
+            rvx_page_of(f)->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
+            cfw_string_equal(rvx_page_of(f)->id, id)) {
+            if (f->page || f->ctx.controller == rvx_top_controller()) {
                 rvx_highlight(f, row);
             } else {
                 f->selected = row;
@@ -500,110 +621,6 @@ void rvx_select(Pkg *p, const char *id, u32 row)
             }
             break;
         }
-}
-
-/* Apple's Volume Limit control and lock-screen layouts leave with a pop to
- * the Settings menu, which is below the list holding the moved row. */
-u32 rvx_pop_to_screen(u32 screen, u32 push_history, u32 skip_history, const void *next)
-{
-    for (struct frame *f = rvx_top; screen == RES_SettingsMenu_Main_Screen && f;
-         f = f->parent)
-        if (f->native && f->screen->kind == RV_SCREEN_KIND_LIST &&
-            core_lists_stock_count(f->screen)) {
-            screen = core_lists_screen_id(f->native, f->split);
-            break;
-        }
-    return rvx_next(next, screen, push_history, skip_history, 0, 0, 0);
-}
-
-/* A declared choice, multi-choice or slider screen for the setting, with its
- * own title and icon, instead of the one the core would make from the setting. */
-static const struct screen *declared_setting_screen(Pkg *p, uint16_t key,
-                                                    unsigned *module)
-{
-    for (unsigned i = 0; i < p->manifest->modules; i++) {
-        const struct rvx_module *m = p->modules + i;
-        if (!m->desc)
-            continue;
-        const struct screen *screens = m->desc->screens;
-        for (u32 j = 0; j < m->desc->screen_count; j++) {
-            const struct screen *s = screens + j;
-            if ((s->kind == RV_SCREEN_KIND_CHOICE ||
-                 s->kind == RV_SCREEN_KIND_MULTI_CHOICE ||
-                 s->kind == RV_SCREEN_KIND_SLIDER) &&
-                s->choice.key == key) {
-                *module = i;
-                return s;
-            }
-        }
-    }
-    return NULL;
-}
-
-/* Runs a row's selection; for a row that opens a screen, whether it did. */
-int rvx_act(const struct context *ctx, const struct row *r, const struct pane *pane)
-{
-    Pkg *p = ctx->self;
-    switch (r->kind) {
-    case 0:
-        return open_id(p, r->screen, NULL, ctx->controller);
-    case 1:
-        if (r->action)
-            r->action(ctx);
-        break;
-    case 2: {
-        /* A choice, multi-choice or slider screen of the setting opens: a
-         * declared one, else the one a labelled int with a screen kind makes.
-         * Otherwise Select steps a labelled int from the label the row shows
-         * to the next shown one, as stock Shuffle and Repeat do, and flips
-         * anything else. */
-        const struct rvx_setting *s = rvx_declaration(p, r->key);
-        unsigned module = 0;
-        const struct screen *declared = declared_setting_screen(p, r->key, &module);
-        int generated =
-            s && s->type == RV_SETTING_TYPE_INT && s->labels && s->label_count &&
-            (s->screen == RV_SCREEN_KIND_CHOICE || s->screen == RV_SCREEN_KIND_SLIDER ||
-             s->screen == RV_SCREEN_KIND_MULTI_CHOICE);
-        if (!declared && !generated) {
-            int32_t v = rvx_shown_value(p, r->key);
-            if (s && s->labels && s->label_count) {
-                for (u32 n = 0; n < s->label_count; n++) {
-                    v = (u32)v + 1 >= s->label_count ? 0 : v + 1;
-                    if (rvx_value_shown(p, s, (u32)v))
-                        break;
-                }
-            } else {
-                v = !v;
-            }
-            /* A declared int without labels stays in its range. */
-            if (s && s->type == RV_SETTING_TYPE_INT && !s->labels)
-                rvx_set_int(p, r->key, v);
-            else
-                rvx_write_setting(p, r->key, RV_SETTING_TYPE_INT, &v, sizeof v);
-        } else {
-            struct frame *f = frame(p, NULL);
-            if (!f)
-                break;
-            if (declared) {
-                f->module = module;
-                f->screen = declared;
-            } else {
-                f->screen = &f->setting_screen;
-                f->setting_screen.title = s->label;
-                f->setting_screen.kind = s->screen;
-                f->setting_screen.choice.key = r->key;
-                f->setting_screen.choice.labels = s->labels;
-                f->setting_screen.choice.count = s->label_count;
-                /* The opener's picture; a computed one gives none. */
-                f->setting_screen.bitmap = pane && !pane->image ? pane->bitmap : NULL;
-            }
-            present(f, ctx->controller);
-        }
-        osos_ui_invalidate();
-        break;
-    }
-    }
-    return OK;
 }
 
 struct frame *rvx_frame_of(void *controller)
@@ -617,6 +634,9 @@ struct frame *rvx_frame_of(void *controller)
 PATCH_ARM int rvx_screen_event(void *controller, void *e)
 {
     struct frame *f = rvx_frame_of(controller);
+    if (f && f->released)
+        return f->native_methods ? released_event(controller, e)
+                                 : osos_controller_handle_event(controller, e);
     if (f) {
         push_ended(f, controller, e);
         if (rvx_frame_of(controller) != f)
@@ -646,14 +666,9 @@ PATCH_ARM u32 rvx_screen_destroy(void *controller, u32 mode)
         orig = (Destroy)f->native_methods[ScreenController_destroy_method / 4];
     if (f)
         f->push_wait = 0;
-    /* A popped canvas draws once more: its `closed` waits for that draw or
-     * the second grace tick. */
-    int popped = f && f->screen->kind == RV_SCREEN_KIND_CANVAS;
-    if (f && !popped)
-        rvx_screen_closed(f);
+    if (f)
+        screen_closed(f);
     u32 result = orig(controller, mode);
-    if (popped)
-        rvx_canvas_popped(f);
     if (f) {
         struct frame **link = &rvx_top;
         while (*link && *link != f)
@@ -663,10 +678,11 @@ PATCH_ARM u32 rvx_screen_destroy(void *controller, u32 mode)
         rvx_input_forget(f);
         rvx_canvas_stop_tick(f);
         /* The pop destroys the controller before the transition draws the
-         * screen once more, so the frame answers its properties for two more
-         * grace ticks. */
+         * screen once more, so the frame answers and draws for two more grace
+         * ticks. `released` ends that. */
         f->ctx.controller = NULL;
         f->retiring = 2;
+        f->pass = rvx_ui_pass;
         f->parent = rvx_closing;
         rvx_closing = f;
         rvx_retire_later();
@@ -698,8 +714,7 @@ static void retire(struct frame *f)
      * which drops nothing. */
     if (f->screen->kind == RV_SCREEN_KIND_STATUS && f->native)
         rvx_native_notify(f->native->id + CORE_STATUS_ICON);
-    rvx_clear_bitmaps(f);
-    osos_import_free(f);
+    discard(f);
     if (!p)
         rvx_overlay_retire();
     if (module &&
@@ -711,22 +726,27 @@ static void retire(struct frame *f)
 int rvx_retire_frames(void)
 {
     int waiting = 0;
-    /* A popped canvas that retires this tick runs `closed` while its frame
-     * keeps its module loaded, and is forgotten before it is freed. */
-    rvx_canvas_retiring();
     /* Before a list's canvas goes. */
     const struct rvx_media_list_calls *media = rvx_media_list_library();
     if (media && media->tick())
         waiting = 1;
-    for (struct frame **link = &rvx_closing; *link;) {
-        struct frame *f = *link;
-        if (--f->retiring == 0) {
-            *link = f->parent;
-            retire(f);
+    for (struct frame *f = rvx_closing; f; f = f->parent)
+        if (f->retiring && --f->retiring)
+            waiting = 1;
+    /* `released` can open and close screens, so each search starts again. The
+     * frame keeps its module loaded until the callback returned. */
+    for (struct frame *f = rvx_closing; f;) {
+        if (f->retiring) {
+            f = f->parent;
             continue;
         }
-        waiting = 1;
-        link = &f->parent;
+        screen_released(f);
+        struct frame **link = &rvx_closing;
+        while (*link != f)
+            link = &(*link)->parent;
+        *link = f->parent;
+        retire(f);
+        f = rvx_closing;
     }
     return waiting;
 }
@@ -749,9 +769,11 @@ PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving)
     if (f && leaving)
         f->leaving = 1;
     /* Without `leaving` another screen came over this one. */
-    if (f && !leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS && !f->covered &&
-        f->ctx.controller) {
+    if (f && !leaving && !f->ctx.leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
+        !f->covered && f->ctx.controller) {
         f->covered = 1;
+        if (f->page)
+            rvx_pages_library()->take_layout(f);
         if (f->screen->canvas.covered)
             f->screen->canvas.covered(&f->ctx);
     }

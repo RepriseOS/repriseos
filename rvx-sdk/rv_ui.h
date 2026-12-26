@@ -122,8 +122,7 @@
     {.menus = (menus_), .after = (after_), .row = row_ __VA_OPT__(, ) __VA_ARGS__}
 
 /* Settings. A labelled int names its values; CHOICE, SLIDER and MULTI also
- * open a screen of that kind from an RV_ROW_SETTING row. LABELLED_SCREEN
- * takes the screen kind (0 for none) and the maximum itself. The labelled
+ * open a screen of that kind from an RV_ROW_SETTING row. The labelled
  * ones take fields after their arguments, such as `.captions = captions`. */
 #define RV_SETTING_BOOL(key_, label_, fallback_)                                                \
     {.key = (key_), .type = RV_SETTING_TYPE_BOOL, .fallback = (fallback_), .maximum = 1,       \
@@ -134,23 +133,23 @@
 #define RV_SETTING_INT(key_, label_, fallback_, minimum_, maximum_)                             \
     {.key = (key_), .type = RV_SETTING_TYPE_INT, .fallback = (fallback_),                     \
      .minimum = (minimum_), .maximum = (maximum_), .label = (label_)}
-#define RV_SETTING_LABELLED_SCREEN(key_, label_, fallback_, labels_, screen_, maximum_, ...)    \
-    {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = (screen_), .fallback = (fallback_),  \
-     .maximum = (maximum_), .label = (label_), .labels = (labels_),                             \
-     .label_count = RV_COUNT(labels_) __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SETTING_LABELLED(key_, label_, fallback_, labels_, ...)                              \
-    RV_SETTING_LABELLED_SCREEN(key_, label_, fallback_, labels_, 0,                             \
-                               RV_COUNT(labels_) - 1 __VA_OPT__(, ) __VA_ARGS__)
+    {.key = (key_), .type = RV_SETTING_TYPE_INT, .fallback = (fallback_),                       \
+     .maximum = RV_COUNT(labels_) - 1, .label = (label_), .labels = (labels_),                  \
+     .label_count = RV_COUNT(labels_) __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SETTING_CHOICE(key_, label_, fallback_, labels_, ...)                                \
-    RV_SETTING_LABELLED_SCREEN(key_, label_, fallback_, labels_, RV_SCREEN_KIND_CHOICE,         \
-                               RV_COUNT(labels_) - 1 __VA_OPT__(, ) __VA_ARGS__)
+    {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = RV_SCREEN_KIND_CHOICE,               \
+     .fallback = (fallback_), .maximum = RV_COUNT(labels_) - 1, .label = (label_),              \
+     .labels = (labels_), .label_count = RV_COUNT(labels_) __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SETTING_SLIDER(key_, label_, fallback_, labels_, ...)                                \
-    RV_SETTING_LABELLED_SCREEN(key_, label_, fallback_, labels_, RV_SCREEN_KIND_SLIDER,         \
-                               RV_COUNT(labels_) - 1 __VA_OPT__(, ) __VA_ARGS__)
+    {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = RV_SCREEN_KIND_SLIDER,               \
+     .fallback = (fallback_), .maximum = RV_COUNT(labels_) - 1, .label = (label_),              \
+     .labels = (labels_), .label_count = RV_COUNT(labels_) __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SETTING_MULTI(key_, label_, fallback_, labels_, ...)                                 \
-    RV_SETTING_LABELLED_SCREEN(key_, label_, fallback_, labels_, RV_SCREEN_KIND_MULTI_CHOICE,   \
-                               (int32_t)(0xffffffffu >> (32 - RV_COUNT(labels_)))              \
-                                   __VA_OPT__(, ) __VA_ARGS__)
+    {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = RV_SCREEN_KIND_MULTI_CHOICE,         \
+     .fallback = (fallback_), .label = (label_), .labels = (labels_),                           \
+     .maximum = (int32_t)(0xffffffffu >> (32 - RV_COUNT(labels_))),                             \
+     .label_count = RV_COUNT(labels_) __VA_OPT__(, ) __VA_ARGS__}
 
 /* The descriptor's arrays with their counts: `RV_HOOKS(hooks), RV_SCREENS(screens)`. */
 #define RV_HOOKS(array) .hooks = (array), .hook_count = RV_COUNT(array)

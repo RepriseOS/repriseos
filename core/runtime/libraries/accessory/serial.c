@@ -20,11 +20,11 @@
  * SerialAccessory_ParseRing. While a session is open, the core drains it on
  * the same task.
  *
- * RV_ACCESSORY_SERIAL splits the bytes into iAP1 frames: 55, a length, the
+ * RV_ACCESSORY_TRANSPORT_SERIAL splits the bytes into iAP1 frames: 55, a length, the
  * payload and a checksum, after an optional FF. A claimed frame goes to the
  * session whole, from FF. An unclaimed frame goes to Apple's iAP through
  * SerialTransport_DeliverFrame, as Apple's parser hands it over. Bytes
- * outside a frame are dropped. RV_ACCESSORY_SERIAL_RAW hands every byte to
+ * outside a frame are dropped. RV_ACCESSORY_TRANSPORT_SERIAL_RAW hands every byte to
  * the session.
  *
  * Apple's autobaud sets the line's rate on the accessory's first byte, and a
@@ -65,7 +65,7 @@ struct serial {
 
 static struct rv_accessory *open_session(void)
 {
-    return accessory_session(RV_ACCESSORY_SERIAL);
+    return accessory_session(RV_ACCESSORY_TRANSPORT_SERIAL);
 }
 
 static struct serial *serial_of(const struct rv_accessory *s)
@@ -75,9 +75,11 @@ static struct serial *serial_of(const struct rv_accessory *s)
 
 static u32 frame_bits(uint8_t format)
 {
-    return 1 + (format & RV_ACCESSORY_SERIAL_7_BITS ? 7 : 8) +
-           (format & (RV_ACCESSORY_SERIAL_EVEN | RV_ACCESSORY_SERIAL_ODD) ? 1 : 0) +
-           (format & RV_ACCESSORY_SERIAL_2_STOP ? 2 : 1);
+    return 1 + (format & RV_ACCESSORY_SERIAL_FORMAT_7_BITS ? 7 : 8) +
+           (format & (RV_ACCESSORY_SERIAL_FORMAT_EVEN | RV_ACCESSORY_SERIAL_FORMAT_ODD)
+                ? 1
+                : 0) +
+           (format & RV_ACCESSORY_SERIAL_FORMAT_2_STOP ? 2 : 1);
 }
 
 /* The divisor and fine-tune pattern for `rate`, within 2 % over a whole
@@ -134,10 +136,10 @@ static u32 line_rate(void)
 
 static uint8_t ulcon(uint8_t format)
 {
-    return (format & RV_ACCESSORY_SERIAL_7_BITS ? 2 : 3) |
-           (format & RV_ACCESSORY_SERIAL_2_STOP ? 1 << 2 : 0) |
-           (format & RV_ACCESSORY_SERIAL_EVEN ? 5 << 3 : 0) |
-           (format & RV_ACCESSORY_SERIAL_ODD ? 4 << 3 : 0);
+    return (format & RV_ACCESSORY_SERIAL_FORMAT_7_BITS ? 2 : 3) |
+           (format & RV_ACCESSORY_SERIAL_FORMAT_2_STOP ? 1 << 2 : 0) |
+           (format & RV_ACCESSORY_SERIAL_FORMAT_EVEN ? 5 << 3 : 0) |
+           (format & RV_ACCESSORY_SERIAL_FORMAT_ODD ? 4 << 3 : 0);
 }
 
 static int autobaud_counting(void)
@@ -174,7 +176,7 @@ static void activate(struct rv_accessory *s, u32 rate)
     s->rate = rate;
     s->connection++;
     s->active = 1;
-    accessory_queue_event(s, RV_ACCESSORY_ACTIVE, rate);
+    accessory_queue_event(s, RV_ACCESSORY_EVENT_ACTIVE, rate);
 }
 
 static void start_connection(struct rv_accessory *s, u32 rate)
@@ -192,7 +194,7 @@ static void end_connection(struct rv_accessory *s)
 {
     u32 irq = cfw_rvx_lock();
     if (s->active && s->open)
-        accessory_queue_event(s, RV_ACCESSORY_INACTIVE, 0);
+        accessory_queue_event(s, RV_ACCESSORY_EVENT_INACTIVE, 0);
     s->active = 0;
     if (s->filling < RX_SLOTS)
         s->rx[s->filling].state = MESSAGE_FREE;
@@ -545,18 +547,20 @@ static const struct rvx_hook hooks[] = {
 };
 
 enum {
-    FORMATS = RV_ACCESSORY_SERIAL_7_BITS | RV_ACCESSORY_SERIAL_EVEN | RV_ACCESSORY_SERIAL_ODD |
-              RV_ACCESSORY_SERIAL_2_STOP,
+    FORMATS = RV_ACCESSORY_SERIAL_FORMAT_7_BITS | RV_ACCESSORY_SERIAL_FORMAT_EVEN |
+        RV_ACCESSORY_SERIAL_FORMAT_ODD | RV_ACCESSORY_SERIAL_FORMAT_2_STOP,
 };
 
 static int check(const struct rv_accessory_config *c)
 {
-    int raw = c->transport == RV_ACCESSORY_SERIAL_RAW;
+    int raw = c->transport == RV_ACCESSORY_TRANSPORT_SERIAL_RAW;
     int used = c->claims[0].length || c->claims[1].length;
     uint8_t format = c->serial.format;
-    if (c->identity != RV_ACCESSORY_IDENTITY_IPOD || (c->flags & ~RV_ACCESSORY_CLAIM_TX) ||
-        c->vendor_count || (format & ~FORMATS) ||
-        (format & RV_ACCESSORY_SERIAL_EVEN && format & RV_ACCESSORY_SERIAL_ODD))
+    if (c->identity != RV_ACCESSORY_IDENTITY_IPOD ||
+        (c->flags & ~RV_ACCESSORY_FLAG_CLAIM_TX) || c->vendor_count ||
+        (format & ~FORMATS) ||
+        (format & RV_ACCESSORY_SERIAL_FORMAT_EVEN &&
+         format & RV_ACCESSORY_SERIAL_FORMAT_ODD))
         return BAD_ARGUMENT;
     if (raw ? used || !c->serial.rate : !used || format)
         return BAD_ARGUMENT;
@@ -576,7 +580,7 @@ static int check(const struct rv_accessory_config *c)
 static void prepare(struct rv_accessory *s)
 {
     struct serial *x = serial_of(s);
-    x->raw = s->config.transport == RV_ACCESSORY_SERIAL_RAW;
+    x->raw = s->config.transport == RV_ACCESSORY_TRANSPORT_SERIAL_RAW;
     x->rate = s->config.serial.rate;
     x->format = ulcon(s->config.serial.format);
     line_for(x->rate, s->config.serial.format, &x->divisor, &x->fine);
@@ -671,8 +675,9 @@ const struct accessory_transport accessory_serial = {
     .task_name = "RVXSerial",
     .hooks = hooks,
     .hook_count = sizeof hooks / sizeof hooks[0],
-    .capabilities =
-        RV_ACCESSORY_HAS_SERIAL | RV_ACCESSORY_HAS_SERIAL_RAW | RV_ACCESSORY_HAS_ACCESSORY_POWER,
+    .capabilities = RV_ACCESSORY_CAPABILITY_SERIAL |
+                    RV_ACCESSORY_CAPABILITY_SERIAL_RAW |
+                    RV_ACCESSORY_CAPABILITY_ACCESSORY_POWER,
     .store = 1,
     .message_bytes = RV_ACCESSORY_SERIAL_MESSAGE_BYTES,
     .state_bytes = sizeof(struct serial),

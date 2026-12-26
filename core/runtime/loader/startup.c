@@ -23,7 +23,6 @@ struct startup {
 static int ordinary(const Pkg *p)
 {
     return p && p->manifest && !(p->manifest->flags & RVX_MANIFEST_LIBRARY) &&
-           p->manifest->category != RVX_CATEGORY_OLD_LIBRARY &&
            !cfw_string_equal(p->id, RVX_MANAGER_ID);
 }
 
@@ -155,7 +154,7 @@ int reprise_extension_startup(u32 index)
     return p->disabled ? REPRISE_SWITCH_OFF : REPRISE_SWITCH_ON;
 }
 
-int reprise_extension_set_startup(u32 index, int state)
+int reprise_extension_startup_set(u32 index, int state)
 {
     Pkg *p = rvx_extension_at(index);
     if (state != REPRISE_SWITCH_OFF && state != REPRISE_SWITCH_ON)

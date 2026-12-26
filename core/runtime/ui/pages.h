@@ -1,0 +1,52 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* What the runtime knows of drawn pages: screens an interface draws (the core
+ * library pages). A drawn page is a frame whose `screen` is a canvas and whose
+ * `page` keeps the declaration. */
+#pragma once
+#include "screen.h"
+
+struct rvx_page;
+
+enum rvx_page_event {
+    RVX_PAGE_OPENED,
+    RVX_PAGE_SETTLED,
+    RVX_PAGE_CLOSED,
+    RVX_PAGE_RELEASED,
+};
+
+struct rvx_pages_calls {
+    /* Makes `f`, whose declaration is valid, a drawn page when an interface
+     * draws its kind. It stays as it is without memory. */
+    void (*wrap)(struct frame *f);
+    /* `f` has its controller: reads the rows and places the highlight. */
+    void (*start)(struct frame *f);
+    /* The interface's callback, after the page's own. */
+    void (*event)(struct frame *f, enum rvx_page_event);
+    /* Reads the rows and values again and redraws the page when it shows. */
+    void (*refresh)(struct frame *f);
+    u32 (*count)(struct frame *f);
+    /* The progress timer's turn for `f` on top. */
+    void (*progress)(struct frame *f);
+    /* `f` takes its layout for itself: a page that slides out on it lets go. */
+    void (*take_layout)(const struct frame *f);
+    /* Whether the page only waits to close. */
+    int (*dead)(const struct frame *f);
+    void (*free)(struct frame *f);
+    /* The interface's cached pictures go, after a theme change. */
+    void (*forget_bitmaps)(void);
+};
+/* The calls of the library, NULL while it is not loaded (library.c). A frame
+ * with a `page` keeps the library loaded. */
+const struct rvx_pages_calls *rvx_pages_library(void);
+
+/* The declaration of the screen `f` shows, also behind a drawn page. */
+static inline const struct screen *rvx_page_of(const struct frame *f)
+{
+    return f->page ? f->page : f->screen;
+}
+
+/* The extension whose code draws canvas `f`. */
+static inline Pkg *rvx_drawer(const struct frame *f)
+{
+    return f->page ? f->drawer : f->ctx.self;
+}

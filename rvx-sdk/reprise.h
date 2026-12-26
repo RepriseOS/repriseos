@@ -1,20 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* What the RepriseOS core exports as the library `reprise` (reprise.toml).
- * The core answers the id itself. List it under `[libraries] optional`. The
- * extension then also runs on other cores. These functions are NULL there.
- * Call them through RV_OPTIONAL or test them first. */
+ * The core answers the id itself. List it under `[libraries] required`. */
 
 #ifndef REPRISE_H
 #define REPRISE_H
 #include <stdint.h>
 
-/* Copies the stored value of an old firmware preference `key` into `data`.
- * Returns the bytes copied, at most `capacity`, and 0 when it is absent. */
-uint32_t (reprise_legacy_preference)(uint32_t key, void *data, uint32_t capacity);
-
 /* Whether an installed extension runs, or why it stopped. The core reads
- * every .rvx file in /Reprise/Extensions and /Revola/Extensions at boot. It
+ * every .rvx file in /Reprise/Extensions at boot. It
  * starts extensions in path order, loading their libraries first. RUNNING
  * includes packages yet to start and unused libraries. Check
  * reprise_extension_loaded for the actual load state. A file
@@ -22,40 +16,39 @@ uint32_t (reprise_legacy_preference)(uint32_t key, void *data, uint32_t capacity
  * has a path and at most an id, and its state is NO_MEMORY or one from
  * INCOMPATIBLE to DUPLICATE. */
 enum reprise_extension_state {
-    REPRISE_EXTENSION_RUNNING,
-    REPRISE_EXTENSION_CONFLICT,       /* `holder` (NULL: the core) holds a content
+    REPRISE_EXTENSION_STATE_RUNNING,
+    REPRISE_EXTENSION_STATE_CONFLICT,       /* `holder` (NULL: the core) holds a content
                                          folder or hook site it needs */
-    REPRISE_EXTENSION_NO_LIBRARY,     /* `library` is missing or failed */
-    REPRISE_EXTENSION_LIBRARY_SYMBOL, /* `library` lacks a function it imports */
-    REPRISE_EXTENSION_NO_MEMORY,
-    REPRISE_EXTENSION_SITE_MISMATCH, /* a hook site differs on this firmware */
-    REPRISE_EXTENSION_FAILED,        /* any other load failure */
-    REPRISE_EXTENSION_CRASHED,       /* reserved: skipped after a crash */
-    REPRISE_EXTENSION_INCOMPATIBLE,  /* packed for another API layout or firmware */
-    REPRISE_EXTENSION_TOO_NEW,       /* needs a newer RepriseOS */
-    REPRISE_EXTENSION_UNREADABLE,    /* damaged, or a manifest the core refuses */
-    REPRISE_EXTENSION_DUPLICATE,     /* an earlier file has the same id */
-    REPRISE_EXTENSION_DISABLED,      /* skipped by user preference */
+    REPRISE_EXTENSION_STATE_NO_LIBRARY,     /* `library` is missing or failed */
+    REPRISE_EXTENSION_STATE_LIBRARY_SYMBOL, /* `library` lacks a function it imports */
+    REPRISE_EXTENSION_STATE_NO_MEMORY,
+    REPRISE_EXTENSION_STATE_SITE_MISMATCH, /* a hook site differs on this firmware */
+    REPRISE_EXTENSION_STATE_FAILED,        /* any other load failure */
+    REPRISE_EXTENSION_STATE_CRASHED,       /* reserved: skipped after a crash */
+    REPRISE_EXTENSION_STATE_INCOMPATIBLE,  /* packed for another API layout or firmware */
+    REPRISE_EXTENSION_STATE_TOO_NEW,       /* needs a newer RepriseOS */
+    REPRISE_EXTENSION_STATE_UNREADABLE,    /* damaged, or a manifest the core refuses */
+    REPRISE_EXTENSION_STATE_DUPLICATE,     /* an earlier file has the same id */
+    REPRISE_EXTENSION_STATE_DISABLED,      /* skipped by user preference */
 };
 
 /* The manifest's category. Values are never reused. A library reports NONE
- * and the kind LIBRARY. Cores before API 2.6 report it as 5 with the kind
- * EXTENSION. A newer manifest may carry a value this list lacks; list it as
+ * and the kind LIBRARY. A newer manifest may carry a value this list lacks; list it as
  * OTHER. */
 enum reprise_extension_category {
-    REPRISE_CATEGORY_NONE, /* a refused file or a library */
-    REPRISE_CATEGORY_EFFECTS = 1,
-    REPRISE_CATEGORY_MEDIA = 2,
-    REPRISE_CATEGORY_SYSTEM = 3,
-    REPRISE_CATEGORY_OTHER = 4,
-    REPRISE_CATEGORY_CODECS = 6,
+    REPRISE_EXTENSION_CATEGORY_NONE, /* a refused file or a library */
+    REPRISE_EXTENSION_CATEGORY_EFFECTS = 1,
+    REPRISE_EXTENSION_CATEGORY_MEDIA = 2,
+    REPRISE_EXTENSION_CATEGORY_SYSTEM = 3,
+    REPRISE_EXTENSION_CATEGORY_OTHER = 4,
+    REPRISE_EXTENSION_CATEGORY_CODECS = 6,
 };
 
 /* What the manifest describes. A library is shared code that other
  * extensions call. The core loads it while an extension that uses it is on. */
 enum reprise_extension_kind {
-    REPRISE_KIND_EXTENSION, /* also a refused file */
-    REPRISE_KIND_LIBRARY,   /* the manifest says library = true */
+    REPRISE_EXTENSION_KIND_EXTENSION, /* also a refused file */
+    REPRISE_EXTENSION_KIND_LIBRARY,   /* the manifest says library = true */
 };
 
 /* An installed extension. The texts stay valid until the iPod restarts. A
@@ -94,7 +87,7 @@ int (reprise_extension_loaded)(uint32_t index);
 /* The heap the core holds: the runtime image and its own screens. */
 uint32_t (reprise_core_bytes)(void);
 
-/* A switch of an extension (API 2.38). The getters return one of the three.
+/* A switch of an extension. The getters return one of the three.
  * The setters take OFF or ON and return RV_BAD_ARGUMENT for another value. */
 enum reprise_switch {
     REPRISE_SWITCH_NONE, /* the extension has no such switch */
@@ -103,18 +96,18 @@ enum reprise_switch {
 };
 
 /* The Logging switch of extension `index` (docs/logging.md): NONE when it
- * declares none or is not running. reprise_extension_set_logging stores
+ * declares none or is not running. reprise_extension_logging_set stores
  * `state` in the extension's settings: RV_OK; RV_NOT_FOUND when it declares
  * none or is not running; RV_NO_MEMORY when the store is full. */
 int (reprise_extension_logging)(uint32_t index);
-int (reprise_extension_set_logging)(uint32_t index, int state);
+int (reprise_extension_logging_set)(uint32_t index, int state);
 
 /* The Startup switch: NONE for a library, a refused file and the Extensions
  * manager. Pending compares the saved choice with the state the extension
  * booted with. It is 0 for a crashed extension, which stays quarantined. The
  * setter returns RV_OK after saving. Restart returns only on failure. */
 int (reprise_extension_startup)(uint32_t index);
-int (reprise_extension_set_startup)(uint32_t index, int state);
+int (reprise_extension_startup_set)(uint32_t index, int state);
 int (reprise_extension_pending)(uint32_t index);
 int (reprise_restart_pending)(void);
 int (reprise_restart)(void);

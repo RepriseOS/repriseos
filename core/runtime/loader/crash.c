@@ -5,7 +5,7 @@
 #include "osos-2.0.5.h"
 
 #define CURRENT_TASK (*(void *volatile *)ADDR_Kernel_current_task)
-/* rvx_enter's result on a task that found the marker held by another. */
+/* rvx_enter's result when it left the marker alone. */
 #define NOT_HELD (~0u)
 
 /* The task that set cfw_rvx_running. */
@@ -16,7 +16,7 @@ u32 rvx_enter(const Pkg *p)
     void *task = CURRENT_TASK;
     u32 irq = cfw_rvx_lock();
     u32 outer = cfw_rvx_running;
-    if (outer && running_task != task)
+    if (!p || (outer && running_task != task))
         outer = NOT_HELD;
     else {
         cfw_rvx_running = p->owner;

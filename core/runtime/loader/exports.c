@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/host.h"
 #include "runtime/internal.h"
+#include "runtime/services/ui_timer.h"
 
 const struct rvx_host rvx_exports __attribute__((used, section(".rvx.exports"))) = {
     .boot = cfw_rvx_boot,
@@ -24,4 +25,6 @@ const struct rvx_host rvx_exports __attribute__((used, section(".rvx.exports")))
     .stock_view = rvx_stock_view,
     .visible_locate = cfw_rvx_visible_locate,
     .crash_owner = rvx_crash_owner,
+    .sleep = rvx_ui_timers_sleep,
+    .wake = rvx_woke,
 };

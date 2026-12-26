@@ -146,7 +146,7 @@ static u32 restyle(u32 manager, u32 layout, const void *next)
 }
 
 static const struct rvx_hook restyle_hook = {RV_SITE_UI_DisplayPreparedLayout_call,
-                                             (u32)restyle, 0, 0, 0};
+                                             (u32)restyle, 0, RV_HOOK_MODE_FILTER, 0};
 
 void core_templates_register(void)
 {
@@ -156,7 +156,10 @@ void core_templates_register(void)
 /* Stock firmware gives the Brightness template enter and leave styles only for
  * a split list (the window slides in from the right and back out); template
  * `id`'s copy gets them for every list kind a core screen opens from. The
- * bank's copy is changed in place, before the template is built from it. */
+ * bank's copy is changed in place, before the template is built from it.
+ *
+ * It hides for another full screen. The canvas's template is a copy of the
+ * full-screen background's, which stays on screen for one. */
 static void slide_like_brightness(uint32_t id)
 {
     static const uint8_t kinds[] = {LayoutKind_Menu, LayoutKind_SplitList,
@@ -178,6 +181,10 @@ static void slide_like_brightness(uint32_t id)
             to[TemplateStyle_leave + b] = from[TemplateStyle_leave + b];
         }
     }
+    uint8_t *full = style_record(copy, LayoutKind_FullScreen);
+    if (full)
+        full[TemplateStyle_leave] = full[TemplateStyle_leave + 1] =
+            InstanceStyle_InPlace;
     ((uint8_t *)block.data)[TemplateResource_has_styles] = 1;
 }
 

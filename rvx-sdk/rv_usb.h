@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* USB connections to a computer (API 2.37), see docs/usb.md: the picker that
+/* USB connections to a computer, see docs/usb.md: the picker that
  * answers a computer's disk request, the disk holder, and the USB function
  * an extension hosts in place of the disk.
  *
@@ -18,30 +18,30 @@
 #include "rv_api.h"
 #include "rv_pcm.h"
 
-/* RV_USB_COMPUTER: a computer asked for the disk. The core holds Apple's
+/* RV_USB_EVENT_COMPUTER: a computer asked for the disk. The core holds Apple's
  * disk mode request until rv_usb_select, and the computer waits for the disk
  * meanwhile. Chargers and cars on the accessory configuration send no
- * request. RV_USB_DISCONNECTED: after a delivered RV_USB_COMPUTER, the cable
+ * request. RV_USB_EVENT_DISCONNECTED: after a delivered RV_USB_EVENT_COMPUTER, the cable
  * came out, a connected function lost the computer, the host selected the
  * accessory configuration, or it did not answer for 30 seconds. With the
- * cable in, a function reconnects as Apple's, and RV_USB_COMPUTER may
+ * cable in, a function reconnects as Apple's, and RV_USB_EVENT_COMPUTER may
  * follow. */
-enum rv_usb_event { RV_USB_COMPUTER, RV_USB_DISCONNECTED };
+enum rv_usb_event { RV_USB_EVENT_NONE, RV_USB_EVENT_COMPUTER, RV_USB_EVENT_DISCONNECTED };
 /* DISK runs the held request. CHARGE keeps the disk on the iPod until
- * RV_USB_DISCONNECTED. FUNCTION reconnects as the open function, with the disk
+ * RV_USB_EVENT_DISCONNECTED. FUNCTION reconnects as the open function, with the disk
  * on the iPod. */
-enum rv_usb_mode { RV_USB_DISK, RV_USB_CHARGE, RV_USB_FUNCTION };
+enum rv_usb_mode { RV_USB_MODE_NONE, RV_USB_MODE_DISK, RV_USB_MODE_CHARGE, RV_USB_MODE_FUNCTION };
 
 /* What this core does, as bits of rv_usb_capabilities. */
 enum rv_usb_capability {
-    RV_USB_HAS_FUNCTION = 1u << 0, /* rv_usb_open and RV_USB_FUNCTION */
-    RV_USB_HAS_ISO_OUT = 1u << 1,  /* an isochronous OUT endpoint into iso_ring */
+    RV_USB_CAPABILITY_FUNCTION = 1u << 0, /* rv_usb_open and RV_USB_MODE_FUNCTION */
+    RV_USB_CAPABILITY_ISO_OUT = 1u << 1,  /* an isochronous OUT endpoint into iso_ring */
 };
 
 /* The endpoints a function names in its descriptors: Apple's controller has
- * fixed addresses. RV_USB_EP_02 takes bulk, interrupt or isochronous OUT,
- * RV_USB_EP_83 bulk or interrupt IN. */
-enum rv_usb_endpoint { RV_USB_EP_02 = 0x02, RV_USB_EP_83 = 0x83 };
+ * fixed addresses. RV_USB_ENDPOINT_02 takes bulk, interrupt or isochronous OUT,
+ * RV_USB_ENDPOINT_83 bulk or interrupt IN. */
+enum rv_usb_endpoint { RV_USB_ENDPOINT_02 = 0x02, RV_USB_ENDPOINT_83 = 0x83 };
 
 enum {
     RV_USB_DESCRIPTOR_BYTES = 247, /* descriptor_bytes: Apple's 256-byte buffer less the header */
@@ -57,7 +57,7 @@ enum {
 /* Little-endian halves of a 16-bit descriptor field: RV_USB_U16(196). */
 #define RV_USB_U16(v) ((v) & 0xff), (((v) >> 8) & 0xff)
 /* A standard endpoint descriptor, at high speed. rv_usb_open also takes the
- * 9-byte form of the Audio 1.0 and MIDI 1.0 classes (API 2.38). */
+ * 9-byte form of the Audio 1.0 and MIDI 1.0 classes. */
 #define RV_USB_ENDPOINT(address, attributes, max_packet, interval)                      \
     7, 5, (address), (attributes), RV_USB_U16(max_packet), (interval)
 
@@ -69,16 +69,17 @@ struct rv_usb_setup {
 };
 
 enum rv_usb_function_event {
+    RV_USB_FUNCTION_EVENT_NONE,
     /* SET_CONFIGURATION: the endpoints are enabled. `value` is 1 at high
      * speed. */
-    RV_USB_FUNCTION_ACTIVE = 1,
+    RV_USB_FUNCTION_EVENT_ACTIVE = 1,
     /* SET_INTERFACE: `value` is interface | alternate << 8. An alternate with
      * the isochronous endpoint starts its packets into iso_ring, another
      * alternate of that interface stops them. */
-    RV_USB_FUNCTION_ALTERNATE,
+    RV_USB_FUNCTION_EVENT_ALTERNATE,
     /* Bus reset, unplug or a restart of the connection. Queued transfers end
      * with RV_NOT_BOUND. */
-    RV_USB_FUNCTION_INACTIVE,
+    RV_USB_FUNCTION_EVENT_INACTIVE,
 };
 
 /* One bulk or interrupt transfer. The extension owns the struct and `data`.
@@ -96,7 +97,7 @@ struct rv_usb_transfer {
     /* On the core's USB worker task when the transfer ended: `result` is RV_OK
      * with `actual` bytes moved, RV_NOT_BOUND when the function went inactive
      * first, or RV_CONFLICT when the controller refused it. It may submit
-     * again, this transfer too. The task's stack is 8 KiB (API 2.38): keep
+     * again, this transfer too. The task's stack is 8 KiB: keep
      * transfer-sized buffers static. */
     void (*done)(struct rv_usb_transfer *transfer);
     int16_t result;
@@ -133,7 +134,7 @@ struct rv_usb_function {
     /* Both run on Apple's USB device task between the host's packets: no
      * waits, no disk and no screens. The stack is Apple's: keep buffers
      * static. Of the core's services they may call rv_usb_submit,
-     * rv_pcm_rate, rv_pcm_volume and rv_ui_post. May be NULL. */
+     * rv_pcm_rate_set, rv_pcm_volume_set and rv_ui_post. May be NULL. */
     void (*event)(void *arg, enum rv_usb_function_event event, uint32_t value);
     /* The requests the core leaves to the function: IN requests other than
      * the device's standard ones (class, vendor, a HID report descriptor),
@@ -157,14 +158,14 @@ uint32_t (rv_usb_capabilities)(void);
 /* The picker: one extension at a time. RV_ALREADY_BOUND while another
  * extension watches, RV_CONFLICT while this one does or while a computer has
  * the disk. `event` runs on the UI task with `arg` and selects at once or
- * after asking. A choice lasts until RV_USB_DISCONNECTED or the end of the
+ * after asking. A choice lasts until RV_USB_EVENT_DISCONNECTED or the end of the
  * watch. A NULL `event` ends the watch: a waiting computer gets the disk,
  * unless a holder keeps it, and a function connection reconnects as Apple's.
  * The core ends the watch when the module that holds `event` or `arg`
- * unloads. UI task. API 2.38. */
+ * unloads. UI task. */
 int (rv_usb_watch)(rv_extension_handle self,
                    void (*event)(void *arg, enum rv_usb_event event), void *arg);
-/* After RV_USB_COMPUTER, for the current cable. RV_NOT_BOUND without a
+/* After RV_USB_EVENT_COMPUTER, for the current cable. RV_NOT_BOUND without a
  * pending question. RV_CONFLICT for DISK or FUNCTION while a holder keeps
  * the disk, or when the reconnect is refused. RV_NOT_FOUND for FUNCTION
  * while no function is open, RV_NO_MEMORY for FUNCTION without the heap for
@@ -176,11 +177,11 @@ int (rv_usb_select)(rv_extension_handle self, enum rv_usb_mode mode);
  * time. Apple posts no disk request meanwhile, so a picker gets no event.
  * RV_ALREADY_BOUND while another extension holds the disk, RV_CONFLICT while
  * a computer has it. UI task. */
-int (rv_usb_hold_disk)(rv_extension_handle self, int hold);
+int (rv_usb_disk_hold)(rv_extension_handle self, int hold);
 
 /* Opens the function, one at a time: open it for a connection and close it
  * when the cable comes out. It connects nothing: the picker's
- * RV_USB_FUNCTION does. The core checks the descriptors: each fits its
+ * RV_USB_MODE_FUNCTION does. The core checks the descriptors: each fits its
  * bLength, interfaces run below RV_USB_INTERFACES, each endpoint descriptor
  * has 7 or 9 bytes and is one of rv_usb_endpoint for its direction and type
  * within the limits above, and the string indices of interface and

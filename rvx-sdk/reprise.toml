@@ -1,22 +1,20 @@
 # The library reprise: RepriseOS services the core answers itself, beside the
-# library core. A manifest lists it under [libraries] optional. The extension
-# then also runs on a core without it. Its imports are NULL there. rv.mk reads
+# library core. A manifest lists it under [libraries] required. rv.mk reads
 # this file for the listed id. The firmware build turns the list into the table
 # the runtime answers from (tools/recipe/rvx_exports.py).
 id = "reprise"
 name = "RepriseOS"
 library = true
 exports = [
-    "reprise_legacy_preference",
     "reprise_extension_count",
     "reprise_extension",
     "reprise_extension_library",
     "reprise_core_bytes",
     "reprise_extension_loaded",
     "reprise_extension_logging",
-    "reprise_extension_set_logging",
+    "reprise_extension_logging_set",
     "reprise_extension_startup",
-    "reprise_extension_set_startup",
+    "reprise_extension_startup_set",
     "reprise_extension_pending",
     "reprise_restart_pending",
     "reprise_restart",

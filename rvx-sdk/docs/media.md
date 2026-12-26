@@ -1,20 +1,20 @@
 # Media items
 
-`rv_media.h` reads a context menu action's `ctx->item`, the player's current item and the rows of a song model. The helpers are inline and run on the UI task.
+`rv_media.h` reads a media item, the player's current one and the rows of a song model. The helpers are inline and run on the UI task. To play a list or change the queue see [Player and queue](player.md).
 
-A MediaItem is a non-owning view of a library record. `rv_player_current` and `rv_model_item` fill an item the caller provides. Give it `MediaItem_bytes` of the extension's own storage. Destroy it with `MediaItem_Destroy` when done.
+A MediaItem is a non-owning view of a library record. `rv_player_current` and `rv_media_model_item` fill an item the caller provides. Give it `MediaItem_bytes` of the extension's own storage. Destroy it with `MediaItem_Destroy` when done.
 
 | Call | |
 |---|---|
-| `rv_item_valid(item)` | the item views a record that is still in the library |
-| `rv_item_same(a, b)` | the two view the same record; a record slot reused after a library reload does not match |
-| `rv_item_value(item, slot)` | calls the getter at `slot`, a `MediaItem_*_method` offset such as `MediaItem_duration_method`, and returns its word |
-| `rv_item_text(item, slot, string)` | calls a getter that fills a NativeString, such as `MediaItem_title_method`, and returns its UTF-8, NULL when empty. Free `string` with `NativeString_Destroy` once done with the text |
+| `rv_media_item_valid(item)` | the item views a record that is still in the library |
+| `rv_media_item_same(a, b)` | the two view the same record; a record slot reused after a library reload does not match |
+| `rv_media_item_value(item, slot)` | calls the getter at `slot`, a `MediaItem_*_method` offset such as `MediaItem_duration_method`, and returns its word |
+| `rv_media_item_text(item, slot, string)` | calls a getter that fills a NativeString, such as `MediaItem_title_method`, and returns its UTF-8, NULL when empty. Free `string` with `NativeString_Destroy` once done with the text |
 | `rv_player_lock()`, `rv_player_unlock(player)` | `lock` takes the MediaPlayer's mutex, which stops the playback task changing the track or list during a read, and returns the player; `unlock` releases it |
 | `rv_player_playing()` | 1 while the player plays, 0 when it is stopped or paused |
 | `rv_input_idle_ms()` | milliseconds since the backlight timer last restarted. Every button or wheel input restarts it, on battery and on external power. Playback does not restart it. It counts up to about 71 minutes and then starts again from 0 |
 | `rv_player_current(player, item)` | with the player locked: the playing item, invalid when nothing plays |
-| `rv_model_item(model, row, item)` | row `row` of a song model, the Apple object behind a song list. In a context menu action of a song list, `LibraryModelRef_Get((uint8_t *)ctx->list + MediaListController_model)` returns it. On Now Playing `ctx->list` is NULL |
+| `rv_media_model_item(model, row, item)` | row `row` of a song model, the Apple object behind a song list. In a context menu action of a song list, `LibraryModelRef_Get((uint8_t *)ctx->list + MediaListController_model)` returns it. On Now Playing `ctx->list` is NULL |
 | `rv_player_position_of(player, item, &ms)` | with the player locked: 1 when `item` views the record that plays, with `ms` its position |
 | `rv_controller_push(ctx->controller, screen)` | pushes an Apple screen controller above the one a callback runs in |
 | `RV_METHOD(object, offset, type)` (`rv_api.h`) | the method at a vtable offset of the symbols header as a function pointer of `type` |
@@ -23,26 +23,50 @@ Copy a title into a buffer with `rv_copy_utf8`; see [Value formatting](README.md
 
 `rv_input_idle_ms()` with `rv_player_playing()` tells whether the iPod is in use, for work that should wait until it is not.
 
+## Selections
+
+A `struct rv_media_selection` stands for one item, or for the songs of an album, an artist or a list. `rv_player_play` and `rv_queue_insert` take one.
+
+| Where it comes from | |
+|---|---|
+| `ctx->selection` | in the callbacks of a context menu row: what the menu opened on |
+| `rv_media_selection_model(self, list, model, &selection)` | the rows of an Apple list |
+| `rv_media_selection_records` | records you collected, see [the library](player.md#the-library) |
+
+`selection->item` is the item when there is one, and NULL for an album or artist. `selection->count(selection, &count)` and `selection->get(selection, index, item)` read all of them.
+
+```c
+static void play_next(const struct rv_context *ctx)
+{
+    (void)!rv_queue_insert(self, ctx->selection, RV_QUEUE_NEXT, 0, 0, NULL);
+}
+```
+
+- The first `count` of an album or artist walks the library. Call it from the row's action. `available` runs each time a menu opens.
+- The songs of an album or artist end with the next menu. `count` and `get` then return `RV_CONFLICT`.
+
 ## Rows of a media list on a canvas
 
-A canvas that draws songs, albums or podcast episodes itself can give a row the behaviour it has in Apple's list (API 2.47).
+A canvas that draws songs, albums or podcast episodes itself can give a row the behaviour it has in Apple's list.
 
 | Call | |
 |---|---|
-| `rv_media_list_menu(self, list, model, row, title)` | opens the context menu Apple's list shows while Select is held, with the rows other extensions add. `title` shows in the title bar |
-| `rv_media_list_select(self, list, model, row)` | does what Select does: a song or an episode plays and Now Playing opens, an album opens its songs |
+| `rv_media_menu_open(self, selection, index, title)` | opens the context menu Apple's list shows while Select is held, with the rows other extensions add. `title` shows in the title bar |
+| `rv_media_row_select(self, selection, index)` | does what Select does: a song or an episode plays and Now Playing opens, an album opens its songs |
 
-`list` is `RV_MEDIA_LIST_SONGS`, `RV_MEDIA_LIST_ALBUMS` or `RV_MEDIA_LIST_PODCAST_EPISODES`. `model` is a `LibraryModelRef`, such as `(uint8_t *)ctx->list + MediaListController_model` in a context menu action. For songs its browser has the album selected.
+`selection` comes from `rv_media_selection_model`, and `index` is the row. Its `list` is `RV_MEDIA_LIST_SONGS`, `RV_MEDIA_LIST_ALBUMS` or `RV_MEDIA_LIST_PODCAST_EPISODES`. `model` is a `LibraryModelRef`, such as `(uint8_t *)ctx->list + MediaListController_model` in a context menu action. For songs its browser has the album selected.
 
 ```c
 static int input(const struct rv_context *ctx, const struct rv_input *in)
 {
-    if (in->button != RV_BUTTON_CENTER)
+    struct rv_media_selection rows;
+    if (in->button != RV_BUTTON_CENTER ||
+        rv_media_selection_model(self, RV_MEDIA_LIST_SONGS, &songs, &rows) != RV_OK)
         return 0;
-    if (in->kind == RV_INPUT_RELEASE)
-        rv_media_list_select(self, RV_MEDIA_LIST_SONGS, &songs, selected);
-    else if (in->kind == RV_INPUT_LONG_PRESS)
-        rv_media_list_menu(self, RV_MEDIA_LIST_SONGS, &songs, selected, album);
+    if (in->kind == RV_INPUT_KIND_RELEASE)
+        rv_media_row_select(self, &rows, selected);
+    else if (in->kind == RV_INPUT_KIND_LONG_PRESS)
+        rv_media_menu_open(self, &rows, selected, album);
     return 1;
 }
 ```
@@ -50,14 +74,15 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
 - The canvas must be on top. Do not make these calls from `.canvas.draw`, `.canvas.covered` or `.canvas.uncovered`.
 - Menu returns to the canvas from the context menu and from what Select opened.
 - Browse Album and Browse Artist leave for the main menu, and the canvas closes.
-- After `rv_media_list_select` on an album, the model's browser has that album selected.
+- After `rv_media_row_select` on an album, the model's browser has that album selected.
 - An album's row is not checked: pass one the model has.
 - `ctx->controller` of an extension's row is Apple's list, which is not on screen. `rv_ui_push` opens above the canvas.
 
 | Returns | When |
 |---|---|
 | `RV_OK` | done |
-| `RV_BAD_ARGUMENT` | no canvas of the extension is on top, the list is unknown, or the model lacks the song or episode |
+| `RV_UNSUPPORTED` | the selection is not from `rv_media_selection_model` |
+| `RV_BAD_ARGUMENT` | no canvas of the extension is on top, or the model lacks the song or episode |
 | `RV_NO_MEMORY` | Apple's list cannot be created |
 | `RV_NOT_FOUND` | Apple opened no menu for the row |
 
@@ -93,7 +118,7 @@ Call it when the extension's import hooks missed a library that loaded before th
 
 ## Work before the library loads
 
-`rv_media_library_step(self, &step)` lets an extension work on the disk before the music library loads (API 2.39). Call it from the entry of the main module. The work runs after a computer gives the disk back, and in a reload the extension starts with `rv_media_library_reload` or `rv_media_library_reload_offer`. It does not run at startup or in a reload of another extension.
+`rv_media_library_step_set(self, &step)` lets an extension work on the disk before the music library loads. Call it from the entry of the main module. The work runs after a computer gives the disk back, and in a reload the extension starts with `rv_media_library_reload` or `rv_media_library_reload_offer`. It does not run at startup or in a reload of another extension.
 
 ```c
 static int wanted(enum rv_library_load reason)
@@ -107,7 +132,7 @@ static const struct rv_library_step step = {
     .screen = "import",
     .wanted = wanted,
 };
-rv_media_library_step(self, &step);
+rv_media_library_step_set(self, &step);
 ```
 
 `module` is a [manual module](modules.md). Its service is a `struct rv_library_work`. For each load the core

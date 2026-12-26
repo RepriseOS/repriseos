@@ -30,7 +30,7 @@ Decoded bitmaps count against the extension's memory. Of its pane pictures, a me
 
 ## Asset provider
 
-`rv_asset_set_provider(self, &provider)` lets a theme replace any extension's bitmap assets, Settings icons and canvas bitmaps alike. The `struct rv_asset_provider` of `rv_theme.h` has three optional functions. The core calls them with the owner extension's id hash and the asset's name hash, both 32-bit FNV-1a. The core's own bitmaps are owned by the hash of `"reprise"`.
+`rv_asset_provider_set(self, &provider)` lets a theme replace any extension's bitmap assets, Settings icons and canvas bitmaps alike. The `struct rv_asset_provider` of `rv_theme.h` has three optional functions. The core calls them with the owner extension's id hash and the asset's name hash, both 32-bit FNV-1a. The core's own bitmaps are owned by the hash of `"reprise"`.
 
 | Function | Called |
 |---|---|

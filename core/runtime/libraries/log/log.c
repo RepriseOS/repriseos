@@ -139,9 +139,17 @@ static struct rvx_log *buffer(Pkg *p)
     return p->log;
 }
 
+/* The letter a line starts with, by its level. */
+static const char level_letters[] = {[RV_LOG_LEVEL_DEBUG] = 'D',
+                                     [RV_LOG_LEVEL_INFO] = 'I',
+                                     [RV_LOG_LEVEL_WARN] = 'W',
+                                     [RV_LOG_LEVEL_ERROR] = 'E'};
+
 /* rv_log_write for `p`, whose switch is on. */
 static u32 log_write(Pkg *p, u32 level, const char *format, va_list args)
 {
+    if (level < RV_LOG_LEVEL_DEBUG || level > RV_LOG_LEVEL_ERROR)
+        return 0;
     struct rvx_log *log = buffer(p);
     if (!log || log->failed)
         return 0;
@@ -154,7 +162,7 @@ static u32 log_write(Pkg *p, u32 level, const char *format, va_list args)
     int all = 0;
     u32 k = 0;
     if (cap >= 4) {
-        out[0] = "DIWE"[level & 3];
+        out[0] = level_letters[level];
         out[1] = ' ';
         k = 2 + clean(out + 2, cap - 3, line, n, &all);
     }

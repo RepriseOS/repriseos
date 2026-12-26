@@ -119,8 +119,10 @@ static u32 handover(const void *next)
 }
 
 static const struct rvx_hook handover_hooks[] = {
-    {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, (u32)handover, 0, 0, 0},
-    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)handover, 0, 0, 0},
+    {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, (u32)handover, 0,
+     RV_HOOK_MODE_FILTER, 0},
+    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)handover, 0,
+     RV_HOOK_MODE_FILTER, 0},
 };
 
 static void *app(void)
@@ -150,7 +152,7 @@ static int reload(Pkg *p, const char *title)
     if (!ready())
         return CONFLICT;
     copy_title(title ? title : "");
-    if (rvx_open_core(&loading, NULL, NULL) != OK)
+    if (rvx_open_core(&loading, NULL, NULL, 1) != OK)
         return NO_MEMORY;
     void *a = app();
     rvx_library_reloading(p);
@@ -209,7 +211,8 @@ int rvx_library_reload_offer(Pkg *p, const char *title, const char *detail,
     later_arg = arg;
     offer_title = title;
     offer_detail = detail;
-    if (rvx_open_core(&dialog, NULL, rvx_origin ? rvx_origin->controller : NULL) == OK)
+    if (rvx_open_core(&dialog, NULL, rvx_origin ? rvx_origin->controller : NULL, 1) ==
+        OK)
         return OK;
     forget();
     return NO_MEMORY;

@@ -68,19 +68,17 @@ void Semaphore_Post(void *sem)
         reader_main(0, NULL);
 }
 
-void UI_InitializeEventTimer(void *recipient, void *timer, u32 ms, void *queue)
+void rvx_ui_timer_arm(struct rvx_ui_timer *timer, uint32_t ms)
 {
-    assert(recipient && timer && ms && !queue);
+    assert(ms);
+    timer->armed = 1;
 }
 
-void Timer_Start(void *timer)
+static void fire(void)
 {
-    assert(timer);
-}
-
-void Timer_SetPeriod(void *timer, u32 ms)
-{
-    assert(timer && ms);
+    assert(read_timer.armed);
+    read_timer.armed = 0;
+    read_timer.fired(&read_timer);
 }
 
 void Scheduler_YieldOrDelay(u32 delay)
@@ -126,11 +124,10 @@ int main(void)
     /* Complete even a reentrant submission before its caller returns. */
     immediate = 1;
     read_seq = UINT32_MAX - 1;
-    u32 event[] = {0, Event_Timer};
     assert(rvx_file_read_async(&pkg, &file, NULL, 0, done, NULL) == OK);
-    read_event(NULL, (uint8_t *)event);
-    assert(callbacks == 1 && file.busy && read_timer_armed);
-    read_event(NULL, (uint8_t *)event);
-    assert(callbacks == 2 && !file.busy && !read_timer_armed);
+    fire();
+    assert(callbacks == 1 && file.busy && read_timer.armed);
+    fire();
+    assert(callbacks == 2 && !file.busy && !read_timer.armed);
     return 0;
 }

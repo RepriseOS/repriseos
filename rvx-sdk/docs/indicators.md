@@ -7,10 +7,7 @@ static const struct rv_indicator indicators[] = {
     {.text = minutes_left, .icon = RV_BITMAP("moon"), .available = running},
 };
 
-static const struct rv_descriptor extension = {
-    .size = sizeof extension,
-    RV_INDICATORS(indicators),
-};
+RV_DESCRIPTOR(extension, RV_INDICATORS(indicators));
 ```
 
 | Field | |

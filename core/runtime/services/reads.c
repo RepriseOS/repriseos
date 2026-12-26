@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "files.h"
+#include "ui_timer.h"
 #include "osos.h"
 #include "resident/patch.h"
 #include "osos-2.0.5.h"
@@ -72,39 +73,10 @@ static PATCH_ARM int reader_main(int argc, char **argv)
     return 0;
 }
 
-static PATCH_ARM u32 read_event(void *self, const uint8_t *event);
-static const void *const read_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = read_event};
-
-static struct {
-    const void *vtable;
-} read_recipient = {read_vtable};
-
-static u32 read_timer[EventTimer_bytes / 4];
-static uint8_t read_timer_ready, read_timer_armed;
-
-static void arm_reads(void)
-{
-    if (!read_timer_ready) {
-        NATIVE_CALL(UI_InitializeEventTimer)(&read_recipient, read_timer, READ_POLL_MS,
-                                             NULL);
-        NATIVE_CALL(Timer_SetPeriod)(read_timer, READ_POLL_MS);
-        read_timer_ready = 1;
-    }
-    if (!read_timer_armed) {
-        NATIVE_CALL(Timer_Start)(read_timer);
-        read_timer_armed = 1;
-    }
-}
-
 /* On the UI task: each finished read leaves the ring before its callback, so
  * a callback can queue the next read on the same handle. */
-static PATCH_ARM u32 read_event(void *self, const uint8_t *event)
+static void read_event(struct rvx_ui_timer *timer)
 {
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
-    read_timer_armed = 0;
     /* A callback may enqueue another read. Leave those completions for the
      * next tick so a chain of cached reads cannot monopolize the UI. */
     u32 cutoff = read_seq;
@@ -137,9 +109,10 @@ static PATCH_ARM u32 read_event(void *self, const uint8_t *event)
         rvx_leave(outer);
     }
     if (pending)
-        arm_reads();
-    return 1;
+        rvx_ui_timer_arm(timer, READ_POLL_MS);
 }
+
+static struct rvx_ui_timer read_timer = {.fired = read_event};
 
 static int references(const struct rvx_module *m, ReadDone done, void *out, void *arg)
 {
@@ -187,7 +160,7 @@ int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, vo
     cfw_rvx_unlock(s);
     if (!r)
         return CONFLICT;
-    arm_reads();
+    rvx_ui_timer_arm(&read_timer, READ_POLL_MS);
     NATIVE_CALL(Semaphore_Post)(reader_work);
     return OK;
 }

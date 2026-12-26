@@ -279,24 +279,24 @@ static void check_startup(void)
            reprise_extension_startup(0) == REPRISE_SWITCH_ON);
     for (unsigned i = 2; i < 5; i++) {
         assert(reprise_extension_startup(i) == REPRISE_SWITCH_NONE);
-        assert(reprise_extension_set_startup(i, REPRISE_SWITCH_OFF) == BAD_ARGUMENT);
+        assert(reprise_extension_startup_set(i, REPRISE_SWITCH_OFF) == BAD_ARGUMENT);
     }
     /* The setter takes OFF or ON only. */
-    assert(reprise_extension_set_startup(0, REPRISE_SWITCH_NONE) == BAD_ARGUMENT &&
-           reprise_extension_set_startup(0, REPRISE_SWITCH_ON + 1) == BAD_ARGUMENT &&
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_NONE) == BAD_ARGUMENT &&
+           reprise_extension_startup_set(0, REPRISE_SWITCH_ON + 1) == BAD_ARGUMENT &&
            !first.disabled && !fake_writes);
-    assert(reprise_extension_set_startup(0, REPRISE_SWITCH_OFF) == OK &&
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK &&
            first.disabled);
     assert(reprise_extension_pending(0) && reprise_restart_pending());
     assert(!store_file());
     fake_fail_write = 1;
-    assert(reprise_extension_set_startup(0, REPRISE_SWITCH_ON) != OK && first.disabled);
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) != OK && first.disabled);
     fake_fail_write = 0;
-    assert(reprise_extension_set_startup(0, REPRISE_SWITCH_ON) == OK &&
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK &&
            !reprise_restart_pending());
-    assert(reprise_extension_set_startup(0, REPRISE_SWITCH_OFF) == OK);
-    assert(reprise_extension_set_startup(1, REPRISE_SWITCH_OFF) == OK);
-    assert(reprise_extension_set_startup(0, REPRISE_SWITCH_ON) == OK);
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
+    assert(reprise_extension_startup_set(1, REPRISE_SWITCH_OFF) == OK);
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK);
     second.disabled = 0;
     cfw_rvx_refresh_startup();
     assert(!first.disabled && second.disabled);
@@ -312,7 +312,7 @@ static void check_startup(void)
     fake_fail_read = PRIMARY;
     cfw_rvx_refresh_startup();
     assert(first.disabled && second.disabled);
-    assert(reprise_extension_set_startup(0, REPRISE_SWITCH_ON) == CONFLICT &&
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == CONFLICT &&
            first.disabled);
     fake_fail_read = NULL;
     /* A valid envelope around an invalid list: a toggle and a reset repair it. */
@@ -321,7 +321,7 @@ static void check_startup(void)
     bad[3] = checksum(bad);
     fake_put(PRIMARY, bad, sizeof bad);
     fake_put(BACKUP, bad, sizeof bad);
-    assert(reprise_extension_set_startup(1, REPRISE_SWITCH_OFF) == OK &&
+    assert(reprise_extension_startup_set(1, REPRISE_SWITCH_OFF) == OK &&
            second.disabled);
     fake_put(PRIMARY, bad, sizeof bad);
     rvx_reset_startup();

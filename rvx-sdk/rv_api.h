@@ -3,7 +3,8 @@
 /* The core services an extension may call, and the structs it declares itself
  * with. The services are exports of the library `core` that every build
  * imports from by name (core.toml), so a module only pays for the ones it
- * calls, and a core export newer than the manifest's `api` links weak. The
+ * calls. An import is required, and a core without it refuses the extension. A
+ * core export newer than the manifest's `api` links weak. The
  * structs an extension fills in (descriptor, hooks, settings, screens, rows,
  * entries) keep their layout within a major. The manifest's `api` names the
  * minor a module needs, and an older core leaves the extension off. The major
@@ -11,13 +12,11 @@
  * here; modules call them directly through the symbols header and linker
  * script of the OSOS build named by RV_FIRMWARE_ID.
  *
- * The struct layouts and exports that v0.5.5 released (API 2.21) are fixed. A
- * later minor adds a field in reserved space that older builds left zero, or
- * at the end of a struct that carries its size. A later minor adds exports;
- * the core finds an export by its name. The core refuses an extension packed
- * with an SDK older than API 2.12, the oldest layout it reads, and Settings >
- * Extensions lists it as Incompatible. API added after the last release may
- * change until a release ships it. */
+ * Within major 3 a minor may add exports, append fields and add enum values at
+ * the end. It never reorders, resizes, changes a default or changes when a
+ * callback runs. The core finds an export by its name. The core refuses an
+ * extension of another major, and Settings > Extensions lists it as
+ * Incompatible. */
 
 #ifndef RV_API_H
 #define RV_API_H
@@ -25,8 +24,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define RV_API_MAJOR 2
-#define RV_API_MINOR 54
+#define RV_API_MAJOR 3
+#define RV_API_MINOR 0
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -75,9 +74,12 @@ enum rv_result {
                          extension holds the colour roles, the selection shape or
                          the asset provider */
     RV_UNSUPPORTED,   /* this core does not do that */
+    RV_DISK_ERROR,
+    RV_READ_ONLY,     /* a file or a queue that cannot be changed */
 };
 
 enum rv_hook_mode {
+    RV_HOOK_MODE_NONE,
     RV_HOOK_MODE_FILTER,  /* receives `next`; may continue through rv_hook_next or short-circuit */
     RV_HOOK_MODE_REPLACE, /* exclusive; never continues */
 };
@@ -107,6 +109,7 @@ struct rv_hook {
 };
 
 enum rv_setting_type {
+    RV_SETTING_TYPE_NONE,
     RV_SETTING_TYPE_BOOL = 1,
     RV_SETTING_TYPE_INT = 2,
     RV_SETTING_TYPE_STRING = 3,
@@ -155,7 +158,7 @@ struct rv_setting {
      * choice or multi-choice screen and a stepping row skips it. Outside a
      * multi-choice, a stored value that is hidden reads as the fallback, or
      * as the first shown value when that is hidden too, on rows, panes and in
-     * rv_setting_get_int. A slider shows every value. */
+     * rv_setting_int_get. A slider shows every value. */
     int (*available)(const struct rv_context *ctx, uint32_t value);
     /* The label or caption of value `value` as it is now; NULL keeps the
      * declared one. Asked with only ctx->self set whenever a row, pane or
@@ -166,6 +169,7 @@ struct rv_setting {
 };
 
 enum rv_row_kind {
+    RV_ROW_KIND_NONE,
     RV_ROW_KIND_PUSH,    /* opens `screen` */
     RV_ROW_KIND_ACTION,  /* calls `action` */
     RV_ROW_KIND_SETTING, /* the bool or int setting `key`: shows its value; flips a bool, opens
@@ -180,22 +184,23 @@ enum rv_row_kind {
 /* What every UI callback receives: where it runs. `controller` is the Apple
  * controller of the screen or menu, for Apple calls. `arg` is what rv_ui_push
  * passed for this screen, NULL for a screen a row opened. In a context menu's
- * action, `item` is the MediaItem (struct MediaItem of the symbols header) of
- * the song, episode, audiobook or video the menu opened on, NULL for an album
- * or artist, `row` the model row the menu opened on (-1 for an album or
- * artist list's "All" row) and `list` the controller of the list it opened on
- * (NULL for Now Playing). A screen the menu's row or action opens keeps all
- * three for every callback until it closed, and so does a screen opened above
- * it; elsewhere `item` and `list` are NULL and `row` -1. A row that opens a screen from a
- * context menu follows the menu with no frame of the screen underneath. Valid
- * during the callback only. */
+ * callbacks, `selection` is what the menu opened on, `row` the model row (-1
+ * for an album or artist list's "All" row) and `list` the controller of the
+ * list it opened on (NULL for Now Playing). A screen the menu's row or action
+ * opens keeps all three for all its callbacks, and so does a screen opened
+ * above it; elsewhere `selection` and `list` are NULL and `row` -1. A row that
+ * opens a screen from a context menu follows the menu with no frame of the
+ * screen underneath. `leaving` is 1 from the screen's `closed` on, where
+ * `controller` may be NULL. Valid during the callback only. */
+struct rv_media_selection;
 struct rv_context {
     rv_extension_handle self;
     void *controller;
     void *arg;
-    const void *item;
+    const struct rv_media_selection *selection;
     int32_t row;
     void *list;
+    uint32_t leaving;
 };
 
 /* One row of a list screen or an entry in a menu. `text`, when set, gives the
@@ -228,27 +233,29 @@ struct rv_context_row {
 };
 
 enum rv_screen_kind {
+    RV_SCREEN_KIND_NONE,
     RV_SCREEN_KIND_LIST,         /* rows from `list` */
+    RV_SCREEN_KIND_DYNAMIC_LIST, /* rows from callbacks, for data known only at run time */
     RV_SCREEN_KIND_CHOICE,       /* one checkmark among `choice.labels`; stores the index in
                                the int setting `choice.key` and pops */
+    RV_SCREEN_KIND_MULTI_CHOICE, /* a checkmark per label; bit n of the int setting `choice.key`
+                               is label n (at most 32), Select flips it */
     RV_SCREEN_KIND_SLIDER,       /* a bar over `choice.labels`; wheel and Previous/Next change
                                the int setting `choice.key` */
     RV_SCREEN_KIND_TEXT,         /* the paragraphs of `text` */
     RV_SCREEN_KIND_CANVAS,       /* the extension draws and reads input */
-    RV_SCREEN_KIND_DYNAMIC_LIST, /* rows from callbacks, for data known only at run time */
-    RV_SCREEN_KIND_MULTI_CHOICE, /* a checkmark per label; bit n of the int setting `choice.key`
-                               is label n (at most 32), Select flips it */
     RV_SCREEN_KIND_STOCK,        /* one of Apple's screens, `stock.screen`, under the
                                extension's title; Apple's controller and bindings */
     RV_SCREEN_KIND_DIALOG,       /* a question over `dialog.buttons`, as the stock EU Volume
                                Limit question */
     RV_SCREEN_KIND_PROGRESS,     /* work in progress: the sync spinner, `progress.message`
                                and an optional bar, as the stock disk-mode screen */
-    RV_SCREEN_KIND_STATUS,       /* icon, message and detail or value bar (API 2.37) */
+    RV_SCREEN_KIND_STATUS,       /* icon, message and detail or value bar */
 };
 
 /* The stock screens an extension may show under a title of its own. */
 enum rv_stock_screen {
+    RV_STOCK_SCREEN_NONE,
     RV_STOCK_SCREEN_GAMES = 1, /* the Games list, over the games service's list */
 };
 
@@ -299,22 +306,22 @@ typedef uint32_t rv_color; /* 0xAARRGGBB */
 
 /* The stock colours of the list screens; a theme may change what a role is. */
 enum rv_color_role {
-    RV_COLOR_BACKGROUND,
-    RV_COLOR_TEXT,
-    RV_COLOR_HIGHLIGHT,      /* the selected row */
-    RV_COLOR_HIGHLIGHT_TEXT, /* text on the selected row */
-    RV_COLOR_DIM,            /* secondary text, such as a row's detail */
-    RV_COLOR_PARAGRAPH,      /* the text of a text page */
-    RV_COLOR_ACCENT_TEXT,    /* the highlight's colour as text, such as the Search box's caret */
+    RV_COLOR_ROLE_BACKGROUND,
+    RV_COLOR_ROLE_TEXT,
+    RV_COLOR_ROLE_HIGHLIGHT,      /* the selected row */
+    RV_COLOR_ROLE_HIGHLIGHT_TEXT, /* text on the selected row */
+    RV_COLOR_ROLE_DIM,            /* secondary text, such as a row's detail */
+    RV_COLOR_ROLE_PARAGRAPH,      /* the text of a text page */
+    RV_COLOR_ROLE_ACCENT_TEXT,    /* the highlight's colour as text, such as the Search box's caret */
     /* The selection bar rv_gfx_bar draws: its top line, the gradient from
      * `start` at the top to `end` at the bottom, and its bottom line. */
-    RV_COLOR_SELECTION_TOP_LINE,
-    RV_COLOR_SELECTION_START,
-    RV_COLOR_SELECTION_END,
-    RV_COLOR_SELECTION_BOTTOM_LINE,
-    RV_COLOR_FILL,        /* faint fills and grid lines, such as a bar's groove */
-    RV_COLOR_SEPARATOR,   /* lines between cells */
-    RV_COLOR_ACCENT_WASH, /* the background tinted toward the accent: a selected cell */
+    RV_COLOR_ROLE_SELECTION_TOP_LINE,
+    RV_COLOR_ROLE_SELECTION_START,
+    RV_COLOR_ROLE_SELECTION_END,
+    RV_COLOR_ROLE_SELECTION_BOTTOM_LINE,
+    RV_COLOR_ROLE_FILL,        /* faint fills and grid lines, such as a bar's groove */
+    RV_COLOR_ROLE_SEPARATOR,   /* lines between cells */
+    RV_COLOR_ROLE_ACCENT_WASH, /* the background tinted toward the accent: a selected cell */
     RV_COLOR_ROLE_COUNT,
 };
 
@@ -323,9 +330,10 @@ enum rv_color_role {
  * draw. Build one with RV_BACKGROUND_ROLE, RV_BACKGROUND_BITMAP or
  * RV_BACKGROUND_ABOUT (rv_ui.h). */
 enum rv_background_kind {
+    RV_BACKGROUND_KIND_NONE,
     RV_BACKGROUND_KIND_ROLE,   /* colour role `role` */
     RV_BACKGROUND_KIND_BITMAP, /* `bitmap` with its top left at the screen's, on
-                                  RV_COLOR_BACKGROUND */
+                                  RV_COLOR_ROLE_BACKGROUND */
     RV_BACKGROUND_KIND_ABOUT,  /* the background of Settings > About, under
                                   rv_gfx_about_top */
 };
@@ -367,12 +375,11 @@ rv_color (rv_gfx_stock_text)(rv_color c);
 rv_color (rv_gfx_stock_tint)(rv_color c);
 /* A rectangle in `color`; an alpha below 0xff blends it over what is there. */
 void (rv_gfx_fill)(const struct rv_rect *rect, rv_color color);
-/* The stock selection bar across `rect`: the RV_COLOR_SELECTION_* top line, the
- * gradient and the bottom line; under three rows, the gradient alone. Always square. */
-void (rv_gfx_bar)(const struct rv_rect *rect);
-/* The selection bar across `rect` with the corners lists have, for a page laid
- * out by rv_ui_selection_shape. API 2.48. */
-void (rv_gfx_selection)(const struct rv_rect *rect);
+/* The stock selection bar across `rect`: the RV_COLOR_ROLE_SELECTION_* top line, the
+ * gradient and the bottom line; under three rows, the gradient alone. `radius`
+ * rounds the corners: 0 for a square bar, the radius of rv_ui_selection_shape
+ * on a page laid out by it. */
+void (rv_gfx_bar)(const struct rv_rect *rect, uint8_t radius);
 /* `y` is the top of the text line. */
 void (rv_gfx_text)(int x, int y, uint8_t font, rv_color color, const char *utf8);
 /* `utf8` on one line in `rect`: vertically centred, across it by `align`
@@ -413,36 +420,37 @@ void (rv_gfx_about_top)(int y, int width, const char *left, const char *right,
  * outside it is clipped away, so a canvas may skip it. */
 const struct rv_rect *(rv_gfx_clip)(void);
 /* Copies what this draw has painted in `rect` as RGB565, row after row, for a
- * picture that fades into it (API 2.47). Returns 0 and copies nothing outside a
+ * picture that fades into it. Returns 0 and copies nothing outside a
  * draw and when part of `rect` lies outside rv_gfx_clip. */
 int (rv_gfx_read)(const struct rv_rect *rect, uint16_t *pixels);
 
-/* RV_INPUT_HOLD: the hold switch moved; `delta` is 1 when it locked, 0 when it
+/* RV_INPUT_KIND_HOLD: the hold switch moved; `delta` is 1 when it locked, 0 when it
  * unlocked. What the input callback returns for it is ignored. It also comes
  * while an Apple screen covers the canvas. A status screen does not get it.
- * RV_INPUT_LONG_PRESS: `button` has been held for about a second; it comes once,
+ * RV_INPUT_KIND_LONG_PRESS: `button` has been held for about a second; it comes once,
  * and no release follows it. A long press of Menu is the system's.
- * A headphone remote's buttons (API 2.40): RV_BUTTON_VOLUME_UP and _DOWN are
+ * A headphone remote's buttons: RV_BUTTON_VOLUME_UP and _DOWN are
  * its volume keys, and those of an accessory, and RV_BUTTON_REMOTE_CENTER is
- * its centre button. They reach an extension whose manifest asks for API 2.40.
- * One the callback leaves goes to Apple: the volume keys move the iPod's
+ * its centre button. One the callback leaves goes to Apple: the volume keys move the iPod's
  * volume, and the centre button controls the iPod's player.
- * A click of the centre button is an RV_INPUT_PRESS and then its
- * RV_INPUT_RELEASE; act on the release. Two and three clicks
- * come as RV_INPUT_DOUBLE_CLICK and RV_INPUT_TRIPLE_CLICK, and two clicks with
- * the second held as RV_INPUT_DOUBLE_CLICK_HOLD. The callback's return value
+ * A click of the centre button is an RV_INPUT_KIND_PRESS and then its
+ * RV_INPUT_KIND_RELEASE; act on the release. Two and three clicks
+ * come as RV_INPUT_KIND_DOUBLE_CLICK and RV_INPUT_KIND_TRIPLE_CLICK, and two clicks with
+ * the second held as RV_INPUT_KIND_DOUBLE_CLICK_HOLD. The callback's return value
  * counts for each of its events. The other buttons send none of the three. */
 enum rv_input_kind {
-    RV_INPUT_WHEEL,
-    RV_INPUT_PRESS,
-    RV_INPUT_RELEASE,
-    RV_INPUT_HOLD,
-    RV_INPUT_LONG_PRESS,
-    RV_INPUT_DOUBLE_CLICK,
-    RV_INPUT_TRIPLE_CLICK,
-    RV_INPUT_DOUBLE_CLICK_HOLD,
+    RV_INPUT_KIND_NONE,
+    RV_INPUT_KIND_WHEEL,
+    RV_INPUT_KIND_PRESS,
+    RV_INPUT_KIND_RELEASE,
+    RV_INPUT_KIND_HOLD,
+    RV_INPUT_KIND_LONG_PRESS,
+    RV_INPUT_KIND_DOUBLE_CLICK,
+    RV_INPUT_KIND_TRIPLE_CLICK,
+    RV_INPUT_KIND_DOUBLE_CLICK_HOLD,
 };
 enum rv_button {
+    RV_BUTTON_NONE,
     RV_BUTTON_CENTER,
     RV_BUTTON_MENU,
     RV_BUTTON_PREVIOUS,
@@ -504,7 +512,7 @@ struct rv_pane_extra {
     const struct rv_bitmap *(*badge_for)(const struct rv_context *ctx);
 };
 
-/* `keep_awake` of a progress or status screen (API 2.38). The iPod stays
+/* `keep_awake` of a progress or status screen. The iPod stays
  * awake for as long as the screen is open, also while another screen covers
  * it. RV_KEEP_AWAKE_BACKLIGHT_ON holds the backlight on only while the screen
  * is on top. */
@@ -560,13 +568,12 @@ struct rv_screen {
              * input returns for it. */
             void (*draw)(const struct rv_context *ctx, int width, int height);
             int (*input)(const struct rv_context *ctx, const struct rv_input *input);
-            const struct rv_background *background; /* NULL: RV_COLOR_BACKGROUND */
+            const struct rv_background *background; /* NULL: RV_COLOR_ROLE_BACKGROUND */
             /* 1: the canvas fills the screen, 320 x 240 with no title bar. It
              * opens as Extras > Games opens a game: the whole screen slides.
              * With RV_TRANSITION_REVEAL it opens as Cover Flow does and no
              * title bar drops in. draw may run twice for one redraw, for the
-             * top 20 rows and for the rest; rv_gfx_clip gives the part. Its
-             * `closed` runs up to 2 s after it closes. */
+             * top 20 rows and for the rest; rv_gfx_clip gives the part. */
             uint8_t full_screen;
             uint8_t reserved;
             /* Minimum interval in whole milliseconds, 0 to disable ticks. */
@@ -634,7 +641,7 @@ struct rv_screen {
              * when it pushed or popped a screen itself. NULL: Menu does
              * nothing. The other buttons do nothing either way. */
             int (*cancel)(const struct rv_context *ctx);
-            uint8_t keep_awake; /* rv_keep_awake (API 2.38) */
+            uint8_t keep_awake; /* rv_keep_awake */
         } progress;
 
         struct {
@@ -665,15 +672,19 @@ struct rv_screen {
     uint16_t reserved2;
     const char *(*caption_text)(const struct rv_context *ctx);
     const struct rv_bitmap *bitmap;
-    /* After the screen was pushed, and after it closed for good: for a canvas
-     * after the last call of its draw callback, so what it draws with can be
-     * freed there. Either may be NULL. On a core that turns extensions off
-     * while it runs, closed is not called when the extension unloads under an
-     * open screen; unload covers that. A screen of any other kind may still
-     * get callbacks during its slide-out after closed. Those calls get a NULL
-     * controller, arg, item and list, and row -1. */
+    /* `opened` runs after the screen was pushed. `closed` runs as it leaves,
+     * and only after `opened`: stop sound, timers and loading there. The screen
+     * still slides out then, so the callbacks that draw it or give its texts,
+     * rows and values go on, with ctx->leaving 1. No input, tick, select or
+     * other event follows `closed`. `released` is the last callback, up to 2 s
+     * later: free what the screen shows and `arg` there. It runs once for every
+     * push that returned RV_OK, never inside a draw, and before the same screen
+     * opens again. Each may be NULL. On a core that turns extensions off while
+     * it runs, neither is called when the extension unloads under an open
+     * screen; unload covers that. */
     void (*opened)(const struct rv_context *ctx);
     void (*closed)(const struct rv_context *ctx);
+    void (*released)(const struct rv_context *ctx);
     /* Slider and canvas screens: once the open transition has ended and
      * opened has returned, while the screen is still active. Called at most once
      * per push. With RV_TRANSITION_REVEAL the title bar starts its 90 ms drop
@@ -686,19 +697,24 @@ struct rv_screen {
 };
 
 /* The menus an entry can add a row to, as bits of its `menus` (RV_MENU_BIT):
- * Main, Music, Extras, Settings, Videos and Photos (API 2.29), and the context menus, the ones a
+ * Main, Music, Extras, Settings, Videos and Photos, and the context menus, the ones a
  * long press of Select opens on Now Playing or on a row of a media list: songs
  * (song, playlist and Genius lists), albums, artists, podcast and iTunes U
  * episodes, audiobooks, movies, TV episodes and video playlist entries. Movies
  * and TV episodes have no stock context menu; the core opens one for the
- * extensions' rows. Every menu but album and artist hands its action the
- * item (ctx->item). */
+ * extensions' rows. ctx->selection is the item, or the songs of the
+ * album or artist. */
 enum rv_menu {
+    RV_MENU_NONE,
     RV_MENU_MAIN,
     RV_MENU_MUSIC,
     RV_MENU_EXTRAS,
     RV_MENU_SETTINGS,
     RV_MENU_VIDEOS,
+    /* After Settings, before the albums, with Apple's photo pane; only
+     * RV_PHOTOS_SETTINGS or 0 as `after`. The menu shows while the library
+     * has photos. */
+    RV_MENU_PHOTOS,
     RV_MENU_NOW_PLAYING_CONTEXT,
     RV_MENU_SONG_CONTEXT,
     RV_MENU_ALBUM_CONTEXT,
@@ -709,14 +725,8 @@ enum rv_menu {
     RV_MENU_MOVIE_CONTEXT,
     RV_MENU_TV_EPISODE_CONTEXT,
     RV_MENU_VIDEO_PLAYLIST_CONTEXT,
-    /* After Settings, before the albums, with Apple's photo pane; only
-     * RV_PHOTOS_SETTINGS or 0 as `after`. The menu shows while the library
-     * has photos. */
-    RV_MENU_PHOTOS,
 };
-#define RV_MENU_BIT(menu) ((uint16_t)1 << (menu))
-/* `menus` holds menus 0 to 15. A later menu is a bit of `menus_high`. */
-_Static_assert(RV_MENU_PHOTOS < 16, "rv_menu_entry.menus is 16 bits");
+#define RV_MENU_BIT(menu) ((uint32_t)1 << (menu))
 
 /* The stock pane a music or video item shows while its row is highlighted,
  * as the stock Music and Videos rows do: the note or the film picture with the
@@ -744,9 +754,10 @@ enum rv_preview {
  * shows while that setting is on; under Main and Music, Settings > Main Menu
  * and Music Menu list the row and flip it. Without, the row always shows. */
 struct rv_menu_entry {
-    uint16_t menus;    /* RV_MENU_BIT of each rv_menu */
-    uint16_t shown_by; /* a bool setting key, 0 for always shown */
+    uint32_t menus;    /* RV_MENU_BIT of each rv_menu */
     uint32_t after;
+    uint16_t shown_by; /* a bool setting key, 0 for always shown */
+    uint16_t reserved;
     struct rv_row row;
     const struct rv_pane *pane;
     const struct rv_pane_extra *extra;
@@ -756,8 +767,7 @@ struct rv_menu_entry {
     /* Main rows only: the stock pane the row shows without a pane of its own.
      * A Music or Videos row has its menu's. */
     uint8_t preview; /* rv_preview */
-    uint8_t reserved;
-    uint16_t menus_high; /* 0; the core refuses any other value */
+    uint8_t reserved2[3];
     /* A hosted row: while the extension with manifest id `host` runs, the row
      * is in its main module's list screen `host_screen`, after the row whose
      * id is `host_after` (NULL: after the last row); otherwise in the menus
@@ -783,16 +793,19 @@ struct rv_indicator {
     int (*available)(const struct rv_context *ctx);
 };
 
-/* Returned by a module's entry; everything it points to lives as long as the
+/* Returned by a module's entry and defined with RV_DESCRIPTOR; everything it points to lives as long as the
  * module is loaded. The main module's declares everything. A screen or
  * manual module's declares only its own hooks, screens and unload: the core
  * binds and registers them when it loads and drops them when it unloads, so
  * a screen module's screens, and the code they call, take no memory until one
  * of them is opened. Its screen ids are the ones its manifest entry lists.
- * A module with a screen kind the core does not know fails to load
- * (API 2.38). */
+ * A module with a screen kind the core does not know fails to load. */
 struct rv_descriptor {
     uint32_t size; /* sizeof(struct rv_descriptor) when built */
+    /* The size of each struct the descriptor leads to, as the module was
+     * built. The core copies a table whose size differs from its own. */
+    uint16_t setting_size, row_size, screen_size, entry_size, context_row_size;
+    uint16_t indicator_size, pane_size, pane_extra_size, background_size, bitmap_size;
     const struct rv_hook *hooks;
     uint32_t hook_count;
     const struct rv_setting *settings;
@@ -811,7 +824,32 @@ struct rv_descriptor {
     /* A table of the module's own functions for the extension's other modules,
      * read with rv_module_service; may be NULL. */
     const void *service;
+    /* The events the manifest lists for the module (rv_events.h). UI task. */
+    void (*event)(uint32_t event, uint32_t value);
 };
+
+/* The section rvx-pack reads the descriptor from. A host build has none. */
+#ifdef __arm__
+#define RV_DESCRIPTOR_SECTION __attribute__((section(".rv_descriptor"), used))
+#else
+#define RV_DESCRIPTOR_SECTION
+#endif
+
+/* Defines the module's descriptor `name_`, which its entry returns:
+ * RV_DESCRIPTOR(extension, RV_HOOKS(hooks), .unload = unload); */
+#define RV_DESCRIPTOR(name_, ...)                                                              \
+    static const struct rv_descriptor name_ RV_DESCRIPTOR_SECTION = {                          \
+        .size = sizeof(struct rv_descriptor),                                                  \
+        .setting_size = sizeof(struct rv_setting),                                             \
+        .row_size = sizeof(struct rv_row),                                                     \
+        .screen_size = sizeof(struct rv_screen),                                               \
+        .entry_size = sizeof(struct rv_menu_entry),                                            \
+        .context_row_size = sizeof(struct rv_context_row),                                     \
+        .indicator_size = sizeof(struct rv_indicator),                                         \
+        .pane_size = sizeof(struct rv_pane),                                                   \
+        .pane_extra_size = sizeof(struct rv_pane_extra),                                       \
+        .background_size = sizeof(struct rv_background),                                       \
+        .bitmap_size = sizeof(struct rv_bitmap) __VA_OPT__(, ) __VA_ARGS__}
 
 /* Core services. Each is an export of the library `core`, which rv.mk hands
  * every build: a call becomes an import the loader fills in by name when the
@@ -828,8 +866,7 @@ struct rv_descriptor {
  * handler may unbind itself once its rv_hook_next has returned: the core
  * reads nothing of the hook after the call. An unbind does not wait for a
  * handler that runs on another task: free what the handler reads, and unload
- * its module, only once it has returned (docs/hook-sites.md). A site that
- * rv_sites.h marks with an API minor returns RV_BAD_SITE on an older core. */
+ * its module, only once it has returned (docs/hook-sites.md). */
 int (rv_hook_bind)(rv_extension_handle self, const struct rv_hook *hook);
 int (rv_hook_unbind)(rv_extension_handle self, const struct rv_hook *hook);
 /* Continue a filter chain; pass 0 for the arguments the site lacks. Any
@@ -838,13 +875,13 @@ uint32_t (rv_hook_next)(const void *next, uint32_t a, uint32_t b, uint32_t c, ui
                         uint32_t e, uint32_t f);
 
 /* A bool or int setting: its value, the declared fallback when the store
- * has none. rv_setting_set_int clamps to the declared minimum and maximum (0
+ * has none. rv_setting_int_set clamps to the declared minimum and maximum (0
  * and 1 for a bool; a multi-choice keeps only its labels' bits) and stores;
  * when the value changed it redraws the rows that show it and calls
  * setting_changed. Inside the main module's entry the declarations are
  * not known yet: no fallback, no clamp, no callback. */
-int32_t (rv_setting_get_int)(rv_extension_handle self, uint16_t key);
-int (rv_setting_set_int)(rv_extension_handle self, uint16_t key, int32_t value);
+int32_t (rv_setting_int_get)(rv_extension_handle self, uint16_t key);
+int (rv_setting_int_set)(rv_extension_handle self, uint16_t key, int32_t value);
 /* Any setting as bytes, for strings and blobs: rv_setting_read copies at most
  * `capacity` bytes and returns how many, 0 when absent; rv_setting_write
  * stores at most 255 bytes and calls setting_changed when they changed.
@@ -856,15 +893,16 @@ int (rv_setting_write)(rv_extension_handle self, uint16_t key, uint8_t type, con
  * disk. It leaves Apple's own settings and menu items (rv_stock_setting_set,
  * rv_stock_menu_item_set, rv_stock_date_time_set) unwritten. The iPod saves
  * those before sleep. */
-void (rv_setting_flush)(void);
+void (rv_setting_flush)(rv_extension_handle self);
 
-/* Apple's own settings (API 2.28), each with the values below. A set changes
+/* Apple's own settings, each with the values below. A set changes
  * the setting as Settings does, updates Settings' rows and is saved before
  * sleep. RV_BAD_ARGUMENT for an unknown id or a value outside its range, also
  * for a set of VOLUME_CEILING; RV_CONFLICT for a Volume Limit change while
  * the combination lock is on; RV_NOT_FOUND when Apple holds a value the list
  * lacks. UI task. */
 enum rv_stock_setting {
+    RV_STOCK_SETTING_NONE,
     RV_STOCK_SETTING_SHUFFLE,         /* 0 Off, 1 Songs, 2 Albums */
     RV_STOCK_SETTING_REPEAT,          /* 0 Off, 1 One, 2 All */
     RV_STOCK_SETTING_SOUND_CHECK,     /* 0 Off, 1 On */
@@ -872,26 +910,25 @@ enum rv_stock_setting {
                                          RV_STOCK_EQ_COUNT */
     RV_STOCK_SETTING_VOLUME_LIMIT,    /* a volume level up to VOLUME_CEILING, which is Off */
     RV_STOCK_SETTING_VOLUME_CEILING,  /* the loudest volume level; read only */
-    RV_STOCK_SETTING_BACKLIGHT,       /* seconds: 0 Always Off, 2, 5, 10, 15, 20, 30;
+    RV_STOCK_SETTING_AUDIOBOOK_SPEED, /* -1 Slower, 0 Normal, 1 Faster */
+    RV_STOCK_SETTING_RADIO_REGION,    /* 0 Americas, 1 Asia, 2 Australia, 3 Europe, 4 Japan */
+    RV_STOCK_SETTING_BACKLIGHT,       /* seconds: 0 Always Off, 2, 5, 10, 20, 30;
                                          -1 Always On */
     RV_STOCK_SETTING_BRIGHTNESS,      /* 0 to 100 */
     RV_STOCK_SETTING_CLICKER,         /* 0 Off, 1 speaker, 2 headphones, 3 both */
     RV_STOCK_SETTING_CLOCK_24H,       /* 0 12-hour, 1 24-hour */
     RV_STOCK_SETTING_TIME_IN_TITLE,   /* 0 Off, 1 On */
-    RV_STOCK_SETTING_DAYLIGHT_SAVING, /* 0 Off, 1 On; changing it moves the clock an hour */
-    RV_STOCK_SETTING_SORT_BY,         /* Contacts: 0 First Name, 1 Last Name */
-    RV_STOCK_SETTING_LANGUAGE,        /* the row of Settings > Language, below
-                                         RV_STOCK_LANGUAGE_COUNT */
-    /* API 2.31 */
-    RV_STOCK_SETTING_AUDIOBOOK_SPEED, /* -1 Slower, 0 Normal, 1 Faster */
-    RV_STOCK_SETTING_RADIO_REGION,    /* 0 Americas, 1 Asia, 2 Australia, 3 Europe, 4 Japan */
     RV_STOCK_SETTING_TIME_ZONE,       /* the row of Settings > Date & Time > Time Zone,
                                          below RV_STOCK_TIME_ZONE_COUNT; changing it
                                          moves the clock.
                                          RV_NO_MEMORY when the heap cannot hold
                                          Apple's zone list */
+    RV_STOCK_SETTING_DAYLIGHT_SAVING, /* 0 Off, 1 On; changing it moves the clock an hour */
+    RV_STOCK_SETTING_SORT_BY,         /* Contacts: 0 First Name, 1 Last Name */
+    RV_STOCK_SETTING_LANGUAGE,        /* the row of Settings > Language, below
+                                         RV_STOCK_LANGUAGE_COUNT */
 };
-/* How many rows Apple's lists hold (API 2.38). */
+/* How many rows Apple's lists hold. */
 enum {
     RV_STOCK_EQ_COUNT = 23,
     RV_STOCK_LANGUAGE_COUNT = 21,
@@ -901,13 +938,13 @@ enum {
     RV_ALARM_LABEL_COUNT = 23,
 };
 int (rv_stock_setting_get)(enum rv_stock_setting setting, int32_t *value);
-int (rv_stock_setting_set)(enum rv_stock_setting setting, int32_t value);
+int (rv_stock_setting_set)(rv_extension_handle self, enum rv_stock_setting setting, int32_t value);
 
-/* Apple's alarms (API 2.30), in the order of Extras > Alarms, calendar
+/* Apple's alarms, in the order of Extras > Alarms, calendar
  * alarms included. `time` is the next ring in local wall-clock seconds since
  * 1970. A change works as the alarm screen does, and the alarms are saved
  * before sleep. rv_alarm_add writes the new alarm's index to `index`, which
- * may be NULL (API 2.38). RV_BAD_ARGUMENT for an index or field out of range;
+ * may be NULL. RV_BAD_ARGUMENT for an index or field out of range;
  * RV_CONFLICT for a change of a calendar alarm, which comes from a synced
  * calendar and is read only, and while Apple's alarm screen edits an alarm;
  * RV_NO_MEMORY when rv_alarm_add cannot create the alarm. UI task.
@@ -930,12 +967,12 @@ struct rv_alarm {
 };
 int (rv_alarm_count)(void);
 int (rv_alarm_get)(int index, struct rv_alarm *alarm);
-int (rv_alarm_set)(int index, const struct rv_alarm *alarm);
-int (rv_alarm_add)(const struct rv_alarm *alarm, int *index);
-int (rv_alarm_remove)(int index);
+int (rv_alarm_set)(rv_extension_handle self, int index, const struct rv_alarm *alarm);
+int (rv_alarm_add)(rv_extension_handle self, const struct rv_alarm *alarm, int *index);
+int (rv_alarm_remove)(rv_extension_handle self, int index);
 /* Apple's alarm sounds: how many, and the name of one into `out`, cut at a
  * character boundary and NUL-terminated within `capacity`. Returns the bytes
- * written before the NUL (API 2.38); "" for an index out of range. */
+ * written before the NUL; "" for an index out of range. */
 int (rv_alarm_tone_count)(void);
 uint32_t (rv_alarm_tone_name)(int index, char *out, uint32_t capacity);
 /* The Sleep Timer of Extras > Alarms: its choices (0 is Off), each one's
@@ -945,17 +982,17 @@ uint32_t (rv_alarm_tone_name)(int index, char *out, uint32_t capacity);
 int (rv_sleep_timer_count)(void);
 int (rv_sleep_timer_minutes)(int choice);
 int (rv_sleep_timer_get)(int *choice, uint32_t *minutes_left);
-int (rv_sleep_timer_set)(int choice);
+int (rv_sleep_timer_set)(rv_extension_handle self, int choice);
 
 /* Whether an item of Apple's Main Menu or Music Menu shows, by its RV_MAIN_ or
- * RV_MUSIC_ id (rv_menus.h): 0 hidden, 1 shown (API 2.31). A set works as
+ * RV_MUSIC_ id (rv_menus.h): 0 hidden, 1 shown. A set works as
  * Settings > Main Menu or Music Menu does. RV_BAD_ARGUMENT for another id or
  * a value other than 0 and 1; RV_UNSUPPORTED for an item this iPod keeps no
  * saved setting for, such as Rentals. UI task. */
 int (rv_stock_menu_item_get)(uint32_t item, int32_t *shown);
-int (rv_stock_menu_item_set)(uint32_t item, int32_t shown);
+int (rv_stock_menu_item_set)(rv_extension_handle self, uint32_t item, int32_t shown);
 
-/* The iPod's local date and time (API 2.31). */
+/* The iPod's local date and time. */
 struct rv_date_time {
     uint16_t year;   /* 2000 to 2099 */
     uint8_t month;   /* 1 to 12 */
@@ -968,9 +1005,9 @@ struct rv_date_time {
 /* A set works as Settings > Date & Time does. RV_BAD_ARGUMENT for NULL or a
  * date that does not exist. UI task. */
 int (rv_stock_date_time_get)(struct rv_date_time *now);
-int (rv_stock_date_time_set)(const struct rv_date_time *now);
+int (rv_stock_date_time_set)(rv_extension_handle self, const struct rv_date_time *now);
 
-/* A row of Settings > Date & Time > Time Zone (API 2.31). */
+/* A row of Settings > Date & Time > Time Zone. */
 struct rv_time_zone {
     char city[48];           /* the row's city as Settings shows it */
     int16_t minutes;         /* standard time east of UTC */
@@ -987,7 +1024,7 @@ int (rv_stock_time_zone)(int32_t row, struct rv_time_zone *zone);
  * extension unloads is freed after its unload callbacks, so nothing outside
  * it may point there by then. Any task, outside an interrupt and outside
  * rv_irq_save: the heap takes a blocking lock. A block that holds colour
- * roles (rv_ui_set_colors), an asset provider (rv_asset_set_provider) or
+ * roles (rv_ui_colors_set), an asset provider (rv_asset_provider_set) or
  * the text of a reload offer (rv_media_library_reload_offer) is freed on the
  * UI task. */
 void *(rv_alloc)(rv_extension_handle self, uint32_t bytes);
@@ -1006,8 +1043,9 @@ void (rv_irq_restore)(uint32_t state);
 /* Manual-trigger modules by their index in the manifest. rv_module_load
  * returns RV_OK at once for a loaded module; rv_module_unload releases it,
  * and it unloads once no screen of it is open and its preload class does
- * not keep it (docs/modules.md). A call from the module's own code
- * unloads it within a second, after that code has returned (API 2.38); an
+ * not keep it (docs/modules.md). A module that lists events loads on the
+ * UI task. A call from the module's own code
+ * unloads it within a second, after that code has returned; an
  * rv_module_load before then keeps it loaded. Call it from another module
  * only while no code of the unloading module waits on the stack, such as a
  * service function of it that called out. */
@@ -1027,17 +1065,19 @@ const void *(rv_module_service)(rv_extension_handle self, uint32_t module);
  * without; a required one is a library. */
 const void *(rv_extension_service)(const char *id);
 
-/* Calls `callback(arg)` on the UI task after `ms`, and every `ms` after
- * that when `repeat` is set; NULL when the heap is full. rv_timer_stop ends
- * it; a one-shot timer ends by itself once it fired, and must not be
- * stopped after that: its handle is stale then, and stopping it may stop a
- * newer timer of the extension. A callback that fires once clears the stored
- * handle first. The core stops a module's timers before the module unloads.
- * rv_timer_start and rv_timer_stop: UI task. */
-struct rv_timer *(rv_timer_start)(rv_extension_handle self, uint32_t ms, int repeat,
+/* rv_timer_start calls `callback(arg)` once on the UI task, after `ms`.
+ * rv_timer_repeat calls it every `ms`. NULL when the heap is full.
+ * rv_timer_stop stops `*timer` when it runs and sets it to NULL. A timer of
+ * rv_timer_start ends by itself once it fired. Its handle is stale then, and
+ * stopping it may stop a newer timer of the extension: its callback sets the
+ * stored handle to NULL first. The core stops a module's timers before the
+ * module unloads. UI task. */
+struct rv_timer *(rv_timer_start)(rv_extension_handle self, uint32_t ms,
                                   void (*callback)(void *arg), void *arg);
-void (rv_timer_stop)(rv_extension_handle self, struct rv_timer *timer);
-/* Calls `callback(arg)` once on the UI task, soon after the call (API 2.38).
+struct rv_timer *(rv_timer_repeat)(rv_extension_handle self, uint32_t ms,
+                                   void (*callback)(void *arg), void *arg);
+void (rv_timer_stop)(rv_extension_handle self, struct rv_timer **timer);
+/* Calls `callback(arg)` once on the UI task, soon after the call.
  * For a callback of another task, such as an accessory, USB or PCM callback,
  * that needs a service of the UI task. The core queues up to 8 calls for all
  * extensions and runs them in order. RV_NO_MEMORY when the queue is full. A
@@ -1053,18 +1093,27 @@ int (rv_ui_post)(rv_extension_handle self, void (*callback)(void *arg), void *ar
 /* Screens by id, from code on the UI task: rows, timers, hooks there.
  * rv_ui_push opens one above the top screen, loading the screen's module
  * first; `arg` reaches the screen's callbacks as ctx->arg. RV_NOT_FOUND
- * for an unknown id. rv_ui_pop closes the extension's top screen; a screen
- * another one covers closes when it is on top again, unless rv_ui_push asks
- * for it again first: it then stays open with the new `arg`, and `opened`
- * does not run again. rv_ui_pop takes no screen id: code that closes one
+ * for an unknown id, RV_CONFLICT inside a draw callback and over a
+ * lock screen. rv_ui_pop closes the extension's top screen;
+ * a screen another one covers closes when it is on top again. When rv_ui_push asks for it before that, its `closed` and `released`
+ * run and a new one opens. rv_ui_pop takes no screen id: code that closes one
  * screen from a timer or an event calls rv_ui_close.
  * rv_ui_close closes the extension's open screen `screen` wherever it is
- * among the open screens (API 2.38): at once on top, and when it is on top
+ * among the open screens: at once on top, and when it is on top
  * again while another screen covers it. Of several open screens with the id
  * it closes the newest. RV_NOT_FOUND when no screen with the id is open. */
 int (rv_ui_push)(rv_extension_handle self, const char *screen, void *arg);
 void (rv_ui_pop)(rv_extension_handle self);
 int (rv_ui_close)(rv_extension_handle self, const char *screen);
+/* Whether the extension's screen `screen` is the one in use: open, on top and
+ * not closing. Any of its screens for NULL. */
+int (rv_ui_screen_is_top)(rv_extension_handle self, const char *screen);
+/* 1 while a screen that can wait should not open by itself: a game or an app, a
+ * video, a question before a video or a lock screen is on top. Ask before
+ * opening a tip or a message from a timer or an event. The answer is advice:
+ * rv_ui_push still opens a screen, except over a lock screen. A screen over a
+ * game ends the game. UI task. */
+int (rv_ui_popup_should_wait)(void);
 /* Redraws the rows of screen `screen` whose text changed and asks a list's
  * `available` again, or that of a choice screen's setting. A choice screen
  * keeps the highlighted position when rows come or go. NULL reads every open
@@ -1078,7 +1127,7 @@ void (rv_ui_select)(rv_extension_handle self, const char *screen, uint32_t row);
 /* Redraws the canvas on top when it is the extension's: `rect` of it, in
  * its coordinates, or the whole canvas for NULL. The draw callback runs
  * with rv_gfx_clip at the rectangle. A call from the draw callback asks for
- * the next frame (API 2.47): an animation that ends each draw with it draws in
+ * the next frame: an animation that ends each draw with it draws in
  * every turn of the UI loop. */
 void (rv_ui_invalidate)(rv_extension_handle self, const struct rv_rect *rect);
 /* Redraws everything on screen, for a change that touched colours or
@@ -1088,21 +1137,26 @@ void (rv_ui_redraw)(rv_extension_handle self);
  * colours or the stock artwork may have changed, for an extension that
  * keeps something made from them. Any task. */
 uint32_t (rv_ui_redraw_count)(void);
-/* The colour roles canvases draw with (rv_gfx_color), RV_COLOR_ROLE_COUNT
- * values that stay valid for as long as they are set: in the main module
- * or the heap, since the core clears them when the module holding them
- * unloads. NULL restores the stock colours. One extension at a time:
- * RV_ALREADY_BOUND while another holds them. */
-int (rv_ui_set_colors)(rv_extension_handle self, const rv_color *roles);
-/* Tells the pages extensions draw which shape the selection bar in lists has:
- * the corner radius, and how many pixels the bar keeps from the screen's edges.
- * Apple's lists do not change with it; the caller reshapes those itself. Radius
- * 0 is the square bar and gives the shape up. One extension at a time:
- * RV_ALREADY_BOUND while another holds the shape. The bar is square again when
- * the extension unloads. API 2.48. */
-int (rv_ui_set_selection_shape)(rv_extension_handle self, uint8_t radius, uint8_t margin);
-/* That shape, all zero for the square bar. `padding` is how far text moves in
- * from where it starts on a square bar. API 2.48. */
+/* The look of the pages extensions draw. `colors` are the colour roles
+ * rv_gfx_color reads, RV_COLOR_ROLE_COUNT values, NULL for the stock colours.
+ * `radius` and `margin` are the shape the selection bar has in lists: its
+ * corner radius, 0 for the square bar, and the pixels it keeps from the
+ * screen's edges. */
+struct rv_look {
+    uint32_t size; /* sizeof(struct rv_look) */
+    const rv_color *colors;
+    uint8_t radius, margin;
+    uint16_t reserved;
+};
+/* Sets the whole look. The struct is copied, `colors` is read for as long as
+ * it is set. The core drops the colours when the block or the module that holds
+ * them goes, and the look when the extension unloads. Apple's lists do not
+ * change with the shape: the caller reshapes those itself. NULL, or a look with
+ * stock colours and a square bar, gives the look up. One extension at a time:
+ * RV_ALREADY_BOUND while another holds it. */
+int (rv_ui_look_set)(rv_extension_handle self, const struct rv_look *look);
+/* The bar's shape, all zero for the square bar. `padding` is how far text moves in
+ * from where it starts on a square bar. */
 struct rv_selection_shape {
     uint8_t radius, margin, padding, reserved;
 };
@@ -1113,13 +1167,10 @@ void (rv_ui_selection_shape)(struct rv_selection_shape *out);
  * whose views take new ids. `view` itself for every other view. */
 uint32_t (rv_ui_stock_view)(uint32_t view);
 
-/* A string resource id that resolves to a copy of `text`, for a place in
- * Apple's UI that names its text by resource id, such as a row of a table a
- * hook extends. One of the extension's 4,096 ids; the copy is freed with
- * the extension. 0 when the ids or the heap run out. */
-uint32_t (rv_resource_string)(rv_extension_handle self, const char *text);
-/* Like rv_resource_string, but the same resource id follows the language
- * of a stock or extension text. 0 for missing or empty text or when the
+/* A string resource id for a stock or extension text, for a place in Apple's
+ * UI that names its text by resource id, such as a row of a table a hook
+ * extends. The id follows the language. One of the extension's 4,096 ids; the
+ * text is freed with the extension. 0 for missing or empty text or when the
  * ids or the heap run out. */
 uint32_t (rv_resource_text)(rv_extension_handle self, rv_text_id id);
 /* A bitmap resource id that resolves to a copy of the BMap `bmap`, for a
@@ -1161,7 +1212,7 @@ int (rv_asset_open)(rv_extension_handle self, const char *name, struct rv_file *
  * A replacement is counted to the holder's memory. One extension at a
  * time: RV_ALREADY_BOUND while another holds it; NULL releases. Setting
  * or releasing it decodes the bitmaps on screen again. */
-int (rv_asset_set_provider)(rv_extension_handle self, const struct rv_asset_provider *provider);
+int (rv_asset_provider_set)(rv_extension_handle self, const struct rv_asset_provider *provider);
 
 /* Files in the extension's data folder, /Reprise/Data/Extensions/<id>/.
  * `name` is a path inside it ("presets/rock.bin") without "..". rv_file_open
@@ -1225,12 +1276,11 @@ int (rv_firmware_open)(rv_extension_handle self, struct rv_file **file);
  * character, and for a path under /Reprise/Data, where each folder has its
  * owner (rv_file_open).
  * RV_NOT_FOUND when the file layer refuses, RV_NO_MEMORY without memory
- * for the handle. API 2.38. */
+ * for the handle. */
 int (rv_file_open_path)(rv_extension_handle self, const char *path, struct rv_file **file);
 /* The size of an open file in bytes, of an asset handle the asset's size.
  * RV_BAD_ARGUMENT for a handle that is not open, RV_CONFLICT while an
- * asynchronous read runs on it, RV_NOT_FOUND when the file layer refuses.
- * API 2.38. */
+ * asynchronous read runs on it, RV_NOT_FOUND when the file layer refuses. */
 int (rv_file_size)(rv_extension_handle self, struct rv_file *file, uint32_t *bytes);
 
 /* Text into `out`, NUL-terminated within `capacity`; the length. A number
@@ -1256,33 +1306,60 @@ const char *(rv_text_locale)(void);
  * task. */
 int (rv_language_set)(rv_extension_handle self, const char *tag);
 
-/* The media lists rv_media_list_ covers. */
+/* What a list or a row stands for: one item, or the songs of an album, an artist or
+ * a list. `item` is set for one song, episode, audiobook or video. `count` and `get`
+ * return an rv_result. `get` receives an initialised item and leaves its destruction
+ * to the caller. An item whose `get` fails is left out. The core runs both with the
+ * player locked. `owner` and `value` belong to who made the selection.
+ *
+ * In ctx->selection the first `count` of an album or artist walks the library, so it
+ * belongs in the row's action and not in its `available`. The songs of an album or
+ * artist end when the action returns. A screen the action opens keeps them in its
+ * own ctx->selection until the next menu. `count` and `get` return RV_CONFLICT
+ * after that. */
+struct MediaItem;
+struct rv_media_selection {
+    uint32_t size;
+    const struct MediaItem *item; /* NULL for more than one item */
+    const void *owner;
+    uint32_t value;
+    int (*count)(const struct rv_media_selection *selection, uint32_t *count);
+    int (*get)(const struct rv_media_selection *selection, uint32_t index,
+               struct MediaItem *out);
+};
+
+/* The lists rv_media_selection_model makes a selection of. */
 enum rv_media_list {
+    RV_MEDIA_LIST_NONE,
     RV_MEDIA_LIST_SONGS,
     RV_MEDIA_LIST_ALBUMS,
     RV_MEDIA_LIST_PODCAST_EPISODES,
 };
-/* For a canvas that draws rows of a media list itself. `model` is the
- * LibraryModelRef of the list's rows, as an Apple list holds it at
- * MediaListController_model; the core takes its own reference. `row` is a row
- * of that model. rv_media_list_menu opens the context menu Apple's list shows
- * for the row while Select is held, with the rows of extensions, over the
- * canvas. `title` (UTF-8, copied) is what the title bar shows, such as the
- * album's name. An action that opens no screen returns to the canvas. Browse
- * Album and Browse Artist leave for the main menu and close it.
- * rv_media_list_select does what Select does on the row in Apple's list: a
- * song or an episode plays with the rows after it and Now Playing opens, an
- * album opens its songs. Menu there returns to the canvas. Selecting an album
- * leaves it selected on the model's browser.
- * RV_BAD_ARGUMENT when no canvas of the extension is on top, for an unknown
- * list and for a row the model lacks; for an album row pass one it has.
- * RV_NO_MEMORY when the list cannot be created; RV_NOT_FOUND when Apple opened
- * no menu. UI task, from a callback of the canvas other than its draw, covered
- * and uncovered. */
-int (rv_media_list_menu)(rv_extension_handle self, enum rv_media_list list, const void *model,
-                         int32_t row, const char *title);
-int (rv_media_list_select)(rv_extension_handle self, enum rv_media_list list, const void *model,
-                           int32_t row);
+/* The rows of an Apple list as a selection. `model` is the LibraryModelRef of the
+ * rows, as an Apple list holds it at MediaListController_model. The selection
+ * borrows it. RV_BAD_ARGUMENT for an unknown list. The rows of ALBUMS are no media
+ * items: its `count` and `get` return RV_UNSUPPORTED. */
+int (rv_media_selection_model)(rv_extension_handle self, enum rv_media_list list,
+                               const void *model, struct rv_media_selection *out);
+/* For a canvas that draws the rows of such a selection. `index` is the row.
+ * rv_media_menu_open opens the context menu Apple's list shows for the row while
+ * Select is held, with the rows of extensions, over the canvas. `title` (UTF-8,
+ * copied) is what the title bar shows, such as the album's name. An action that
+ * opens no screen returns to the canvas. Browse Album and Browse Artist leave for
+ * the main menu and close it.
+ * rv_media_row_select does what Select does on the row in Apple's list: a song or
+ * an episode plays with the rows after it and Now Playing opens, an album opens its
+ * songs. Menu there returns to the canvas. Selecting an album leaves it selected on
+ * the model's browser.
+ * RV_UNSUPPORTED for any other selection. RV_BAD_ARGUMENT when no canvas of the
+ * extension is on top and for a row the model lacks; for an album pass a row it has.
+ * RV_NO_MEMORY when the list cannot be created; RV_NOT_FOUND when Apple opened no
+ * menu. UI task, from a callback of the canvas other than its draw, covered and
+ * uncovered. */
+int (rv_media_menu_open)(rv_extension_handle self, const struct rv_media_selection *selection,
+                         uint32_t index, const char *title);
+int (rv_media_row_select)(rv_extension_handle self, const struct rv_media_selection *selection,
+                          uint32_t index);
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;
@@ -1303,10 +1380,10 @@ int (rv_media_library_reload)(rv_extension_handle self);
 int (rv_media_library_reload_offer)(rv_extension_handle self, const char *title,
                                     const char *detail, void (*later)(void *arg), void *arg);
 
-/* Work before the music library loads (API 2.39): after a computer gave the
+/* Work before the music library loads: after a computer gave the
  * disk back, or in a reload this extension asked for. The disk is mounted and
  * no library is in memory, so the work may replace the iTunesDB. */
-enum rv_library_load { RV_LIBRARY_LOAD_DISK_MODE, RV_LIBRARY_LOAD_RELOAD };
+enum rv_library_load { RV_LIBRARY_LOAD_NONE, RV_LIBRARY_LOAD_DISK_MODE, RV_LIBRARY_LOAD_RELOAD };
 struct rv_library_step {
     uint32_t size;
     uint32_t module;    /* a manual module whose service is a rv_library_work */
@@ -1322,12 +1399,9 @@ struct rv_library_work {
 /* Declares the step, from the main module's entry. The core copies `step`.
  * RV_CONFLICT for a second one, RV_BAD_ARGUMENT for a module that is not
  * manual. */
-int (rv_media_library_step)(rv_extension_handle self, const struct rv_library_step *step);
+int (rv_media_library_step_set)(rv_extension_handle self, const struct rv_library_step *step);
 /* 1 once a computer waits for the disk: end `run` soon. Only inside `run`. */
 int (rv_media_library_step_stop)(void);
-
-/* Kept for the emulator; nothing on the device shows it. Any task. */
-void (rv_log)(const char *text);
 
 /* The extension's log in /Reprise/Logs/<id>/ (docs/logging.md), written only
  * while its RV_SETTING_LOGGING switch is on. rv_log_write formats one line as
@@ -1338,31 +1412,23 @@ void (rv_log)(const char *text);
  * is off or the file cannot be written, RV_CONFLICT while the core writes
  * the buffer itself. */
 enum rv_log_level {
-    RV_LOG_DEBUG,
-    RV_LOG_INFO,
-    RV_LOG_WARN,
-    RV_LOG_ERROR,
+    RV_LOG_LEVEL_NONE,
+    RV_LOG_LEVEL_DEBUG,
+    RV_LOG_LEVEL_INFO,
+    RV_LOG_LEVEL_WARN,
+    RV_LOG_LEVEL_ERROR,
 };
 uint32_t (rv_log_write)(rv_extension_handle self, uint32_t level, const char *format, ...)
     __attribute__((format(printf, 3, 4)));
 void (rv_log_start)(rv_extension_handle self);
 int (rv_log_flush)(rv_extension_handle self);
-#define rv_log_debug(self, ...) rv_log_write(self, RV_LOG_DEBUG, __VA_ARGS__)
-#define rv_log_info(self, ...) rv_log_write(self, RV_LOG_INFO, __VA_ARGS__)
-#define rv_log_warn(self, ...) rv_log_write(self, RV_LOG_WARN, __VA_ARGS__)
-#define rv_log_error(self, ...) rv_log_write(self, RV_LOG_ERROR, __VA_ARGS__)
+#define rv_log_debug(self, ...) rv_log_write(self, RV_LOG_LEVEL_DEBUG, __VA_ARGS__)
+#define rv_log_info(self, ...) rv_log_write(self, RV_LOG_LEVEL_INFO, __VA_ARGS__)
+#define rv_log_warn(self, ...) rv_log_write(self, RV_LOG_LEVEL_WARN, __VA_ARGS__)
+#define rv_log_error(self, ...) rv_log_write(self, RV_LOG_LEVEL_ERROR, __VA_ARGS__)
 /* Where the core's state is in memory, for a debugger (rv_debug.h). May
  * return NULL on a core without a debugger record. */
 const struct rv_debug_info *(rv_debug_info)(void);
-
-/* Stops `*timer` when it runs and clears it; for a timer the extension keeps.
- * The callback of a one-shot timer sets `*timer` to NULL first. UI task. */
-static inline void rv_timer_cancel(rv_extension_handle self, struct rv_timer **timer)
-{
-    if (*timer)
-        rv_timer_stop(self, *timer);
-    *timer = NULL;
-}
 
 /* The value a site adds after Apple's arguments, on a site whose table row
  * names one: the view behind an artwork blit, the entry an artist or album
