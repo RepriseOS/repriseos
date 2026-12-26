@@ -61,7 +61,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 46,
+    RVX_API = (RVX_API_MAJOR << 16) | 47,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -458,6 +458,8 @@ int rvx_trim_bitmaps(u32 request);
 
 void rvx_forget_provider(Pkg *, const void *, u32);
 void rvx_forget_colors(Pkg *, const void *, u32);
+/* The selection bar back to square when `p` shaped it. */
+void rvx_forget_selection_shape(Pkg *);
 /* The music reload behind the runtime's loading screen, and its dialog
  * (reload.c). */
 int rvx_library_reload(Pkg *);

@@ -180,7 +180,8 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | Call | Draws or returns |
 |---|---|
 | `rv_gfx_fill(&rect, color)` | a rectangle; an alpha below 0xff blends |
-| `rv_gfx_bar(&rect)` | the selection bar across any rectangle |
+| `rv_gfx_bar(&rect)` | the square selection bar across any rectangle |
+| `rv_gfx_selection(&rect)` | the selection bar with the corners lists have |
 | `rv_gfx_text`, `rv_gfx_text_in` | text in a stock font, at a point or on one line in a rectangle |
 | `rv_gfx_measure`, `rv_gfx_line_height` | a text's width and a font's line height |
 | `rv_gfx_paragraph` | text wrapped at spaces; a word wider than the line breaks between characters; returns the y below the last line |
@@ -197,7 +198,11 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 
 Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') and `RV_FONT_LARGE` (the preview pane's large caption). `rv_gfx_text_in` aligns by `RV_ALIGN_LEFT`, `RV_ALIGN_CENTER` or `RV_ALIGN_RIGHT`.
 
-One extension at a time may replace the colour roles for every canvas with `rv_ui_set_colors`, as a theme does. The `RV_COLOR_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given. The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
+One extension at a time may replace the colour roles for every canvas with `rv_ui_set_colors`, as a theme does. The `RV_COLOR_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
+
+A theme can round the selection bar in lists. API 2.47 adds `rv_ui_selection_shape`, which returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values draws its bar with `rv_gfx_selection`. `rv_gfx_bar` and `rv_gfx_row` stay square. One extension at a time sets the shape with `rv_ui_set_selection_shape`. The call tells other pages about the shape. The extension changes Apple's lists itself.
+
+The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 
 The core paints a canvas's background over the whole screen before each draw. The draw callback gets the area below the title bar, with y = 0 at its top. On a full-screen canvas it gets the whole screen. The callback may then run twice for one redraw, once for the top 20 rows and once for the rest. `rv_gfx_clip()` gives the part each call covers.
 

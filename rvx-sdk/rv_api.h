@@ -26,7 +26,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 46
+#define RV_API_MINOR 47
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -366,8 +366,11 @@ rv_color (rv_gfx_stock_tint)(rv_color c);
 /* A rectangle in `color`; an alpha below 0xff blends it over what is there. */
 void (rv_gfx_fill)(const struct rv_rect *rect, rv_color color);
 /* The stock selection bar across `rect`: the RV_COLOR_SELECTION_* top line, the
- * gradient and the bottom line; under three rows, the gradient alone. */
+ * gradient and the bottom line; under three rows, the gradient alone. Always square. */
 void (rv_gfx_bar)(const struct rv_rect *rect);
+/* The selection bar across `rect` with the corners lists have, for a page laid
+ * out by rv_ui_selection_shape. API 2.47. */
+void (rv_gfx_selection)(const struct rv_rect *rect);
 /* `y` is the top of the text line. */
 void (rv_gfx_text)(int x, int y, uint8_t font, rv_color color, const char *utf8);
 /* `utf8` on one line in `rect`: vertically centred, across it by `align`
@@ -1083,6 +1086,19 @@ uint32_t (rv_ui_redraw_count)(void);
  * unloads. NULL restores the stock colours. One extension at a time:
  * RV_ALREADY_BOUND while another holds them. */
 int (rv_ui_set_colors)(rv_extension_handle self, const rv_color *roles);
+/* Tells the pages extensions draw which shape the selection bar in lists has:
+ * the corner radius, and how many pixels the bar keeps from the screen's edges.
+ * Apple's lists do not change with it; the caller reshapes those itself. Radius
+ * 0 is the square bar and gives the shape up. One extension at a time:
+ * RV_ALREADY_BOUND while another holds the shape. The bar is square again when
+ * the extension unloads. API 2.47. */
+int (rv_ui_set_selection_shape)(rv_extension_handle self, uint8_t radius, uint8_t margin);
+/* That shape, all zero for the square bar. `padding` is how far text moves in
+ * from where it starts on a square bar. API 2.47. */
+struct rv_selection_shape {
+    uint8_t radius, margin, padding, reserved;
+};
+void (rv_ui_selection_shape)(struct rv_selection_shape *out);
 /* The id of the stock view a view of a picture pane was copied from, for
  * a hook that tells views apart by their stock id (View_id): the 142 x 87,
  * 130 x 128, 146 x 110 and 132 x 145 panes are copies of Apple templates

@@ -61,6 +61,8 @@ exports = [
     { name = "rv_ui_redraw", since = "2.0" },
     { name = "rv_ui_redraw_count", since = "2.0" },
     { name = "rv_ui_set_colors", since = "2.0" },
+    { name = "rv_ui_set_selection_shape", since = "2.47" },
+    { name = "rv_ui_selection_shape", since = "2.47" },
     { name = "rv_ui_stock_view", since = "2.0" },
     { name = "rv_ui_close", since = "2.38" },
     # Resource ids
@@ -138,6 +140,7 @@ exports = [
     { name = "rv_gfx_stock_tint", since = "2.0" },
     { name = "rv_gfx_fill", since = "2.0" },
     { name = "rv_gfx_bar", since = "2.0" },
+    { name = "rv_gfx_selection", since = "2.47" },
     { name = "rv_gfx_text", since = "2.0" },
     { name = "rv_gfx_text_in", since = "2.0" },
     { name = "rv_gfx_measure", since = "2.0" },

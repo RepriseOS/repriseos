@@ -349,40 +349,132 @@ void rv_canvas_arc(const struct rv_canvas *canvas, int cx, int cy, int radius, i
     }
 }
 
+/* The selection bar's shape in lists; all zero on a core before API 2.47. */
+static struct rv_selection_shape selection_shape(void)
+{
+    struct rv_selection_shape shape = {0};
+    /* Through a pointer: with a manifest api of 2.47 the name itself is never
+     * NULL, and the compiler refuses to test it. */
+    void (*read)(struct rv_selection_shape *) = (rv_ui_selection_shape);
+    if (read)
+        read(&shape);
+    return shape;
+}
+
+/* How much of pixel (x, y) from its corner a curve of radius `r` covers, 0 to
+ * 255, from 4 x 4 samples, as the core draws the selection bar. */
+static uint32_t corner(int x, int y, int r)
+{
+    uint32_t n = 0;
+    for (int i = 1; i < 8; i += 2)
+        for (int j = 1; j < 8; j += 2) {
+            int dx = 8 * (r - x) - i, dy = 8 * (r - y) - j;
+            n += dx * dx + dy * dy <= 64 * r * r;
+        }
+    return n * 255 / 16;
+}
+
+/* A rectangle with the corners of the selection bar; alpha blends. */
+static void rounded(int x, int y, int width, int height, int radius, rv_color color)
+{
+    uint32_t alpha = color >> 24;
+    if (radius > height / 2)
+        radius = height / 2;
+    if (radius > width / 2)
+        radius = width / 2;
+    for (int row = 0; row < radius; row++) {
+        int in = 0;
+        for (uint32_t covered; in < radius && (covered = corner(in, row, radius)) < 255; in++)
+            for (int i = 0; covered && i < 4; i++) {
+                struct rv_rect dot = {(int16_t)(i & 1 ? x + width - 1 - in : x + in),
+                                      (int16_t)(i & 2 ? y + height - 1 - row : y + row), 1, 1};
+                rv_gfx_fill(&dot, (color & 0xffffff) | covered * alpha / 255 << 24);
+            }
+        for (int low = 0; low < 2; low++) {
+            struct rv_rect line = {(int16_t)(x + in),
+                                   (int16_t)(low ? y + height - 1 - row : y + row),
+                                   (int16_t)(width - 2 * in), 1};
+            rv_gfx_fill(&line, color);
+        }
+    }
+    struct rv_rect middle = {(int16_t)x, (int16_t)(y + radius), (int16_t)width,
+                             (int16_t)(height - 2 * radius)};
+    rv_gfx_fill(&middle, color);
+}
+
+/* A tile is lighter than the groove of a bar, which has the full colour. */
+enum { TILE_ALPHA = 0x99 };
+
+void rv_canvas_tile(const struct rv_canvas *canvas, int x, int y, int width, int height,
+                    uint8_t state)
+{
+    int radius = selection_shape().radius;
+    state &= ~RV_CELL_MUTED;
+    if (state == RV_CELL_EDITING) {
+        struct rv_rect r = {(int16_t)x, (int16_t)y, (int16_t)width, (int16_t)height};
+        if (radius)
+            (rv_gfx_selection)(&r); /* a radius comes only from a core that has it */
+        else
+            rv_gfx_bar(&r);
+    } else if (state == RV_CELL_SELECTED) {
+        rounded(x, y, width, height, radius, canvas->colors[RV_CANVAS_ACCENT_WASH]);
+    } else if (radius) {
+        rounded(x, y, width, height, radius,
+                (canvas->colors[RV_CANVAS_FILL] & 0xffffff) | (uint32_t)TILE_ALPHA << 24);
+    }
+}
+
+/* With a rounded bar each cell is a tile, the shape's margin away from the next
+ * one and from the screen's edges, and at least as high as a list's bar. */
+enum { TILE_HEIGHT_MIN = 23, STACKED_TEXT_HEIGHT = 38 };
+
 static void cells(const struct rv_canvas *canvas, int y, int height, const char *const *titles,
                   const char *const *values, const uint8_t *states, unsigned int count,
                   int stacked)
 {
-    int width = canvas->width;
-    rv_canvas_rect(canvas, 0, y - 1, width, 1, RV_CANVAS_SEPARATOR);
+    struct rv_selection_shape shape = selection_shape();
+    int width = canvas->width, tiles = shape.radius != 0, gap = shape.margin;
+    int before = gap / 2, after = gap - before; /* a tile's share of the gap */
+    /* A square cell covers the border row above with its bar's top line and the
+     * row below with its bottom line, which the next row's border or the canvas
+     * edge then takes. */
+    int top = y, bottom = y + height, text = y + 5;
+    if (tiles) {
+        top = y - 1 + before;
+        bottom = bottom < canvas->height ? bottom - after : canvas->height - gap;
+        if (top > bottom - TILE_HEIGHT_MIN)
+            top = bottom - TILE_HEIGHT_MIN;
+        text = top + (bottom - top - STACKED_TEXT_HEIGHT) / 2;
+    } else {
+        rv_canvas_rect(canvas, 0, y - 1, width, 1, RV_CANVAS_SEPARATOR);
+    }
     for (unsigned int i = 0; i < count; i++) {
         int left = (int)i * width / (int)count;
         int cell_width = (int)(i + 1) * width / (int)count - left;
         uint8_t state = states[i] & ~RV_CELL_MUTED;
         uint8_t title_color = RV_CANVAS_PARAGRAPH;
         uint8_t value_color = states[i] & RV_CELL_MUTED ? RV_CANVAS_DIM : RV_CANVAS_TEXT;
-        if (i)
-            rv_canvas_rect(canvas, left, y, 1, height, RV_CANVAS_SEPARATOR);
-        if (state == RV_CELL_EDITING) {
-            /* The bar covers the border row above with its top line and the
-             * row below with its bottom line, which the next row's border or
-             * the canvas edge then takes. */
-            struct rv_rect r = {(int16_t)left, (int16_t)(y - 1), (int16_t)cell_width,
-                                (int16_t)(height + 2)};
-            rv_gfx_bar(&r);
-            title_color = value_color = RV_CANVAS_ON_BAR;
-        } else if (state == RV_CELL_SELECTED) {
-            rv_canvas_rect(canvas, left, y, cell_width, height, RV_CANVAS_ACCENT_WASH);
-        }
-        if (stacked) {
-            rv_canvas_text(canvas, left, y + 5, cell_width, 16, titles[i], 0, RV_ALIGN_CENTER,
-                           title_color);
-            rv_canvas_text(canvas, left, y + 21, cell_width, 22, values[i], 1, RV_ALIGN_CENTER,
-                           value_color);
+        if (tiles) {
+            int from = i ? left + before : gap;
+            int to = i + 1 < count ? left + cell_width - after : width - gap;
+            rv_canvas_tile(canvas, from, top, to - from, bottom - top, state);
         } else {
-            rv_canvas_text(canvas, left + 12, y, cell_width - 24, height, titles[i], 0,
+            if (i)
+                rv_canvas_rect(canvas, left, y, 1, height, RV_CANVAS_SEPARATOR);
+            int over = state == RV_CELL_EDITING;
+            rv_canvas_tile(canvas, left, y - over, cell_width, height + 2 * over, state);
+        }
+        if (state == RV_CELL_EDITING)
+            title_color = value_color = RV_CANVAS_ON_BAR;
+        if (stacked) {
+            rv_canvas_text(canvas, left, text, cell_width, 16, titles[i], 0, RV_ALIGN_CENTER,
+                           title_color);
+            rv_canvas_text(canvas, left, text + 16, cell_width, 22, values[i], 1,
+                           RV_ALIGN_CENTER, value_color);
+        } else {
+            rv_canvas_text(canvas, left + 12, top, cell_width - 24, bottom - top, titles[i], 0,
                            RV_ALIGN_LEFT, title_color);
-            rv_canvas_text(canvas, left + 12, y, cell_width - 24, height, values[i], 0,
+            rv_canvas_text(canvas, left + 12, top, cell_width - 24, bottom - top, values[i], 0,
                            RV_ALIGN_RIGHT, value_color);
         }
     }

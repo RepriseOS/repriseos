@@ -25,6 +25,7 @@ Every colour but the zero line is a colour role. A theme may set each of them. `
 | Call | Draws |
 |---|---|
 | `rv_canvas_rect(&canvas, x, y, width, height, color)` | a filled rectangle |
+| `rv_canvas_tile(&canvas, x, y, width, height, state)` | what lies behind a cell in `state`. With a rounded selection bar in lists it has the corners of that bar |
 | `rv_canvas_text(&canvas, x, y, width, height, text, large, align, color)` | one line in the box, vertically centred; `large` asks for the large font and falls back to the text font when the text does not fit |
 | `rv_canvas_line(&canvas, x0, y0, x1, y1, thickness, color)` | a line between two points |
 | `rv_canvas_arc(&canvas, cx, cy, radius, from_x, from_y, to_x, to_y, thickness, color)` | an arc of the circle of `radius` around (`cx`, `cy`), anticlockwise from direction (`from_x`, `from_y`) to (`to_x`, `to_y`). Directions point from the centre with y down, each coordinate within ±32,767. The same direction twice draws the whole circle; the top half runs from (1, 0) to (-1, 0) |
@@ -32,7 +33,7 @@ Every colour but the zero line is a colour role. A theme may set each of them. `
 | `rv_canvas_cells(&canvas, y, height, titles, values, states, count)` | a row of cells across the canvas, a paragraph-coloured title over a large value each, with a separator line above and dividers between |
 | `rv_canvas_fields(&canvas, y, height, titles, values, states, count)` | the same row with the title at the left of each cell and the value at the right, for a row too low for two lines |
 
-A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_ACCENT_WASH`) or `RV_CELL_EDITING` (a highlighted list row: the selection bar of `rv_gfx_bar` with the title and value in `RV_CANVAS_ON_BAR`). Add `RV_CELL_MUTED` to draw a value that currently has no effect as inactive.
+A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_ACCENT_WASH`) or `RV_CELL_EDITING` (a highlighted list row: the selection bar with the title and value in `RV_CANVAS_ON_BAR`). While the selection bar in lists is rounded, every cell is a tile with its corners, an idle one in a faint grey. The tiles keep the bar's margin from each other and from the screen's edges, and there are no lines. Add `RV_CELL_MUTED` to draw a value that currently has no effect as inactive.
 
 ## Plots
 

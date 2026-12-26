@@ -21,6 +21,7 @@ host/crates/reprise-device/src/upload.rs
 host/crates/reprise-device/src/upload/protocol.rs
 host/crates/reprise-bundle/src/assembly.rs
 0x2201f800 # BootROM copy boundary
+0x80000002 # UEFI: invalid parameter
 
 # Addresses pending firmware names
 0x0dad0bdd # language endonyms, first

@@ -635,6 +635,8 @@ static void release(Pkg *p, struct rvx_module *m)
     rvx_drop_posts(p, m);
     rvx_remove_hooks(p, m);
     rvx_forget_colors(p, m->image, m->size);
+    if (m == p->modules)
+        rvx_forget_selection_shape(p);
     rvx_forget_provider(p, m->image, m->size);
     rvx_forget_reload(p, m->image, m->size);
     rvx_forget_step(p, m);
