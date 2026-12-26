@@ -693,6 +693,33 @@ const struct rv_rect *rv_gfx_clip(void)
     return gc ? (const struct rv_rect *)clip() : &none;
 }
 
+int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
+{
+    if (!gc)
+        return 0;
+    const struct rect *c = clip();
+    const uint8_t *target = *(uint8_t *const *)((const uint8_t *)gc + GraphicsContext_bitmap);
+    u32 format = RV_FIELD(target, Bitmap_format, u32);
+    if (r->x < c->x || r->y < c->y || r->x + r->width > c->x + c->w ||
+        r->y + r->height > c->y + c->h ||
+        (format != BMapFormat_BGRA8888 && format != BMapFormat_RGB565))
+        return 0;
+    u32 stride = RV_FIELD(target, Bitmap_stride, u32), deep = format != BMapFormat_RGB565;
+    const uint8_t *row =
+        RV_FIELD(target, Bitmap_pixels, const uint8_t *) +
+        (u32)(r->y + top + ((const int32_t *)gc)[GraphicsContext_origin_y / 4]) * stride +
+        ((u32)(r->x + left + ((const int32_t *)gc)[GraphicsContext_origin_x / 4])
+         << (1 + deep));
+    for (int y = 0; y < r->height; y++, row += stride)
+        for (int x = 0; x < r->width; x++) {
+            u32 pixel = deep ? ((const u32 *)row)[x] : ((const uint16_t *)row)[x];
+            if (deep)
+                pixel = (pixel >> 8 & 0xf800) | (pixel >> 5 & 0x07e0) | (pixel >> 3 & 0x1f);
+            *pixels++ = (uint16_t)pixel;
+        }
+    return 1;
+}
+
 
 void rvx_forget_colors(Pkg *p, const void *start, u32 bytes)
 {

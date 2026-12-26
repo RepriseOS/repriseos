@@ -457,7 +457,7 @@ static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
             *value = rvx_library_export(index, imp->symbol);
             if (!*value)
                 return 0;
-            p->core_libraries |= (uint8_t)(1u << index);
+            p->core_libraries |= (uint16_t)(1u << index);
         }
         return 1;
     }

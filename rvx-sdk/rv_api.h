@@ -26,7 +26,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 46
+#define RV_API_MINOR 47
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -407,6 +407,10 @@ void (rv_gfx_about_top)(int y, int width, const char *left, const char *right,
  * whole canvas, or what rv_ui_invalidate asked for cut to it. Drawing
  * outside it is clipped away, so a canvas may skip it. */
 const struct rv_rect *(rv_gfx_clip)(void);
+/* Copies what this draw has painted in `rect` as RGB565, row after row, for a
+ * picture that fades into it (API 2.47). Returns 0 and copies nothing outside a
+ * draw and when part of `rect` lies outside rv_gfx_clip. */
+int (rv_gfx_read)(const struct rv_rect *rect, uint16_t *pixels);
 
 /* RV_INPUT_HOLD: the hold switch moved; `delta` is 1 when it locked, 0 when it
  * unlocked. What the input callback returns for it is ignored. It also comes
@@ -1068,7 +1072,9 @@ void (rv_ui_refresh)(rv_extension_handle self, const char *screen);
 void (rv_ui_select)(rv_extension_handle self, const char *screen, uint32_t row);
 /* Redraws the canvas on top when it is the extension's: `rect` of it, in
  * its coordinates, or the whole canvas for NULL. The draw callback runs
- * with rv_gfx_clip at the rectangle. */
+ * with rv_gfx_clip at the rectangle. A call from the draw callback asks for
+ * the next frame (API 2.47): an animation that ends each draw with it draws in
+ * every turn of the UI loop. */
 void (rv_ui_invalidate)(rv_extension_handle self, const struct rv_rect *rect);
 /* Redraws everything on screen, for a change that touched colours or
  * artwork the stock views already drew. */
@@ -1232,6 +1238,33 @@ const char *(rv_text_locale)(void);
  * task. */
 int (rv_language_set)(rv_extension_handle self, const char *tag);
 
+/* The media lists rv_media_list_ covers. */
+enum rv_media_list {
+    RV_MEDIA_LIST_SONGS,
+    RV_MEDIA_LIST_ALBUMS,
+    RV_MEDIA_LIST_PODCAST_EPISODES,
+};
+/* For a canvas that draws rows of a media list itself. `model` is the
+ * LibraryModelRef of the list's rows, as an Apple list holds it at
+ * MediaListController_model; the core takes its own reference. `row` is a row
+ * of that model. rv_media_list_menu opens the context menu Apple's list shows
+ * for the row while Select is held, with the rows of extensions, over the
+ * canvas. `title` (UTF-8, copied) is what the title bar shows, such as the
+ * album's name. An action that opens no screen returns to the canvas. Browse
+ * Album and Browse Artist leave for the main menu and close it.
+ * rv_media_list_select does what Select does on the row in Apple's list: a
+ * song or an episode plays with the rows after it and Now Playing opens, an
+ * album opens its songs. Menu there returns to the canvas. Selecting an album
+ * leaves it selected on the model's browser.
+ * RV_BAD_ARGUMENT when no canvas of the extension is on top, for an unknown
+ * list and for a row the model lacks; for an album row pass one it has.
+ * RV_NO_MEMORY when the list cannot be created; RV_NOT_FOUND when Apple opened
+ * no menu. UI task, from a callback of the canvas other than its draw, covered
+ * and uncovered. */
+int (rv_media_list_menu)(rv_extension_handle self, enum rv_media_list list, const void *model,
+                         int32_t row, const char *title);
+int (rv_media_list_select)(rv_extension_handle self, enum rv_media_list list, const void *model,
+                           int32_t row);
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;

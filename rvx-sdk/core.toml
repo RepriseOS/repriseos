@@ -98,6 +98,8 @@ exports = [
     { name = "rv_media_library_reload_offer", since = "2.0" },
     { name = "rv_media_library_step", since = "2.39" },
     { name = "rv_media_library_step_stop", since = "2.39" },
+    { name = "rv_media_list_menu", since = "2.47" },
+    { name = "rv_media_list_select", since = "2.47" },
     # Accessories
     { name = "rv_accessory_capabilities", since = "2.38" },
     { name = "rv_accessory_open", since = "2.38" },
@@ -151,4 +153,5 @@ exports = [
     { name = "rv_gfx_row", since = "2.0" },
     { name = "rv_gfx_about_top", since = "2.0" },
     { name = "rv_gfx_clip", since = "2.0" },
+    { name = "rv_gfx_read", since = "2.47" },
 ]
