@@ -281,3 +281,12 @@
 #define RV_SITE_Window_Redraw_entry 0xc9404daa /* API 2.43 */
 #define RV_SITE_Window_CreateBackBitmap_entry 0x7d4b68b1 /* API 2.43 */
 #define RV_SITE_AnimationEndAction_Run_ClearPane_call 0xf91884e3 /* API 2.43 */
+#define RV_SITE_GraphicsContext_MeasureWrappedUtf8_entry 0x0fb00ad5 /* API 2.44 */
+#define RV_SITE_Text_FitWidth_entry 0x972ab7dd /* API 2.44 */
+#define RV_SITE_GlyphCache_Build_entry 0x0e12fd35 /* API 2.44 */
+#define RV_SITE_GlyphCache_FreeStrike_entry 0x9bb2ba35 /* API 2.44 */
+#define RV_SITE_ScalableFont_Close_entry 0x9c128e33 /* API 2.44 */
+#define RV_SITE_ScalableFont_Open_entry 0xf6f6c3ef /* API 2.44 */
+#define RV_SITE_ScalableFont_Init_entry 0xea44bea5 /* API 2.44 */
+#define RV_SITE_Text_MeasureCharacters_entry 0xad8b49de /* API 2.44 */
+#define RV_SITE_Text_DrawLine_entry 0x11912820 /* API 2.44 */

@@ -39,14 +39,14 @@ Raw sites use `call` (a `BL`), `vtable` and `word`.
 
 ## Handlers
 
-A handler receives Apple's arguments followed by `next`. `next` arrives in the register after the last register argument. With four register arguments, `next` is the first stack argument, ahead of Apple's stack arguments. A handler gets at most seven values. `next` is valid during the handler call only. The handler's result returns in r0. r1-r3 keep their values for Apple's code.
+A handler receives Apple's arguments followed by `next`. `next` arrives in the register after the last register argument. With four register arguments, `next` is the first stack argument, ahead of Apple's stack arguments. A handler gets at most eight values. `next` is valid during the handler call only. The handler's result returns in r0. r1-r3 keep their values for Apple's code.
 
 | Mode | Behaviour |
 |---|---|
 | filter | may continue with `rv_hook_next(next, ...)` or return without it; filters on a chained site run lowest priority first, equal priorities in binding order |
 | replace | exclusive; a second handler or filter on the site is a conflict |
 
-`rv_hook_next(next, a, b, c, d, e, f)` takes six values after `next`. Pass 0 for the ones the site lacks: `rv_hook_next(next, a, b, 0, 0, 0, 0)`. On a site that adds a value, pass Apple's arguments alone to `rv_hook_next`. A handler may unbind itself once its `rv_hook_next` has returned.
+`rv_hook_next(next, a, b, c, d, e, f)` takes six values after `next`. Pass 0 for the ones the site lacks: `rv_hook_next(next, a, b, 0, 0, 0, 0)`. Apple's seventh argument, where a site has one, goes on unchanged. On a site that adds a value, pass Apple's arguments alone to `rv_hook_next`. A handler may unbind itself once its `rv_hook_next` has returned.
 
 A handler must lie in the text of one of the extension's modules. A failed bind of a descriptor hook stops the module from loading. When a module unloads, the core removes the bindings whose hook or handler lies in its image. The removal does not wait for a handler that is running on another task or further up the stack. [Hooks in a module that unloads](modules.md#hooks-in-a-module-that-unloads) names the sites such a module may bind.
 
