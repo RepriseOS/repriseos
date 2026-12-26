@@ -86,10 +86,15 @@ void AlbumGroupVector_Append(void *vector, const void *row);
 void AlbumGroupVector_InsertRange(void *vector, void *position, const void *begin, const void *end);
 int AlbumsController_ApplyRequestedAlbum(void *controller, int entering);
 void AnimationEaseOut_Update(void *ease);
+void *AnimationEndAction_Construct(void *action, uint32_t animation_id, void *view, uint8_t kind);
+void *AnimationEndAction_ConstructWithTemplate(void *action, uint32_t animation_id, void *view, uint8_t kind, uint32_t template_id);
+void *AnimationEndAction_ConstructWithWindow(void *action, uint32_t animation_id, void *view, void *window, uint8_t kind);
+void *AnimationEndAction_Run(void *action);
 void *AnimationManager_Get(void);
 void AnimationManager_Link(void *manager, void *node);
 void AnimationManager_Unlink(void *manager, void *node);
 void AnimationManager_Update(void *manager, uint32_t now_ms);
+void AnimationScheduler_Finish(void *scheduler, uint32_t animation_id);
 void *AnimationScheduler_Get(void);
 void AnimationScheduler_ReapFinished(void *scheduler);
 void App_ApplyPreferences(void *app);
@@ -278,6 +283,8 @@ void *Bitmap_ConstructWithBounds(void *bitmap, const int32_t *rect, uint32_t for
 void *Bitmap_Destroy(void *bitmap);
 void Bitmap_LoadResource(void *bitmap, const void *resource, uint32_t argument, uint32_t flags);
 void Bitmap_SetFromArtworkSessionImage(const void *image, void *bitmap);
+void Blit_BlendAlpha(void *state);
+void Blit_ConvertFormat(void *state, uint32_t color, const int32_t *fade_rect);
 int BlockCacheClient_CancelPending(void *client);
 void BlockCacheClient_ReturnBlock(void *client, void *block);
 int BlockCacheClient_SetDesiredBytes(void *client, uint32_t bytes, uint32_t weight);
@@ -359,6 +366,8 @@ void CpuSpeed_StepSlower(void);
 int DMA_ConfigureChannel(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_ConfigureChannel_thunk(uint32_t source, uint32_t source_width, uint32_t source_burst, uint32_t destination, uint32_t destination_width, uint32_t destination_burst, uint8_t *out_controller, int8_t *out_channel);
 int DMA_WaitChannel(uint32_t controller, int32_t channel);
+void DataCache_CleanLine(void *address);
+void DataCache_CleanRange(const void *address, uint32_t bytes);
 int DateTimeScreen_Activate(void *controller, uint32_t entering);
 int DateTimeScreen_Deactivate(void *controller, uint32_t leaving);
 void DateTimeSettings_CommitDate(void *settings);
@@ -373,6 +382,7 @@ void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
 void DateTime_GetCurrent(struct DateTime *out);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
+void DebugOptions_ReadPowerPrints(void);
 void DebugOptions_ReadUsbSwapConfigs(void);
 uint32_t DigitalAudio_ChooseRate(void *digital_audio, uint32_t rate);
 void DirectoryIterator_Destroy(struct DirectoryIterator *iterator);
@@ -416,12 +426,14 @@ int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 int Disk_Open(uint32_t unit, void **out_handle);
 int Disk_Standby(int reopen);
 void DisplayLayer_Disable(void *layer);
+void DisplayLayer_Enable(void *layer);
 void DisplayLayer_HoldSurface(void *layer);
 void *DisplayLayer_Lock(void *layer);
 int DisplayLayer_PopState(void *layer);
 int DisplayLayer_PushState(void *layer);
 void DisplayLayer_ReleaseHeldSurface(void *layer);
 void DisplayLayer_SetAlpha(void *layer, uint8_t alpha);
+void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3);
 int DisplayLayer_SetSurface(void *layer, void *surface);
 void *DisplayLayer_Unlock(void *layer);
 void *DisplayPipe_Get(void);
@@ -1272,6 +1284,7 @@ void *LanguageResourceService_Construct(void *service, void *parent);
 int LanguageResourceService_GetResource(void *service, uint32_t type, uint32_t id, void **out);
 void LanguageResourceService_SelectLanguage(void *service, uint32_t code);
 void *Layout_Destruct(void *layout);
+int Layout_FindInstance(void *layout, uint32_t group, uint32_t template_id, void **out_instance);
 uint8_t Layout_GetKind(void *layout);
 void *LcdDevice_Get(void);
 void LcdPanelDcs0_Power(uint32_t state, void *image);
@@ -1946,6 +1959,9 @@ void *PhotosMenuController_Construct(void *memory, const char *name);
 void *PhotosMenuController_CreateNamed(const char *name);
 void *PhotosMenuController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
 int PhotosMenu_DispatchAction(void *controller, const char *action, uint32_t argument);
+void Pixel_BlendOver(uint8_t *out, const uint8_t *destination, const uint8_t *source);
+void Pixel_Mix(uint8_t *out, const uint8_t *destination, const uint8_t *source, uint32_t alpha);
+void Pixel_Unpack(uint32_t pixel, uint32_t format, uint8_t *out_rgba);
 uint64_t Platform_GetFireWireGuid(void);
 const void *Platform_GetFireWireGuidBytes(void);
 int Platform_InitMicrosecondCounter(void);
@@ -2316,6 +2332,7 @@ void StringInputStream_Init(void *stream, void *string, uint32_t mode);
 int String_CompareCString(const char *left, const char *right);
 int String_CompareUtf8(const char *left, const char *right);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
+void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
 void SysInfo_BuildExtendedXml(void *info);
 void SysInfo_PopulateDeviceCapabilities(void *info);
@@ -2395,8 +2412,11 @@ void UART_WaitTransmitterEmpty(void *context);
 int UART_WriteBytes(void *context, uint32_t count, const uint8_t *bytes);
 void UIEventMap_ReadStream(void *stream, void *map);
 void UITask_Main(void);
-void UI_AnimateInstanceIn(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind);
-void UI_AnimateInstanceOut(void *manager, void *instance, int popping, int transition_5, uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateInstanceIn(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
+void UI_AnimateInstanceOut(void *manager, void *instance, int entering, int transition_5, uint32_t old_kind, uint32_t new_kind);
+int UI_AnimateSharedInstance(void *manager, void *old_instance, void *new_instance, int entering, uint32_t old_kind, uint32_t new_kind, int notify);
+uint32_t UI_ApplyInstanceResources(void *manager, uint32_t screen_id, void *view, void *instance, uint32_t resource_type, int own_views);
+void UI_ApplyLinkedViewResources(void *manager);
 int UI_BuildFontGlyphs(void *preloader, uint32_t kind, int incremental);
 void UI_ClearLayoutEventTables(void *layout);
 void UI_CompositeRoots(void);
@@ -2408,6 +2428,7 @@ void UI_DisplayPreparedLayout(void *manager, void *layout);
 int UI_EmitControllerEvent(void *controller, void *event_name);
 void *UI_FindServiceById(uint32_t service_id);
 void *UI_FindTemplateView(void *owner, uint32_t template_id);
+void UI_FinishRunningAnimations(void *manager);
 void UI_FinishTransition(void *manager, uint32_t serial);
 void *UI_GetCompositorLayer(void *layers, uint32_t index);
 void *UI_GetControllerRegistry(void);
@@ -2433,6 +2454,7 @@ void UI_RegisterViewFactory(uint32_t view_type, void *create);
 void UI_RemovePendingAnimation(void *manager, uint32_t animation_id);
 void *UI_ResolveTemplateView(void *manager, uint32_t template_id, uint8_t *out_from_root);
 void UI_RestoreScreenState(void *manager, uint32_t screen_id, uint32_t key);
+void UI_RunAnimationEndAction(uint32_t animation_id);
 void UI_RunMessageLoop(void);
 void UI_SaveScreenState(void *manager, uint32_t screen_id, uint32_t key);
 void UI_SetResourceBank(void *bank);
@@ -2445,6 +2467,7 @@ void UI_SlideLayerOut(void *manager, void *view, uint32_t layer, int to_left, in
 void UI_SlideStatusBarChildren(void *manager, void *view, int from_above, int by_height);
 void UI_SlideStatusBarChildrenOut(void *manager, void *view, int upward);
 void UI_StartPendingAnimations(void *manager);
+void UI_TransitionToLayout(void *manager, void *old_layout, void *new_layout, int entering, uint32_t transition);
 void **UIntPointerMap_GetOrInsert(void *map, const uint32_t *key);
 int USBAudioStream_Activate(void *stream, uint32_t high_speed);
 void USBAudioStream_FillPackets(void *packets);
@@ -2581,6 +2604,9 @@ void WheelEvent_DecodeMotion(void *event);
 uint32_t WheelEvent_GetSpeed(void *event);
 int WheelInput_QuantizeMotion(uint32_t motion, int threshold);
 int Wheel_DispatchButtonChanges(int force_center);
+void WindowManager_DrawDebugText(void);
+void WindowManager_PrintDebugText(const char *format, ...);
+void WindowManager_SetDebugText(const char *text);
 void Window_ApplyDisplayLayer(void *window, uint32_t argument);
 void Window_AttachToLayer(void *window, uint32_t compositor_layer, uint32_t argument);
 void Window_CreateBackBitmap(void *window);
@@ -3038,6 +3064,7 @@ extern void *const ResourceScreenController_vtable[];
 extern void *const RootView_vtable[];
 extern void *const SbitFont_vtable[];
 extern void *const ScalableFont_vtable[];
+extern uint8_t ScreenBitmap[];
 extern void *const ScsiDiskClient_vtable[];
 extern void *SearchService_Instance;
 extern void *const SearchService_vtable[];
@@ -3100,6 +3127,7 @@ extern volatile uint32_t WatchdogRegister_Control;
 extern volatile uint32_t WheelController[];
 extern uint8_t WheelState[];
 extern uint8_t WindowManager[];
+extern char WindowManager_debug_text[];
 extern const uint8_t ft_grays_raster[];
 extern const uint8_t ft_smooth_renderer_class[];
 extern const uint8_t tt_driver_class[];
@@ -3171,10 +3199,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AlbumsController_ApplyRequestedAlbum 0x0821b744
 #define ADDR_AlbumsController_ShowContextMenu 0x0821bfc4
 #define ADDR_AnimationEaseOut_Update 0x0815d2e4
+#define ADDR_AnimationEndAction_Construct 0x081d4088
+#define ADDR_AnimationEndAction_ConstructWithTemplate 0x081d40d4
+#define ADDR_AnimationEndAction_ConstructWithWindow 0x081d4124
+#define ADDR_AnimationEndAction_Run 0x081d3d60
 #define ADDR_AnimationManager_Get 0x0826a398
 #define ADDR_AnimationManager_Link 0x0826a290
 #define ADDR_AnimationManager_Unlink 0x0826a2d8
 #define ADDR_AnimationManager_Update 0x0826a338
+#define ADDR_AnimationScheduler_Finish 0x0816387c
 #define ADDR_AnimationScheduler_Get 0x0816384c
 #define ADDR_AnimationScheduler_ReapFinished 0x08163944
 #define ADDR_App_ApplyPreferences 0x0810c0f4
@@ -3382,6 +3415,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Bitmap_Destroy 0x08103ee0
 #define ADDR_Bitmap_LoadResource 0x08103984
 #define ADDR_Bitmap_SetFromArtworkSessionImage 0x08261c34
+#define ADDR_Blit_BlendAlpha 0x08073394
+#define ADDR_Blit_ConvertFormat 0x080a7c14
 #define ADDR_BlockCacheClient_CancelPending 0x081f2988
 #define ADDR_BlockCacheClient_ReturnBlock 0x081f2888
 #define ADDR_BlockCacheClient_SetDesiredBytes 0x081f1f50
@@ -3475,6 +3510,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DMA_HandleInterrupt 0x220027cc
 #define ADDR_DMA_PrepareTransfer 0x2200491c
 #define ADDR_DMA_WaitChannel 0x22008734
+#define ADDR_DataCache_CleanLine 0x0802cdf0
+#define ADDR_DataCache_CleanRange 0x08039d70
 #define ADDR_DateFormat_AddGlyphs 0x08290ee8
 #define ADDR_DateTimeScreen_Activate 0x0818ee44
 #define ADDR_DateTimeScreen_Deactivate 0x0818eec0
@@ -3490,6 +3527,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTime_GetCurrent 0x0809ba6c
 #define ADDR_DateTime_ToHfsSeconds 0x0809ff40
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
+#define ADDR_DebugOptions_ReadPowerPrints 0x081c9048
 #define ADDR_DebugOptions_ReadUsbSwapConfigs 0x081c9a0c
 #define ADDR_DemoMode_PlayDemoSong 0x080f3d48
 #define ADDR_DigitalAudio_ChooseRate 0x0824fd18
@@ -3546,12 +3584,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Disk_Standby 0x082b3874
 #define ADDR_DisplayLayer_Commit 0x08114be4
 #define ADDR_DisplayLayer_Disable 0x08115c24
+#define ADDR_DisplayLayer_Enable 0x08115bd8
 #define ADDR_DisplayLayer_HoldSurface 0x08115a60
 #define ADDR_DisplayLayer_Lock 0x08115bc0
 #define ADDR_DisplayLayer_PopState 0x081152a8
 #define ADDR_DisplayLayer_PushState 0x081157bc
 #define ADDR_DisplayLayer_ReleaseHeldSurface 0x08115a1c
 #define ADDR_DisplayLayer_SetAlpha 0x081150b4
+#define ADDR_DisplayLayer_SetPlanes 0x081151d4
 #define ADDR_DisplayLayer_SetSurface 0x08114f68
 #define ADDR_DisplayLayer_Unlock 0x08115c0c
 #define ADDR_DisplayPipe_ConfigureWindow 0x08143c30
@@ -4531,6 +4571,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LanguageResourceService_SelectLanguage 0x08122df0
 #define ADDR_LayoutManager_HandleEvent 0x0817a10c
 #define ADDR_Layout_Destruct 0x081d6b7c
+#define ADDR_Layout_FindInstance 0x08294c8c
 #define ADDR_Layout_GetKind 0x081d6ad4
 #define ADDR_Layout_PreloadGlyphs 0x081d6624
 #define ADDR_LcdDevice_Get 0x081e9918
@@ -5285,6 +5326,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PhotosMenu_HandleBrowseAlbum 0x08193640
 #define ADDR_PhotosMenu_HandleHiliteAlbum 0x081936bc
 #define ADDR_PhotosMenu_HandlePlayPause 0x08193550
+#define ADDR_Pixel_BlendOver 0x080dc97c
+#define ADDR_Pixel_Mix 0x082687dc
+#define ADDR_Pixel_Unpack 0x080e261c
 #define ADDR_Platform_GetFireWireGuid 0x08360644
 #define ADDR_Platform_GetFireWireGuidBytes 0x0804b2f8
 #define ADDR_Platform_GetHeapRegion 0x0804b448
@@ -5714,6 +5758,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_String_CompareCString 0x0838886c
 #define ADDR_String_CompareUtf8 0x0826d75c
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
+#define ADDR_Surface_CopyRect 0x080e67e0
 #define ADDR_Surface_FillRect 0x08069a5c
 #define ADDR_SysInfo_BuildExtendedXml 0x08145938
 #define ADDR_SysInfo_GenerateExtendedXml 0x08147930
@@ -5817,6 +5862,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_AnimateInstanceOut 0x08177d84
 #define ADDR_UI_AnimateSharedInstance 0x08176b28
 #define ADDR_UI_ApplyInstanceResources 0x081781c0
+#define ADDR_UI_ApplyLinkedViewResources 0x08179004
 #define ADDR_UI_BuildFontGlyphs 0x081af248
 #define ADDR_UI_ClearLayoutEventTables 0x081d647c
 #define ADDR_UI_CompositeRoots 0x08288cb8
@@ -5828,6 +5874,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_EmitControllerEvent 0x0812a150
 #define ADDR_UI_FindServiceById 0x081c7d44
 #define ADDR_UI_FindTemplateView 0x081af514
+#define ADDR_UI_FinishRunningAnimations 0x0817729c
 #define ADDR_UI_FinishTransition 0x081798ec
 #define ADDR_UI_GetCompositorLayer 0x0826dfec
 #define ADDR_UI_GetControllerRegistry 0x081d5950
@@ -5862,6 +5909,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_RemovePendingAnimation 0x081743a0
 #define ADDR_UI_ResolveTemplateView 0x0817481c
 #define ADDR_UI_RestoreScreenState 0x08174878
+#define ADDR_UI_RunAnimationEndAction 0x08179abc
 #define ADDR_UI_RunMessageLoop 0x08288a94
 #define ADDR_UI_SaveScreenState 0x0817a17c
 #define ADDR_UI_SetResourceBank 0x081957c0
@@ -6034,9 +6082,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Wheel_DispatchButtonChanges 0x0807443c
 #define ADDR_Wheel_HandleInterrupt 0x0805f688
 #define ADDR_Wheel_RunTask 0x0805f738
+#define ADDR_WindowManager_DrawDebugText 0x0813e224
 #define ADDR_WindowManager_Init 0x0813e10c
+#define ADDR_WindowManager_PrintDebugText 0x0806fa24
 #define ADDR_WindowManager_RouteMessage 0x0813e460
 #define ADDR_WindowManager_Run 0x0813e354
+#define ADDR_WindowManager_SetDebugText 0x0813e1b4
 #define ADDR_Window_ApplyDisplayLayer 0x08283b08
 #define ADDR_Window_AttachToLayer 0x082836c4
 #define ADDR_Window_CreateBackBitmap 0x08283644
@@ -6493,6 +6544,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RootView_vtable 0x0898a99c
 #define ADDR_SbitFont_vtable 0x089af018
 #define ADDR_ScalableFont_vtable 0x0898baec
+#define ADDR_ScreenBitmap 0x08a80294
 #define ADDR_ScsiDiskClient_vtable 0x0898c96c
 #define ADDR_SearchService_Instance 0x089d8694
 #define ADDR_SearchService_vtable 0x0898c044
@@ -6555,6 +6607,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WheelController 0x3c200000
 #define ADDR_WheelState 0x089d2b8c
 #define ADDR_WindowManager 0x089d3944
+#define ADDR_WindowManager_debug_text 0x08a80374
 #define ADDR_ft_grays_raster 0x089154b0
 #define ADDR_ft_smooth_renderer_class 0x089154c8
 #define ADDR_tt_driver_class 0x089250d0
@@ -6581,6 +6634,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_AlbumSubtitle_slot 0x0898cbf4
 #define SITE_Albums_Action_slot 0x089a3628
 #define SITE_Albums_CancelAppend_call 0x0821c004
+#define SITE_AnimationEndAction_Run_ClearPane_call 0x081d4068
 #define SITE_App_HandleDiskModeRequest_call 0x0810ad54
 #define SITE_App_PollMusicLoading_GlyphsReady_call 0x0810a52c
 #define SITE_App_PrepareDiskMode_call 0x0810687c
@@ -6636,6 +6690,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_DiskModeScreenController_HandleTimer_slot 0x0899e234
 #define SITE_DiskMode_ClientsAllowEntry_call 0x08108a00
 #define SITE_DiskMode_ClientsAllowRequest_call 0x0810b740
+#define SITE_DisplayLayer_SetPlanes_CleanRange_call 0x08115290
 #define SITE_DisplayPipe_HandleSyncInterrupt_StartFrame_call 0x081444ac
 #define SITE_DisplayPipe_Init_SetGammaTables_call 0x081441bc
 #define SITE_DisplayPipe_SetBackgroundColor_slot 0x0898e590
@@ -7046,6 +7101,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_SongRecord_GetFullPath_VoiceMemo_call 0x080482a8
 #define SITE_SongRecord_StorePath_call 0x080da144
 #define SITE_StreamController_GetIramThunk_literal 0x2200379c
+#define SITE_Surface_CopyRect_BlendAlpha_call 0x080e6be8
+#define SITE_Surface_CopyRect_ConvertFormat_call 0x080e6fb8
 #define SITE_SysInfo_AIFFMaximumBitDepth_call 0x08145a48
 #define SITE_SysInfo_AIFFMaximumSampleRate_call 0x08145a34
 #define SITE_SysInfo_AudioCodecs_CloseDict_call 0x08145cfc
@@ -7170,6 +7227,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Videos_Action_slot 0x089a9da8
 #define SITE_Videos_SecondaryAction_slot 0x089a59b4
 #define SITE_View_BackgroundFill_call 0x082636b4
+#define SITE_View_DrawBackgroundAndBorder_CopySelection_call 0x082639b4
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
 #define SITE_VolumePolicy_WarningPolicyTest_word 0x08155a90
@@ -7179,6 +7237,10 @@ extern const uint8_t tt_driver_class[];
 #define SITE_WAVParser_Close_slot 0x089af254
 #define SITE_WAVParser_Open_ParseHeader_call 0x0828c280
 #define SITE_WAVParser_Open_slot 0x089af238
+#define SITE_Window_CreateBackBitmap_entry 0x08283644
+#define SITE_Window_Present_CopyChild_call 0x082845f4
+#define SITE_Window_Redraw_entry 0x08284240
+#define SITE_Window_SwapBuffers_CopyFrame_branch 0x082830f4
 
 #define AIFFParser_bytes 0x444
 #define ATADrive_registers 0x3c
@@ -7233,6 +7295,12 @@ extern const uint8_t tt_driver_class[];
 #define AlbumsScreenController_layout 0x108
 #define AnalogClockDescriptor_source 0x5c
 #define AnalogClockDescriptor_style 0x60
+#define AnimationEndAction_animation_id 0x0
+#define AnimationEndAction_kind 0x4
+#define AnimationEndAction_view 0x8
+#define AnimationEndAction_window 0xc
+#define AnimationEndAction_template_id 0x20
+#define AnimationEndAction_bytes 0x24
 #define AnimationManager_lists 0x0
 #define AnimationManager_now_ms 0x30
 #define AnimationManager_bytes 0x34
@@ -7447,6 +7515,21 @@ extern const uint8_t tt_driver_class[];
 #define BitmapView_load_bitmap_method 0x120
 #define BitmapView_context 0x15c
 #define BitmapView_color 0x160
+#define BlitState_alpha 0x2
+#define BlitState_source_top 0xc
+#define BlitState_source_left 0x10
+#define BlitState_source_bottom 0x14
+#define BlitState_source_right 0x18
+#define BlitState_source_surface 0x1c
+#define BlitState_source_stride 0x24
+#define BlitState_mode 0x44
+#define BlitState_destination_top 0x48
+#define BlitState_destination_left 0x4c
+#define BlitState_destination_bottom 0x50
+#define BlitState_destination_right 0x54
+#define BlitState_destination_surface 0x58
+#define BlitState_destination_stride 0x60
+#define BlitState_bytes 0x78
 #define BlockCache_free_blocks 0x4
 #define BlockCache_free_count 0x14
 #define BlockCache_clients 0x28
@@ -7529,6 +7612,7 @@ extern const uint8_t tt_driver_class[];
 #define DateTimeSettings_preferences 0x44
 #define DebugOptions_enable_options 0x1
 #define DebugOptions_usb_swap_configs 0x1c
+#define DebugOptions_power_prints 0x35
 #define DirectoryIterator_bytes 0x44
 #define DiskClient_request_posted 0x8
 #define DiskDevice_media 0x4
@@ -7548,12 +7632,17 @@ extern const uint8_t tt_driver_class[];
 #define DiskModeScreenController_screen_definition 0xbc
 #define DiskModeScreenController_bytes 0xf8
 #define DisplayLayer_tv_out 0x9
+#define DisplayLayer_format 0xa
+#define DisplayLayer_width 0x1c
+#define DisplayLayer_height 0x20
+#define DisplayLayer_stride 0x30
 #define DisplayLayer_enabled 0x41
 #define DisplayLayer_pending_surface 0x50
 #define DisplayLayer_held_surface 0x60
 #define DisplayLayer_committed_surface 0x64
 #define DisplayLayer_lock 0x78
 #define DisplayLayer_dirty 0x1bc
+#define DisplayLayer_planes 0x1c8
 #define DisplayPipe_background_color 0x24
 #define DisplayPipe_control 0x8
 #define DisplayPipe_video_mode 0x28
@@ -9824,6 +9913,13 @@ extern const uint8_t tt_driver_class[];
 #define AnchorMode_Right 0x4
 #define AnchorMode_Top 0x1
 #define AnchorMode_Width 0x5
+#define AnimationEndKind_ApplyLinked 0xb
+#define AnimationEndKind_ClearPane 0xe
+#define AnimationEndKind_ClearPaneWide 0xf
+#define AnimationEndKind_HideView 0x1
+#define AnimationEndKind_RemoveView 0x4
+#define AnimationEndKind_ResetWindow 0x9
+#define AnimationEndKind_ShowView 0x2
 #define AppMessage_DiskActivity 0x63800006
 #define AppMessage_DiskBusyActivity 0x63800007
 #define AppMessage_DiskGranted 0x63800004
@@ -9881,6 +9977,7 @@ extern const uint8_t tt_driver_class[];
 #define AudioProperty_Unused 0x3
 #define BMapFormat_BGRA8888 0x1888
 #define BMapFormat_ByteSwapped 0x2000
+#define BMapFormat_HasAlpha 0x1000
 #define BMapFormat_Indexed16 0x65
 #define BMapFormat_Indexed8 0x64
 #define BMapFormat_Mask4 0x4
@@ -10212,8 +10309,13 @@ extern const uint8_t tt_driver_class[];
 #define InputEvent_ButtonTripleClick 0xc
 #define InputEvent_ButtonUp 0xd
 #define InputEvent_Wheel 0x15
+#define InstanceStyle_FromPane 0x18
+#define InstanceStyle_FromPaneClear130 0x1a
+#define InstanceStyle_FromPaneClear140 0x19
 #define InstanceStyle_InPlace 0x0
 #define InstanceStyle_InPlaceAfterSlides 0x1
+#define InstanceStyle_SlideRight 0x8
+#define InstanceStyle_SlideRightLayer2 0x13
 #define InstanceStyle_StatusBarFromAbove 0x5
 #define InstanceStyle_StillLayer1 0xd
 #define InstanceStyle_StillLayer2 0xc
@@ -10847,6 +10949,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_Calendar_Flag 0x0dad0368
 #define RES_Calendar_Hilite_Cell 0x0dad036b
 #define RES_Calendar_Inactive_Cell 0x0dad036a
+#define RES_Calendar_Menu_Screen 0x0dad0390
+#define RES_Calendar_Menu_Screen_Default 0x0dad0391
 #define RES_Calendar_Small_Alarm 0x0dad0367
 #define RES_CapacityView_Detailed_AudioCenter_Image 0x0dad0af3
 #define RES_CapacityView_Detailed_AudioRight_Image 0x0dad0af4
@@ -11133,6 +11237,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_ExtrasPreview_Lock_Template 0x0dad01e9
 #define RES_ExtrasPreview_Notes_Image 0x0dad09d7
 #define RES_ExtrasPreview_Notes_Template 0x0dad01e6
+#define RES_FirstBoot_Screen 0x0dad082e
 #define RES_Font_Bold 0x0dad0000
 #define RES_Font_BoldSmall 0x0dad0001
 #define RES_Font_RegularSmall 0x0dad0020
@@ -11490,7 +11595,10 @@ extern const uint8_t tt_driver_class[];
 #define RES_Search_Input_Text 0x0dad0ddc
 #define RES_SettingsInfo_Template_Brightness_Layout 0x0dad0c39
 #define RES_SettingsInfo_Template_Legal_Layout 0x0dad0c40
+#define RES_SettingsList_Shadow_View 0x0dad01b5
 #define RES_SettingsList_Template 0x0dad01b2
+#define RES_SettingsList_Template_FullWidth 0x0dad01b6
+#define RES_SettingsList_Template_HalfWidth 0x0dad01b7
 #define RES_SettingsList_View 0x0dad01b3
 #define RES_SettingsMenu_About_Item 0x0dad0c6b
 #define RES_SettingsMenu_Audiobooks_Item 0x0dad0c73
@@ -11565,6 +11673,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_Settings_DateTime_Capsule_Image 0x0dad05f5
 #define RES_Settings_DateTime_NumericDay 0x0dad0607
 #define RES_Settings_DateTime_Preivew_NumericDay 0x0dad061e
+#define RES_Settings_DateTime_Screen 0x0dad0625
 #define RES_Settings_DateTime_TimeZonePin_Image 0x0dad05f4
 #define RES_Settings_EQ_Acoustic_Image 0x0dad0c14
 #define RES_Settings_EQ_BassBooster_Image 0x0dad0c15
@@ -11663,6 +11772,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBarBlack_Battery_Image_Plug 0x0dad0173
 #define RES_StatusBarBlack_Lock_Image 0x0dad0141
 #define RES_StatusBarWhite_Background_Image 0x0dad012a
+#define RES_StatusBarWhite_Background_View 0x0dad01a2
 #define RES_StatusBarWhite_Battery 0x0dad01a3
 #define RES_StatusBarWhite_Battery_Image_0 0x0dad0143
 #define RES_StatusBarWhite_Battery_Image_1 0x0dad0144
@@ -11692,6 +11802,8 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBarWhite_Lock_Image 0x0dad0142
 #define RES_StatusBarWhite_PlayStatus_Image 0x0dad012b
 #define RES_StatusBarWhite_Template 0x0dad01a1
+#define RES_StatusBarWhite_Template_FullWidth 0x0dad01a7
+#define RES_StatusBarWhite_Template_HalfWidth 0x0dad01a8
 #define RES_StatusBarWhite_Text 0x0dad01a6
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e
