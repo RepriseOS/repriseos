@@ -273,3 +273,11 @@
 #define RV_SITE_ArtworkReflection_PixelCountDown_word 0xd7dcf575 /* API 2.42 */
 #define RV_SITE_ArtworkReflection_PixelCountShiftLeft_word 0x3e341e9e /* API 2.42 */
 #define RV_SITE_ArtworkReflection_PixelCountShiftRight_word 0xe836df8b /* API 2.42 */
+#define RV_SITE_Window_SwapBuffers_CopyFrame_branch 0xbbd3ac96 /* API 2.43 */
+#define RV_SITE_Window_Present_CopyChild_call 0x63aaddf0 /* API 2.43 */
+#define RV_SITE_Surface_CopyRect_BlendAlpha_call 0x40dfd36f /* API 2.43 */
+#define RV_SITE_Surface_CopyRect_ConvertFormat_call 0xd1a349aa /* API 2.43 */
+#define RV_SITE_DisplayLayer_SetPlanes_CleanRange_call 0xed2cbe8a /* API 2.43 */
+#define RV_SITE_Window_Redraw_entry 0xc9404daa /* API 2.43 */
+#define RV_SITE_Window_CreateBackBitmap_entry 0x7d4b68b1 /* API 2.43 */
+#define RV_SITE_AnimationEndAction_Run_ClearPane_call 0xf91884e3 /* API 2.43 */
