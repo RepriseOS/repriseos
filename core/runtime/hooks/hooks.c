@@ -6,15 +6,6 @@
 #include "rv_sites.h"
 #include "core_sites.h"
 
-/* CALL: a BL to a function; VTABLE: a method slot; ENTRY: a function's first
- * word, or its first two beyond branch range (IRAM); WORD: a table entry or
- * constant; INSERT: the dispatcher's own branch; BRANCH: a B over a one-word
- * tail-call thunk, handled like a CALL because lr already belongs to the
- * thunk's caller; OBSERVE: the entry of IRQ_Dispatch, whose handlers return
- * before Apple's code runs; JUMP: a function's first word, which jumps to the
- * module's own code through the site's vector, without a dispatch. */
-enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH, OBSERVE, JUMP };
-
 struct site {
     u32 id, address, word;
     u32 kind : 4, chain : 1, argc : 7, copy : 20;
@@ -40,33 +31,6 @@ enum {
  * new named row that leaves fewer than RAW_POOL needs a higher RVX_HOOK_SLOTS
  * (host.h). */
 _Static_assert(FIRST_RAW + RAW_POOL <= SLOTS, "RVX vectors");
-
-/* A slot is free when `hook` is NULL and `retired` is 0. A retired binding
- * left its chain while a walk of that chain ran: it keeps `next` and `fn` for
- * that walk and names the chain in `left`. */
-struct binding {
-    struct binding *next;
-    union {
-        Pkg *pkg;
-        struct chain *left;
-    };
-    const struct rvx_hook *hook;
-    u32 fn;
-    int16_t priority;
-    uint8_t mode, retired;
-};
-
-/* A far entry's two patched words are `ldr pc, [pc, #-4]` and the vector;
- * replay[1] keeps its second stock word. */
-struct chain {
-    u32 address, kind : 4, argc : 7, copy : 20, far : 1;
-    struct binding *head;
-    u32 original, previous, replay[4], patched;
-    /* The walks inside this chain, and whether one of them may still hold a
-     * retired binding of it. */
-    uint16_t walkers;
-    uint8_t retired;
-};
 
 enum { BINDING_PAGE = 8 };
 
@@ -162,14 +126,6 @@ static int prepare_far(struct chain *c, const struct site *s, u32 word, u32 vect
     c->patched = vector;
     return 1;
 }
-
-/* What a handler gets as `next`. The second word is the value a PUSH site
- * adds, which rv_hook_added reads. `seventh` is Apple's seventh argument:
- * rv_hook_next takes six and hands this one on. */
-struct continuation {
-    struct binding *binding;
-    u32 added, original, argc, seventh;
-};
 
 /* The chain of the one OBSERVE site. */
 static struct chain *observed;
@@ -347,7 +303,7 @@ retry:;
     struct chain *c = rvx_chains[slot];
     if (!c) {
         cfw_rvx_unlock(irq);
-        if (grow(&rvx_chains[slot], sizeof *c))
+        if (grow((void *volatile *)&rvx_chains[slot], sizeof *c))
             goto retry;
         return NO_MEMORY;
     }
@@ -516,37 +472,7 @@ void rvx_remove_hooks(Pkg *p, const struct rvx_module *m)
     cfw_rvx_unlock(irq);
 }
 
-typedef u32 (*Fn)(u32, u32, u32, u32, u32, u32, u32, u32);
-
-static PATCH_ARM __attribute__((optimize("no-optimize-sibling-calls"))) u32
-invoke(const struct continuation *ctx, u32 args[8])
-{
-    struct binding *b = ctx->binding;
-    while (b && b->retired)
-        b = b->next;
-    u32 fn = ctx->original;
-    struct continuation next;
-    if (b) {
-        next = (struct continuation){b->next, ctx->added, ctx->original, ctx->argc,
-                                     ctx->seventh};
-        fn = b->fn;
-        for (unsigned i = 7; i > ctx->argc; i--)
-            args[i] = args[i - 1];
-        args[ctx->argc] = (u32)&next;
-    }
-    return fn ? ((Fn)fn)(args[0], args[1], args[2], args[3], args[4], args[5], args[6],
-                         args[7])
-              : 0;
-}
-
-u32 rvx_next(const void *ctx, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f)
-{
-    u32 args[] = {a, b, c, d, e, f, ((const struct continuation *)ctx)->seventh, 0};
-    return invoke(ctx, args);
-}
-
-/* Runs a walk of `c` that began under the lock with `c->walkers` raised; `c`
- * is NULL for a site without bindings.
+/* Ends a walk of `c` that began under the lock with `c->walkers` raised.
  *
  * Only a walk of `c` can hold a pointer to a binding of `c`: in its
  * continuations, or through the `next` of a binding retired from `c` earlier.
@@ -558,11 +484,8 @@ u32 rvx_next(const void *ctx, u32 a, u32 b, u32 c, u32 d, u32 e, u32 f)
  * UI_ProcessMessage, the USB task inside USB_RunDeviceLoop for a whole
  * connection, a task blocked in a disk or audio filter. A walk that never
  * returns reserves only the bindings later removed from its own chain. */
-static u32 walk(const struct continuation *ctx, u32 args[8], struct chain *c)
+void rvx_leave_chain(struct chain *c)
 {
-    u32 result = invoke(ctx, args);
-    if (!c)
-        return result;
     u32 irq = cfw_rvx_lock();
     if (!--c->walkers && c->retired) {
         c->retired = 0;
@@ -574,35 +497,11 @@ static u32 walk(const struct continuation *ctx, u32 args[8], struct chain *c)
         }
     }
     cfw_rvx_unlock(irq);
-    return result;
-}
-
-u32 rvx_dispatch(u32 *regs, unsigned slot)
-{
-    struct chain *c = rvx_chains[slot];
-    unsigned argc = c->argc & 15, stack = c->argc >> 4;
-    u32 copy = c->copy, args[8];
-    args[4] = args[5] = args[6] = args[7] = 0;
-    for (unsigned i = 0; i < 4; i++) {
-        unsigned r = (copy >> (4 * i)) & 15;
-        args[i] = regs[r ? r : i];
-    }
-    for (unsigned i = 0; i < stack; i++)
-        args[4 + i] = regs[14 + i];
-    u32 irq = cfw_rvx_lock();
-    c->walkers++;
-    struct continuation ctx = {c->head, copy >> 16 ? regs[copy >> 16] : 0, c->original,
-                               argc, args[6]};
-    if (c->kind == CALL && (c->previous & 0xfffffff0) == 0xe12fff30)
-        ctx.original = regs[c->previous & 15];
-    cfw_rvx_unlock(irq);
-    return walk(&ctx, args, c);
 }
 
 u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c)
 {
     struct site s;
-    u32 args[8] = {a, b, c};
     u32 irq = cfw_rvx_lock();
     int slot = locate(NULL, id, &s);
     if (slot < 0 || s.kind != CALL || s.word >> 24 != 0xeb || s.argc > 3) {
@@ -615,7 +514,10 @@ u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c)
     struct continuation ctx = {chain ? chain->head : NULL, 0,
                                s.address + 8 + ((int32_t)(s.word << 8) >> 6), s.argc & 15, 0};
     cfw_rvx_unlock(irq);
-    return walk(&ctx, args, chain);
+    u32 result = rvx_next(&ctx, a, b, c, 0, 0, 0);
+    if (chain)
+        rvx_leave_chain(chain);
+    return result;
 }
 
 int rvx_site_argc(u32 id)

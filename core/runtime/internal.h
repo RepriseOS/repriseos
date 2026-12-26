@@ -179,6 +179,7 @@ int rvx_bind_core(const struct rvx_hook *);
 void rvx_unbind_core(const struct rvx_hook *);
 int rvx_unbind(Pkg *, const struct rvx_hook *);
 void rvx_remove_hooks(Pkg *, const struct rvx_module *);
+/* Resident (core/resident/dispatch.c). */
 u32 rvx_next(const void *, u32, u32, u32, u32, u32, u32);
 /* Runs the handlers of named CALL site `id` (RV_SITE_*) from the first down to
  * Apple's callee, as Apple's call there does. Only for a site over a BL with
