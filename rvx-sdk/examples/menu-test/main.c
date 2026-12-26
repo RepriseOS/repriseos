@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "rv_menus.h"
+#include "rv_canvas.h"
 #include "rv_ui.h"
 
 enum { MODE = 1, LEVEL, FLAGS, SWITCH, PLAYING };
@@ -109,11 +110,8 @@ static void draw(const struct rv_context *ctx, int w, int h)
 static int input(const struct rv_context *ctx, const struct rv_input *event)
 {
     if (event->kind == RV_INPUT_WHEEL) {
-        int level = rv_setting_get_int(ctx->self, LEVEL) + event->delta;
-        if (level < 0)
-            level = 0;
-        if (level >= (int)RV_COUNT(levels))
-            level = RV_COUNT(levels) - 1;
+        int level = rv_canvas_step(rv_setting_get_int(ctx->self, LEVEL), event->delta,
+                                   RV_COUNT(levels) - 1);
         rv_setting_set_int(ctx->self, LEVEL, level);
         rv_ui_refresh(ctx->self, NULL);
         return 1;

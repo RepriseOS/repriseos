@@ -64,6 +64,8 @@ Lines, arcs and curves are anti-aliased. Line ends and arc centres are in 1/16 p
 | `RV_EDITOR_DEEPER`, `RV_EDITOR_BACK` | redraws; `editor.depth` has changed |
 | `RV_EDITOR_RESET` | puts what `editor.depth` highlights back to its default, then redraws |
 
+`rv_canvas_step(value, input->delta, last)` returns `value` moved by the wheel, within 0 to `last`. It plays the click wheel sound when the value changes. Settings > Clicker applies. Use it for the selection of any canvas that shows a list or a grid.
+
 ```c
 static struct rv_editor editor = {.depths = 2};
 

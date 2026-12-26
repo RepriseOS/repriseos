@@ -35,17 +35,20 @@ void rvx_input_forget(const struct frame *f)
         pressed_frame = NULL;
 }
 
-static void slide(struct frame *f, int steps)
+/* 1 when the value changed. */
+static int slide(struct frame *f, int steps)
 {
     const struct screen *s = f->screen;
     int value = rvx_shown_value(f->ctx.self, s->choice.key);
     int last = (int)s->choice.count - 1;
     if (last < 0)
-        return;
+        return 0;
     value = value < 0 ? 0 : value > last ? last : value;
     int next = value + steps < 0 ? 0 : value + steps > last ? last : value + steps;
-    if (next != value)
-        rvx_set_int(f->ctx.self, s->choice.key, next);
+    if (next == value)
+        return 0;
+    rvx_set_int(f->ctx.self, s->choice.key, next);
+    return 1;
 }
 
 /* The centre button of a headphone remote and the volume keys of a headphone
@@ -98,7 +101,8 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
         if (((int (*)(void *, u32))ADDR_WheelAccumulator_IsSlowTurn)(wheel, speed))
             steps = steps > 0 ? 1 : -1;
         if (s->kind == RV_SCREEN_KIND_SLIDER) {
-            slide(f, steps);
+            if (slide(f, steps))
+                ((void (*)(void))ADDR_Clicker_PlayClick)();
             return 1;
         }
         in.kind = RV_INPUT_WHEEL;
