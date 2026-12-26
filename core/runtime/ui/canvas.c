@@ -180,6 +180,31 @@ static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
         canvas_closed();
 }
 
+/* What the running draw callback asked for: the firmware clears the window's
+ * dirty rectangle when the draw ends. Empty while the top is not above the
+ * bottom. */
+static int32_t next_draw[4];
+
+void rvx_invalidate(const int32_t *rect)
+{
+    if (!rvx_drawing) {
+        osos_ui_invalidate_rect(rect);
+        return;
+    }
+    int empty = next_draw[0] >= next_draw[2];
+    for (unsigned i = 0; i < 4; i++)
+        if (empty || (i < 2 ? rect[i] < next_draw[i] : rect[i] > next_draw[i]))
+            next_draw[i] = rect[i];
+}
+
+void rvx_canvas_drawn(void)
+{
+    if (next_draw[0] >= next_draw[2])
+        return;
+    osos_ui_invalidate_rect(next_draw);
+    next_draw[2] = next_draw[0];
+}
+
 /* Copies of Apple's vtables with their C++ prefix; objects point past it. */
 #define VTABLE_PREFIX (CxxVtable_prefix_bytes / 4)
 static uintptr_t view_table[(CxxVtable_prefix_bytes + View_vtable_bytes) / 4],
@@ -200,13 +225,63 @@ static PATCH_ARM void *create_view(void *owner, void *parent, void *target,
     return v;
 }
 
+/* The styles between the canvas's template and those of Now Playing or a
+ * context menu leave gaps while they run, and a list comes in from the left.
+ * The whole screen slides instead. A canvas that reveals itself stays still in
+ * a layer as it leaves (native_clones.c), which would cover the copy that
+ * slides: it hides at once for this push. Between Now Playing and a canvas of
+ * the full-screen kind UI_TransitionToLayout always takes the styles. */
+u32 rvx_slide_begin(int leaving)
+{
+    void *manager = NATIVE_CALL(UI_GetLayoutManager)();
+    uint16_t *saved = &RV_FIELD(manager, LayoutManager_saved_transition, uint16_t);
+    uint8_t kind = RV_FIELD(manager, LayoutManager_kind, uint8_t);
+    if (*saved || (!leaving && kind != LayoutKind_NowPlaying && kind != LayoutKind_List))
+        return 0;
+    *saved = Transition_ScreenPush;
+    if (!leaving || kind != LayoutKind_CoverFlow)
+        return 1;
+    u32 layout = RV_FIELD(manager, LayoutManager_layout, u32);
+    core_clone_set_style(layout, core_template(CORE_TEMPLATE_CANVAS),
+                         InstanceStyle_StillLayer2, InstanceStyle_InPlace);
+    return layout;
+}
+
+void rvx_slide_end(u32 slides)
+{
+    if (!slides)
+        return;
+    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
+                                LayoutManager_saved_transition, uint16_t);
+    if (*saved == Transition_ScreenPush)
+        *saved = Transition_Standard;
+    if (slides != 1)
+        core_clone_set_style(slides, core_template(CORE_TEMPLATE_CANVAS),
+                             InstanceStyle_StillLayer2, InstanceStyle_StillLayer2);
+}
+
+/* Now Playing's cover joins the window as it leaves, except for a screen of
+ * Cover Flow's kind, which goes on using the cover's layer. A canvas that
+ * reveals itself has that kind and does not: the cover would stay behind it. */
+static PATCH_ARM void cover_leaves(void *view, u32 kind)
+{
+    const struct frame *f = rvx_shown();
+    if (kind == LayoutKind_CoverFlow && f && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
+        f->ctx.controller == rvx_top_controller())
+        kind = LayoutKind_FullScreen;
+    NATIVE_CALL(GLAlbumArtView_LeaveOwnLayer)(view, kind);
+}
+
 /* A covered canvas whose controller is active again shows again. */
 static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
 {
     typedef u32 (*Activate)(void *, u32);
     const Activate *canvas = (const Activate *)ADDR_ResourceScreenController_vtable;
-    u32 result = canvas[ScreenController_activate_method / 4](controller, entering);
     struct frame *f = rvx_frame_of(controller);
+    u32 slides = f && f->covered && !f->leaving ? rvx_slide_begin(0) : 0;
+    u32 result = canvas[ScreenController_activate_method / 4](controller, entering);
+    rvx_slide_end(slides);
+    f = rvx_frame_of(controller);
     if (!f || !f->covered || f->leaving)
         return result;
     f->covered = 0;
@@ -274,6 +349,8 @@ void rvx_register_controller(void)
         (uintptr_t)rvx_screen_deactivate;
     controller_table[VTABLE_PREFIX + ScreenController_activate_method / 4] =
         (uintptr_t)canvas_activate;
+    RV_FIELD(ADDR_GLAlbumArtView_vtable, View_leave_layer_method, uintptr_t) =
+        (uintptr_t)cover_leaves;
     osos_register_view_factory(CORE_VIEW_CANVAS, create_view);
     osos_ui_register_controllers(osos_controller_registry(), CORE_CANVAS_FACTORY, NULL,
                                  create_controller);

@@ -10,6 +10,7 @@
  * Logging switch reads after the boot. */
 
 #include "runtime/internal.h"
+#include "runtime/ui/screen.h"
 #include "osos.h"
 #include "rvx_libraries.inc"
 
@@ -19,7 +20,7 @@ static struct {
 } loaded[RVX_LIBRARIES];
 
 static const u32 names[RVX_LIBRARIES] = {RVX_LIBRARY_NAMES};
-_Static_assert(RVX_LIBRARIES <= 8, "rvx_package.core_libraries has a bit per library");
+_Static_assert(RVX_LIBRARIES <= 16, "rvx_package.core_libraries has a bit per library");
 
 const struct rvx_library *rvx_library_at(u32 index)
 {
@@ -119,6 +120,12 @@ void rvx_indicators_refresh(Pkg *p)
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_INDICATORS);
     if (l && l->calls)
         ((const struct rvx_indicators_calls *)l->calls)->refresh(p);
+}
+
+const struct rvx_media_list_calls *rvx_media_list_library(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_MEDIALIST);
+    return l ? l->calls : NULL;
 }
 
 /* The log library has no importer either: rvx_log_refresh (log.c) loads it

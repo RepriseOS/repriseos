@@ -3,6 +3,7 @@
  * artists, podcasts, iTunes U, audiobooks and videos. */
 
 #include "menus.h"
+#include "screen.h"
 
 static struct context media;
 static struct osos_media_item media_item;
@@ -56,6 +57,7 @@ unsigned cfw_rvx_video_menu(void *menu, void *controller, int row, const void *i
  * opened on (-1 for a leading row such as All Albums). */
 static void *menu_list;
 static int32_t menu_row = -1;
+struct rvx_media_list rvx_media_list;
 
 /* MediaListController_HandleShowContextualMenu: (controller). */
 static u32 menu_opening(u32 controller, const void *next)
@@ -108,6 +110,13 @@ static u32 context_cancel(unsigned kind, unsigned source, void *menu, u32 label,
         return rvx_next(next, (u32)menu, label, (u32)name, flags, 0, 0);
     void *nav = ((void *(*)(void))ADDR_Navigator_Get)();
     void *c = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
+    int listed = c == menu_list;
+    int32_t at = menu_row;
+    if (rvx_media_list.opening) {
+        c = rvx_media_list.controller;
+        at = rvx_media_list.row;
+        listed = 1;
+    }
     if (c) {
         struct osos_media_item item;
         osos_media_item_init(&item);
@@ -116,8 +125,8 @@ static u32 context_cancel(unsigned kind, unsigned source, void *menu, u32 label,
         if (kind == 5) {
             osos_player_current_item(osos_player_get(), &item);
             found = &item;
-        } else if (c == menu_list) {
-            row = menu_row;
+        } else if (listed) {
+            row = at;
             if (kind != 7 && kind != 8 && row >= 0) {
                 if (source == 2) {
                     void *g = osos_genius_get();
@@ -166,6 +175,16 @@ static u32 compare(const char *a, const char *b, const void *next)
     return rvx_next(next, (u32)a, (u32)b, 0, 0, 0, 0);
 }
 
+static void show_layout(void *controller, u32 definition, u32 layout)
+{
+    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
+        (uint8_t *)controller + definition, RV_FIELD(controller, layout, u32));
+    if (prepared) {
+        void *manager = NATIVE_CALL(UI_GetLayoutManager)();
+        NATIVE_CALL(UI_DisplayPreparedLayout)(manager, prepared);
+    }
+}
+
 /* After a context row's action: when the row hid the pop and opened nothing,
  * the layout under the menu shows again, prepared as it was. A controller
  * without layouts keeps the stock slot and has nothing to show. */
@@ -174,6 +193,14 @@ void rvx_context_done(void *controller, int opened)
     if (!pop_hidden)
         return;
     pop_hidden = 0;
+    if (controller == rvx_media_list.controller) {
+        /* The canvas is under the menu, not the list. */
+        if (!opened)
+            show_layout(rvx_media_list.frame->ctx.controller,
+                        ResourceScreenController_screen_definition,
+                        ResourceScreenController_layout);
+        return;
+    }
     void *switch_layout = RV_FIELD(RV_FIELD(controller, 0, void **),
                                    ScreenController_switch_layout_method, void *);
     unsigned kind = menu_kind == 6 && menu_source == 1 ? 15 : menu_kind;
@@ -186,12 +213,7 @@ void rvx_context_done(void *controller, int opened)
         layout = menu_layouts[kind].layout;
         definition = menu_layouts[kind].definition;
     }
-    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
-        (uint8_t *)controller + definition, RV_FIELD(controller, layout, u32));
-    if (prepared) {
-        void *manager = NATIVE_CALL(UI_GetLayoutManager)();
-        NATIVE_CALL(UI_DisplayPreparedLayout)(manager, prepared);
-    }
+    show_layout(controller, definition, layout);
 }
 
 static const struct menu_hook hooks[] = {

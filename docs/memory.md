@@ -72,10 +72,11 @@ boot, or when the switch turns on, which reads the disk.
 | `alarms` | `rv_alarm_*` | 1,848 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,732 |
+| `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
-With none of them loaded the runtime keeps 27,416 bytes off the heap. The
+With none of them loaded the runtime keeps about 28 KB off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
 `rv_usb_hold_disk`) stay in the runtime.

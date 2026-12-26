@@ -34,6 +34,11 @@ void rvx_canvas_retiring(void);
 void rvx_canvas_start_tick(struct frame *f);
 /* Stops the ticks of `f`. */
 void rvx_canvas_stop_tick(const struct frame *f);
+/* Around a push from a canvas, `leaving` 1, or a return to one from Now Playing
+ * or a full-width list: the whole screen slides, unless something chose a
+ * transition. The end takes what the begin returned. */
+u32 rvx_slide_begin(int leaving);
+void rvx_slide_end(u32 slides);
 
 /* screen_input.c */
 /* A screen opens: the wheel starts without motion. */

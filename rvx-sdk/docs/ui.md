@@ -191,6 +191,7 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | `rv_gfx_bmap_tile` | a BMap repeated across a width |
 | `rv_gfx_about_top` | the top of Settings > About, at `RV_GFX_ABOUT_TOP_Y` where stock has it |
 | `rv_gfx_clip()` | the part of the canvas this draw covers |
+| `rv_gfx_read(&rect, pixels)` | copies what the draw has painted in a rectangle, as RGB565 (API 2.47) |
 | `rv_gfx_color(role)`, `rv_gfx_mix(from, to, weight)` | a colour role, and a mix between two colours |
 | `rv_gfx_stock_text(color)` | the colour a stock label drawn in `color` takes in the current look |
 | `rv_gfx_stock_tint(color)` | the same for a Settings icon mask |

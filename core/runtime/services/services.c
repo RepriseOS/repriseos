@@ -462,14 +462,14 @@ void rv_ui_invalidate(rv_extension_handle self, const struct rv_rect *r)
     if (!canvas_rect((Pkg *)self, view))
         return;
     if (!r) {
-        osos_ui_invalidate_rect(view);
+        rvx_invalidate(view);
         return;
     }
     if (r->width <= 0 || r->height <= 0)
         return;
     int32_t part[] = {view[0] + r->y, view[1] + r->x, view[0] + r->y + r->height,
                       view[1] + r->x + r->width};
-    osos_ui_invalidate_rect(part);
+    rvx_invalidate(part);
 }
 
 /* NULL reads every open screen of the extension again, the panes that last

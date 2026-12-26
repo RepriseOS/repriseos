@@ -622,6 +622,9 @@ PATCH_ARM int rvx_screen_event(void *controller, void *e)
         if (rvx_frame_of(controller) != f)
             return 1; /* settled closed the screen */
     }
+    if (f && rvx_media_list.frame == f && rvx_media_list.controller &&
+        rvx_media_list_library()->chosen(f, e))
+        return 1;
     if (f && rvx_screen_input(f, RV_FIELD(e, InputEvent_kind, u32), e))
         return 1; /* also when the callback closed the screen */
     if (f && f->native_methods) {
@@ -711,6 +714,10 @@ int rvx_retire_frames(void)
     /* A popped canvas that retires this tick runs `closed` while its frame
      * keeps its module loaded, and is forgotten before it is freed. */
     rvx_canvas_retiring();
+    /* Before a list's canvas goes. */
+    const struct rvx_media_list_calls *media = rvx_media_list_library();
+    if (media && media->tick())
+        waiting = 1;
     for (struct frame **link = &rvx_closing; *link;) {
         struct frame *f = *link;
         if (--f->retiring == 0) {
