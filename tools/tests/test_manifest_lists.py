@@ -195,7 +195,7 @@ def with_lists(doc, full):
     if doc.get("site"):
         doc["site_request"] = REQUEST
         for entry in doc["site"]:
-            if full:
+            if full and entry["kind"] != "word":
                 entry |= {"argc": 4, "stack": 3}
     return doc
 
@@ -218,6 +218,9 @@ class ListsTest(unittest.TestCase):
             check=True,
         )
         package_rs = INSTALLER / PACKAGE_RS
+        cls.parse = None
+        if not package_rs.exists():
+            return
         source = package_rs.with_name("mod.rs").read_text()
         result = re.search(r"^type Result<T> = .*;$", source, re.M)[0]
         word = re.search(r"^fn word\(.*?^}$", source, re.M | re.S)[0]
@@ -301,6 +304,12 @@ class ListsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assert_same(doc, record)
 
+    def test_core_libraries_need_no_package(self):
+        doc = {"libraries": {"required": ["reprise", "dsp"], "optional": ["codec"]}}
+        self.assertEqual(
+            manifest.package_libraries(doc), (["dsp"], ["reprise", "codec"])
+        )
+
     def test_empty_lists_change_nothing(self):
         doc = document(capabilities=[], reads=[], writes=[])
         doc["module"][0]["events"] = []
@@ -310,13 +319,15 @@ class ListsTest(unittest.TestCase):
         )
 
     def check_installer(self, cases):
+        if not self.parse:
+            self.skipTest("no checkout of RepriseOS/startup-installer")
         blobs = [package(manifest.compile_manifest(doc), doc) for _, doc in cases]
         done = subprocess.run(
             [self.parse, *self.write(blobs)], capture_output=True, text=True, check=True
         )
         for (name, doc), line in zip(cases, done.stdout.splitlines(), strict=True):
             with self.subTest(name):
-                required = doc.get("libraries", {}).get("required", [])
+                required, _ = manifest.package_libraries(doc)
                 self.assertEqual(
                     line,
                     f"ok|{doc['id']}|{doc['name']}|{doc['version']}|"

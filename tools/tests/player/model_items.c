@@ -12,16 +12,16 @@
 static void get_title(const void *item, struct NativeString *out)
 {
     void *record = RV_FIELD(item, MediaItem_record, void *);
-    char *text = zeroed(16);
-    snprintf(text, 16, "song %u", RV_FIELD(record, RECORD_SONG, uint32_t));
+    char *text = zeroed(24);
+    snprintf(text, 24, "song %u", RV_FIELD(record, RECORD_SONG, uint32_t));
     *(char **)out = text;
 }
 
 static void get_artist(const void *item, struct NativeString *out)
 {
     void *record = RV_FIELD(item, MediaItem_record, void *);
-    char *text = zeroed(16);
-    snprintf(text, 16, "artist %u", RV_FIELD(record, RECORD_SONG, uint32_t) / 10);
+    char *text = zeroed(24);
+    snprintf(text, 24, "artist %u", RV_FIELD(record, RECORD_SONG, uint32_t) / 10);
     *(char **)out = text;
 }
 

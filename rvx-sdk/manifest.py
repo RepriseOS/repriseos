@@ -320,7 +320,7 @@ def compile_manifest(document):
     content_offset = strings.add(content[0]) if content else 0
     for folder in content[1:]:
         strings.add(folder)
-    required, optional = libraries(document)
+    required, optional = package_libraries(document)
     listed = required + optional
     libraries_offset = strings.add(listed[0]) if listed else 0
     for identifier in listed[1:]:
@@ -443,6 +443,17 @@ def libraries(document):
                 f"the core answers {identifier} itself; list it under required"
             )
     return lists[0], lists[1]
+
+
+def package_libraries(document):
+    """The required and the optional ids as the package lists them. An installer
+    asks for a package of each required id. The core's own libraries have none, so
+    they are listed as optional."""
+    required, optional = libraries(document)
+    return (
+        [i for i in required if i not in CORE_LIBRARIES],
+        [i for i in required if i in CORE_LIBRARIES] + optional,
+    )
 
 
 def category(document):
