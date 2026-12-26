@@ -320,3 +320,6 @@
 #define RV_SITE_AudioVoice_MixMono16Resampled_slot 0x6bec614e /* API 2.49 */
 #define RV_SITE_AudioVoice_MixStereo8Resampled_slot 0xcd80637e /* API 2.49 */
 #define RV_SITE_AudioVoice_MixMono8Resampled_slot 0x306da383 /* API 2.49 */
+#define RV_SITE_ArtworkRenderer_Draw_Cover_call 0xd71fec98 /* API 2.50 */
+#define RV_SITE_ArtworkRenderer_Draw_Reflection_call 0x86c87f6e /* API 2.50 */
+#define RV_SITE_GLContext_BeginDraw_SelectFunctions_call 0xd58ea08c /* API 2.50 */
