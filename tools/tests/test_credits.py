@@ -423,10 +423,9 @@ class MessageTests(unittest.TestCase):
             {"L": "Copyright 2020 A\n\nPermission to use.\n"},
         ) as path:
             extension(path)
-        # Licences with no notice condition may leave copyright out: the
-        # section shows the name alone.
+        # Licences with no notice condition may leave copyright out: a section
+        # of its own shows the name alone.
         for spdx in (
-            "GPL-2.0-or-later",
             "LGPL-2.1-only",
             "MPL-2.0",
             "CC-BY-4.0",
@@ -442,6 +441,38 @@ class MessageTests(unittest.TestCase):
             self.error('[package]\nlicense = "GPL-3.0-only"\n'),
             'credits.toml:1: package: add copyright = ["YEAR HOLDER"]',
         )
+
+    def test_a_part_without_copyright_on_the_packages_text(self):
+        def pages(extra):
+            text = PACKAGE + (
+                '[[part]]\nname = "p"\nby = "A"\nlicense = "GPL-2.0-or-later"\n'
+            )
+            with Folder(text + extra) as path:
+                notice, licence, _ = extension(path)
+            return notice.decode(), licence.decode()
+
+        header = f"{GPL3_TITLE}\n\nCrossfeed\nCopyright (C) 2026 Me\n\n"
+        body = GPL3_BODY.partition("\n\n")[0]
+        credit = "p by A. GPL-2.0-or-later, used here under GPL-3.0-only."
+        # The Notice page alone names it.
+        notice, licence = pages("")
+        self.assertIn(credit, notice)
+        self.assertTrue(licence.startswith(header + body))
+        # With a copyright line both pages do.
+        notice, licence = pages('copyright = ["2006 A"]\n')
+        self.assertIn(credit, notice)
+        self.assertTrue(
+            licence.startswith(f"{header}p\nCopyright (C) 2006 A\n\n{body}")
+        )
+
+    def test_a_part_whose_copyright_is_in_the_packages_file_keeps_its_name(self):
+        text = PACKAGE + 'license = "MIT"\nlicense_file = "L"\n'
+        text += '[[part]]\nname = "p"\nlicense = "MIT"\nlicense_file = "L"\n'
+        text += 'copyright = ["2020 A"]\n'
+        files = {"L": "MIT License\n\nCopyright (c) 2020 A\n\nPermission.\n"}
+        with Folder(text, files) as path:
+            _, licence, _ = eapp(path)
+        self.assertIn("\n\np\n\n", licence.decode())
 
     def test_extensions_are_gpl3(self):
         self.assertEqual(
