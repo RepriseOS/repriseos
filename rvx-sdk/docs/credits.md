@@ -6,6 +6,24 @@
 
 `python3 $SDK/credits.py write credits.toml --kind extension` writes the two pages as `NOTICE` and `LICENSE` beside `credits.toml`. In `NOTICE`, the last line points to the `LICENSE` file. The name and the repository come from the `manifest.toml` beside `credits.toml`. `--name` and `--repository` replace them. `--kind` takes `extension`, `theme`, `game` or `app`. `--license` fixes the package licence to one SPDX id. `--out` writes to another folder. For a game or an app, it also writes the licence texts the packer moves out of the Licence page. With `--check`, it writes nothing. It fails when a file is missing or differs.
 
+## Where a credit goes
+
+| What the extension uses | Where to credit it |
+|---|---|
+| Code, art or data from outside RepriseOS that the extension contains | a `[[part]]` |
+| Code or art from RepriseOS or its contributors, also from an open pull request | a sentence in the `[package]` `notice` |
+| An idea from another project, without its code or art | a sentence in the `[package]` `notice` |
+| The work of a person on this extension | a name in `contributors` |
+
+The line "Copyright (C) RepriseOS contributors" covers code from RepriseOS. An extension that reuses such code names its authors in the `notice`:
+
+```toml
+[package]
+copyright = ["RepriseOS contributors"]
+contributors = ["metacurb"]
+notice = "Adding songs to the playback list is based on Play Next and Play Last by lgreitis and brilliant-alien."
+```
+
 ## Keys
 
 `[package]` holds the extension's own work:
@@ -21,7 +39,7 @@ One `[[part]]` per outside work, in the order the Notice page lists them:
 
 | Key | |
 |---|---|
-| `name` | required: the label on both pages |
+| `name` | required: the part's label |
 | `by` | optional: who made it |
 | `source` | optional: where to find it |
 | `used_for` | optional: what the extension uses it for, without "Used for" |
@@ -125,7 +143,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-A section starts with the text's own title, then the names and copyright lines, then the rest of the text. A text without a title starts with the licence's short name, such as `BSD 3-Clause "New" or "Revised" License`. Parts that share an untitled file under different licences get every licence's short name, such as `BSD 2-Clause "Simplified" License and BSD 3-Clause "New" or "Revised" License`. A part on a shared bundled text adds the text's licence, so a GPL-2.0-or-later part on the GPL-3.0 text adds no name. The page starts with the first section's title.
+A section starts with the text's own title, then the names and copyright lines, then the rest of the text. A part without `copyright` that shares the package's licence text is credited on the Notice page only. A text without a title starts with the licence's short name, such as `BSD 3-Clause "New" or "Revised" License`. Parts that share an untitled file under different licences get every licence's short name, such as `BSD 2-Clause "Simplified" License and BSD 3-Clause "New" or "Revised" License`. A part on a shared bundled text adds the text's licence, so a GPL-2.0-or-later part on the GPL-3.0 text adds no name. The page starts with the first section's title.
 
 A `license_file` has a title when its first paragraph is one line of at most 60 characters that names the licence. "The MIT License (MIT)", "MIT License", "BSD 3-Clause License" and "Apache License, Version 2.0" are titles. A first paragraph equal to the bundled text's title also counts, such as Apache's three-line title. A file that several parts share has a title when its first paragraph names the licence of any of these parts. The title heads the section and is not repeated below the names. A file that starts with its copyright lines gets the short name as its heading.
 
