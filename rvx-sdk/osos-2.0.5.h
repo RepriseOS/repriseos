@@ -1125,16 +1125,21 @@ void HeapBuffer_Destroy(void *buffer);
 uint32_t HeapBuffer_GetLength(const void *buffer);
 int HeapBuffer_Grow(void **buffer, int32_t delta);
 int HeapBuffer_Resize(void *buffer, uint32_t bytes);
+void Heap_AddRegion(void *heap, void *base, uint32_t bytes);
 void *Heap_Allocate(uint32_t byte_count);
 void *Heap_AllocateBlock(void *heap, uint32_t byte_count, int zero, uint8_t tag, void *old, int copy, int quiet);
 void *Heap_AllocateWithTag(uint32_t byte_count, uint32_t tag);
 void *Heap_AllocateZeroed(uint32_t byte_count);
+void Heap_Construct(void *heap, void *base, uint32_t bytes);
+void Heap_CountBlock(void *heap, void *block, uint32_t tag);
 void Heap_Free(void *allocation);
 void Heap_FreeBlock(void *heap, void *allocation, uint32_t tag);
 void Heap_FreeIfSet(void *allocation);
 void Heap_FreeWithTag(void *allocation, uint32_t tag);
 uint32_t Heap_GetTotalBytes(void);
+void *Heap_InsertFreeBlock(void *heap, void *block);
 void Heap_Lock(void *heap);
+void *Heap_TakeFreeBlock(void *heap, uint32_t block_bytes, uint32_t tag);
 void Heap_Unlock(void *heap);
 int HfsBTreeFile_GetBlock(void *file_ref, uint32_t node, uint32_t options, void *block);
 int HfsBTreeFile_ReleaseBlock(void *file_ref, void *block, uint32_t options);
@@ -1205,7 +1210,9 @@ void ImportGlyphFields_AddUtf16(void *fields, uint32_t field, const uint16_t *te
 void InputWheel_ConsumeMotion(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count);
 void InputWheel_ConsumeMotionAndExtra(int32_t *out_delta, uint32_t *out_flags, uint32_t *out_touch_count);
 uint32_t InputWheel_ConvertPosition(uint32_t touch);
+uint32_t Input_FilterButton(uint32_t key, uint32_t pressed);
 void Input_HandleButton(uint32_t button, uint32_t pressed);
+void Input_ReleaseAllKeys(void);
 void InterruptController_ClearHandler(void *controller, uint32_t number);
 void InterruptController_ClearHandler_thunk(void *controller, uint32_t number);
 void InterruptController_Disable(void *controller, uint32_t number);
@@ -1987,6 +1994,7 @@ void PowerController_ApplyBacklight(void *controller, uint32_t backlight, uint32
 void *PowerController_Get(void);
 void PowerController_HandleBacklightOff(void *controller);
 void PowerController_HandleBacklightOn(void *controller);
+void PowerController_HandleEnteringSleep(void *controller);
 void PowerController_HandleGameStarted(void *controller);
 void PowerController_HandleIdleTimeout(void *controller);
 void PowerController_NotifyGameStarted(void *controller);
@@ -4371,16 +4379,21 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HeapBuffer_GetLength 0x0805221c
 #define ADDR_HeapBuffer_Grow 0x08052334
 #define ADDR_HeapBuffer_Resize 0x080523c0
+#define ADDR_Heap_AddRegion 0x08192954
 #define ADDR_Heap_Allocate 0x08052324
 #define ADDR_Heap_AllocateBlock 0x08192a34
 #define ADDR_Heap_AllocateWithTag 0x080e085c
 #define ADDR_Heap_AllocateZeroed 0x0805232c
+#define ADDR_Heap_Construct 0x08192f90
+#define ADDR_Heap_CountBlock 0x08193100
 #define ADDR_Heap_Free 0x080521c0
 #define ADDR_Heap_FreeBlock 0x08192ec8
 #define ADDR_Heap_FreeIfSet 0x0803e69c
 #define ADDR_Heap_FreeWithTag 0x080dcb50
 #define ADDR_Heap_GetTotalBytes 0x0809cc58
+#define ADDR_Heap_InsertFreeBlock 0x08192d00
 #define ADDR_Heap_Lock 0x081930b8
+#define ADDR_Heap_TakeFreeBlock 0x08192814
 #define ADDR_Heap_Unlock 0x081927d0
 #define ADDR_HfsBTreeFile_Construct 0x081b5c90
 #define ADDR_HfsBTreeFile_CreateNodeCache 0x081b5b28
@@ -4489,7 +4502,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_InputWheel_ConvertPosition 0x080a7bec
 #define ADDR_InputWheel_NotifyMotion 0x0807c9f4
 #define ADDR_InputWheel_PostNotification 0x08056a10
+#define ADDR_Input_FilterButton 0x0809fb80
 #define ADDR_Input_HandleButton 0x08056900
+#define ADDR_Input_ReleaseAllKeys 0x081923cc
 #define ADDR_InterruptController_ClearHandler 0x22004d6c
 #define ADDR_InterruptController_ClearHandler_thunk 0x0802d1d0
 #define ADDR_InterruptController_Disable 0x22004d10
@@ -5369,6 +5384,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerController_Get 0x0819aeec
 #define ADDR_PowerController_HandleBacklightOff 0x0819af1c
 #define ADDR_PowerController_HandleBacklightOn 0x0819b44c
+#define ADDR_PowerController_HandleEnteringSleep 0x0819b880
 #define ADDR_PowerController_HandleEvent 0x0819cb2c
 #define ADDR_PowerController_HandleGameStarted 0x0819c6fc
 #define ADDR_PowerController_HandleIdleSleep 0x0819b28c
@@ -6786,7 +6802,14 @@ extern const uint8_t tt_driver_class[];
 #define SITE_HeapBuffer_Grow_entry 0x08052334
 #define SITE_HeapBuffer_Resize_entry 0x080523c0
 #define SITE_HeapRegionBase_literal 0x0804b478
+#define SITE_Heap_AllocateBlock_NextUnlinked_label 0x08192b6c
+#define SITE_Heap_AllocateBlock_UnlinkNextSecond_word 0x08192b50
+#define SITE_Heap_AllocateBlock_UnlinkNext_word 0x08192b4c
 #define SITE_Heap_FreeWithTag_entry 0x080dcb50
+#define SITE_Heap_InsertFreeBlock_Abort_call 0x08192da8
+#define SITE_Heap_InsertFreeBlock_entry 0x08192d00
+#define SITE_Heap_TakeFreeBlock_Abort_call 0x08192950
+#define SITE_Heap_TakeFreeBlock_entry 0x08192814
 #define SITE_HfsBTreeFile_CatalogNodeCount_word 0x081b5b40
 #define SITE_HfsBTreeFile_ExtentsNodeCount_word 0x081b5b3c
 #define SITE_HfsVolume_Mount_slot 0x089948d4
@@ -6826,6 +6849,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_IdleClock_Delete_slot 0x089a27f8
 #define SITE_IdleClock_Destroy_slot 0x089a27f4
 #define SITE_InputWheel_ConsumeMotionAndExtra_entry 0x080d1a78
+#define SITE_Input_HandleButton_Filter_call 0x0805698c
 #define SITE_InterruptController_SetHandler_literal 0x0802d1cc
 #define SITE_KeyboardView_DrawColor_call 0x08203f2c
 #define SITE_LanguageResourceService_GetResource_slot 0x0898bab4
@@ -7026,6 +7050,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Podcasts_Action_slot 0x089a4dd0
 #define SITE_Podcasts_MapVisibleRow_slot 0x089a4dec
 #define SITE_Podcasts_SecondaryAction_slot 0x089a90d4
+#define SITE_PowerController_HandleEnteringSleep_GetInstance_call 0x0819b898
 #define SITE_PowerStatusView_DrawClipped_slot 0x08992994
 #define SITE_PowerStatusView_FitChildren_slot 0x089929a8
 #define SITE_PowerStatusView_Refresh_slot 0x089929f8
@@ -7480,7 +7505,14 @@ extern const uint8_t tt_driver_class[];
 #define AudioEffectsContext_output_bits 0x2a188
 #define AudioEffectsContext_output_channels 0x2a18c
 #define AudioMixer_effects 0x20
+#define AudioMixer_music_level 0x28
 #define AudioMixer_output_rate 0x58
+#define AudioMixer_ramp_ms 0x6c
+#define AudioMixer_ramp_target 0x70
+#define AudioMixer_duck_count 0x74
+#define AudioMixer_duck_restore_level 0x78
+#define AudioMixer_ramping 0x7c
+#define AudioMixer_ramp_requested 0x7d
 #define AudioOutputDevice_set_capture_callback_method 0x4
 #define AudioOutputDevice_set_fill_callback_method 0x8
 #define AudioOutputDevice_start_method 0xc
@@ -7699,6 +7731,7 @@ extern const uint8_t tt_driver_class[];
 #define DisplaySlot_format 0x4
 #define DisplaySlot_source 0x8
 #define DisplaySlot_size 0xc
+#define DisplaySlot_line_words 0x10
 #define DisplaySlot_position 0x14
 #define DisplaySurface_released 0x3d
 #define DisplaySurface_lock 0x40
@@ -8215,6 +8248,12 @@ extern const uint8_t tt_driver_class[];
 #define GraphicsContext_clip_left 0x38
 #define GraphicsContext_clip_bottom 0x3c
 #define GraphicsContext_clip_right 0x40
+#define HeapBlock_header 0x0
+#define HeapBlock_tag 0x4
+#define HeapBlock_task 0x6
+#define HeapBlock_data 0x8
+#define HeapBlock_next 0x4
+#define HeapBlock_previous 0x8
 #define HeapBuffer_data 0x0
 #define HeapBuffer_magic 0x4
 #define HeapBuffer_capacity 0x8
@@ -8535,8 +8574,11 @@ extern const uint8_t tt_driver_class[];
 #define MainHeap_free_bytes 0x0
 #define MainHeap_total_bytes 0x4
 #define MainHeap_used_bytes 0x8
+#define MainHeap_regions 0x10
+#define MainHeap_region_count 0xb0
 #define MainHeap_lock_ready 0xb4
 #define MainHeap_lock 0xb8
+#define MainHeap_free_list 0xd0
 #define MainMediaMenu_preview_kind 0xb0
 #define MainMediaMenu_library_cache_valid 0xb1
 #define MainMediaMenu_library_cache_result 0xc0
@@ -10012,6 +10054,7 @@ extern const uint8_t tt_driver_class[];
 #define AudibleParser_ReadBufferBytes 0x1900
 #define AudioCodec_I2CAddress 0x4a
 #define AudioDecoder_WaitTimeout 0xbb8
+#define AudioMixer_FullMusicLevel 0x7fff
 #define AudioMixer_VoiceCount 0x8
 #define AudioPCMFlags_End 0x2
 #define AudioPCMFlags_First 0x1
@@ -10314,6 +10357,9 @@ extern const uint8_t tt_driver_class[];
 #define HardwareSource_DiskGranted 0x9
 #define HardwareSource_DiskModeRequest 0x8
 #define HardwareSource_HoldChanged 0x6
+#define HeapBlockFlag_Free 0x1
+#define HeapBlockFlag_PreviousFree 0x2
+#define HeapBlock_SizeMask 0x3ffffffc
 #define HeapBuffer_Magic 0x4d656d48
 #define HeapTag_GlyphCache 0x2d
 #define Hfs_PlusSignature 0x482b
@@ -10600,6 +10646,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerGate1_UART 0x200
 #define PowerState_BacklightOff 0x1
 #define PowerState_BacklightOn 0x0
+#define PowerState_EnteringSleep 0xa
 #define PowerState_IdleSleep 0xb
 #define PowerState_RequestedSleep 0xc
 #define PreferenceType_Uint32 0x55693332
