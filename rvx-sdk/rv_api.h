@@ -92,7 +92,8 @@ enum rv_hook_mode {
  * REPLACE mode and the uint32_t word member instead of a handler. The core
  * writes the instruction directly; it is never called. A
  * word site that holds an address takes one of the module's own objects
- * through RV_HOOK_POINTER; the loader relocates it. */
+ * through RV_HOOK_POINTER; the loader relocates it. A jump site takes the
+ * module's replacement function the same way. */
 #define RV_RAW_SITE(index) (0xffffff00u | (index))
 struct rv_hook {
     uint32_t site;

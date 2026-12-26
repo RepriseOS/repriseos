@@ -11,12 +11,13 @@
  * constant; INSERT: the dispatcher's own branch; BRANCH: a B over a one-word
  * tail-call thunk, handled like a CALL because lr already belongs to the
  * thunk's caller; OBSERVE: the entry of IRQ_Dispatch, whose handlers return
- * before Apple's code runs. */
-enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH, OBSERVE };
+ * before Apple's code runs; JUMP: a function's first word, which jumps to the
+ * module's own code through the site's vector, without a dispatch. */
+enum { CALL, VTABLE, ENTRY, ENTRY_NORETURN, WORD, INSERT, BRANCH, OBSERVE, JUMP };
 
 struct site {
     u32 id, address, word;
-    u32 kind : 3, chain : 1, argc : 8, copy : 20;
+    u32 kind : 4, chain : 1, argc : 7, copy : 20;
 };
 static const struct site named[] = {
 #include "site_table.inc"
@@ -58,7 +59,7 @@ struct binding {
 /* A far entry's two patched words are `ldr pc, [pc, #-4]` and the vector;
  * replay[1] keeps its second stock word. */
 struct chain {
-    u32 address, kind : 3, argc : 8, copy : 20, far : 1;
+    u32 address, kind : 4, argc : 7, copy : 20, far : 1;
     struct binding *head;
     u32 original, previous, replay[4], patched;
     /* The walks inside this chain, and whether one of them may still hold a
@@ -252,6 +253,14 @@ static int prepare(struct chain *c, const struct site *s, unsigned slot, u32 fn)
         c->original = s->address + 8 + ((int32_t)(word << 8) >> 6);
         c->patched = 0xea000000 | branch;
         break;
+    case JUMP:
+        /* Nothing runs the vector until the entry branches to it. */
+        if (word != s->word)
+            return 0;
+        cfw_rvx_write(vector + 4, fn);
+        cfw_rvx_write(vector, 0xe51ff004);
+        c->patched = 0xea000000 | branch;
+        break;
     case VTABLE:
         c->original = word;
         c->patched = vector;
@@ -329,7 +338,9 @@ retry:;
         goto done;
     }
     result = BAD_ARGUMENT;
-    if (s.kind == WORD ? !h->mode : (p && !owned(p, h->value)))
+    if ((s.kind == WORD || s.kind == JUMP) && !h->mode)
+        goto done;
+    if (s.kind != WORD && p && !owned(p, h->value))
         goto done;
     if (s.kind == OBSERVE && h->mode)
         goto done;
@@ -612,6 +623,7 @@ int rvx_site_argc(u32 id)
     for (unsigned i = 0; i < NAMED; i++)
         if (named[i].id == id)
             return named[i].kind == WORD || named[i].kind == INSERT ||
+                           named[i].kind == JUMP ||
                            named[i].kind == OBSERVE ||
                            named[i].kind == ENTRY_NORETURN
                        ? -1
