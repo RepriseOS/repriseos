@@ -36,6 +36,9 @@ int cfw_rvx_property(uint32_t type, uint32_t property, uintptr_t *out);
 uint32_t cfw_rvx_stock_view(uint32_t view);
 void cfw_rvx_reset(void);
 
+/* Continues the FNV-1a hash `hash` over `bytes` of word-aligned data. */
+uint32_t cfw_hash(uint32_t hash, const void *data, uint32_t bytes);
+
 unsigned cfw_rvx_visible_rows(unsigned menu);
 /* Settings > Main Menu and Music Menu positions of extension toggle rows. */
 #define CFW_RVX_TOGGLE_ROW 0x40000000u
