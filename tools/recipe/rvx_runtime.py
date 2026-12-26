@@ -193,6 +193,7 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "__rvx_reserved_start",
         "__rvx_reserved_end",
         "rvx_vectors",
+        "rvx_pool_jumps",
         "rvx_insert_vector",
         "rvx_insert_slot",
         "rvx_chains",

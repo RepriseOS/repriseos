@@ -41,13 +41,47 @@ static void release_import_orders(uint8_t *owner)
 /* The size chosen after the import. */
 static u32 import_cache_bytes;
 
+/* Records share TrackData_default_extension until SongRecord_EnsurePrivateExtension
+ * gives one its own slot, which the importer does before it reads an MHOD 14, 16, 17,
+ * 19 or 20 string, even an empty one, and some database writers put empty MHOD 19 and
+ * 20 on every track. An own extension whose fields are all zero reads the same as the
+ * shared one, so it goes back to the pool and the record points at the shared one again
+ * (48 bytes per track; a chunk is freed with its last slot). Only music records do: the
+ * firmware writes a rental's expiry into its extension without asking for an own one. */
+static void release_empty_extensions(uint8_t *owner)
+{
+    uint8_t *track_data =
+        owner ? RV_FIELD(owner, MediaBrowser_track_data, uint8_t *) : 0;
+    if (!track_data)
+        return;
+    void *pool = RV_FIELD(track_data, TrackData_extension_pool, void *);
+    uint8_t *shared = track_data + TrackData_default_extension;
+    for (uint8_t *record = RV_FIELD(track_data, TrackData_records, uint8_t *); record;
+         record = RV_FIELD(record, MediaRecord_next, uint8_t *)) {
+        uint8_t *extension = RV_FIELD(record, MediaRecord_extension, uint8_t *);
+        if (!extension || extension == shared ||
+            RV_FIELD(record, MediaRecord_media_kind, uint32_t) != MediaKind_Music)
+            continue;
+        uint32_t used = 0;
+        for (uint32_t i = SongRecordExtension_podcast_url;
+             i < SongRecordExtension_bytes; i++)
+            used |= extension[i];
+        if (used)
+            continue;
+        RV_FIELD(record, MediaRecord_extension, uint8_t *) = shared;
+        NATIVE_CALL(FixedPool_Free)(pool, extension);
+    }
+}
+
 /* Runs once the import has built every list, so it also drops what the import
- * alone used. */
+ * alone used. The cache keeps the size it has without that, so what the cleanup frees
+ * stays free heap. */
 static u32 block_cache_budget(u32 heap_total, u32 import_cost, u32 owner,
                               const void *next)
 {
     (void)next;
     release_import_orders((uint8_t *)owner);
+    release_empty_extensions((uint8_t *)owner);
     import_cache_bytes =
         rvx_block_cache_size(heap_total, import_cost,
                              rvx_storage_is_flash((const uint16_t *)ADDR_ATA_Identify));
@@ -293,6 +327,10 @@ void rvx_memory_bind(void)
     bind_all(cache_budget_hooks, 4);
     bind_all(read_ahead_hooks, 2);
     bind_all(pool_hooks, 2);
+    rvx_pool_bind();
+    rvx_queue_bind();
+    rvx_browse_bind();
+    rvx_import_bind();
     bind_all(game_hooks, 2);
     rvx_bind_core(&game_end_hook);
     rvx_bind_core(&position_hook);
