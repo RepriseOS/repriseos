@@ -51,3 +51,5 @@
 #define RV_CORE_SITE_RTC_WriteClock_entry 0x5e7f6091u
 #define RV_CORE_SITE_RTC_SetZoneOffsets_entry 0xd7398abcu
 #define RV_CORE_SITE_AlarmsService_Trigger_slot 0x14228692u
+#define RV_CORE_SITE_Navigator_Push_slot 0xd1868fd4u
+#define RV_CORE_SITE_Navigator_PopUntilScreen_slot 0x31a3f163u

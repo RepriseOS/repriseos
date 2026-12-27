@@ -113,4 +113,42 @@ const void *(rv_page_bitmap)(const struct rv_page *page);
  * loads and over a lock screen. */
 int (rv_stock_screen_open)(rv_extension_handle self, uint32_t item);
 
+/* Apple's screens an extension can replace. */
+enum rv_stock_replaceable {
+    RV_STOCK_NONE,
+    RV_STOCK_MAIN_MENU,
+    RV_STOCK_MUSIC,       /* the Music menu */
+    RV_STOCK_NOW_PLAYING, /* not for a video, which plays on Apple's screen */
+    RV_STOCK_PLAYLISTS,   /* the list of playlists. One playlist opens on Apple's screen */
+    RV_STOCK_ARTISTS,     /* all artists, or those of a genre. Music Videos keeps Apple's */
+    RV_STOCK_ALBUMS,      /* all albums, those of an artist or a composer, and Compilations */
+    RV_STOCK_SONGS,       /* all songs, or those of an album or an artist */
+    RV_STOCK_GENRES,
+    RV_STOCK_COMPOSERS,
+    RV_STOCK_REPLACEABLE, /* their number, not a screen */
+};
+
+/* Opens the extension's `screen` wherever one of Apple's would open: from a menu,
+ * after a song starts and from another extension. NULL gives the screen back. The
+ * screen gets no `arg`. For SONGS and ALBUMS its ctx->selection stands for the rows of
+ * the list, for rv_media_row_select and rv_media_menu_open. Of ALBUMS its `count` and
+ * `get` return RV_UNSUPPORTED. It is NULL for a list without a library.
+ *
+ * Apple's screen opens when the extension's cannot: without memory, when its
+ * module does not load, while the music library loads and over a lock screen.
+ * Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music
+ * menu and list below what they show. A screen that is open stays as it is.
+ *
+ * The Main menu takes a canvas of the main module. It opens at the start, and at
+ * the next return to the Main menu when it is set later. Menu, rv_ui_pop and
+ * rv_ui_close do not close it. NULL closes it.
+ *
+ * Call it from `setting_changed` or a later callback. RV_NOT_FOUND for a screen
+ * the extension does not have, and for NULL when it does not replace this one.
+ * RV_ALREADY_BOUND when another extension replaces it. RV_BAD_ARGUMENT for a Main
+ * menu that is no canvas. RV_NO_MEMORY and RV_CONFLICT when the core cannot watch
+ * Apple's screens. UI task. */
+int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_replaceable which,
+                              const char *screen);
+
 #endif

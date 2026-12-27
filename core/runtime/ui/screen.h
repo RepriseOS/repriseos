@@ -208,9 +208,21 @@ struct frame {
     uint8_t covered;        /* a canvas another screen covers */
     uint8_t stock_look;     /* never a drawn page */
     uint8_t stock_above;    /* a screen that opened Apple's screen above it: */
+    uint8_t root;           /* stands in for the Main menu: nothing closes it */
+    /* A screen that opened in place of Apple's: the id of Apple's, and its
+     * controller, which never shows. */
+    u32 stock_screen;
+    void *stock_controller;
 };
 enum { STOCK_SETTING = 1, STOCK_MAIN }; /* `stock_above`: by which menu's row */
 extern struct frame *rvx_top;
+/* Apple's screen the next frame opens in place of. While `opening`, a pop waits
+ * for the message loop: the push can come from a controller that a pop frees. */
+extern struct rvx_stand_in {
+    void *controller;
+    u32 screen;
+    uint8_t opening;
+} rvx_stand_in;
 /* Frames whose controller was destroyed, newest first through `parent`, kept
  * until rvx_retire_frames frees them. */
 extern struct frame *rvx_closing;
@@ -240,8 +252,12 @@ struct rvx_media_list_calls {
     int (*chosen)(struct frame *, void *event);
     /* One grace tick; returns whether a list still waits for one. */
     int (*tick)(void);
+    /* The rows of a list (enum rv_media_list) over the LibraryModelRef `model`. */
+    void (*select)(u32 list, const void *model, struct rv_media_selection *out);
 };
 const struct rvx_media_list_calls *rvx_media_list_library(void);
+/* Loads it for `p`, whose modules need not import from it. */
+int rvx_media_list_need(Pkg *p);
 /* One grace tick for the closing frames: frees those whose ticks ran out and
  * releases a screen module that no open or closing frame shows. Returns
  * whether any is left. */

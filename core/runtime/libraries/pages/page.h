@@ -53,6 +53,11 @@ static inline int pages_busy(void)
     return !app || RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle;
 }
 
+/* replace.c */
+void page_replace_forget(const Pkg *p);
+void page_stand_in_closed(const struct frame *f);
+int page_replace_idle(void);
+
 /* stock.c */
 int page_choose_stock(u32 item);
 /* The text of Apple's Settings row `item` that goes to `destination`

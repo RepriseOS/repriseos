@@ -190,17 +190,22 @@ static int model_count(const struct rv_media_selection *selection, uint32_t *cou
     return RV_OK;
 }
 
+static void select(u32 list, const void *model, struct rv_media_selection *out)
+{
+    *out = (struct rv_media_selection){.size = sizeof *out,
+                                       .owner = model,
+                                       .value = list,
+                                       .count = model_count,
+                                       .get = model_get};
+}
+
 int rv_media_selection_model(rv_extension_handle self, enum rv_media_list list,
                              const void *model, struct rv_media_selection *out)
 {
     if (!self || !model || !out || list == RV_MEDIA_LIST_NONE ||
         (u32)list >= sizeof kinds / sizeof kinds[0])
         return RV_BAD_ARGUMENT;
-    *out = (struct rv_media_selection){.size = sizeof *out,
-                                       .owner = model,
-                                       .value = list,
-                                       .count = model_count,
-                                       .get = model_get};
+    select(list, model, out);
     return RV_OK;
 }
 
@@ -348,7 +353,7 @@ static int idle(void)
     return !lists;
 }
 
-static const struct rvx_media_list_calls calls = {chosen, tick};
+static const struct rvx_media_list_calls calls = {chosen, tick, select};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
     RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, idle, &calls};

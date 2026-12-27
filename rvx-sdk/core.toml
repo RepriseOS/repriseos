@@ -73,6 +73,7 @@ exports = [
     { name = "rv_page_text", since = "3.0" },
     { name = "rv_page_bitmap", since = "3.0" },
     { name = "rv_stock_screen_open", since = "3.0" },
+    { name = "rv_stock_screen_replace", since = "3.0" },
     # Resource ids
     { name = "rv_resource_text", since = "3.0" },
     { name = "rv_resource_bmap", since = "3.0" },

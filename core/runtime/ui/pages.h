@@ -34,6 +34,8 @@ struct rvx_pages_calls {
     void (*free)(struct frame *f);
     /* The interface's cached pictures go, after a theme change. */
     void (*forget_bitmaps)(void);
+    /* `f`, which stood in for one of Apple's screens, is off the stack. */
+    void (*stand_in_closed)(const struct frame *f);
 };
 /* The calls of the library, NULL while it is not loaded (library.c). A frame
  * with a `page` keeps the library loaded. */

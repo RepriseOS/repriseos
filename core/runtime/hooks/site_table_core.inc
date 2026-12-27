@@ -95,3 +95,7 @@
      SITE_RTC_SetZoneOffsets_entry, 0xe92d4070, ENTRY, 0, 2, 0x0},
     {RV_CORE_SITE_AlarmsService_Trigger_slot,
      SITE_AlarmsService_Trigger_slot, ADDR_AlarmsService_Trigger, VTABLE, 0, 4, 0x0},
+    {RV_CORE_SITE_Navigator_Push_slot,
+     SITE_Navigator_Push_slot, ADDR_Navigator_Push, VTABLE, 0, 3, 0x0},
+    {RV_CORE_SITE_Navigator_PopUntilScreen_slot,
+     SITE_Navigator_PopUntilScreen_slot, ADDR_Navigator_PopUntilScreen, VTABLE, 0, 3, 0x0},

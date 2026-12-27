@@ -152,6 +152,7 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
     if ((in.kind != RV_INPUT_KIND_PRESS && in.kind != RV_INPUT_KIND_RELEASE) ||
         in.button == RV_BUTTON_REMOTE_CENTER)
         return consumed;
+    int kept = f->root && in.button == RV_BUTTON_MENU;
     uint8_t bit = (uint8_t)(1u << in.button);
     if (f != pressed_frame) {
         pressed = 0;
@@ -159,9 +160,9 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
     }
     if (in.kind == RV_INPUT_KIND_PRESS) {
         pressed = consumed ? pressed | bit : pressed & ~bit;
-        return consumed;
+        return consumed || kept;
     }
     consumed = (pressed & bit) != 0;
     pressed &= ~bit;
-    return consumed;
+    return consumed || kept;
 }

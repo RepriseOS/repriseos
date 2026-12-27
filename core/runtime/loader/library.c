@@ -3,7 +3,8 @@
 /* Core libraries: see struct rvx_library. A library is read from reprise.bin
  * while a module that imports from it loads, which is a time the disk already
  * turns: at boot, or behind the read of the module's own file. Nothing later
- * reads it again. A library may bind hooks and start timers and tasks: an
+ * reads it again, except for medialist: a screen in place of Songs or Albums
+ * needs it too. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
  * imports from. The indicators, events and log libraries need no importer: see
  * rvx_indicators_bind, rvx_events_add and rvx_log_library. The log library is the one a
@@ -148,6 +149,14 @@ const struct rvx_media_list_calls *rvx_media_list_library(void)
 {
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_MEDIALIST);
     return l ? l->calls : NULL;
+}
+
+int rvx_media_list_need(Pkg *p)
+{
+    if (!load(RVX_LIBRARY_MEDIALIST))
+        return 0;
+    p->core_libraries |= 1u << RVX_LIBRARY_MEDIALIST;
+    return 1;
 }
 
 const struct rvx_pages_calls *rvx_pages_library(void)

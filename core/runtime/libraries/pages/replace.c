@@ -1,0 +1,391 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
+/* An extension's screen in place of one of Apple's (rv_stock_screen_replace).
+ *
+ * Every screen Apple opens passes Navigator_Push. The hook there opens the
+ * extension's screen instead. Its frame keeps Apple's controller, which never
+ * shows: a list's holds the library view of ctx->selection.
+ *
+ * Apple's Main menu stays the lowest screen, because Apple's code looks for it.
+ * The extension's opens above it and stays there: Menu does not close it, and a
+ * way back to the Main menu ends at it. */
+
+#include "page.h"
+#include "runtime/hooks/core_sites.h"
+#include "runtime/services/ui_timer.h"
+
+/* A replaced Main menu waits for Apple's to be on top, and tries again after an
+ * open that failed. */
+enum { WAIT_MS = 250, RETRY_MS = 2000 };
+
+static const u32 screens[RV_STOCK_REPLACEABLE] = {
+    [RV_STOCK_MAIN_MENU] = RES_MainMenus_Main_Screen,
+    [RV_STOCK_MUSIC] = RES_MainMenus_Music_Screen,
+    [RV_STOCK_NOW_PLAYING] = RES_NowPlaying_Screen,
+    [RV_STOCK_PLAYLISTS] = RES_MediaLists_Playlists_Screen,
+    [RV_STOCK_ARTISTS] = RES_MediaLists_Artists_Screen,
+    [RV_STOCK_ALBUMS] = RES_MediaLists_Albums_Screen,
+    [RV_STOCK_SONGS] = RES_MediaLists_Songs_Screen,
+    [RV_STOCK_GENRES] = RES_MediaLists_Genres_Screen,
+    [RV_STOCK_COMPOSERS] = RES_MediaLists_Composers_Screen,
+};
+
+/* The extension of each screen and the id of its own, which belongs to the
+ * package. */
+static struct {
+    Pkg *owner;
+    const char *id;
+} replaced[RV_STOCK_REPLACEABLE];
+
+static uint8_t bound;
+
+/* The enum rv_stock_replaceable of one of Apple's screens, RV_STOCK_NONE for any
+ * other. */
+static u32 replaceable(u32 screen)
+{
+    for (u32 i = RV_STOCK_NONE + 1; i < RV_STOCK_REPLACEABLE; i++)
+        if (screens[i] == screen)
+            return i;
+    return RV_STOCK_NONE;
+}
+
+static uint16_t *saved_transition(void)
+{
+    return &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_saved_transition,
+                     uint16_t);
+}
+
+static struct frame *main_frame(void)
+{
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        if (f->root && !f->leaving && f->ctx.controller)
+            return f;
+    return NULL;
+}
+
+/* The frame that opened in place of Apple's `screen`, also after the screen was
+ * given back, NULL when Apple's own is above it or alone. */
+static struct frame *stand_in(u32 screen)
+{
+    for (void *c = rvx_top_controller(); c;
+         c = RV_FIELD(c, ScreenController_below, void *)) {
+        struct frame *f = rvx_frame_of(c);
+        if (f && f->stock_screen == screen)
+            return f;
+        if (!f && rvx_screen_id(c) == screen)
+            return NULL;
+    }
+    return NULL;
+}
+
+/* Opens the screen for `which` above `below`, with `controller` as Apple's. */
+static int open_own(u32 which, void *below, void *controller,
+                    const struct rv_media_selection *selection)
+{
+    Pkg *p = replaced[which].owner;
+    const struct context origin = {
+        .self = p, .controller = below, .selection = selection, .row = -1};
+    const struct context *outer = rvx_origin;
+    uint8_t opening = rvx_stand_in.opening;
+    rvx_origin = &origin;
+    rvx_stand_in = (struct rvx_stand_in){
+        controller, controller ? rvx_screen_id(controller) : screens[which], 1};
+    /* Else Apple's jump to the playing song opens a second one over it. */
+    if (which == RV_STOCK_NOW_PLAYING)
+        NATIVE_CALL(NowPlayingModel_BlockIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
+    u32 running = rvx_enter(p);
+    int result = rvx_open(p, replaced[which].id, NULL, below);
+    rvx_leave(running);
+    rvx_stand_in = (struct rvx_stand_in){NULL, 0, opening};
+    rvx_origin = outer;
+    /* After a failure Apple's screen opens and blocks the jump itself. */
+    return result;
+}
+
+void page_stand_in_closed(const struct frame *f)
+{
+    if (f->stock_screen == RES_NowPlaying_Screen && !stand_in(RES_NowPlaying_Screen))
+        NATIVE_CALL(NowPlayingModel_AllowIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
+}
+
+/* Browse Album, Browse Artist, Browse Compilation and Start Genius store what they
+ * are for and return to the Main menu. MainMenu_Activate finds it and opens
+ * Music hidden, which goes on from there. */
+static int requested(void)
+{
+    static const char keys[][20] = {"SelectAlbum", "SelectArtist", "SelectCompilation",
+                                    "StartGenius"};
+    int found = 0;
+    for (u32 i = 0; i < sizeof keys / sizeof *keys && !found; i++) {
+        struct osos_string key;
+        u32 allocator = 0, length = 0;
+        while (keys[i][length])
+            length++;
+        osos_string_init_bytes(&key, keys[i], length, &allocator);
+        found = NATIVE_CALL(NavigatorProperties_Has)((void *)ADDR_NavigatorProperties,
+                                                     &key);
+        osos_string_destroy(&key);
+    }
+    return found;
+}
+
+static void wait_main(struct rvx_ui_timer *timer);
+static struct rvx_ui_timer main_timer = {.fired = wait_main};
+
+/* The extension's Main menu above Apple's, which is on top. Apple's opens the
+ * first Language screen, Notes or the lock screen as it shows, and that one is
+ * lost under another screen. */
+static void open_main(void)
+{
+    if (!replaced[RV_STOCK_MAIN_MENU].owner || main_frame())
+        return;
+    void *top = rvx_top_controller();
+    if (!top || rvx_screen_id(top) != RES_MainMenus_Main_Screen || pages_busy() ||
+        requested() || RV_FIELD(top, MainMenuController_opens_other_screen, uint8_t)) {
+        rvx_ui_timer_arm(&main_timer, WAIT_MS);
+        return;
+    }
+    uint16_t *saved = saved_transition();
+    int instant = *saved == Transition_Standard;
+    if (instant)
+        *saved = Transition_Instant;
+    int result = open_own(RV_STOCK_MAIN_MENU, top, NULL, NULL);
+    if (instant && *saved == Transition_Instant)
+        *saved = Transition_Standard;
+    if (result != RV_OK)
+        rvx_ui_timer_arm(&main_timer, RETRY_MS);
+}
+
+/* The same from the extension's Main menu, which is on top. */
+static void follow_request(void)
+{
+    uint16_t *saved = saved_transition(), before = *saved;
+    *saved = Transition_Hidden;
+    if (page_choose_stock(RES_MainMenu_Music_Item) == RV_OK)
+        return;
+    *saved = before;
+    rvx_ui_timer_arm(&main_timer, WAIT_MS);
+}
+
+static void wait_main(struct rvx_ui_timer *timer)
+{
+    (void)timer;
+    struct frame *f = main_frame();
+    if (!f)
+        open_main();
+    else if (f->ctx.controller == rvx_top_controller() && requested())
+        follow_request();
+}
+
+/* Now Playing shows a video on the same screen as a song. The player's item is
+ * the chosen one already, its loaded track still the one before. */
+static int plays_video(void)
+{
+    struct osos_player *player = osos_player_get();
+    struct osos_media_item item;
+    if (!player)
+        return 0;
+    osos_media_item_init(&item);
+    osos_player_current_item(player, &item);
+    int video = osos_media_item_valid(&item) &&
+                RV_FIELD(item.record, MediaRecord_media_kind, u32) &
+                    (MediaKind_Movie | MediaKind_MusicVideo | MediaKind_TVShow |
+                     MediaKind_Rental);
+    NATIVE_CALL(MediaItem_Destroy)((struct MediaItem *)&item);
+    return video;
+}
+
+/* Music Videos opens the Artists screen on a browser of its own. */
+static int lists_music_videos(void *controller)
+{
+    void *model = NATIVE_CALL(LibraryModelRef_Get)((uint8_t *)controller +
+                                                   MediaListController_model);
+    void *browser = model ? RV_FIELD(model, LibraryBrowser_browser, void *) : NULL;
+    return browser &&
+           RV_FIELD(browser, MediaBrowser_include_kinds, u32) == MediaKind_MusicVideo;
+}
+
+static int replaces(u32 which, void *navigator, void *controller)
+{
+    if (!replaced[which].owner || pages_busy() || rvx_locked())
+        return 0;
+    /* During a pop the navigator keeps the push and makes it afterwards. */
+    if (RV_FIELD(navigator, Navigator_popping, uint8_t))
+        return 0;
+    /* Browse Album opens Albums hidden and the album's songs above it. */
+    if (*saved_transition() == Transition_Hidden ||
+        RV_FIELD(controller, ScreenController_pass_through, uint8_t))
+        return 0;
+    /* Music passes the request on. The list it is for takes it and opens the rest. */
+    if (which != RV_STOCK_NOW_PLAYING && which != RV_STOCK_SONGS && requested())
+        return 0;
+    if (which == RV_STOCK_ARTISTS)
+        return !lists_music_videos(controller);
+    return which != RV_STOCK_NOW_PLAYING || !plays_video();
+}
+
+/* (navigator, controller, flags) */
+static u32 on_push(void *navigator, void *controller, u32 flags, const void *next)
+{
+    u32 which = replaceable(rvx_screen_id(controller));
+    if (which == RV_STOCK_NONE)
+        return rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
+    if (which == RV_STOCK_MAIN_MENU) {
+        u32 result = rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
+        open_main();
+        return result;
+    }
+    if (replaces(which, navigator, controller)) {
+        struct rv_media_selection rows;
+        const struct rvx_media_list_calls *media = rvx_media_list_library();
+        void *model = (uint8_t *)controller + MediaListController_model;
+        u32 list = which == RV_STOCK_SONGS    ? RV_MEDIA_LIST_SONGS
+                   : which == RV_STOCK_ALBUMS ? RV_MEDIA_LIST_ALBUMS
+                                              : RV_MEDIA_LIST_NONE;
+        int filled = list && media && *(void **)model;
+        if (filled)
+            media->select(list, model, &rows);
+        if (open_own(which, RV_FIELD(navigator, Navigator_top_controller, void *),
+                     controller, filled ? &rows : NULL) == RV_OK)
+            return 0;
+    }
+    return rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
+}
+
+/* (navigator, screen, count): pops until `screen` is on top. Without the screen on
+ * its stack Apple's code removes everything and the iPod panics, so a frame in
+ * its place ends the pop. Copies of an extension's screen share one id: the
+ * frame's controller counts. */
+static u32 on_pop_until(void *navigator, u32 screen, u32 count, const void *next)
+{
+    struct frame *f = count ? NULL : stand_in(screen);
+    if (!f) {
+        u32 result = rvx_next(next, (u32)navigator, screen, count, 0, 0, 0);
+        if (screen == RES_MainMenus_Main_Screen)
+            open_main();
+        return result;
+    }
+    void *target = f->ctx.controller;
+    if (target == rvx_top_controller()) {
+        /* The caller set it for the pop, and the next push would take it. */
+        uint16_t *saved = saved_transition();
+        if (*saved == Transition_Instant)
+            *saved = Transition_Standard;
+    }
+    u32 id = rvx_screen_id(target);
+    for (int after_first = 0; rvx_top_controller() != target; after_first = 1)
+        NATIVE_CALL(Navigator_PopControllers)(navigator, after_first, 0, id);
+    if (screen == RES_MainMenus_Main_Screen && requested())
+        follow_request();
+    return 0;
+}
+
+static const struct rvx_hook hooks[] = {
+    {RV_CORE_SITE_Navigator_Push_slot, (u32)on_push, 0, RV_HOOK_MODE_FILTER, 0},
+    {RV_CORE_SITE_Navigator_PopUntilScreen_slot, (u32)on_pop_until, 0,
+     RV_HOOK_MODE_FILTER, 0},
+};
+
+/* The hooks stay until the restart: a callback of the pushed screen can give
+ * the last screen back while on_push still runs. */
+static int bind(void)
+{
+    if (bound)
+        return RV_OK;
+    int result = rvx_bind_core(&hooks[0]);
+    if (result != RV_OK)
+        return result;
+    result = rvx_bind_core(&hooks[1]);
+    if (result != RV_OK) {
+        rvx_unbind_core(&hooks[0]);
+        return result;
+    }
+    bound = 1;
+    return RV_OK;
+}
+
+/* The package's own copy of a screen's id: a screen of the main module, or one
+ * a module lists in the manifest. */
+static const char *own_id(const Pkg *p, const char *id, const struct screen **found)
+{
+    const struct rvx_descriptor *d = p->modules[0].desc;
+    *found = NULL;
+    for (u32 i = 0; d && i < d->screen_count; i++) {
+        const struct screen *s = (const struct screen *)d->screens + i;
+        if (s->id && cfw_string_equal(s->id, id)) {
+            *found = s;
+            return s->id;
+        }
+    }
+    for (u32 i = 0; i < p->manifest->modules; i++) {
+        const char *s = p->strings + p->records[i].first_screen;
+        for (u32 j = 0; p->records[i].trigger == 1 && j < p->records[i].screens; j++) {
+            if (cfw_string_equal(s, id))
+                return s;
+            while (*s++) {
+            }
+        }
+    }
+    return NULL;
+}
+
+static void give_back(u32 which)
+{
+    replaced[which].owner = NULL;
+    replaced[which].id = NULL;
+    struct frame *f = which == RV_STOCK_MAIN_MENU ? main_frame() : NULL;
+    if (f) {
+        f->root = 0;
+        f->stock_screen = 0;
+        rvx_pop_later(f);
+    }
+}
+
+int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_replaceable which,
+                            const char *screen)
+{
+    Pkg *p = (Pkg *)self;
+    if (!p || (u32)which <= RV_STOCK_NONE || (u32)which >= RV_STOCK_REPLACEABLE)
+        return RV_BAD_ARGUMENT;
+    if (!screen) {
+        if (replaced[which].owner != p)
+            return RV_NOT_FOUND;
+        give_back(which);
+        return RV_OK;
+    }
+    if (replaced[which].owner && replaced[which].owner != p)
+        return RV_ALREADY_BOUND;
+    const struct screen *found;
+    const char *id = own_id(p, screen, &found);
+    if (!id)
+        return RV_NOT_FOUND;
+    if (which == RV_STOCK_MAIN_MENU && (!found || found->kind != RV_SCREEN_KIND_CANVAS))
+        return RV_BAD_ARGUMENT;
+    if ((which == RV_STOCK_SONGS || which == RV_STOCK_ALBUMS) &&
+        !rvx_media_list_need(p))
+        return RV_NO_MEMORY;
+    int result = bind();
+    if (result != RV_OK)
+        return result;
+    if (which == RV_STOCK_MAIN_MENU && replaced[which].owner &&
+        !cfw_string_equal(replaced[which].id, id))
+        give_back(which);
+    replaced[which].owner = p;
+    replaced[which].id = id;
+    /* A callback of a screen may run: the Main menu opens after it. */
+    if (which == RV_STOCK_MAIN_MENU && !main_frame())
+        rvx_ui_timer_start(&main_timer, 1);
+    return RV_OK;
+}
+
+void page_replace_forget(const Pkg *p)
+{
+    for (u32 i = 0; i < RV_STOCK_REPLACEABLE; i++)
+        if (replaced[i].owner == p)
+            give_back(i);
+}
+
+int page_replace_idle(void)
+{
+    return !bound;
+}

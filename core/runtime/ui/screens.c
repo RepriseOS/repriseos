@@ -10,6 +10,7 @@
 
 struct frame *rvx_top;
 struct frame *rvx_closing;
+struct rvx_stand_in rvx_stand_in;
 struct frame *rvx_drawing;
 const struct context *rvx_origin;
 
@@ -448,6 +449,11 @@ struct frame *rvx_new_frame(Pkg *p, void *arg)
         f->ctx.self = p;
         f->ctx.arg = arg;
         f->ctx.leaving = 0;
+        f->stock_controller = rvx_stand_in.controller;
+        f->stock_screen = rvx_stand_in.screen;
+        f->root = rvx_stand_in.screen == RES_MainMenus_Main_Screen;
+        rvx_stand_in.controller = NULL;
+        rvx_stand_in.screen = 0;
     }
     return f;
 }
@@ -559,9 +565,10 @@ static struct rvx_ui_timer pop_timer = {.fired = pop_tick};
  * again. */
 void rvx_pop_frame(struct frame *f)
 {
-    if (!f || f->leaving)
+    if (!f || f->leaving || f->root)
         return;
-    if (f->ctx.controller == rvx_top_controller() && f == rvx_shown()) {
+    if (f->ctx.controller == rvx_top_controller() && f == rvx_shown() &&
+        !rvx_stand_in.opening) {
         ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
         return;
     }
@@ -677,6 +684,8 @@ PATCH_ARM u32 rvx_screen_destroy(void *controller, u32 mode)
             *link = f->parent;
         rvx_input_forget(f);
         rvx_canvas_stop_tick(f);
+        if (f->stock_screen)
+            rvx_pages_library()->stand_in_closed(f);
         /* The pop destroys the controller before the transition draws the
          * screen once more, so the frame answers and draws for two more grace
          * ticks. `released` ends that. */
@@ -701,8 +710,28 @@ int rvx_module_open(const Pkg *p, u32 module)
     return 0;
 }
 
+/* Apple's controller behind `f` ends with the last frame whose selection reads
+ * its library view: a screen above `f` can close after it. */
+static void free_stock(struct frame *f)
+{
+    void *c = f->stock_controller;
+    if (!c)
+        return;
+    const void *model = (const uint8_t *)c + MediaListController_model;
+    struct frame *const lists[] = {rvx_top, rvx_closing};
+    for (unsigned l = 0; l < 2; l++)
+        for (struct frame *g = lists[l]; g; g = g->parent)
+            if (!g->stock_controller && g->ctx.selection &&
+                g->ctx.selection->owner == model) {
+                g->stock_controller = c;
+                return;
+            }
+    RV_METHOD(c, ScreenController_destroy_method, void (*)(void *, u32))(c, 1);
+}
+
 static void retire(struct frame *f)
 {
+    free_stock(f);
     if (f->stock_methods)
         osos_import_free(f->stock_methods);
     Pkg *p = f->ctx.self;

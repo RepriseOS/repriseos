@@ -493,18 +493,21 @@ int rv_ui_renderer_set(rv_extension_handle self, const char *screen, uint32_t ki
 
 static void forget(Pkg *p, const struct rvx_module *m)
 {
-    if (holder == p && m == p->modules)
+    if (m != p->modules)
+        return;
+    if (holder == p)
         holder = NULL;
+    page_replace_forget(p);
 }
 
 static int idle(void)
 {
-    return !holder && !pages_open(NULL);
+    return !holder && !pages_open(NULL) && page_replace_idle();
 }
 
 static const struct rvx_pages_calls calls = {
-    wrap,     start,       event, refresh,   page_count,
-    progress, take_layout, dead,  free_page, forget_bitmaps,
+    wrap,        start, event,     refresh,        page_count,           progress,
+    take_layout, dead,  free_page, forget_bitmaps, page_stand_in_closed,
 };
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {

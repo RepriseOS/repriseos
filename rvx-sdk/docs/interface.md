@@ -92,6 +92,34 @@ rv_stock_screen_open(self, RV_SETTINGS_SHUFFLE); /* steps the setting */
 - `RV_SETTINGS_` names the rows of Settings.
 - Apple's rows in a list (`RV_ROW_STOCK`) come with Apple's title and value. Select does this for them.
 
+## Replacing Apple's screens
+
+`rv_stock_screen_replace(self, which, screen)` opens your screen wherever one of Apple's would open: from a menu, after a song starts and from another extension.
+
+```c
+rv_stock_screen_replace(self, RV_STOCK_MAIN_MENU, "home");
+rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, "player");
+rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
+```
+
+| Screen | |
+|---|---|
+| `RV_STOCK_MAIN_MENU` | the Main menu. It takes a canvas of the main module |
+| `RV_STOCK_MUSIC` | the Music menu |
+| `RV_STOCK_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
+| `RV_STOCK_PLAYLISTS` | the list of playlists. One playlist or folder opens on Apple's screen |
+| `RV_STOCK_ARTISTS` | all artists, or those of a genre. The artists of Music Videos open on Apple's screen |
+| `RV_STOCK_GENRES`, `RV_STOCK_COMPOSERS` | the list of that name |
+| `RV_STOCK_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
+| `RV_STOCK_SONGS` | all songs, or those of an album or an artist |
+
+- Call it from `setting_changed`. The core calls that after the load, so your Main menu shows from the start.
+- Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
+- `ctx->selection` of a screen for `RV_STOCK_SONGS` or `RV_STOCK_ALBUMS` is the rows of the list. [`rv_media_row_select`](media.md) plays or opens one of them. The selection of Albums has no `count` and `get`: they return `RV_UNSUPPORTED`.
+- Apple's screen opens when yours cannot: without memory, while the music library loads and over a lock screen.
+- Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music menu and list below what they show. Menu leads back through them.
+- One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.
+
 ## Turning it off
 
 Give the user a row that turns the interface off, on a page the interface draws. `rv_ui_renderer_set(self, NULL, 0)` works in every callback. The open pages close, and the stock menu below them shows. It returns `RV_CONFLICT` while a dialog, progress or status page is open, because that page may wait for an answer. Try again when it has closed.
