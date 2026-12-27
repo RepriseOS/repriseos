@@ -334,3 +334,13 @@
 #define RV_SITE_UIEventMap_Merge_entry 0xa7a6fb6d
 #define RV_SITE_UIEventMap_Assign_entry 0xaf993efc
 #define RV_SITE_ArtworkThumb_ResolveFilePath_Find_call 0x4eb1053c
+#define RV_SITE_TemplateView_SetShown_slot 0x3b27e1bb
+#define RV_SITE_OptionBarView_Draw_Well_call 0xf2ab11d1
+#define RV_SITE_OptionBarView_Draw_Thumb_call 0x2e3fe829
+#define RV_SITE_GeniusSliderView_Draw_Well_call 0xf0fee4bd
+#define RV_SITE_GeniusSliderView_Draw_Fill_call 0x3936154a
+#define RV_SITE_GeniusSliderView_Draw_Knob_call 0x8ea7d121
+#define RV_SITE_GeniusSliderView_Draw_Icon_call 0x2a1fc232
+#define RV_SITE_KeyboardView_Draw_Well_call 0x54735f4e
+/* Music after the queue read, before volume and voice mixing. */
+#define RV_SITE_AudioMixer_MixOutputBuffer_entry 0xa1bc940b
