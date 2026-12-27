@@ -506,8 +506,10 @@ static int valid_background(const struct rvx_module *m, const struct background 
 /* What `loading` holds while a module loads, before and after its first call. */
 enum { READING = 1, RUNNING_CODE };
 
-static int link_module(Pkg *p, u32 index, const struct module_header *h, File *file)
+/* Closes *source once all is read, before the module's first call. */
+static int link_module(Pkg *p, u32 index, const struct module_header *h, File **source)
 {
+    File *file = *source;
     struct rvx_module *m = p->modules + index;
     u32 bytes = p->catalog[index].size - sizeof *h;
     if ((h->text | h->data | h->bss) & 3 || h->text < 4 || h->text > MAX_IMAGE ||
@@ -567,6 +569,8 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File *f
     for (u32 i = 0; i < h->exports; i++)
         if (m->exports[i].offset >= m->size)
             return 0;
+    rvx_file_close(p, file);
+    *source = NULL;
     cfw_rvx_sync(m->image, m->image + code);
     typedef const struct rvx_descriptor *(*entry_fn)(Pkg *);
     m->loading = RUNNING_CODE;
@@ -656,7 +660,7 @@ static void release(Pkg *p, struct rvx_module *m)
 /* Opens module `i` in the package file. A computer can replace the file while
  * the extension runs: the offsets in memory then no longer fit it, and its
  * modules do not belong to the running main module. */
-static int open_module(Pkg *p, u32 i, File **file)
+int rvx_open_module(Pkg *p, u32 i, File **file)
 {
     const struct entry *e = p->catalog + i;
     struct rvx_header h;
@@ -686,10 +690,12 @@ int rvx_load_module(Pkg *p, u32 i)
     rvx_trace(RV_TRACE_LOAD_BEGIN, p->owner);
     File *file;
     int ok = 0;
-    if (open_module(p, i, &file)) {
+    /* A file in the cache holds it, and a drop would then free nothing. */
+    rvx_trim_bitmaps(p->catalog[i].size);
+    if (rvx_open_module(p, i, &file)) {
         struct module_header header;
         ok = rvx_read_exact(p, file, &header, sizeof header) &&
-             link_module(p, i, &header, file);
+             link_module(p, i, &header, &file);
         rvx_file_close(p, file);
     }
     /* A module that never ran has no timers, hooks or posts. Any task may load one,

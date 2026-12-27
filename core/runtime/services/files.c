@@ -259,7 +259,9 @@ void rvx_file_close(Pkg *p, File *f)
     cfw_rvx_unlock(irq);
     if (!found)
         return;
-    if (f->memory)
+    if (f->cache)
+        rvx_cache_release(f->cache);
+    else if (f->memory)
         rvx_boot_release();
     else
         osos_file_close(f->handle);
@@ -348,7 +350,21 @@ static int open_entry(Pkg *p, const struct entry *e, const uint8_t *memory, File
 int rvx_open_held(Pkg *p, const struct entry *e, File **out)
 {
     const uint8_t *memory = rvx_boot_take(p, e);
-    return memory ? open_entry(p, e, memory, out) : NOT_FOUND;
+    if (memory)
+        return open_entry(p, e, memory, out);
+    struct bitmap_cache *cache = NULL;
+    memory = rvx_cache_take(p, e, &cache);
+    if (!memory)
+        return NOT_FOUND;
+    File *f = add_file(p, NULL, memory, out);
+    if (!f) {
+        rvx_cache_release(cache);
+        return NO_MEMORY;
+    }
+    f->cache = cache;
+    f->bounded = 1;
+    f->size = e->stored;
+    return OK;
 }
 
 int rvx_open_stored(Pkg *p, const struct entry *e, File **out)
@@ -391,62 +407,12 @@ int rvx_asset_open(Pkg *p, const char *name, File **out)
     return rvx_open_stored(p, e, out);
 }
 
-static struct bitmap_cache *volatile bitmaps;
-
-/* The USB task can be decoding while the UI reclaims the cache. Only the
- * pointer and reader count need protection. Free outside the IRQ mask. */
-static void release_cache(struct bitmap_cache *cache)
-{
-    if (!cache)
-        return;
-    u32 irq = cfw_rvx_lock();
-    int last = --cache->readers == 0;
-    cfw_rvx_unlock(irq);
-    if (last)
-        rvx_free(NULL, cache);
-}
-
-int rvx_trim_bitmaps(u32 request)
-{
-    if (!bitmaps || bitmap_room(rv_heap_free_bytes(), request))
-        return 0;
-    u32 irq = cfw_rvx_lock();
-    struct bitmap_cache *cache = bitmaps;
-    bitmaps = NULL;
-    cfw_rvx_unlock(irq);
-    if (!cache)
-        return 0;
-    release_cache(cache);
-    return 1;
-}
-
-static const struct stored_bitmap *lookup_bitmap(Pkg *p, u32 hash,
-                                                 struct bitmap_cache **held)
-{
-    u32 irq = cfw_rvx_lock();
-    *held = bitmaps;
-    if (*held)
-        (*held)->readers++;
-    cfw_rvx_unlock(irq);
-    if (!*held)
-        return NULL;
-    const struct stored_bitmap *b = bitmap_find(*held, p, hash);
-    if (!b) {
-        release_cache(*held);
-        *held = NULL;
-    }
-    return b;
-}
-
 static const uint8_t *stored_bytes(Pkg *p, const struct entry *e,
                                    struct bitmap_cache **held)
 {
     if (!bitmap_cost(e))
         return p->preloaded ? p->preloaded[e - p->catalog] : NULL;
-    const struct stored_bitmap *b = lookup_bitmap(p, e->name, held);
-    if (!b || b->entry.offset != e->offset || b->entry.stored != e->stored)
-        return NULL;
-    return b->data;
+    return rvx_cache_take(p, e, held);
 }
 
 int rvx_asset_read(Pkg *p, const char *name, u32 offset, void *out, u32 n, u32 *got)
@@ -468,10 +434,10 @@ int rvx_asset_read(Pkg *p, const char *name, u32 offset, void *out, u32 n, u32 *
             n = e->size - offset;
         memcpy(out, cached + offset, n);
         *got = n;
-        release_cache(held);
+        rvx_cache_release(held);
         return OK;
     }
-    release_cache(held);
+    rvx_cache_release(held);
     File *f;
     int status = rvx_open_entry(p, e, &f);
     if (status != OK)
@@ -513,7 +479,7 @@ static void *load_asset(Pkg *p, const char *name, u32 *bytes)
             osos_import_free(src);
         }
     }
-    release_cache(held);
+    rvx_cache_release(held);
     if (!ok) {
         rvx_free(p, out);
         return NULL;
@@ -579,6 +545,7 @@ int rvx_provider(Pkg *p, const void *new_provider)
         return ALREADY_BOUND;
     provider = new_provider;
     provider_owner = provider ? p : NULL;
+    rvx_cache_renew();
     rvx_theme_changed();
     return OK;
 }
@@ -645,68 +612,12 @@ void rvx_core_assets_close(struct core_assets *a)
     *a = (struct core_assets){0};
 }
 
-/* Size first so a default install only pays for its own icons. The second
- * pass reads them while the boot disk is already awake. */
-static u32 collect_bitmaps(struct bitmap_cache *cache, u32 limit, void *file,
-                           const struct entry *core, u32 count)
-{
-    u32 used = 0;
-    Pkg *p = NULL;
-    do {
-        const struct entry *catalog = p ? p->catalog : core;
-        u32 end = p ? p->entries : count;
-        for (u32 i = p ? p->manifest->modules : 0; i < end; i++) {
-            const struct entry *e = catalog + i;
-            u32 cost = bitmap_cost(e);
-            if (!cost || cost > limit - used)
-                continue;
-            if (cache) {
-                struct stored_bitmap *b = (void *)(cache->data + used);
-                int ok = p ? read_asset(p, e, b->data)
-                           : !osos_file_seek(file, e->offset, 0) &&
-                                 file_read_exact(file, b->data, e->stored);
-                if (!ok)
-                    continue;
-                b->pkg = p;
-                b->entry = *e;
-            }
-            used += cost;
-        }
-        p = p ? p->next : rvx_packages;
-        while (p && p->state != 2)
-            p = p->next;
-    } while (p);
-    return used;
-}
-
-void rvx_cache_bitmaps(void)
-{
-    struct core_assets a;
-    rvx_core_assets_open(&a);
-    u32 bytes = collect_bitmaps(NULL, BITMAP_BUDGET, a.file, a.catalog, a.count);
-    /* Include the cache header, allocation headers and alignment. The boot
-     * frees its block right after this. */
-    if (bytes &&
-        bitmap_room(rv_heap_free_bytes() + rvx_boot_files_bytes(), bytes + 32)) {
-        struct bitmap_cache *cache = rvx_alloc(NULL, sizeof *cache + bytes);
-        if (cache) {
-            cache->readers = 1;
-            cache->used = collect_bitmaps(cache, bytes, a.file, a.catalog, a.count);
-            if (cache->used)
-                bitmaps = cache;
-            else
-                rvx_free(NULL, cache);
-        }
-    }
-    rvx_core_assets_close(&a);
-}
-
 static void *core_bitmap_load(const char *name, u32 *n)
 {
     struct core_assets a = {0};
     u32 hash = rvx_hash(name);
     struct bitmap_cache *held;
-    const struct stored_bitmap *b = lookup_bitmap(NULL, hash, &held);
+    const struct stored_bitmap *b = rvx_cache_find(NULL, hash, 0, &held);
     const struct entry *e = b ? &b->entry : NULL;
     void *out = NULL;
     uint8_t *temp = NULL;
@@ -737,44 +648,77 @@ done:
     if (temp)
         osos_import_free(temp);
     rvx_core_assets_close(&a);
-    release_cache(held);
+    rvx_cache_release(held);
     return out;
+}
+
+static u32 owner_of(const Pkg *p)
+{
+    return rvx_hash(p ? p->id : "reprise");
+}
+
+int rvx_replacement(const Pkg *p, u32 name, struct entry *out)
+{
+    struct stream s;
+    if (!provider || !provider->replacement || !provider->read ||
+        !provider->replacement(owner_of(p), name, &s) || s.size < 28 ||
+        s.size > 16 * 1024 * 1024 || !s.stored || s.stored > 16 * 1024 * 1024 ||
+        s.codec > 1 || (!s.codec && s.stored != s.size))
+        return 0;
+    *out = (struct entry){.name = name,
+                          .kind = 2,
+                          .codec = s.codec,
+                          .reserved = 1,
+                          .stored = s.stored,
+                          .size = s.size};
+    return 1;
+}
+
+int rvx_replacement_read(const Pkg *p, const struct entry *e, void *out)
+{
+    return provider && provider->read(owner_of(p), e->name, out, e->stored);
+}
+
+static void *replacement_load(Pkg *p, u32 name, u32 *n)
+{
+    struct entry e;
+    if (!rvx_replacement(p, name, &e))
+        return NULL;
+    struct bitmap_cache *held = NULL;
+    const uint8_t *cached = rvx_cache_take(p, &e, &held);
+    uint8_t *raw = cached ? NULL : rvx_alloc(p, e.stored), *bitmap = NULL;
+    if (cached || (raw && rvx_replacement_read(p, &e, raw))) {
+        const uint8_t *from = cached ? cached : raw;
+        if (raw && !e.codec) {
+            bitmap = raw;
+            raw = NULL;
+        } else if ((bitmap = rvx_alloc(p, e.size)) != NULL) {
+            if (!e.codec) {
+                memcpy(bitmap, from, e.size);
+            } else if (!decode(from, e.stored, bitmap, e.size)) {
+                rvx_free(p, bitmap);
+                bitmap = NULL;
+            }
+        }
+    }
+    if (bitmap)
+        *n = e.size;
+    if (raw)
+        rvx_free(p, raw);
+    rvx_cache_release(held);
+    return bitmap;
 }
 
 void *rvx_bitmap_load(Pkg *p, const char *name, u32 *n)
 {
     if (!name)
         return NULL;
-    u32 owner = rvx_hash(p ? p->id : "reprise"), id = rvx_hash(name);
-    void *bitmap = NULL;
-    if (provider && provider->replacement && provider->read) {
-        struct stream s;
-        if (provider->replacement(owner, id, &s) && s.size >= 28 &&
-            s.size <= 16 * 1024 * 1024 && s.stored && s.stored <= 16 * 1024 * 1024 &&
-            s.codec <= 1 && (s.codec || s.stored == s.size)) {
-            uint8_t *raw = rvx_alloc(p, s.stored);
-            if (raw && provider->read(owner, id, raw, s.stored)) {
-                if (!s.codec) {
-                    bitmap = raw;
-                    raw = NULL;
-                } else {
-                    bitmap = rvx_alloc(p, s.size);
-                    if (bitmap && !decode(raw, s.stored, bitmap, s.size)) {
-                        rvx_free(p, bitmap);
-                        bitmap = NULL;
-                    }
-                }
-                if (bitmap)
-                    *n = s.size;
-            }
-            if (raw)
-                rvx_free(p, raw);
-        }
-    }
+    u32 id = rvx_hash(name);
+    void *bitmap = replacement_load(p, id, n);
     if (!bitmap)
         bitmap = p ? rvx_asset_load(p, name, n) : core_bitmap_load(name, n);
     if (bitmap && provider && provider->adjust)
-        provider->adjust(owner, id, bitmap, *n);
+        provider->adjust(owner_of(p), id, bitmap, *n);
     return bitmap;
 }
 
@@ -783,6 +727,7 @@ void rvx_forget_provider(Pkg *p, const void *start, u32 bytes)
     if (p == provider_owner && (uintptr_t)provider - (uintptr_t)start < bytes) {
         provider = NULL;
         provider_owner = NULL;
+        rvx_cache_renew();
         rvx_theme_changed();
     }
 }
