@@ -8,6 +8,7 @@
 #include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "rv_sites.h"
+#include "reprise.h"
 
 /* Canvas ticks: one timer for the canvas on top, armed for one period at a
  * time. A canvas that leaves the top gets no tick after the next fire. */
@@ -68,6 +69,17 @@ void rvx_canvas_stop_tick(const struct frame *f)
 {
     if (ticking == f)
         ticking = NULL;
+}
+
+/* Apple's main loop passes about every 33 ms while something moves. */
+enum { STOCK_PASS_MS = 33 };
+
+int rv_ui_smooth_motion_active(void)
+{
+    const struct frame *f = tick_target();
+    return f && f->screen->canvas.tick_ms < STOCK_PASS_MS &&
+           rvx_drawer(f)->smooth_motion == REPRISE_SWITCH_ON &&
+           *(const volatile uint8_t *)ADDR_Backlight_state != BacklightState_Off;
 }
 
 static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)

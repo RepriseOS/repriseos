@@ -111,3 +111,18 @@ int reprise_extension_logging_set(uint32_t index, int state)
     return p && p->state == 2 ? rvx_set_logging(p, state == REPRISE_SWITCH_ON)
                               : NOT_FOUND;
 }
+
+int reprise_extension_smooth_motion(uint32_t index)
+{
+    Pkg *p = rvx_extension_at(index);
+    return p && p->state == 2 ? p->smooth_motion : REPRISE_SWITCH_NONE;
+}
+
+int reprise_extension_smooth_motion_set(uint32_t index, int state)
+{
+    Pkg *p = rvx_extension_at(index);
+    if (state != REPRISE_SWITCH_OFF && state != REPRISE_SWITCH_ON)
+        return BAD_ARGUMENT;
+    return p && p->state == 2 ? rvx_set_smooth_motion(p, state == REPRISE_SWITCH_ON)
+                              : NOT_FOUND;
+}

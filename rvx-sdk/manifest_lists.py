@@ -140,6 +140,7 @@ USES = {
     "rv_pcm_": "pcm",
     "rv_ui_look_set": "colors",
     "reprise_extension_logging_set": "manage-extensions",
+    "reprise_extension_smooth_motion_set": "manage-extensions",
     "reprise_extension_startup_set": "manage-extensions",
     "reprise_restart": "manage-extensions",
 }

@@ -125,6 +125,10 @@ enum rv_setting_type {
  * with RV_SETTING_LOGGING gives the extension a Logging row in Extensions.
  * The extension may read it; only the core writes it. */
 #define RV_SETTING_KEY_LOGGING 0xfffe
+/* The core's Smooth Motion switch of an extension with the capability
+ * `smooth-motion`, off until the listener turns it on. The extension may read
+ * it; only the core writes it. */
+#define RV_SETTING_KEY_SMOOTH_MOTION 0xfffd
 
 /* A declared setting: the core applies `fallback` when the store has no record
  * and clears the record on Reset All Settings. An RV_ROW_SETTING row shows a
@@ -576,7 +580,9 @@ struct rv_screen {
              * top 20 rows and for the rest; rv_gfx_clip gives the part. */
             uint8_t full_screen;
             uint8_t reserved;
-            /* Minimum interval in whole milliseconds, 0 to disable ticks. */
+            /* Minimum interval in whole milliseconds, 0 to disable ticks. Apple's
+             * main loop gives up to 30 ticks a second. 16 ms, the capability
+             * `smooth-motion`, its switch and Firmware Fixes give up to 60. */
             uint16_t tick_ms;
             /* covered runs when another screen, the extension's or Apple's,
              * comes over the canvas; uncovered when the canvas shows again
@@ -1108,6 +1114,10 @@ int (rv_ui_close)(rv_extension_handle self, const char *screen);
 /* Whether the extension's screen `screen` is the one in use: open, on top and
  * not closing. Any of its screens for NULL. */
 int (rv_ui_screen_is_top)(rv_extension_handle self, const char *screen);
+/* 1 while the canvas in front asks for the main loop's fast rhythm: its tick_ms is
+ * under 33, the Smooth Motion switch of its extension is on and the backlight is on.
+ * For the extension that times the main loop. UI task. */
+int (rv_ui_smooth_motion_active)(void);
 /* 1 while a screen that can wait should not open by itself: a game or an app, a
  * video, a question before a video or a lock screen is on top. Ask before
  * opening a tip or a message from a timer or an event. The answer is advice:

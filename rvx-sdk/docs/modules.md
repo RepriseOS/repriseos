@@ -125,6 +125,8 @@ The core answers the library id `reprise` itself. List it under `optional`. `rep
 | `reprise_core_bytes()` | the heap of the runtime image and its own screens |
 | `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: `REPRISE_SWITCH_NONE` when it declares none or is not running, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
 | `reprise_extension_logging_set(index, state)` | stores `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full; `RV_BAD_ARGUMENT` for another `state` |
+| `reprise_extension_smooth_motion(index)` | the Smooth Motion switch of extension `index`: `REPRISE_SWITCH_NONE` without the capability `smooth-motion` or while it is not running, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
+| `reprise_extension_smooth_motion_set(index, state)` | stores the switch, with the results of `reprise_extension_logging_set` |
 | `reprise_extension_startup(index)` | whether extension `index` starts at the next boot: `REPRISE_SWITCH_NONE` for a library, a refused file or the Extensions manager, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
 | `reprise_extension_startup_set(index, state)` | saves `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in `/Reprise/Data/Core/Extensions`: `RV_OK`; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`; `RV_CONFLICT` when the file cannot be read or written; `RV_NO_MEMORY` when it is full |
 | `reprise_extension_pending(index)` | 1 if the saved choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |

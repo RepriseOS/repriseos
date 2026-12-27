@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/internal.h"
+#include "runtime/loader/manifest_lists.h"
+#include "runtime/loader/package.h"
 #include "runtime/runtime.h"
 #include "osos.h"
 #include "rv_api.h"
 #include "rv_debug.h"
+#include "reprise.h"
 
 struct rvx_value {
     struct rvx_value *next;
@@ -107,6 +110,8 @@ static int store(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
     v->dirty = 1;
     if (key == RV_SETTING_KEY_LOGGING)
         rvx_log_refresh(p);
+    if (key == RV_SETTING_KEY_SMOOTH_MOTION)
+        rvx_smooth_motion_refresh(p);
     /* Screens and menus show the new value before the extension hears of it. */
     rvx_setting_updated(p, key);
     const struct rvx_descriptor *d = p->modules[0].desc;
@@ -128,21 +133,47 @@ const struct rvx_setting *rvx_declaration(Pkg *p, uint16_t key)
     return NULL;
 }
 
-/* The Logging switch belongs to the core: an extension reads it only. */
+/* The switches belong to the core: an extension reads them only. */
 int rvx_write_setting(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
 {
-    return key == RV_SETTING_KEY_LOGGING ? BAD_ARGUMENT : store(p, key, type, data, n);
+    return key == RV_SETTING_KEY_LOGGING || key == RV_SETTING_KEY_SMOOTH_MOTION
+               ? BAD_ARGUMENT
+               : store(p, key, type, data, n);
+}
+
+static int set_switch(Pkg *p, uint16_t key, int on)
+{
+    int32_t n = on != 0;
+    int result = store(p, key, RV_SETTING_TYPE_BOOL, &n, sizeof n);
+    if (result == OK)
+        cfw_rvx_flush();
+    return result;
 }
 
 int rvx_set_logging(Pkg *p, int on)
 {
-    if (!rvx_declaration(p, RV_SETTING_KEY_LOGGING))
-        return NOT_FOUND;
-    int32_t n = on != 0;
-    int result = store(p, RV_SETTING_KEY_LOGGING, RV_SETTING_TYPE_BOOL, &n, sizeof n);
-    if (result == OK)
-        cfw_rvx_flush();
-    return result;
+    return rvx_declaration(p, RV_SETTING_KEY_LOGGING)
+               ? set_switch(p, RV_SETTING_KEY_LOGGING, on)
+               : NOT_FOUND;
+}
+
+int rvx_set_smooth_motion(Pkg *p, int on)
+{
+    return p->smooth_motion ? set_switch(p, RV_SETTING_KEY_SMOOTH_MOTION, on)
+                            : NOT_FOUND;
+}
+
+void rvx_smooth_motion_refresh(Pkg *p)
+{
+    struct rvx_lists lists;
+    rvx_package_lists(p, &lists);
+    p->smooth_motion = REPRISE_SWITCH_NONE;
+    if (!rvx_lists_can(&lists, RVX_CAPABILITY_SMOOTH_MOTION))
+        return;
+    /* The stored value only: a declared fallback cannot turn it on. */
+    const struct rvx_value *v = value(p, RV_SETTING_KEY_SMOOTH_MOTION);
+    p->smooth_motion =
+        v && v->bytes && v->data[0] ? REPRISE_SWITCH_ON : REPRISE_SWITCH_OFF;
 }
 
 /* A stored int or bool of four bytes, else the declared fallback. */
@@ -236,8 +267,10 @@ void cfw_rvx_reset(void)
     }
     rvx_menus_settings_reset();
     for (Pkg *p = rvx_packages; p; p = p->next) {
-        if (p->state == 2)
+        if (p->state == 2) {
             rvx_log_refresh(p);
+            rvx_smooth_motion_refresh(p);
+        }
         const struct rvx_descriptor *d = p->state == 2 ? p->modules[0].desc : NULL;
         if (d && d->changed) {
             u32 outer = rvx_enter(p);

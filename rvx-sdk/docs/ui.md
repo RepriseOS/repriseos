@@ -239,6 +239,7 @@ RV_SCREEN_CANVAS("dial", RV_TEXT(dial), draw, input,
 - Ticks stop while another screen covers the canvas. `rv_timer_start` timers keep running. Ticks run with the backlight off. They wait while the display is off, as when the iPod sleeps.
 - `.canvas.covered` and `.canvas.uncovered` run inside the push or pop of the other screen. They must leave screens alone: no `rv_ui_push`, `rv_ui_pop` or `rv_ui_close` there.
 - Set `tick_ms` in whole milliseconds (1–65535, or 0 to disable ticks). This is a minimum interval. Drawing and other UI work can delay ticks. Use `elapsed_ms` to advance animations and invalidate only the area that changed.
+- Apple's main loop gives up to 30 ticks a second. For up to 60, set `tick_ms = 16` and list the capability `smooth-motion` in the manifest. The extension's page in Settings > Extensions then has a Smooth Motion switch, off at first. The fast rhythm runs while the canvas is in front, the switch is on and the backlight is on. It needs Firmware Fixes and uses more battery.
 
 ## Timers
 

@@ -13,6 +13,8 @@ exports = [
     "reprise_extension_loaded",
     "reprise_extension_logging",
     "reprise_extension_logging_set",
+    "reprise_extension_smooth_motion",
+    "reprise_extension_smooth_motion_set",
     "reprise_extension_startup",
     "reprise_extension_startup_set",
     "reprise_extension_pending",

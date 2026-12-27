@@ -102,6 +102,12 @@ enum reprise_switch {
 int (reprise_extension_logging)(uint32_t index);
 int (reprise_extension_logging_set)(uint32_t index, int state);
 
+/* The Smooth Motion switch of extension `index`: NONE without the capability
+ * `smooth-motion` or while it is not running. The setter returns what
+ * reprise_extension_logging_set does. */
+int (reprise_extension_smooth_motion)(uint32_t index);
+int (reprise_extension_smooth_motion_set)(uint32_t index, int state);
+
 /* The Startup switch: NONE for a library, a refused file and the Extensions
  * manager. Pending compares the saved choice with the state the extension
  * booted with. It is 0 for a crashed extension, which stays quarantined. The

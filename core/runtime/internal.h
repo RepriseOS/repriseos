@@ -138,6 +138,7 @@ struct rvx_package {
     /* Its Logging switch as reprise_extension_logging reports it, kept here so
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
+    uint8_t smooth_motion; /* its Smooth Motion switch: enum reprise_switch */
     uint8_t disabled, boot_disabled;
     uint16_t core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
@@ -429,6 +430,9 @@ struct rvx_log_calls {
 extern const struct rvx_log_calls rvx_log_calls;
 const struct rvx_log_calls *rvx_log_library(int load);
 int rvx_set_logging(Pkg *, int on);
+/* Reads the Smooth Motion switch into p->smooth_motion, as rvx_log_refresh. */
+void rvx_smooth_motion_refresh(Pkg *);
+int rvx_set_smooth_motion(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
 /* The calls rv_ui_post queued for the UI task (posts.c). */
 void rvx_posts_bind(void);
