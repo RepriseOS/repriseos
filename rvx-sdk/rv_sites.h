@@ -346,3 +346,5 @@
 #define RV_SITE_KeyboardView_Draw_Well_call 0x54735f4e /* API 2.56 */
 /* Music after the queue read, before volume and voice mixing. */
 #define RV_SITE_AudioMixer_MixOutputBuffer_entry 0xa1bc940b /* API 2.57 */
+#define RV_SITE_GameLoader_ReadVerifyAndDecryptExecutable_call 0xc12d596b /* API 2.58 */
+#define RV_SITE_GameManifest_ReadWithOptionalSignature_entry 0xb424890c /* API 2.58 */
