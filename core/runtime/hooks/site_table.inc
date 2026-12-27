@@ -677,3 +677,5 @@
      0xebffffb3, CALL, 1, 3, 0x0},
     {RV_SITE_KeyboardView_Draw_Well_call, SITE_KeyboardView_Draw_Well_call,
      0xeb00005c, CALL, 1, 3, 0x0},
+    {RV_SITE_AudioMixer_MixOutputBuffer_entry, ADDR_AudioMixer_MixOutputBuffer,
+     0xe92d43fe, ENTRY, 1, 3, 0x0},

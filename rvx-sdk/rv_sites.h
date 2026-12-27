@@ -344,3 +344,5 @@
 #define RV_SITE_GeniusSliderView_Draw_Knob_call 0x8ea7d121 /* API 2.55 */
 #define RV_SITE_GeniusSliderView_Draw_Icon_call 0x2a1fc232 /* API 2.55 */
 #define RV_SITE_KeyboardView_Draw_Well_call 0x54735f4e /* API 2.56 */
+/* Music after the queue read, before volume and voice mixing. */
+#define RV_SITE_AudioMixer_MixOutputBuffer_entry 0xa1bc940b /* API 2.57 */
