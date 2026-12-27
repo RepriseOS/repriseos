@@ -354,3 +354,6 @@
 #define RV_SITE_View_InvalidateRect_entry 0xadadcb5d /* API 2.58 */
 #define RV_SITE_View_RequestLayout_InvalidateRect_call 0x54752327 /* API 2.58 */
 #define RV_SITE_CompositeView_HandleChildLayoutRequest_InvalidateBounds_call 0x9a71186b /* API 2.58 */
+#define RV_SITE_BitmapShowcaseView_CreateStep_entry 0xb69ec7de /* API 2.60 */
+#define RV_SITE_RGB565_ToYuv420_entry 0xab094043 /* API 2.60 */
+#define RV_SITE_BGRA8888_ToYuv420_entry 0xdd6733d4 /* API 2.60 */
