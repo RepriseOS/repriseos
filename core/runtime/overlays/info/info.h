@@ -21,11 +21,16 @@ struct meta {
     char author[64];
     char license[32];
     char repository[168];
+    uint8_t reprise_only; /* an eApp that Apple's own host cannot start */
 };
+
+#define INFO_CART_ID 17 /* 16 hex digits */
 
 struct package {
     Pkg *pkg;      /* an extension, or the extension that carries Classic */
-    char file[33]; /* a theme's file without .rvt, or a game's or app's folder */
+    char file[128]; /* a theme's file without .rvt, a game's or app's folder, or a
+                     * PodBox Arcade game's file */
+    char cart[INFO_CART_ID]; /* the id of a PodBox Arcade game, else empty */
     char name[48];
 };
 
@@ -46,6 +51,10 @@ void info_copy_field(char *out, u32 size, const void *from);
 char *info_put(char *out, const char *end, const char *s);
 /* A data entry of an open package or of the asset trailer as text. */
 int info_entry_text(void *file, const struct entry *e, char **out);
+
+/* The name, author and version in an open .pbg file, and its id; 0 for another
+ * file. */
+int info_cart_meta(void *file, struct meta *m, char id[INFO_CART_ID]);
 
 int info_meta_of(const struct package *package, struct meta *m);
 /* Whether `package` carries a licence text. */

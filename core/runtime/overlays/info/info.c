@@ -14,7 +14,9 @@
  * - a theme: the header of /Reprise/Themes/<id>.rvt and its sections notice
  *   and license, each matching its CRC-32;
  * - a game or app: the Manifest.plist of /Reprise/Games/<id>/ or
- *   /Reprise/Apps/<id>/ and its files NOTICE and COPYING.
+ *   /Reprise/Apps/<id>/ and its files NOTICE and COPYING;
+ * - a PodBox Arcade game: the .pbg file in /Reprise/Games/ or /Reprise/Apps/,
+ *   and the same three files where the installer keeps them (packages.c).
  * A list is read when it opens and a text when its page opens. Each stays
  * until the next one of its kind replaces it or Info closes. The runtime
  * installs the row and the screens with no package as their owner, so their
@@ -246,8 +248,9 @@ static int os_select(const struct context *ctx, u32 index)
     return 0;
 }
 
-/* The Notice page: the version and author, then the notice as the package
- * carries it (credits.py starts it with the copyright lines and the licence).
+/* The Notice page: the version and author, whether an app needs RepriseOS, then
+ * the notice as the package carries it (credits.py starts it with the copyright
+ * lines and the licence).
  * Without a notice: the name as listed, the version and author, the licence
  * and the repository, one line each. */
 static void describe(const struct meta *m)
@@ -258,7 +261,10 @@ static void describe(const struct meta *m)
     fill(by, by + sizeof by,
          m->author[0] ? CORE_TEXT(packages, version_by) : CORE_TEXT(packages, version),
          args, 2);
-    u32 bytes = sizeof *m + sizeof by + 2;
+    const char *only = m->reprise_only ? text(CORE_TEXT(packages, reprise_only)) : "";
+    u32 bytes = sizeof *m + sizeof by + 3;
+    for (const char *b = only; *b; b++)
+        bytes++;
     for (const char *b = info_body; b && *b; b++)
         bytes++;
     paragraph = rvx_alloc(NULL, bytes);
@@ -268,6 +274,10 @@ static void describe(const struct meta *m)
     char *out = paragraph, *end = paragraph + bytes;
     if (info_body) {
         out = info_put(out, end, by);
+        if (only[0]) {
+            out = info_put(out, end, "\n");
+            out = info_put(out, end, only);
+        }
         out = info_put(out, end, "\n\n");
         info_put(out, end, info_body);
         return;
