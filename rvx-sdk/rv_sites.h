@@ -410,3 +410,5 @@
  * timer of a lingo: (thread, message), on the task that answers accessories. The handler
  * may wait. */
 #define RV_SITE_IAPIncoming_HandleMessage_slot 0x86ec3968 /* API 2.67 */
+/* Apple reads the saved settings, at boot and after Reset Settings: (service). */
+#define RV_SITE_PreferencesService_SyncFromFile_call 0xb828a355 /* API 2.68 */
