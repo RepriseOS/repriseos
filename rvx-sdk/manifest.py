@@ -170,7 +170,15 @@ FILE_UNSAFE = re.compile(r"[\s$#:%;\\|*?\[\]()]")
 REPOSITORY_PATTERN = re.compile(r"https://[!-~]{1,159}")
 CONTENT_PATTERN = re.compile(r"[A-Z][a-z0-9]{1,15}")
 # The core's folders; the pattern fixes the case, so an exact match covers FAT's.
-CONTENT_RESERVED = {"Extensions", "Data", "Settings", "Firmware", "Crashes", "Logs", "Cache"}
+CONTENT_RESERVED = {
+    "Extensions",
+    "Data",
+    "Settings",
+    "Firmware",
+    "Crashes",
+    "Logs",
+    "Cache",
+}
 MAX_CONTENT = 4
 MAX_LIBRARIES = 4
 LIBRARIES_KEYS = {"required", "optional"}

@@ -9,11 +9,12 @@ from unittest.mock import patch
 
 import tomllib
 
-ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT / "rvx-sdk"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rvx-sdk"))
 import manifest
 import rvx
 import translations
+
+ROOT = Path(__file__).resolve().parents[2]
 
 
 class NamedSites(unittest.TestCase):
