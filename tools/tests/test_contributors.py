@@ -73,6 +73,15 @@ class RankTests(unittest.TestCase):
         self.assertEqual(names, ["Alice", "casey", "Older"])
         self.assertEqual(unresolved, [("Unlinked", "person@example.test", "u1")])
 
+    def test_the_first_commits_author_leads(self):
+        alice = author("Alice", "a@example.test", "Alice")
+        bob = author("Bob", "b@example.test", "bob")
+        # The newest commit comes first.
+        commits = [commit("c3", bob), commit("c2", bob), commit("c1", alice, bob)]
+        self.assertEqual(contributors.ranked(commits, [], [], [], []), ["Alice", "bob"])
+        # Without an account to lead, commits decide.
+        self.assertEqual(contributors.ranked(commits, [], ["alice"], [], []), ["bob"])
+
     def test_commit_history_reads_every_page_from_the_pinned_tip(self):
         pages = [page(commit("tip"), commit("p1")), page(commit("p2"))]
         with patch.object(contributors, "api", return_value=pages) as api:
@@ -98,19 +107,19 @@ class RankTests(unittest.TestCase):
 
 
 class RosterTests(unittest.TestCase):
-    def test_only_lgreitis_moves_first_and_roles_mark_contributors(self):
+    def test_maintainers_keep_the_order_of_the_list(self):
         roster = {"firmware": ["Alice", "lgreitis", "Zed", "bob"]}
         roles = {"firmware": ["ZED", "BOB", "Private-only"]}
 
-        ordered = contributors.order_roster(roster, roles)
+        ordered = contributors.with_maintainers(roster, roles)
 
-        self.assertEqual(ordered["firmware"], ["lgreitis", "Alice", "Zed", "bob"])
+        self.assertEqual(ordered["firmware"], roster["firmware"])
         self.assertEqual(ordered["maintainers"], {"firmware": ["Zed", "bob"]})
 
     def test_roster_text_round_trips(self):
         roster = {group: [] for group in contributors.REPOSITORIES}
         roster["firmware"] = ["lgreitis", 'B "b"']
-        ordered = contributors.order_roster(
+        ordered = contributors.with_maintainers(
             roster,
             {"firmware": ["lgreitis"]}
             | {group: [] for group in contributors.REPOSITORIES if group != "firmware"},

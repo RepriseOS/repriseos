@@ -3,9 +3,9 @@
 """Refresh the RepriseOS contributor lists from the public default branches.
 
 GitHub resolves each commit's author and co-authors to their accounts. The
-roster contributors.toml gets one list per repository, and the
-root credits.toml gets the firmware list. The
-contributors workflow runs this after every push to the default branch, with
+roster contributors.toml gets one list per repository: the author of the first
+commit, then the others by commits. The root credits.toml gets the firmware
+list. The contributors workflow runs this after every push to the default branch, with
 a token that can read the repositories' collaborators.
 
     GH_TOKEN=... tools/contributors.py --summary summary.md
@@ -109,10 +109,30 @@ def repository_maintainers(repository, logins):
     return maintainers
 
 
+def first_author(commits, exclude, exclude_emails):
+    """The account that authored the oldest commit, or None. Histories list the
+    newest commit first, and a commit lists its author before its co-authors."""
+    for commit in reversed(commits):
+        if commit["parents"]["totalCount"] > 1:
+            continue
+        author = next(iter(commit["authors"]["nodes"]), None)
+        login = ((author or {}).get("user") or {}).get("login")
+        if (
+            not login
+            or login.casefold().endswith("[bot]")
+            or login.casefold() in {name.casefold() for name in exclude}
+            or author["email"].casefold() in {e.casefold() for e in exclude_emails}
+        ):
+            return None
+        return login
+    return None
+
+
 def ranked(commits, manual, exclude, exclude_emails, unresolved):
-    """The accounts behind `commits` and the `manual` names, most commits
-    first. A commit counts once per person; merges do not count. Authors
-    without an account go into `unresolved` as (name, email, commit)."""
+    """The accounts behind `commits` and the `manual` names: the author of
+    the first commit, then the others by commits. A commit counts once per
+    person; merges do not count. Authors without an account go into
+    `unresolved` as (name, email, commit)."""
     exclusions = {name.casefold() for name in exclude}
     emails = {email.casefold() for email in exclude_emails}
     # The manual names count one commit each, so they sort behind everyone
@@ -142,23 +162,21 @@ def ranked(commits, manual, exclude, exclude_emails, unresolved):
             key = login.casefold()
             names[key] = login
             tally[key] = tally.get(key, 0) + 1
-    return [names[key] for key in sorted(names, key=lambda key: (-tally[key], key))]
+    creator = first_author(commits, exclude, exclude_emails)
+    lead = creator.casefold() if creator else None
+    return [
+        names[key]
+        for key in sorted(names, key=lambda key: (key != lead, -tally[key], key))
+    ]
 
 
-def order_roster(roster, maintainer_names):
-    ordered = {}
+def with_maintainers(roster, maintainer_names):
+    """Add each list's maintainers, in the order of the list."""
     maintainers = {}
     for group, names in roster.items():
         roles = {name.casefold() for name in maintainer_names[group]}
-        ordered[group] = sorted(
-            names,
-            # The firmware list starts with its founder; the others follow commits.
-            key=lambda name: group != "firmware" or name.casefold() != "lgreitis",
-        )
-        maintainers[group] = [
-            name for name in ordered[group] if name.casefold() in roles
-        ]
-    return ordered | {"maintainers": maintainers}
+        maintainers[group] = [name for name in names if name.casefold() in roles]
+    return roster | {"maintainers": maintainers}
 
 
 def roster_text(roster):
@@ -253,7 +271,7 @@ def main():
         roles[group] = repository_maintainers(repository, roster[group])
         for name, email, commit in unresolved:
             missing.setdefault((repository, name, email), commit)
-    roster = order_roster(roster, roles)
+    roster = with_maintainers(roster, roles)
     ROSTER.write_text(roster_text(roster), encoding="utf-8")
     write_contributors(
         ROOT / "credits.toml",
