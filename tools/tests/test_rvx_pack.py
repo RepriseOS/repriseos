@@ -128,8 +128,9 @@ class CategoryTests(unittest.TestCase):
             del document[key]
         return manifest.HEADER.unpack_from(manifest.compile_manifest(document))
 
-    def test_codecs_is_six(self):
+    def test_codecs_is_six_and_display_seven(self):
         self.assertEqual(self.header(category="codecs")[-4], 6)
+        self.assertEqual(self.header(category="display")[-4], 7)
 
     def test_library_has_the_flag_and_no_category(self):
         header = self.header(
@@ -149,9 +150,10 @@ class CategoryTests(unittest.TestCase):
             with self.subTest(name), self.assertRaises(ValueError):
                 self.header(**change)
 
-    def test_refuses_the_flag_and_codecs_below_2_6(self):
+    def test_refuses_the_flag_codecs_and_display_below_2_6(self):
         for change in (
             {"category": "codecs"},
+            {"category": "display"},
             {"category": None, "library": True, "exports": ["probe_f"]},
         ):
             with self.subTest(change), self.assertRaisesRegex(ValueError, "2.6"):
