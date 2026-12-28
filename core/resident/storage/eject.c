@@ -19,22 +19,42 @@ static int flush_volume(unsigned volume)
 
 void cfw_settings_save(void);
 
+/* Flushes the volume and the drive's write cache, powers the drive down and
+ * resets. Returns when the volume cannot be flushed. The volume's flush sends the
+ * drive no flush command, and DiskDevice_FlushCache reports no drive error. */
+static void restart(unsigned volume)
+{
+    if (flush_volume(volume))
+        return;
+    void *disk = ((void *(*)(unsigned))ADDR_DiskDevice_Get)(FileVolume_Disk);
+    if (disk)
+        ((int (*)(void *))ADDR_DiskDevice_FlushCache)(disk);
+    ((void (*)(void))ADDR_TaskMessage_PostKind4)();
+    ((void (*)(void))ADDR_ResetSocAndWait)();
+}
+
+/* The disk hold client of Apple's callers of System_SaveAll. */
+enum { SAVE_CLIENT = 3 };
+
 /* Apple's full save before the reset: play counts, the On-The-Go list, the
  * preferences with the core's stores (cfw_settings_flush, through the patched
- * call), alarms, world clock, games and the event log. System_SaveAll and
- * the routines it tail-calls return with pop {pc}. */
+ * call), alarms, world clock, games and the event log. MediaPlayer_Stop adds the
+ * position of an item that remembers it, such as an audiobook, to the play
+ * counts. System_SaveAll and the routines it tail-calls return with pop {pc}. */
 int cfw_restart_device(void)
 {
     void *app = *(void **)ADDR_App;
     void *browser = app ? *(void **)((uint8_t *)app + App_browser) : NULL;
+    ((void (*)(unsigned))ADDR_TaskMessage_PostBeginFlagged)(SAVE_CLIENT);
+    void *player = ((void *(*)(void))ADDR_MediaPlayer_GetInstance)();
+    if (player)
+        ((void (*)(void *))ADDR_MediaPlayer_Stop)(player);
     if (browser)
         ((void (*)(void *))ADDR_System_SaveAll)(browser);
     else
         cfw_settings_save();
-    if (flush_volume(0))
-        return 0;
-    ((void (*)(void))ADDR_TaskMessage_PostKind4)();
-    ((void (*)(void))ADDR_ResetSocAndWait)();
+    restart(FileVolume_Disk);
+    ((void (*)(unsigned, int))ADDR_TaskMessage_PostEndAfter)(SAVE_CLIENT, 0);
     return 0;
 }
 
@@ -62,9 +82,7 @@ PATCH_ARM int cfw_disk_mode_reload(void *database)
     cfw_rvx_library_steps(reboot_requested, &path);
     int result = cfw_reprise_reload_database(database);
     cfw_rvx_refresh_startup();
-    if (reboot_requested(&path) && !osos_file_delete(&path) && !flush_volume(path.volume)) {
-        ((void (*)(void))ADDR_TaskMessage_PostKind4)();
-        ((void (*)(void))ADDR_ResetSocAndWait)();
-    }
+    if (reboot_requested(&path) && !osos_file_delete(&path))
+        restart(path.volume);
     return result;
 }
