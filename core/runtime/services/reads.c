@@ -6,10 +6,11 @@
 #include "osos-2.0.5.h"
 #include "rv_api.h"
 
-/* Reads off the UI task. One worker task at Apple's level 1, below the UI
- * task, reads into the caller's buffer, so a disk that spins up holds the
- * worker and leaves the UI running. A UI timer hands finished reads to their
- * callbacks. The worker starts with the first read and runs from then on. */
+/* Reads and saves off the UI task. One worker task at Apple's level 1, below
+ * the UI task, reads into the caller's buffer, so a disk that spins up holds
+ * the worker and leaves the UI running. A UI timer hands finished reads to
+ * their callbacks. The worker starts with the first read or save and runs
+ * from then on. */
 enum {
     READS = 8,
     READ_POLL_MS = 16,
@@ -39,12 +40,28 @@ static struct read {
 static u32 read_seq;
 static void *reader_work, *reader_task;
 
+/* The saves asked for and the last one the worker finished. */
+static volatile u32 saves_asked, saves_done;
+
+/* Writes the switches of Settings > Extensions that changed. One pass serves
+ * every request made before it. */
+static void save(void)
+{
+    u32 asked = saves_asked;
+    if (asked == saves_done)
+        return;
+    rvx_startup_save();
+    rvx_logging_save();
+    saves_done = asked;
+}
+
 static PATCH_ARM int reader_main(int argc, char **argv)
 {
     (void)argc;
     (void)argv;
     for (;;) {
         NATIVE_CALL(Semaphore_Wait)(reader_work);
+        save();
         u32 s = cfw_rvx_lock();
         struct read *r = NULL;
         for (struct read *it = reads; it < reads + READS; it++)
@@ -118,6 +135,31 @@ static void read_event(struct rvx_ui_timer *timer)
         rvx_ui_timer_arm(timer, READ_POLL_MS);
 }
 
+static int reader_start(void)
+{
+    if (!reader_work && !(reader_work = NATIVE_CALL(Semaphore_Create)()))
+        return 0;
+    return reader_task || (reader_task = NATIVE_CALL(Process_SpawnLevel)(
+                               "RVXReader", reader_main, READER_STACK, READER_LEVEL));
+}
+
+/* Without memory for the worker the caller saves. UI task. */
+void rvx_save_soon(void)
+{
+    saves_asked++;
+    if (reader_start())
+        NATIVE_CALL(Semaphore_Post)(reader_work);
+    else
+        save();
+}
+
+/* Any task but the worker. */
+void rvx_finish_saves(void)
+{
+    while (saves_done != saves_asked)
+        NATIVE_CALL(Scheduler_YieldOrDelay)(1);
+}
+
 static int references(const struct rvx_module *m, ReadDone done, void *out, void *arg)
 {
     return (uintptr_t)done - (uintptr_t)m->image < m->text ||
@@ -147,10 +189,7 @@ int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, vo
         return CONFLICT;
     if (f->bounded && bytes > f->size - f->pos)
         bytes = f->size - f->pos;
-    if (!reader_work && !(reader_work = NATIVE_CALL(Semaphore_Create)()))
-        return NO_MEMORY;
-    if (!reader_task && !(reader_task = NATIVE_CALL(Process_SpawnLevel)(
-                              "RVXReader", reader_main, READER_STACK, READER_LEVEL)))
+    if (!reader_start())
         return NO_MEMORY;
     struct read *r = NULL;
     u32 s = cfw_rvx_lock();
@@ -172,9 +211,11 @@ int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, vo
 
 /* A computer takes the disk. Apple releases the volume on the UI task and waits there for
  * open files. A callback that would close its file needs the UI task too. So the reads
- * finish here and their files close. The callbacks follow from the timer. UI task. */
+ * finish here and their files close. The callbacks follow from the timer. The saves
+ * finish too. UI task. */
 void rvx_finish_reads(void)
 {
+    rvx_finish_saves();
     for (;;) {
         int pending = 0;
         u32 s = cfw_rvx_lock();

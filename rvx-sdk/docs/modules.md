@@ -129,10 +129,10 @@ The core answers the library id `reprise` itself. List it under `optional`. `rep
 | `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: `REPRISE_SWITCH_NONE` when it declares none or is not running, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
 | `reprise_extension_set_logging(index, state)` | stores `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full; `RV_BAD_ARGUMENT` for another `state` |
 | `reprise_extension_startup(index)` | whether extension `index` starts at the next boot (API 2.34): `REPRISE_SWITCH_NONE` for a library, a refused file or the Extensions manager, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
-| `reprise_extension_set_startup(index, state)` | saves `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in `/Reprise/Data/Core/Extensions`: `RV_OK`; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`; `RV_CONFLICT` when the file cannot be read or written; `RV_NO_MEMORY` when it is full |
-| `reprise_extension_pending(index)` | 1 if the saved choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |
+| `reprise_extension_set_startup(index, state)` | takes `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` and returns `RV_OK` before the disk has it; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`. A task of the core saves it in `/Reprise/Data/Core/Extensions`. When that fails, `reprise_extension_startup` returns the saved state again |
+| `reprise_extension_pending(index)` | 1 if the choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |
 | `reprise_restart_pending()` | 1 if any extension has a pending choice |
-| `reprise_restart()` | saves the settings and restarts the iPod while a change is pending; otherwise `RV_CONFLICT` |
+| `reprise_restart()` | saves the choices and the settings and restarts the iPod while a change is pending; otherwise `RV_CONFLICT`, also when the choices could not be saved |
 
 The switch getters and setters share `enum reprise_switch` (API 2.38). `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
 
