@@ -185,6 +185,24 @@ int rvx_volume_open(Pkg *p, const char *name, File **out)
     return open_path(p, path.text, 1, out);
 }
 
+int rvx_file_ready(File *f)
+{
+    if (!f->unopened)
+        return 1;
+    struct osos_path path;
+    osos_path_init(&path, f->unopened);
+    void *handle;
+    if (osos_file_open(&path, 1, &handle))
+        return 0;
+    if (osos_file_seek(handle, (uint64_t)f->base + f->pos, 0)) {
+        osos_file_close(handle);
+        return 0;
+    }
+    f->handle = handle;
+    f->unopened = NULL;
+    return 1;
+}
+
 int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
 {
     if (!got)
@@ -200,8 +218,11 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
     if (f->memory) {
         memcpy(out, f->memory + f->base + f->pos, bytes);
         *got = bytes;
-    } else if (bytes)
+    } else if (bytes) {
+        if (!rvx_file_ready(f))
+            return NOT_FOUND;
         result = osos_file_read(f->handle, out, bytes, got);
+    }
     if (result && result != -39)
         return NOT_FOUND;
     f->pos += *got;
@@ -237,7 +258,7 @@ int rvx_file_seek(Pkg *p, File *f, u32 offset)
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
-    if (!f->memory && osos_file_seek(f->handle, (uint64_t)f->base + offset, 0))
+    if (f->handle && osos_file_seek(f->handle, (uint64_t)f->base + offset, 0))
         return NOT_FOUND;
     f->pos = offset;
     return OK;
@@ -263,7 +284,7 @@ void rvx_file_close(Pkg *p, File *f)
         rvx_cache_release(f->cache);
     else if (f->memory)
         rvx_boot_release();
-    else
+    else if (f->handle)
         osos_file_close(f->handle);
     rvx_count_free(p, sizeof *f);
     osos_import_free(f);
@@ -403,8 +424,17 @@ int rvx_asset_open(Pkg *p, const char *name, File **out)
         return NOT_FOUND;
     if (e->codec || e->preload != 2)
         return BAD_ARGUMENT;
-    /* The extension keeps the file past the boot. */
-    return rvx_open_stored(p, e, out);
+    /* The extension keeps the file past the boot, so it reads the disk. Opening
+     * reads folders and the FAT, which waits for a sleeping disk. The first read
+     * opens the file, on its own task. */
+    File *f = add_file(p, NULL, NULL, out);
+    if (!f)
+        return NO_MEMORY;
+    f->bounded = 1;
+    f->base = e->offset;
+    f->size = e->stored;
+    f->unopened = p->path;
+    return OK;
 }
 
 static const uint8_t *stored_bytes(Pkg *p, const struct entry *e,

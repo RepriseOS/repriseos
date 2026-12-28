@@ -4,13 +4,18 @@
 
 struct rvx_file {
     File *next;
-    void *handle; /* NULL for one in memory, which `memory` starts */
+    void *handle; /* NULL for one in memory, which `memory` starts, or unopened */
     const uint8_t *memory;
     struct bitmap_cache *cache; /* the cache `memory` lies in, NULL for the boot's */
     u32 base, size, pos;
     int writable, bounded;
+    /* The package's file, which the first read opens. Its path. */
+    const char *unopened;
     int busy; /* a read of rvx_file_read_async is queued or running */
 };
+
+/* Opens a file rvx_asset_open left unopened, on the task that reads it. */
+int rvx_file_ready(File *);
 
 /* Whether `f` is one of the package's open files. Several tasks open and close
  * files, so the list changes and is read under cfw_rvx_lock. */
