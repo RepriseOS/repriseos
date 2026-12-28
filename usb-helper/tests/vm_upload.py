@@ -69,7 +69,9 @@ def stop_before_primary_header(g, symbols):
         g.insert(point)
 
 
-def replay(elf, disk, nor, uploads, mode=1, interrupt=False, header_cut=False):
+def replay(
+    elf, disk, nor, uploads, mode=1, interrupt=False, header_cut=False, extension=None
+):
     nm = ROOT / "toolchains/rockbox-arm/bin/arm-elf-eabi-nm"
     symbols = {
         v[2]: int(v[0], 16)
@@ -117,12 +119,14 @@ def replay(elf, disk, nor, uploads, mode=1, interrupt=False, header_cut=False):
                         g.remove(point)
 
                     stop_at("main")
-                    path, data = uploads[0] if uploads else ("/Reprise", b"")
+                    path, data = (
+                        uploads[0] if uploads else (extension or "/Reprise", b"")
+                    )
                     if mode == 1 and more(0, len(uploads)):
                         mode |= MORE_FILES
                     g.write(symbols["upload_config"], config(path, data, mode))
                     stop_at("upload_usb")
-                    if mode & 3 != 1:
+                    if mode & 3 != 1:  # a storage mode
                         check(g, 4)
                         storage = struct.unpack("<QQQII", g.read(0x2201FBC0, 32))
                         print(f"storage: {storage}; existing_files={storage[4]:#x}")
@@ -174,6 +178,11 @@ if __name__ == "__main__":
         "--remove", action="store_true", help="delete the installation, upload nothing"
     )
     mode.add_argument(
+        "--remove-extension",
+        metavar="PATH",
+        help="delete one package from /Reprise/Extensions, upload nothing",
+    )
+    mode.add_argument(
         "--interrupt", action="store_true", help="cut during a multi-chunk transfer"
     )
     mode.add_argument(
@@ -182,7 +191,7 @@ if __name__ == "__main__":
         help="cut between alternate and primary HFS+ header writes",
     )
     a = parser.parse_args()
-    if not a.files and not (a.inspect or a.remove):
+    if not a.files and not (a.inspect or a.remove or a.remove_extension):
         parser.error("name at least one file to upload")
     with a.disk.open("rb") as source, a.output.open("xb") as target:
         shutil.copyfileobj(source, target)
@@ -195,7 +204,8 @@ if __name__ == "__main__":
         a.output,
         a.nor,
         items,
-        2 if a.inspect else 3 if a.remove else 1,
+        2 if a.inspect else 3 if a.remove else 8 if a.remove_extension else 1,
         a.interrupt,
         a.interrupt_before_header,
+        a.remove_extension,
     )

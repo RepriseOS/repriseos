@@ -31,6 +31,8 @@ struct Manifest {
     #[serde(default)]
     file_removal: bool,
     #[serde(default)]
+    extension_removal: bool,
+    #[serde(default)]
     batch_upload: bool,
     #[serde(default)]
     hfs_batches: bool,
@@ -58,7 +60,7 @@ impl Default for UsbIdentity {
 struct Config<'a> {
     size: u32,
     // Wire field `overwrite`: 0 create, 1 replace, either with `MORE_FILES`,
-    // 2 inspect storage, 3 remove the installation.
+    // 2 inspect storage, 3 remove the installation, 8 remove one extension.
     mode: u32,
     sha: &'a [u8; 32],
     destination: &'a str,
@@ -74,6 +76,7 @@ pub struct UploadHelper {
     pub(super) extension_inventory: bool,
     extension_fingerprints: bool,
     pub(super) file_removal: bool,
+    pub(super) extension_removal: bool,
     pub(super) batch_upload: bool,
     pub(super) hfs_batches: bool,
     pub(super) usb: UsbIdentity,
@@ -127,6 +130,7 @@ impl UploadHelper {
             extension_inventory: m.extension_inventory,
             extension_fingerprints: m.extension_fingerprints,
             file_removal: m.file_removal,
+            extension_removal: m.extension_removal,
             batch_upload: m.batch_upload,
             hfs_batches: m.hfs_batches,
             usb: m.usb,
@@ -152,6 +156,11 @@ impl UploadHelper {
     /// The helper deletes the installation from the data volume.
     pub fn supports_file_removal(&self) -> bool {
         self.file_removal
+    }
+
+    /// The helper deletes a single extension from the data volume.
+    pub fn supports_extension_removal(&self) -> bool {
+        self.extension_removal
     }
 
     /// The helper takes further files over USB after the configured one.
@@ -195,13 +204,15 @@ impl UploadHelper {
     }
 
     /// A storage mode: 2 inspects the volume for `size` free bytes, 3 removes the
-    /// installation. The destination only has to pass the helper's path check.
+    /// installation, 8 removes the extension at `destination`. The others only need a
+    /// destination that passes the helper's path check.
     pub(super) fn prepare_storage(
         &self,
         rom: &[u8],
         nonce: &[u8; 16],
         size: u32,
         mode: u32,
+        destination: &str,
     ) -> Result<Vec<u8>> {
         self.prepare_config(
             rom,
@@ -209,7 +220,7 @@ impl UploadHelper {
             Config {
                 size,
                 sha: &[0; 32],
-                destination: "/Reprise/Firmware/loader.bin",
+                destination,
                 mode,
             },
         )

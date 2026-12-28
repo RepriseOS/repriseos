@@ -252,7 +252,8 @@ int main(int argc,char **argv)
     const char *second=argc==7 ? argv[6] : NULL;
     unsigned size=strtoul(argv[1],0,10); unsigned overwrite=atoi(argv[2]); bool exists=atoi(argv[3]);fault=atoi(argv[4]);
     if(exists){int f=open("os.bin",O_WRONLY|O_CREAT,0600);assert(write(f,"old",3)==3);close(f);}
-    if(overwrite==3)installation();
+    if(overwrite==3||overwrite==UPLOAD_REMOVE_EXTENSION)installation();
+    if(overwrite==UPLOAD_REMOVE_EXTENSION)touch("Reprise/Extensions/old.rvx");
     upload_config.size=size;upload_config.overwrite=overwrite;strcpy(upload_config.path,target);
     struct sha256 hash;sha256_init(&hash);
     for(unsigned off=0;off<size;){unsigned n=MIN(size-off,65536);pattern(off,n);sha256_update(&hash,test_buffer,n);off+=n;}
@@ -262,6 +263,15 @@ int main(int argc,char **argv)
     upload_prepare(394224,1001390072,4096);
     if(fault>=9 && fault<=11){assert(test_result.rc==-303);assert(opens==0);assert(!upload_write_allowed(394224,1));upload_close();return 0;}
     if(overwrite==3){removal();return 0;}
+    if(overwrite==UPLOAD_REMOVE_EXTENSION){
+        bool package=!strcasecmp(target,"/Reprise/Extensions/old.rvx"),missing=!strcmp(target,"/Reprise/Extensions/none.rvx");
+        assert(test_result.state==4&&test_result.rc==(package||missing ? 0 : -302));
+        assert(test_storage.existing_files==(package ? 4 : 0)&&!opens);
+        assert(present("Reprise/Extensions/old.rvx")==!package);
+        assert(present("Reprise/Extensions/eq/main.rvx")&&present("Reprise/Firmware/reprise.bin")&&present("iPod_Control/Music/song.m4a"));
+        assert(!upload_write_allowed(394224,1));
+        close_repeatedly();return 0;
+    }
     if(fault==8){assert(test_result.rc==-322);assert(opens==0);upload_close();return 0;}
     if(overwrite==2 && fault==21){assert(!test_result.rc);
 """
@@ -571,6 +581,20 @@ extern struct storage_result test_storage;
         for fault in [0, 8, 14, 15, 17, 18, 19]:
             with self.subTest(fault=fault):
                 self.run_file(0, 3, False, fault)
+
+    def test_extension_removal_takes_one_package(self):
+        for path in [
+            "/Reprise/Extensions/old.rvx",
+            "/Reprise/Extensions/none.rvx",
+            "/Reprise/Extensions/eq/main.rvx",
+            "/Reprise/Extensions/.rvx",
+            "/Reprise/Extensions/eq",
+            "/Reprise/Firmware/reprise.bin",
+            "/iPod_Control/Music/song.m4a",
+        ]:
+            with self.subTest(path=path):
+                self.run_file(0, 8, False, 0, path)
+        self.run_file(0, 8, False, 8, "/Reprise/Extensions/old.rvx")
 
     def test_mount_must_match_validated_geometry_before_writes(self):
         for fault in [9, 10, 11]:

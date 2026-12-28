@@ -13,10 +13,13 @@
    publishes a batch with its last file; FAT32 ignores the bit. */
 #define UPLOAD_MORE 4u
 
+/* Mode that removes the file at path, a package in /Reprise/Extensions. */
+#define UPLOAD_REMOVE_EXTENSION 8u
+
 struct upload_config {
     uint8_t tag[16];
-    /* overwrite: 0 create, 1 replace, 2 inspect storage, 3 remove the installation;
-       uploads may add UPLOAD_MORE. */
+    /* overwrite: 0 create, 1 replace, 2 inspect storage, 3 remove the installation,
+       UPLOAD_REMOVE_EXTENSION; uploads may add UPLOAD_MORE. */
     uint32_t size, overwrite;
     uint8_t sha256[32];
     char path[192];

@@ -233,6 +233,15 @@ impl Catalog {
             .find(|r| r.package.sha256 == hash)
     }
 
+    /// The extension that takes the place of the deprecated `id`.
+    pub fn replacement(&self, id: &str) -> Option<&str> {
+        let find = |id: &str| self.extensions.iter().find(|e| e.id == id);
+        let deprecated = |e: &Listing| e.fields.get("deprecated").is_some_and(|v| !v.is_null());
+        let entry = find(id).filter(|e| deprecated(e))?;
+        let new = find(entry.fields.get("replacement")?.as_str()?)?;
+        (!deprecated(new)).then_some(new.id.as_str())
+    }
+
     pub fn select(&self, target: Option<&Target>, installed: &BTreeSet<String>) -> Selection<'_> {
         let mut selected = Selection::new();
         // RVX libraries cannot import other extension libraries.
@@ -441,6 +450,11 @@ mod tests {
         let fields = &catalog.extensions[0].fields;
         assert_eq!(fields["deprecated"], "Renamed.");
         assert_eq!(fields["replacement"], "lib");
+        assert_eq!(catalog.replacement("app"), Some("lib"));
+        assert_eq!(catalog.replacement("lib"), None);
+        doc["extensions"][1]["deprecated"] = json!("Gone.");
+        let catalog = Catalog::parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
+        assert_eq!(catalog.replacement("app"), None);
     }
 
     #[test]

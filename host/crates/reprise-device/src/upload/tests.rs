@@ -579,7 +579,10 @@ fn file_removal_is_a_manifest_capability() {
     .unwrap();
     manifest["file_removal"] = true.into();
     let helper = UploadHelper::from_bytes(image, &serde_json::to_vec(&manifest).unwrap()).unwrap();
-    assert!(helper.supports_file_removal());
+    assert!(helper.supports_file_removal() && !helper.supports_extension_removal());
+    manifest["extension_removal"] = true.into();
+    let helper = UploadHelper::from_bytes(image, &serde_json::to_vec(&manifest).unwrap()).unwrap();
+    assert!(helper.supports_extension_removal());
 }
 
 #[test]

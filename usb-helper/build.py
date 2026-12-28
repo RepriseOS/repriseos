@@ -304,6 +304,7 @@ def write_image(out, symbols, blob, cold_offset):
         extension_inventory=True,
         extension_fingerprints=True,
         file_removal=True,
+        extension_removal=True,
         batch_upload=True,
         hfs_batches=True,
         usb={**usb_ids, "winusb": True},

@@ -142,12 +142,27 @@ static bool take_mode(void)
     return !more || current.overwrite <= 1;
 }
 
+/* /Reprise/Extensions/<name>.rvx, the only file UPLOAD_REMOVE_EXTENSION takes. */
+static bool extension_path(const char *path)
+{
+    static const char folder[] = "/Reprise/Extensions/";
+    const size_t start = sizeof(folder) - 1, length = strlen(path);
+    return length > start + 4 && !strncasecmp(path, folder, start) &&
+           !strchr(path + start, '/') && !strcasecmp(path + length - 4, ".rvx");
+}
+
+static bool storage_mode(void)
+{
+    return current.overwrite == 2 || current.overwrite == 3 ||
+           (current.overwrite == UPLOAD_REMOVE_EXTENSION && extension_path(current.path));
+}
+
 static bool load_config(void)
 {
     const volatile uint8_t *source = (const volatile uint8_t *)&upload_config;
     for (unsigned i = 0; i < sizeof(current); ++i)
         ((uint8_t *)&current)[i] = source[i];
-    if (current_valid() && take_mode() && current.overwrite <= 3)
+    if (current_valid() && take_mode() && (current.overwrite <= 1 || storage_mode()))
         return true;
     upload_fail(-302);
     return false;
@@ -297,6 +312,17 @@ static void remove_installation(void)
     if (had)
         *bits |= left ? 64 : 4;
     *bits |= remove_staged_files();
+    writes_enabled = false;
+}
+
+/* existing_files: 4 when the package is gone, 64 when it refused to go. Neither when
+   there was none. */
+static void remove_extension(void)
+{
+    if (!file_exists(current.path))
+        return;
+    writes_enabled = true;
+    STORAGE_RESULT->existing_files = remove(current.path) ? 64 : 4;
     writes_enabled = false;
 }
 
@@ -543,6 +569,17 @@ static int remove_hfs_installation(void)
     return 0;
 }
 
+static int remove_hfs_extension(void)
+{
+    struct hfs_removal file = {current.path, false, 0};
+    writes_enabled = true;
+    int rc = hfs_upload_remove(&file, 1);
+    writes_enabled = false;
+    if (!rc && file.outcome)
+        STORAGE_RESULT->existing_files = file.outcome == 2 ? 4 : 64;
+    return rc;
+}
+
 /* The disk holds an HFS+ volume, behind an Apple Partition Map at the start of
    the disk or after the hidden firmware partition. Returns false, without
    touching the result, when there is none. */
@@ -586,7 +623,7 @@ bool upload_prepare_hfs(uint64_t sectors)
             return true;
         }
     } else {
-        rc = remove_hfs_installation();
+        rc = current.overwrite == 3 ? remove_hfs_installation() : remove_hfs_extension();
         if (rc) {
             upload_fail(rc);
             return true;
@@ -650,8 +687,11 @@ void upload_prepare(uint64_t start, uint64_t end, unsigned bytes)
         STORAGE_RESULT->existing_files =
             file_exists("/Reprise/Firmware/loader.bin") |
             (file_exists("/Reprise/Firmware/reprise.bin") << 1);
-    } else
+    } else if (current.overwrite == 3) {
         remove_installation();
+    } else {
+        remove_extension();
+    }
     UPLOAD_RESULT->state = 4;
 }
 
