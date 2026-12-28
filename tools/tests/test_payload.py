@@ -52,6 +52,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_fat_info",
                 "rvx_library_step",
                 "rvx_stock_settings",
+                "rvx_settings",
             ):
                 with self.subTest(fixture=name):
                     executable = directory / name
