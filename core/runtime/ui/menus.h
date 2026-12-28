@@ -79,3 +79,5 @@ void rvx_context_done(void *controller, int opened);
 /* stock_rows.c: claims the stock Settings rows the screens of `p` list. */
 u32 rvx_stock_rows_claim(const Pkg *p, const struct rvx_descriptor *d);
 void rvx_stock_rows_bind(void);
+/* The pops of Apple's screens to a menu (rvx_pop_to_screen). */
+void rvx_pops_bind(void);

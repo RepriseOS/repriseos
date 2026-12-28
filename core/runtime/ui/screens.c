@@ -501,8 +501,20 @@ void rvx_select(Pkg *p, const char *id, u32 row)
         }
 }
 
-/* Apple's Volume Limit control and lock-screen layouts leave with a pop to
- * the Settings menu, which is below the list holding the moved row. */
+static int screen_open(u32 screen)
+{
+    void *c = rvx_top_controller();
+    while (c && ((u32 (*)(void *))osos_method(c, ScreenController_screen_id_method))(c) !=
+                    screen)
+        c = RV_FIELD(c, ScreenController_below, void *);
+    return c != NULL;
+}
+
+/* Some of Apple's screens leave with a pop to the menu their row is in: Volume
+ * Limit and the lock screens to Settings, the dialog after a new lock code to
+ * Extras. A Settings row may have moved to an extension's list, and the pop ends
+ * there. A menu that is not open would take every screen with it and stop the
+ * firmware: that pop ends on the Main menu. */
 u32 rvx_pop_to_screen(u32 screen, u32 push_history, u32 skip_history, const void *next)
 {
     for (struct frame *f = rvx_top; screen == RES_SettingsMenu_Main_Screen && f;
@@ -512,6 +524,9 @@ u32 rvx_pop_to_screen(u32 screen, u32 push_history, u32 skip_history, const void
             screen = core_lists_screen_id(f->native, f->split);
             break;
         }
+    if ((screen == RES_SettingsMenu_Main_Screen || screen == RES_ExtrasMenu_Screen) &&
+        !screen_open(screen))
+        screen = RES_MainMenus_Main_Screen;
     return rvx_next(next, screen, push_history, skip_history, 0, 0, 0);
 }
 
