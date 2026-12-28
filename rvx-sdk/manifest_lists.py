@@ -124,6 +124,8 @@ PATH_UNSAFE = re.compile(r'[\\:*?"<>|]|~[0-9]')
 USES = {
     "rv_ui_renderer_set": "interface",
     "rv_stock_screen_replace": "interface",
+    "rv_menu_row": "interface",
+    "rv_menu_row_select": "interface",
     "rv_player_": "player",
     "rv_queue_": "player",
     "rv_stock_setting_": "stock-settings",

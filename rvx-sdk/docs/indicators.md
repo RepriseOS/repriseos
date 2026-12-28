@@ -39,3 +39,7 @@ kind = "indicator"
 ## Memory
 
 The core holds the composed image Now Playing shows and the one before it. Each text is drawn on a scratch that is freed before the next one.
+
+## Interfaces
+
+An [interface](interface.md#indicators) that draws Now Playing shows the indicators in its own look.

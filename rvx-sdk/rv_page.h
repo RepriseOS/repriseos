@@ -111,13 +111,57 @@ const char *(rv_page_text)(const struct rv_page *page, enum rv_page_text text);
 const void *(rv_page_bitmap)(const struct rv_page *page);
 
 /* Does what choosing one of Apple's rows does: opens its screen over the one on
- * top, or steps the setting of a row with a value. `item` is a row of the Main
- * menu (RV_MAIN_, and RES_MainMenu_*_Item for those of Music) or of Settings
- * (RV_SETTINGS_) in rv_menus.h, shown there or not. Menu then returns to the
- * screen below. RV_NOT_FOUND for any other item. RV_CONFLICT in a draw callback,
- * in `covered` while another of these screens opens, while the music library
- * loads, over a lock screen and before the first screen is open. */
+ * top, or steps the setting of a row with a value. `item` is one of the constants
+ * of rv_menus.h for the Main menu, Music, Extras, Videos or Settings, or
+ * RV_PHOTOS_SETTINGS. The row may be hidden there. RV_MAIN_SETTINGS opens Apple's
+ * Settings and RV_MAIN_NOW_PLAYING the screen of the song that plays. Menu then
+ * returns to the screen below.
+ *
+ * RV_NOT_FOUND for any other item, such as the number of an extension's row
+ * (rv_menu_row_select opens that), and for RV_MAIN_NOW_PLAYING while nothing plays.
+ * RV_CONFLICT in a draw callback, in `covered` while another of these screens opens,
+ * while the music library loads, over a lock screen and before the first screen is
+ * open. */
 int (rv_stock_screen_open)(rv_extension_handle self, uint32_t item);
+
+/* The rows of one of Apple's menus, in the order of Apple's list: those shown now of
+ * Apple, of RepriseOS and of extensions. `menu` is RV_MENU_MAIN, _MUSIC, _EXTRAS,
+ * _SETTINGS, _VIDEOS or _PHOTOS. Set `size` before the call. Read from 0 up to
+ * RV_NOT_FOUND. The texts stay valid until the next of these calls or until the
+ * callback returns.
+ *
+ * All Photos and the albums of Photos are left out: RV_MAIN_PHOTOS opens that menu. A
+ * row placed on a screen of another extension is a row of that screen.
+ *
+ * Works in a draw callback. From then on the caller's open canvases redraw when a row
+ * appears, goes or shows another value. They do not for a value of Apple's rows that
+ * rv_player_order_set or rv_stock_setting_set changed. RV_BAD_ARGUMENT for any other
+ * menu. UI task. */
+int (rv_menu_row)(rv_extension_handle self, enum rv_menu menu, uint32_t index,
+                  struct rv_menu_row *row);
+/* Does what Select does on a row that is shown: opens its screen over the one on top,
+ * runs its action or steps its setting. `item` is that of the row (rv_menu_row), of
+ * Apple or of an extension. An action gets Apple's Main menu in ctx->controller.
+ *
+ * RV_NOT_FOUND for a row that is not shown now: rv_stock_screen_open opens Apple's
+ * hidden ones. RV_CONFLICT in the cases of rv_stock_screen_open. UI task. */
+int (rv_menu_row_select)(rv_extension_handle self, uint32_t item);
+
+/* What an extension shows beside the shuffle icon of Now Playing. */
+struct rv_indicator_info {
+    uint32_t size;
+    const char *text;      /* "" for none */
+    const void *icon;      /* a coverage mask of at most 32x14 for rv_gfx_bmap_rows, NULL
+                              for none and while the caller has no open canvas. Valid
+                              until the callback returns */
+    const char *extension; /* the id of its extension */
+};
+/* Indicator `index` of those shown now, in the order of Now Playing. Set `size`
+ * before the call. Read from 0 up to RV_NOT_FOUND. The text stays valid as a row's
+ * does. The caller's canvases redraw when an extension refreshes its indicators
+ * (rv_ui_refresh). UI task. */
+int (rv_indicator_get)(rv_extension_handle self, uint32_t index,
+                       struct rv_indicator_info *info);
 
 /* Apple's screens an extension can replace. */
 enum rv_stock_replaceable {

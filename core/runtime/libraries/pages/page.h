@@ -72,6 +72,15 @@ int page_choose_stock(u32 item);
 /* The text of Apple's Settings row `item` that goes to `destination`
  * (SourceDestination_), NULL for none. */
 const char *page_stock_text(u32 item, u32 destination);
+/* The same of any row of an ITEM table. */
+const char *page_row_text(const uint8_t *row, u32 destination);
+/* The controller of Apple's Main menu, below every screen. NULL for none. */
+void *page_main_menu(void);
+
+/* rows.c */
+/* A row of a menu or an indicator changed: the canvas that shows them redraws. */
+void rows_changed(void);
+int rows_idle(void);
 
 /* content.c */
 void page_read_rows(struct frame *f);

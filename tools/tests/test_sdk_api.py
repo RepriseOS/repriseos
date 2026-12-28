@@ -119,6 +119,34 @@ class SdkApiTests(unittest.TestCase):
                 check=True,
             )
 
+    def test_menu_structs_start_with_their_size(self):
+        """The caller owns them, so the core tells an older caller by the size."""
+        check = """
+            #include <stddef.h>
+            #include "rv_page.h"
+            _Static_assert(offsetof(struct rv_menu_row, size) == 0, "row");
+            _Static_assert(offsetof(struct rv_menu_row, item) == 4, "row");
+            _Static_assert(sizeof(struct rv_menu_row) == 12 + 4 * sizeof(void *) +
+                           (sizeof(void *) == 8 ? 4 : 0), "row");
+            _Static_assert(offsetof(struct rv_indicator_info, size) == 0, "indicator");
+            _Static_assert(sizeof(struct rv_indicator_info) == 4 * sizeof(void *),
+                           "indicator");
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "layout.c"
+            source.write_text(check, encoding="utf-8")
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-fsyntax-only",
+                    "-I",
+                    str(ROOT / "rvx-sdk"),
+                    str(source),
+                ],
+                check=True,
+            )
+
     def test_ui_task_exports_are_declared(self):
         header = text("rvx-sdk/rv_api.h")
         for name in ("rv_ui_post", "rv_ui_close"):

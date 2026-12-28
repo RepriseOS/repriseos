@@ -56,6 +56,7 @@ A canvas that draws one of Apple's lists gets the texts of its rows and can give
 | `rv_media_list_get(selection, &info)` | which list it is, its title and the number of rows |
 | `rv_media_row(selection, index, &row)` | the two lines of a row, its songs, its cover's id and its kind |
 | `rv_media_menu_open(self, selection, index, title)` | opens the context menu Apple's list shows while Select is held, with the rows other extensions add. `title` shows in the title bar |
+| `rv_media_menu_prepare`, `rv_media_menu_row`, `rv_media_menu_row_select` | the same context menu [in your own look](#a-context-menu-in-your-own-look) |
 | `rv_media_row_select(self, selection, index)` | does what Select does: a song or an episode plays and Now Playing opens, any other row opens its list. Save Playlist and Clear Playlist return to Playlists |
 
 `selection` is the `ctx->selection` of a screen [in place of one of Apple's lists](interface.md#replacing-apples-screens). `index` counts every row Apple shows from 0, with All Songs, Genius and Save Playlist.
@@ -132,6 +133,28 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
 | `RV_BAD_ARGUMENT` | no canvas of the extension is on top, or the list lacks the row |
 | `RV_NO_MEMORY` | Apple's list cannot be created |
 | `RV_NOT_FOUND` | Apple opened no menu for the row |
+
+### A context menu in your own look
+
+`rv_media_menu_prepare(self, selection, index)` builds the context menu of a row and opens nothing. `rv_media_menu_row` reads its rows, also in your draw callback. `rv_media_menu_row_select` chooses one.
+
+```c
+if (in->kind == RV_INPUT_KIND_LONG_PRESS)
+    menu_open = rv_media_menu_prepare(self, ctx->selection, selected) == RV_OK;
+
+/* in the draw callback */
+struct rv_menu_row row = {.size = sizeof row};
+for (uint32_t i = 0; rv_media_menu_row(self, i, &row) == RV_OK; i++)
+    draw_row(i, row.label);
+```
+
+- `rv_media_menu_prepare(self, NULL, RV_MEDIA_MENU_PLAYING)` builds the menu of Now Playing, for a canvas in its place. Start Genius is left out.
+- The rows of extensions are in the menu.
+- Cancel is left out. Close your menu on the Menu button.
+- The rows stay as they were when the menu was built.
+- `rv_media_menu_open`, `rv_media_row_select` and the next `rv_media_menu_prepare` end the menu.
+- A chosen row can close your canvas. Do nothing with it after `rv_media_menu_row_select`.
+- `RV_NOT_FOUND` means that Apple has no menu for the row or that nothing plays.
 
 ## Library reload
 

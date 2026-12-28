@@ -1,14 +1,15 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* What a row of Apple's media lists does, for a canvas (rv_media_menu_open and
- * rv_media_row_select). A call creates the controller of Apple's list for the
- * canvas's model and never pushes it.
+/* What a row of Apple's media lists does, for a canvas (rv_media_menu_open,
+ * rv_media_menu_prepare and rv_media_row_select). A call creates the controller
+ * of Apple's list for the canvas's model and never pushes it.
  * Its own methods then open the row's context menu or do what Select does.
  *
  * Apple drops a controller's named events unless the controller is on top.
  * Here the canvas is, so the list's event method runs them itself, and the
  * canvas hands on the rows chosen in the context menu. */
 
+#include "runtime/ui/menus.h"
 #include "runtime/ui/pages.h"
 #include "runtime/ui/screens.h"
 #include "resident/patch.h"
@@ -35,6 +36,23 @@ struct list {
     uintptr_t methods[PREFIX + METHODS];
 };
 static struct list *lists; /* the last call's is the first */
+
+/* The menu a canvas draws itself (rv_media_menu_prepare): what Apple's builder put
+ * in it, without Cancel. An action is a string of the firmware or of an installed
+ * entry, and both stay. */
+enum { MENU_ROWS = 24 };
+
+static struct {
+    struct frame *frame; /* the canvas; NULL for no menu */
+    void *controller;    /* the canvas's: a later frame can have the same address */
+    uint8_t playing;     /* the menu of the item that plays, without a hidden list */
+    u32 count;
+
+    struct {
+        u32 item;
+        const char *action;
+    } rows[MENU_ROWS];
+} prepared;
 
 /* The screen and the layout Apple's own menus open each list on, and where its
  * controller keeps the definition. The layout is 0 for a list that only opens in
@@ -139,6 +157,9 @@ static void retire(struct list *l)
 static int tick(void)
 {
     int waiting = 0;
+    /* A closed frame is freed after this call. */
+    if (prepared.frame && prepared.frame->ctx.controller != prepared.controller)
+        prepared.frame = NULL;
     for (struct list **link = &lists; *link;) {
         struct list *l = *link;
         if (!l->retiring) {
@@ -229,6 +250,16 @@ static void add_or_remove(struct list *l)
                                                                      row);
 }
 
+/* What the row `action` of the list's context menu does. */
+static void choose(struct list *l, const struct osos_string *event, const char *action)
+{
+    /* Apple's handler reads the row from the list on screen. */
+    if (cfw_string_equal(action, "HandleAddToOTG"))
+        add_or_remove(l);
+    else
+        run(l, event);
+}
+
 /* A context menu row chosen over the canvas `f`. */
 static int chosen(struct frame *f, void *event)
 {
@@ -245,11 +276,7 @@ static int chosen(struct frame *f, void *event)
     row = copy.data + sizeof prefix - 1;
     /* The canvas counts the notification; its layout binds nothing to it. */
     osos_controller_handle_event(f->ctx.controller, event);
-    /* Apple's handler reads the row from the list on screen. */
-    if (cfw_string_equal(row, "HandleAddToOTG"))
-        add_or_remove(l);
-    else
-        run(l, &copy);
+    choose(l, &copy, row);
     osos_string_destroy(&copy);
     return 1;
 }
@@ -328,6 +355,7 @@ int rv_media_selection_model(rv_extension_handle self, enum rv_media_list list,
 static int create(rv_extension_handle self, const struct rv_media_selection *selection,
                   uint32_t index, struct list **out)
 {
+    prepared.frame = NULL; /* its rows are those of the list before */
     if (!selection || selection->size < sizeof *selection)
         return RV_BAD_ARGUMENT;
     if (!list_valid(selection))
@@ -445,6 +473,19 @@ static void give_index(int32_t index)
 
 typedef int (*RowMethod)(void *, int32_t, int);
 
+/* Runs Apple's builder of the row's context menu, which adds the rows of
+ * extensions and pushes the menu through the controller's push method. */
+static void build(struct list *l, u32 kind, uint32_t index)
+{
+    if (kinds[kind].selection)
+        give_index((int32_t)index);
+    rvx_media_list.opening = 1;
+    ((RowMethod)l->stock[MediaListController_show_context_menu_method / 4])(
+        l->controller, rvx_media_list.row, 0);
+    rvx_media_list.opening = 0;
+    restore_index();
+}
+
 int rv_media_menu_open(rv_extension_handle self,
                        const struct rv_media_selection *selection, uint32_t index,
                        const char *title)
@@ -461,17 +502,163 @@ int rv_media_menu_open(rv_extension_handle self,
     NATIVE_CALL(MediaListSelection_SetTitle)(
         NATIVE_CALL(MediaListSelection_GetInstance)(), string);
     NATIVE_CALL(NativeString_Destroy)(string);
-    if (kinds[list_kind(selection)].selection)
-        give_index((int32_t)index);
-    rvx_media_list.opening = 1;
     u32 slides = rvx_slide_begin(1);
-    ((RowMethod)l->stock[MediaListController_show_context_menu_method / 4])(
-        l->controller, rvx_media_list.row, 0);
+    build(l, list_kind(selection), index);
     rvx_slide_end(slides);
-    rvx_media_list.opening = 0;
-    restore_index();
     /* Apple's method answers 1 also when it opened nothing. */
     return l->frame->covered ? RV_OK : RV_NOT_FOUND;
+}
+
+/* In place of the push of a controller: keeps the rows of the menu, which stays
+ * closed. */
+static PATCH_ARM void keep_rows(void *controller, void *menu)
+{
+    (void)controller;
+    const uint8_t *const *items =
+        (const uint8_t *const *)((const uint8_t *)NATIVE_CALL(ContextMenuModel_Get)() +
+                                 ContextMenuModel_items);
+    for (const uint8_t *r = items[0]; r != items[1] && prepared.count < MENU_ROWS;
+         r += ContextMenuItem_bytes) {
+        const char *action = RV_FIELD(r, ContextMenuItem_action, const char *);
+        /* Genius answers with pages of Apple's Now Playing. */
+        if (cfw_string_equal(action, "HandleCancel") ||
+            (prepared.playing && cfw_string_equal(action, "HandleStartGenius")))
+            continue;
+        prepared.rows[prepared.count].item = RV_FIELD(r, ContextMenuItem_item, u32);
+        prepared.rows[prepared.count++].action = action;
+    }
+    typedef void (*Destroy)(void *, u32);
+    if (menu)
+        ((Destroy)osos_method(menu, ScreenController_destroy_method))(menu, 1);
+}
+
+/* The caller's canvas on top, in a callback other than its draw. */
+static struct frame *canvas_of(rv_extension_handle self)
+{
+    struct frame *f = self && !rvx_drawing ? rvx_shown() : NULL;
+    return f && rvx_drawer(f) == (Pkg *)self &&
+                   f->screen->kind == RV_SCREEN_KIND_CANVAS && f->ctx.controller &&
+                   !f->covered && f->ctx.controller == rvx_top_controller()
+               ? f
+               : NULL;
+}
+
+/* Apple's builder aborts without Genius, and offers its rows for a player that has
+ * no item. */
+static int item_plays(void)
+{
+    void *player = NATIVE_CALL(MediaPlayer_GetItemInterface)();
+    typedef int (*Method)(void *);
+    if (!osos_genius_get() ||
+        RV_METHOD(player, MediaPlayerItemInterface_is_stopped_method, Method)(player))
+        return 0;
+    struct osos_media_item item;
+    osos_media_item_init(&item);
+    osos_player_current_item(osos_player_get(), &item);
+    int valid = osos_media_item_valid(&item);
+    NATIVE_CALL(MediaItem_Destroy)((struct MediaItem *)&item);
+    return valid;
+}
+
+/* The builder uses its controller for the push alone. */
+static void build_playing(void)
+{
+    uintptr_t methods[ScreenController_push_method / 4 + 1] = {0};
+    const uintptr_t *controller = methods;
+    methods[ScreenController_push_method / 4] = (uintptr_t)keep_rows;
+    /* (controller, argument) */
+    ((int (*)(void *, u32))ADDR_NowPlaying_BuildAndShowContextualMenu)(&controller, 0);
+}
+
+int rv_media_menu_prepare(rv_extension_handle self,
+                          const struct rv_media_selection *selection, uint32_t index)
+{
+    struct frame *f = canvas_of(self);
+    if (!f || !selection != (index == RV_MEDIA_MENU_PLAYING))
+        return RV_BAD_ARGUMENT;
+    prepared.frame = NULL;
+    prepared.count = 0;
+    prepared.playing = !selection;
+    if (!selection) {
+        if (!item_plays())
+            return RV_NOT_FOUND;
+        build_playing();
+    } else {
+        struct list *l;
+        int result = create(self, selection, index, &l);
+        if (result != RV_OK)
+            return result;
+        uintptr_t *push = l->methods + PREFIX + ScreenController_push_method / 4;
+        *push = (uintptr_t)keep_rows;
+        build(l, list_kind(selection), index);
+        *push = l->stock[ScreenController_push_method / 4];
+    }
+    if (!prepared.count)
+        return RV_NOT_FOUND;
+    prepared.frame = f;
+    prepared.controller = f->ctx.controller;
+    return RV_OK;
+}
+
+static const struct installed *entry_of(const char *action)
+{
+    const struct installed *i = rvx_installed;
+    while (i && !cfw_string_equal(i->action, action))
+        i = i->next;
+    return i;
+}
+
+int rv_media_menu_row(rv_extension_handle self, uint32_t index, struct rv_menu_row *out)
+{
+    if (!self || !out || out->size < sizeof *out)
+        return RV_BAD_ARGUMENT;
+    u32 size = out->size;
+    *out =
+        (struct rv_menu_row){.size = size, .label = "", .value = "", .extension = ""};
+    /* A canvas that slides out draws while another one shows. */
+    const struct frame *f = rvx_drawing ? rvx_drawing : rvx_shown();
+    if (!f || f != prepared.frame || rvx_drawer(f) != (Pkg *)self ||
+        index >= prepared.count)
+        return RV_NOT_FOUND;
+    const struct installed *i = entry_of(prepared.rows[index].action);
+    const char *label = (const char *)osos_ui_string(prepared.rows[index].item);
+    if (label)
+        out->label = label;
+    out->kind = RV_ROW_KIND_STOCK;
+    if (i) {
+        out->extension = i->pkg ? i->pkg->id : "reprise";
+        out->id = i->entry->row.id;
+        out->kind = i->entry->row.kind;
+        out->opens = out->kind == RV_ROW_KIND_PUSH;
+    }
+    return RV_OK;
+}
+
+int rv_media_menu_row_select(rv_extension_handle self, uint32_t index)
+{
+    struct frame *f = canvas_of(self);
+    if (!f)
+        return RV_BAD_ARGUMENT;
+    struct list *l = prepared.playing ? NULL : lists;
+    if (prepared.frame != f || prepared.controller != f->ctx.controller ||
+        index >= prepared.count || (!prepared.playing && (!l || l->frame != f)))
+        return RV_NOT_FOUND;
+    const char *action = prepared.rows[index].action;
+    prepared.frame = NULL; /* a menu closes as its row is chosen */
+    u32 slides = rvx_slide_begin(1);
+    if (l) {
+        char name[48];
+        core_put_text(core_put_text(name, name + sizeof name, "contextualMenu."),
+                      name + sizeof name, action);
+        struct osos_string event = copied(name);
+        choose(l, &event, action);
+        osos_string_destroy(&event);
+    } else if (!rvx_menu_action(f->ctx.controller, action, 0, 1)) {
+        NATIVE_CALL(MusicNowPlaying_DispatchAction)(f->ctx.controller, (char *)action,
+                                                    0);
+    }
+    rvx_slide_end(slides);
+    return RV_OK;
 }
 
 static void dispatch(struct list *l, const char *action)
@@ -549,7 +736,7 @@ int rv_media_row_select(rv_extension_handle self,
 
 static int idle(void)
 {
-    return !lists;
+    return !lists && !prepared.frame;
 }
 
 static const struct rvx_media_list_calls calls = {chosen, tick, replaced};

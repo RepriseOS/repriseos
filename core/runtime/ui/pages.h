@@ -34,6 +34,8 @@ struct rvx_pages_calls {
     void (*free)(struct frame *f);
     /* The interface's cached pictures go, after a theme change. */
     void (*forget_bitmaps)(void);
+    /* A row of one of Apple's menus or an indicator changed. */
+    void (*rows_changed)(void);
     /* `f`, which stood in for one of Apple's screens, is off the stack. */
     void (*stand_in_closed)(const struct frame *f);
     int (*role)(const Pkg *p); /* enum rvx_interface_role */

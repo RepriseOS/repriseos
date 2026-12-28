@@ -472,6 +472,12 @@ class ListsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(record, [["result", "unreadable"]])
 
+    def test_menu_rows_need_the_interface(self):
+        for name in ("rv_menu_row", "rv_menu_row_select"):
+            with self.subTest(call=name):
+                self.assertEqual(lists.used({}, [name]), {"interface"})
+        self.assertEqual(lists.used({}, ["rv_indicator_get", "rv_media_menu_row"]), set())
+
     def test_encoder_refuses(self):
         raw = {"capabilities": ["raw-sites"]}
         files = {"capabilities": ["files-write"]}

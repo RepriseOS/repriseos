@@ -17,6 +17,8 @@
 
 In Settings > Main Menu an entry takes its anchor's indentation. `RV_MAIN_AUDIOBOOKS`, for example, places a row under Music, between Audiobooks and Search.
 
+An action in Main or Music gets Apple's Main or Music menu in `ctx->controller`. When an interface draws the menu, an action gets Apple's Main menu, whatever menu the row is in.
+
 ## A row on Music and on Main
 
 To offer a Music item on the Main Menu too, declare both entries, as Apple does for Search. Give each its own `shown_by` setting. The Music entry alone adds nothing to Main.

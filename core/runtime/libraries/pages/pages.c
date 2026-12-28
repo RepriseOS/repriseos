@@ -538,7 +538,7 @@ static void forget(Pkg *p, const struct rvx_module *m)
 
 static int idle(void)
 {
-    return !holder && !pages_open(NULL) && page_replace_idle();
+    return !holder && !pages_open(NULL) && page_replace_idle() && rows_idle();
 }
 
 static int role(const Pkg *p)
@@ -548,8 +548,8 @@ static int role(const Pkg *p)
 }
 
 static const struct rvx_pages_calls calls = {
-    wrap,        start, event,     refresh,        page_count,           progress,
-    take_layout, dead,  free_page, forget_bitmaps, page_stand_in_closed,
+    wrap,        start, event,     refresh,        page_count,   progress,
+    take_layout, dead,  free_page, forget_bitmaps, rows_changed, page_stand_in_closed,
     role,
 };
 

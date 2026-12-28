@@ -2,6 +2,29 @@
 /* Names on their way into rvx-sdk/osos-2.0.5.h. A name goes when the header has it. */
 #pragma once
 
+/* Rows of the Main menu's table RES_MainMenu_Items. */
+#ifndef RES_MainMenu_Settings_Item
+#define RES_MainMenu_Settings_Item 0x0dad0793
+#endif
+#ifndef RES_MainMenu_Backlight_Item
+#define RES_MainMenu_Backlight_Item 0x0dad0795
+#endif
+/* Apple shows it while the player is not stopped. */
+#ifndef RES_MainMenu_NowPlaying_Item
+#define RES_MainMenu_NowPlaying_Item 0x0dad0797
+#endif
+/* The screen and layout Videos > Settings pushes. */
+#ifndef RES_Video_Settings_Screen
+#define RES_Video_Settings_Screen 0x0dad0825
+#endif
+#ifndef RES_Video_Settings_Screen_Default
+#define RES_Video_Settings_Screen_Default 0x0dad0826
+#endif
+/* The layout Photos > Settings pushes RES_PhotosSettings_Screen with. */
+#ifndef RES_Photos_SettingsMenu
+#define RES_Photos_SettingsMenu 0x0dad0a47
+#endif
+
 /* What File_OpenLegacyPath passes to FileHandle_Open for the handle's buffer. */
 #ifndef FileHandle_DefaultBufferBytes
 #define FileHandle_DefaultBufferBytes 0x400
@@ -9,9 +32,6 @@
 #ifndef FileHandle_DefaultBufferCount
 #define FileHandle_DefaultBufferCount 1
 #endif
-/* SPDX-License-Identifier: GPL-3.0-only */
-/* Names on their way into rvx-sdk/osos-2.0.5.h. A name goes when the header has it. */
-#pragma once
 
 /* Adds the way of a window's origin to a point to an animation: (manager,
  * animation, window, point, 0). */
@@ -42,14 +62,6 @@
 /* List over list: into layer 1, out of layer 2, sideways by push or pop. */
 #ifndef InstanceStyle_ListSlide
 #define InstanceStyle_ListSlide 0x1c
-#endif
-
-/* What File_OpenLegacyPath passes to FileHandle_Open for the handle's buffer. */
-#ifndef FileHandle_DefaultBufferBytes
-#define FileHandle_DefaultBufferBytes 0x400
-#endif
-#ifndef FileHandle_DefaultBufferCount
-#define FileHandle_DefaultBufferCount 1
 #endif
 /* The second bitmap of a window on the display, beside Window_bitmap. */
 #ifndef Window_back_bitmap

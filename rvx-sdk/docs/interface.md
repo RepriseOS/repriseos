@@ -95,7 +95,41 @@ rv_stock_screen_open(self, RV_SETTINGS_SHUFFLE); /* steps the setting */
 
 - `RV_MAIN_` names every row the Main menu can show, also those the user turned off. The rows of Music are `RES_MainMenu_Albums_Item`, `RES_MainMenu_Artists_Item` and so on.
 - `RV_SETTINGS_` names the rows of Settings.
+- `RV_MUSIC_`, `RV_EXTRAS_` and `RV_VIDEOS_` name the rows of those menus. `RV_PHOTOS_SETTINGS` opens the settings of Photos.
+- `RV_MAIN_SETTINGS` opens Apple's Settings menu.
+- `RV_MAIN_NOW_PLAYING` opens Now Playing. The call returns `RV_NOT_FOUND` while nothing plays.
 - Apple's rows in a list (`RV_ROW_STOCK`) come with Apple's title and value. Select does this for them.
+
+## Apple's menus on a canvas
+
+`rv_menu_row` lists the rows of the Main menu, Music, Extras, Settings, Videos or Photos. The rows of Apple, RepriseOS and extensions come in the order of Apple's menu. Hidden rows are left out.
+
+```c
+struct rv_menu_row row = {.size = sizeof row};
+for (uint32_t i = 0; rv_menu_row(self, RV_MENU_EXTRAS, i, &row) == RV_OK; i++)
+    draw_row(i, row.label, row.value, row.opens);
+```
+
+`rv_menu_row_select(self, row.item)` does what Select does on the row. Keep `item` of the selected row, not its index. The index changes when a row appears.
+
+- The canvas redraws when a row appears, goes or shows another value. Call `rv_ui_invalidate` yourself after `rv_player_order_set` or `rv_stock_setting_set`, for the values of Apple's rows.
+- `row.extension` is `""` for Apple's rows and `"reprise"` for those of RepriseOS.
+- Open your own canvas for `RV_MAIN_EXTRAS` when you draw Extras yourself, and for `RV_MAIN_SETTINGS` when you draw Settings.
+- Photos lists its Settings row and the rows of extensions. `RV_MAIN_PHOTOS` opens Apple's menu with the albums.
+- Texts are valid until the next of these calls.
+- `rv_menu_row_select` takes the rows that are shown. `rv_stock_screen_open` also opens Apple's hidden ones.
+
+## Indicators
+
+`rv_indicator_get` gives what extensions show beside the shuffle icon of Now Playing. Draw `icon` with `rv_gfx_bmap_rows` in the colour of your text.
+
+```c
+struct rv_indicator_info info = {.size = sizeof info};
+for (uint32_t i = 0; rv_indicator_get(self, i, &info) == RV_OK; i++)
+    draw_indicator(info.text, info.icon);
+```
+
+The canvas redraws when an extension refreshes its indicators.
 
 ## Replacing Apple's screens
 

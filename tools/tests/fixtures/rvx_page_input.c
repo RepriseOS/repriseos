@@ -56,6 +56,8 @@ void page_sync(struct frame *f) { (void)f; }
 void page_replace_forget(const Pkg *p) { (void)p; }
 void page_stand_in_closed(const struct frame *f) { (void)f; }
 int page_replace_idle(void) { return 1; }
+void rows_changed(void) {}
+int rows_idle(void) { return 1; }
 int page_main_role(const Pkg *p) { (void)p; return RVX_INTERFACE_NONE; }
 static int take(const Pkg *p) { (void)p; return RV_OK; }
 static const struct rvx_trial_calls trial_calls = {.take = take};

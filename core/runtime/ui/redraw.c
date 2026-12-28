@@ -97,6 +97,8 @@ void rv_ui_refresh(rv_extension_handle self, const char *s)
     if (!s) {
         rvx_refresh_pane(p);
         rvx_indicators_refresh(p);
+        if (rvx_pages_library())
+            rvx_pages_library()->rows_changed();
     }
     rv_ui_invalidate(self, NULL);
 }

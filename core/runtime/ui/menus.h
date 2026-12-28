@@ -67,6 +67,8 @@ int rvx_menus_used(u32 menus);
 void rvx_bind_menu_hooks(const struct menu_hook *hooks, u32 count);
 /* The stock row an entry without `after` follows in menu `slot`. */
 u32 rvx_menu_anchor(unsigned slot);
+/* The row table of menu `slot`. */
+u32 rvx_menu_table(unsigned slot);
 /* Tells Apple's open lists that the row `item` changed. */
 void rvx_notify_item(u32 item);
 

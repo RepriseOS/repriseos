@@ -59,6 +59,11 @@ u32 rvx_menu_anchor(unsigned slot)
     return anchors[slot];
 }
 
+u32 rvx_menu_table(unsigned slot)
+{
+    return tables[slot];
+}
+
 /* What MenuItem_SetVisible does after writing a row's visibility: an open
  * list holding the item rebuilds, a closed one reads the row when next built. */
 void rvx_notify_item(u32 item)
@@ -693,8 +698,12 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p || f->page || (f == rvx_top && guest_highlighted(p)))
             rvx_native_refresh(f);
+    int row = 0;
     for (struct installed *i = rvx_installed; i; i = i->next)
         if (i->pkg == p) {
+            row |=
+                key == i->entry->shown ||
+                (i->entry->row.kind == RV_ROW_KIND_SETTING && i->entry->row.key == key);
             if (key == i->entry->shown &&
                 ((i->entry->menus & MENU_TABLES) || i->host_row)) {
                 /* Apple's menu registry was built before the row existed, so
@@ -723,6 +732,8 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
             }
         }
     core_panes_setting_changed(p, key);
+    if (row && rvx_pages_library())
+        rvx_pages_library()->rows_changed();
 }
 
 /* After Reset All Settings: the rows a setting shows and the values rows

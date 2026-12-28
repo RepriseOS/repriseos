@@ -4,10 +4,11 @@
  * does (rv_stock_screen_open).
  *
  * A row's `chosen` event is bound in the tables of its screen. The Main menu is
- * open below every screen and holds the rows of Music and Extras too. A
+ * open below every screen and holds the rows of Music, Extras and Videos too. A
  * Settings controller that never shows stands in for the Settings menu. */
 
 #include "page.h"
+#include "native/pending_names.h"
 
 enum { PREFIX = 3, METHODS = 0x200 / 4, NAME_BYTES = 72 };
 
@@ -82,11 +83,17 @@ static PATCH_ARM void push_sliding(void *controller, void *screen)
         controller, screen);
 }
 
-static int choose_main(u32 item, int slides)
+void *page_main_menu(void)
 {
     void *menu = rvx_top_controller();
     while (menu && rvx_screen_id(menu) != RES_MainMenus_Main_Screen)
         menu = RV_FIELD(menu, ScreenController_below, void *);
+    return menu;
+}
+
+static int choose_main(u32 item, int slides)
+{
+    void *menu = page_main_menu();
     if (!menu)
         return RV_NOT_FOUND;
     NATIVE_CALL(MainMediaMenu_InvalidateLibraryBrowserCache)(menu);
@@ -123,11 +130,89 @@ static int choose_setting(u32 item)
     return result;
 }
 
+/* The rows of Music, Extras and Videos do what their copies in the Main menu do. */
+static const u32 copies[][2] = {
+    {RES_MusicMenu_CoverFlow_Item, RES_MainMenu_CoverFlow_Item},
+    {RES_MusicMenu_GeniusMixes_Item, RES_MainMenu_GeniusMixes_Item},
+    {RES_MusicMenu_Playlists_Item, RES_MainMenu_Playlists_Item},
+    {RES_MusicMenu_Artists_Item, RES_MainMenu_Artists_Item},
+    {RES_MusicMenu_Albums_Item, RES_MainMenu_Albums_Item},
+    {RES_MusicMenu_Compilations_Item, RES_MainMenu_Compilations_Item},
+    {RES_MusicMenu_Songs_Item, RES_MainMenu_Songs_Item},
+    {RES_MusicMenu_Radio_Item, RES_MainMenu_Radio_Item},
+    {RES_MusicMenu_Genres_Item, RES_MainMenu_Genres_Item},
+    {RES_MusicMenu_Composers_Item, RES_MainMenu_Composers_Item},
+    {RES_MusicMenu_Audiobooks_Item, RES_MainMenu_Audiobooks_Item},
+    {RES_MusicMenu_Search_Item, RES_MainMenu_Search_Item},
+    {RES_ExtrasMenu_Clocks_Item, RES_MainMenu_Clocks_Item},
+    {RES_ExtrasMenu_Calendars_Item, RES_MainMenu_Calendars_Item},
+    {RES_ExtrasMenu_Contacts_Item, RES_MainMenu_Contacts_Item},
+    {RES_ExtrasMenu_Alarms_Item, RES_MainMenu_Alarms_Item},
+    {RES_ExtrasMenu_Games_Item, RES_MainMenu_Games_Item},
+    {RES_ExtrasMenu_Notes_Item, RES_MainMenu_Notes_Item},
+    {RES_ExtrasMenu_ScreenLock_Item, RES_MainMenu_ScreenLock_Item},
+    {RES_ExtrasMenu_Stopwatch_Item, RES_MainMenu_Stopwatch_Item},
+    {RES_VideosMenu_Movies_Item, RES_MainMenu_Movies_Item},
+    {RES_VideosMenu_Rentals_Item, RES_MainMenu_Rentals_Item},
+    {RES_VideosMenu_TVShows_Item, RES_MainMenu_TVShows_Item},
+    {RES_VideosMenu_MusicVideos_Item, RES_MainMenu_MusicVideos_Item},
+    {RES_VideosMenu_VideoPlaylists_Item, RES_MainMenu_VideoPlaylists_Item},
+};
+
+/* Rows without a copy there. Apple's menus push these screens by name. */
+static const struct pushed {
+    u32 item, screen, layout;
+} pushes[] = {
+    {RES_VideosMenu_Settings_Item, RES_Video_Settings_Screen,
+     RES_Video_Settings_Screen_Default},
+    {RES_PhotosMenu_Settings_Item, RES_PhotosSettings_Screen, RES_Photos_SettingsMenu},
+};
+
+static const struct pushed *pushed_by(u32 item)
+{
+    for (unsigned i = 0; i < sizeof pushes / sizeof pushes[0]; i++)
+        if (pushes[i].item == item)
+            return &pushes[i];
+    return NULL;
+}
+
+static u32 main_copy(u32 item)
+{
+    for (unsigned i = 0; i < sizeof copies / sizeof copies[0]; i++)
+        if (copies[i][0] == item)
+            return copies[i][1];
+    return item;
+}
+
+static int choose_pushed(const struct pushed *p)
+{
+    void *screen = osos_create_screen_controller(osos_controller_registry(), p->screen,
+                                                 p->layout, Transition_Standard);
+    if (!screen)
+        return RV_NO_MEMORY;
+    osos_controller_push(rvx_top_controller(), screen);
+    return RV_OK;
+}
+
+/* Apple's test for its Now Playing row. */
+static int player_stopped(void)
+{
+    void *player = NATIVE_CALL(MediaPlayer_GetItemInterface)();
+    typedef int (*Method)(void *);
+    return RV_METHOD(player, MediaPlayerItemInterface_is_stopped_method,
+                     Method)(player);
+}
+
 int page_choose_stock(u32 item)
 {
     static uint8_t opening; /* `covered` runs inside the push */
     if (rvx_drawing || opening || pages_busy() || !rvx_top_controller() || rvx_locked())
         return RV_CONFLICT;
+    const struct pushed *pushed = pushed_by(item);
+    item = main_copy(item);
+    /* Now Playing opens without a song too, which Apple's menu never does. */
+    if (item == RES_MainMenu_NowPlaying_Item && player_stopped())
+        return RV_NOT_FOUND;
     rvx_leave_game();
     int setting = core_lists_settings_row(item) != NULL;
     struct frame *f = rvx_shown();
@@ -148,13 +233,17 @@ int page_choose_stock(u32 item)
         *saved = Transition_Instant;
     u32 slides = f && f->screen->kind == RV_SCREEN_KIND_CANVAS ? rvx_slide_begin(1) : 0;
     opening = 1;
-    int result = setting ? choose_setting(item) : choose_main(item, slides != 0);
+    int result = setting  ? choose_setting(item)
+                 : pushed ? choose_pushed(pushed)
+                          : choose_main(item, slides != 0);
     opening = 0;
     rvx_slide_end(slides);
     if (f && rvx_top_controller() == top)
         f->stock_above = 0;
     if (instant && *saved == Transition_Instant)
         *saved = Transition_Standard;
+    if (setting)
+        rows_changed(); /* a row with a value stepped its setting */
     return result;
 }
 
@@ -165,7 +254,11 @@ int rv_stock_screen_open(rv_extension_handle self, uint32_t item)
 
 const char *page_stock_text(u32 item, u32 destination)
 {
-    const uint8_t *row = core_lists_settings_row(item);
+    return page_row_text(core_lists_settings_row(item), destination);
+}
+
+const char *page_row_text(const uint8_t *row, u32 destination)
+{
     u32 bytes;
     const void *sources =
         row ? osos_resource_get(rvx_bank, Resource_SORC,

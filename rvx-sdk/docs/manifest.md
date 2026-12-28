@@ -56,7 +56,7 @@ kind = "icon"
 
 | Capability | An extension needs it for |
 |---|---|
-| `interface` | `rv_ui_renderer_set`, `rv_stock_screen_replace` |
+| `interface` | `rv_ui_renderer_set`, `rv_stock_screen_replace`, `rv_menu_row` and `rv_menu_row_select` |
 | `player` | `rv_player_` and `rv_queue_`. The inline helpers of `rv_media.h` need none |
 | `stock-settings` | `rv_stock_setting_`, `rv_stock_menu_item_` and `rv_stock_date_time_set` |
 | `alarms` | `rv_alarm_` and `rv_sleep_timer_` |

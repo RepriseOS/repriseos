@@ -60,6 +60,10 @@ sleeps starts for it when that module comes from the module cache. Two libraries
 below, and `medialist`, when an extension puts its screen in place of a
 media list. An extension sees no difference.
 
+`pages` stays until the restart once an extension called `rv_menu_row`, because
+it then watches Apple's rows. A canvas keeps the icons `rv_indicator_get` loaded
+until it closes, each at most 448 bytes and a header.
+
 No extension imports from `indicators`. It loads at boot when a started
 extension declares Now Playing indicators.
 
@@ -79,8 +83,8 @@ interface ran.
 | `events` | `rv_event_*`, and the events a manifest lists | 5,872 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,732 |
-| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_open`, `rv_media_row_select` | 5,352 |
-| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 8,620 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 6,724 |
+| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 11,300 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,780 |
 | `settings` | `rv_stock_*` | 2,816 |

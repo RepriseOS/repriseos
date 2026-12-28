@@ -1544,6 +1544,52 @@ int (rv_media_menu_open)(rv_extension_handle self, const struct rv_media_selecti
                          uint32_t index, const char *title);
 int (rv_media_row_select)(rv_extension_handle self, const struct rv_media_selection *selection,
                           uint32_t index);
+
+/* A row of one of Apple's menus (rv_menu_row in rv_page.h) or of the context menu that
+ * rv_media_menu_prepare built. */
+struct rv_menu_row {
+    uint32_t size;
+    uint32_t item;         /* for rv_menu_row_select: Apple's row in rv_menus.h, or a
+                              number the core gave the extension's row at the start. It
+                              stays the same until the iPod restarts. 0 in a context menu */
+    const char *label;
+    const char *value;     /* "" for none */
+    const char *extension; /* the id of the extension that added the row, "reprise" for
+                              RepriseOS, "" for Apple's */
+    const char *id;        /* the row's id, NULL for none */
+    uint8_t kind;          /* rv_row_kind, RV_ROW_KIND_STOCK for Apple's */
+    uint8_t opens;         /* 1 for a row Apple draws with an arrow, and for RV_ROW_PUSH */
+    uint8_t reserved[2];
+};
+/* `index` with a NULL `selection`: the item that plays. */
+#define RV_MEDIA_MENU_PLAYING 0xffffffffu
+/* The context menu of a row, for a canvas that draws the menu itself.
+ * rv_media_menu_prepare builds what rv_media_menu_open would show and opens nothing.
+ * `selection` and `index` are those of rv_media_menu_open. NULL and
+ * RV_MEDIA_MENU_PLAYING build the menu of Now Playing, without Start Genius. Cancel is
+ * left out of both.
+ *
+ * rv_media_menu_row gives row `index`, RV_NOT_FOUND past the last and without a menu.
+ * Set `size` before the call. Its texts stay valid as those of rv_menu_row do. It
+ * works in a draw callback.
+ *
+ * rv_media_menu_row_select does what choosing the row does and ends the menu. Browse
+ * Album and Browse Artist leave for the Main menu. RV_NOT_FOUND without a menu and for
+ * a row it lacks.
+ *
+ * The rows are fixed when the menu is built, at most 24. The menu ends with the canvas,
+ * with the next rv_media_menu_prepare, and with rv_media_menu_open and
+ * rv_media_row_select.
+ *
+ * rv_media_menu_prepare gives RV_NOT_FOUND when Apple has no menu for the row or nothing
+ * plays. RV_BAD_ARGUMENT for NULL with another index and for RV_MEDIA_MENU_PLAYING with
+ * a selection. Its other errors are those of rv_media_menu_open. rv_media_menu_prepare
+ * and rv_media_menu_row_select need the canvas on top and a callback other than its
+ * draw, `covered` and `uncovered`. UI task. */
+int (rv_media_menu_prepare)(rv_extension_handle self,
+                            const struct rv_media_selection *selection, uint32_t index);
+int (rv_media_menu_row)(rv_extension_handle self, uint32_t index, struct rv_menu_row *row);
+int (rv_media_menu_row_select)(rv_extension_handle self, uint32_t index);
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;
