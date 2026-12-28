@@ -294,6 +294,10 @@ static void choose_move(struct frame *f, void *parent)
     if (below && below->ctx.controller != parent)
         below = NULL;
     f->move = f->screen->transition;
+    if (rvx_power_screen(f->stock_screen)) {
+        f->move = RV_TRANSITION_INSTANT;
+        return;
+    }
     if (!f->screen->transition_over)
         return;
     int own = below && below->ctx.self == rvx_drawer(f) && !below->page;

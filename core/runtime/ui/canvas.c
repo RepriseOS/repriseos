@@ -319,6 +319,16 @@ static u32 hold_changed(u32 system, u32 locked, const void *next)
 static const struct rvx_hook hold_hook = {RV_SITE_SystemUI_HandleHoldChange_call,
                                           (u32)hold_changed, 0, RV_HOOK_MODE_FILTER, 0};
 
+/* Whether NowPlayingModel_HandleIdleTimer may open Now Playing over the screen. Apple's
+ * screen behind the canvas answers for it: the idle clock and the notes refuse. */
+static PATCH_ARM int allows_idle_jump(void *controller)
+{
+    const struct frame *f = rvx_frame_of(controller);
+    void *c = f ? f->stock_controller : NULL;
+    return !c ||
+           RV_METHOD(c, ScreenController_allows_idle_jump_method, int (*)(void *))(c);
+}
+
 void rvx_register_controller(void)
 {
     copy_methods(view_table,
@@ -337,6 +347,8 @@ void rvx_register_controller(void)
         (uintptr_t)rvx_screen_deactivate;
     controller_table[VTABLE_PREFIX + ScreenController_activate_method / 4] =
         (uintptr_t)canvas_activate;
+    controller_table[VTABLE_PREFIX + ScreenController_allows_idle_jump_method / 4] =
+        (uintptr_t)allows_idle_jump;
     controller_table[VTABLE_PREFIX + ResourceScreenController_show_layout_method / 4] =
         (uintptr_t)rvx_canvas_show_layout;
     RV_FIELD(ADDR_GLAlbumArtView_vtable, View_leave_layer_method, uintptr_t) =

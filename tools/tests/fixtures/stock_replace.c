@@ -46,6 +46,10 @@ static uint8_t record[MediaRecord_flags_8f + 1];
 static void *playing = record;
 #undef ADDR_App
 #define ADDR_App (&app_pointer)
+static _Alignas(8) uint8_t power[PowerController_screen + 8];
+static void *power_pointer = power;
+#undef ADDR_PowerController_Instance
+#define ADDR_PowerController_Instance (&power_pointer)
 
 #define osos_string_init_text(string, text) ((string)->data = (char *)(text))
 #define osos_string_destroy(string) ((string)->data = NULL)
@@ -314,6 +318,8 @@ static const struct {
      RV_MEDIA_LIST_VIDEO_PLAYLISTS},
     {RES_MediaLists_MixedVideoTracks_Screen, RV_STOCK_VIDEO_PLAYLIST_CONTENTS,
      RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
+    {RES_ChargingMode_Screen, RV_STOCK_CHARGING, 0},
+    {RES_NowPlaying_Idle_Screen, RV_STOCK_IDLE_CLOCK, 0},
 };
 
 static struct apple controller_of(uint32_t screen)
@@ -401,6 +407,13 @@ static void test_replace(void)
     assert(replace(&extension, RV_STOCK_REPLACEABLE, "own") == RV_BAD_ARGUMENT);
     assert(replace(&extension, RV_STOCK_PODCASTS, "none") == RV_NOT_FOUND);
     assert(replace(&extension, RV_STOCK_PODCASTS, NULL) == RV_NOT_FOUND);
+    /* The power controller's screens take a canvas, the others any kind. */
+    own_screen.kind = RV_SCREEN_KIND_LIST;
+    for (uint32_t i = RV_STOCK_MUSIC; i < RV_STOCK_REPLACEABLE; i++)
+        assert(replace(&extension, i, "own") ==
+               (i == RV_STOCK_CHARGING || i == RV_STOCK_IDLE_CLOCK ? RV_BAD_ARGUMENT
+                                                                   : RV_OK));
+    own_screen.kind = RV_SCREEN_KIND_CANVAS;
     for (uint32_t i = RV_STOCK_MUSIC; i < RV_STOCK_REPLACEABLE; i++)
         assert(replace(&extension, i, "own") == RV_OK);
     assert(replace(&another, RV_STOCK_PODCASTS, "own") == RV_ALREADY_BOUND);
@@ -502,6 +515,47 @@ static void test_video(void)
     assert(!items_alive);
 }
 
+static void *held_screen(void)
+{
+    void *held;
+    memcpy(&held, power + PowerController_screen, sizeof held);
+    return held;
+}
+
+/* Closes the screen in place of `c` while the power controller holds `held`. */
+static void close_own(struct apple *c, void *held)
+{
+    struct frame f = {.stock_screen = c->screen, .stock_controller = c};
+    memcpy(power + PowerController_screen, &held, sizeof held);
+    listed_rows.owner = c;
+    page_stand_in_closed(&f);
+}
+
+static void test_closed(void)
+{
+    struct apple other = controller_of(RES_ChargingMode_Screen);
+    top = NULL;
+    for (unsigned i = 1; i < sizeof table / sizeof *table; i++) {
+        struct apple c = controller_of(table[i].screen);
+        int opened_by_power = table[i].which == RV_STOCK_CHARGING ||
+                              table[i].which == RV_STOCK_IDLE_CLOCK;
+        uint32_t closed = lists_closed;
+        close_own(&c, &c);
+        assert(held_screen() == (opened_by_power ? NULL : &c));
+        /* Only a list has a library view to give up. */
+        assert(lists_closed - closed == (table[i].list != 0));
+        close_own(&c, &other);
+        assert(held_screen() == &other);
+    }
+    struct apple plain = controller_of(RES_MediaLists_Rentals_Screen);
+    uint32_t closed = lists_closed;
+    close_own(&plain, NULL);
+    assert(lists_closed == closed);
+    power_pointer = NULL;
+    close_own(&other, NULL);
+    power_pointer = power;
+}
+
 int main(void)
 {
     app[App_disk_mode_state] = DiskModeState_Idle;
@@ -509,5 +563,6 @@ int main(void)
     test_replace();
     test_refused();
     test_video();
+    test_closed();
     return 0;
 }

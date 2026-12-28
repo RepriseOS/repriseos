@@ -53,6 +53,8 @@ static const struct {
                                   RV_MEDIA_LIST_VIDEO_PLAYLISTS},
     [RV_STOCK_VIDEO_PLAYLIST_CONTENTS] = {RES_MediaLists_MixedVideoTracks_Screen,
                                           RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
+    [RV_STOCK_CHARGING] = {RES_ChargingMode_Screen, 0},
+    [RV_STOCK_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -147,10 +149,23 @@ static int open_own(u32 which, void *below, void *controller,
     return result;
 }
 
+/* PowerController_CloseScreen pops whatever is on top while the power controller holds
+ * the screen it opened: after a canvas that closed itself that is the one below. */
+static void forget_power_screen(const struct frame *f)
+{
+    void *power = f->stock_controller && rvx_power_screen(f->stock_screen)
+                      ? *(void **)ADDR_PowerController_Instance
+                      : NULL;
+    if (power && RV_FIELD(power, PowerController_screen, void *) == f->stock_controller)
+        RV_FIELD(power, PowerController_screen, void *) = NULL;
+}
+
 void page_stand_in_closed(const struct frame *f)
 {
+    forget_power_screen(f);
+    /* Only the controller of a list has a library view to give up. */
     const struct rvx_media_list_calls *media = rvx_media_list_library();
-    if (media && f->stock_controller)
+    if (media && f->stock_controller && screens[replaceable(f->stock_screen)].list)
         media->closed(f->stock_controller);
     if (f->stock_screen == RES_NowPlaying_Screen && !stand_in(RES_NowPlaying_Screen))
         NATIVE_CALL(NowPlayingModel_AllowIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
@@ -471,7 +486,9 @@ int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_replaceable 
     const char *id = own_id(p, screen, &found);
     if (!id)
         return RV_NOT_FOUND;
-    if (which == RV_STOCK_MAIN_MENU && (!found || found->kind != RV_SCREEN_KIND_CANVAS))
+    /* A module would load from the disk as the iPod goes to sleep. */
+    if ((which == RV_STOCK_MAIN_MENU || rvx_power_screen(screens[which].screen)) &&
+        (!found || found->kind != RV_SCREEN_KIND_CANVAS))
         return RV_BAD_ARGUMENT;
     if (screens[which].list && !rvx_media_list_need(p))
         return RV_NO_MEMORY;

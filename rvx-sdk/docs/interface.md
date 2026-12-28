@@ -189,6 +189,8 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 | `RV_STOCK_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |
 | `RV_STOCK_VIDEO_PLAYLISTS` | the video playlists |
 | `RV_STOCK_VIDEO_PLAYLIST_CONTENTS` | one video playlist, or a folder of them |
+| `RV_STOCK_CHARGING` | Charging or Charged. It takes a canvas of the main module |
+| `RV_STOCK_IDLE_CLOCK` | the clock while music plays and the backlight is off. It takes a canvas of the main module |
 
 - Call it from `setting_changed`. The core calls that after the load, so your Main menu shows from the start.
 - Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
@@ -201,6 +203,34 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 - `ctx->selection` is still set in `released`.
 - An event reaches the extension whatever is on screen. `rv_ui_screen_is_top(self, "player")` tells whether that screen of yours is in front.
 - One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.
+
+### Charging and the idle clock
+
+The iPod opens these two by itself. It also closes them. Both happen without a slide.
+
+| | Charging | Idle clock |
+|---|---|---|
+| Opens | in place of sleep while the iPod has external power | a minute after the backlight went off, while music plays on battery |
+| Closes | with a button, the hold switch or when the charger is pulled | with a button, the wheel, the hold switch, the charger or when the music stops |
+| The button that closes it | does not reach the canvas | reaches the canvas first |
+
+- Read the charge with `rv_battery_get`. List [`battery`](events.md) in the manifest and call `rv_ui_invalidate` at `RV_EVENT_BATTERY`.
+- Read the time with `rv_stock_date_time_get`.
+- Draw the clock again in `tick`. `RV_EVENT_MINUTE` waits [in the dark](events.md#in-the-dark).
+- Give the clock's canvas a `tick_ms` of 1000. Its first tick then sets the next one to the start of a minute. One tick a minute saves battery.
+- The backlight is off while the clock shows. The display shows few colours then.
+- Leave the charging screen open. After `rv_ui_pop` it opens again when the wheel turns.
+- Open no screen above them. The iPod closes the one on top.
+
+```c
+static void clock_tick(const struct rv_context *ctx, uint32_t elapsed_ms)
+{
+    struct rv_date_time now;
+    rv_ui_invalidate(self, NULL);
+    if (rv_stock_date_time_get(&now) == RV_OK)
+        rv_ui_tick_set(self, (60 - now.second) * 1000);
+}
+```
 
 ## Trial start
 

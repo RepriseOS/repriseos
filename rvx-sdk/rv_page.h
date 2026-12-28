@@ -198,6 +198,11 @@ enum rv_stock_replaceable {
                             * rv_media_list_info tells them apart */
     RV_STOCK_VIDEO_PLAYLISTS,
     RV_STOCK_VIDEO_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists */
+    RV_STOCK_CHARGING,   /* Charging or Charged, in place of sleep on external power. The
+                          * button that closes it does not reach the screen */
+    RV_STOCK_IDLE_CLOCK, /* the clock a minute after the backlight went off, while music
+                          * plays on battery. The button that closes it reaches the
+                          * screen first */
     RV_STOCK_REPLACEABLE, /* their number, not a screen */
 };
 
@@ -220,12 +225,16 @@ enum rv_stock_replaceable {
  * rv_ui_close do not close it. NULL closes it. An extension that replaces it is
  * the interface and starts on trial (docs/interface.md, Trial start).
  *
+ * Charging and the idle clock take a canvas of the main module. They open and close
+ * without a slide. The iPod closes them (docs/interface.md).
+ *
  * Call it from `setting_changed` or a later callback. RV_NOT_FOUND for a screen
  * the extension does not have, and for NULL when it does not replace this one.
- * RV_ALREADY_BOUND when another extension replaces it. RV_BAD_ARGUMENT for a Main
- * menu that is no canvas. RV_NO_MEMORY and RV_CONFLICT when the core cannot watch
- * Apple's screens, and for the Main menu when it cannot save that the interface is
- * on trial. Apple's screen then stays. UI task. */
+ * RV_ALREADY_BOUND when another extension replaces it. RV_BAD_ARGUMENT for the Main
+ * menu, charging or the idle clock when `screen` is no canvas of the main module.
+ * RV_NO_MEMORY and RV_CONFLICT when the core cannot watch Apple's screens, and for the
+ * Main menu when it cannot save that the interface is on trial. Apple's screen then
+ * stays. UI task. */
 int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_replaceable which,
                               const char *screen);
 

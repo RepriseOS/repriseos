@@ -12,6 +12,12 @@ struct frame *rvx_frame_of(void *controller);
 /* The controller on top of the navigation stack. */
 void *rvx_top_controller(void);
 int rvx_locked(void);
+
+/* Whether the power controller opens Apple's `screen` and closes it again. */
+static inline int rvx_power_screen(u32 screen)
+{
+    return screen == RES_ChargingMode_Screen || screen == RES_NowPlaying_Idle_Screen;
+}
 int rvx_leave_game(void);
 /* Records a push milestone of `f`. The last one runs `settled`. */
 void rvx_advance_push(struct frame *f, void *controller, enum push_milestone milestone);
