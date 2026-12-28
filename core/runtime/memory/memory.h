@@ -98,7 +98,39 @@ static inline void rvx_showcase_clamp(uint32_t budgets[RVX_SHOWCASES], uint32_t 
     }
 }
 
+/* The library pager (paging.c): a library of more tracks than this pages on
+ * flash storage. Up to this count a library plays from memory. Above it
+ * Apple's importer skips the sorted orders iTunes wrote, and the pager reads
+ * them (libraries/pager/moves.c). */
+#define RVX_PAGER_TRACKS 65524u
+/* The pager's window: RVX_PAGER_SECTIONS sections of 1 MiB from section
+ * RVX_PAGER_WINDOW_SECTION on. Apple's section map leaves them empty. */
+#define RVX_PAGER_WINDOW_SECTION 0x400
+#define RVX_PAGER_SECTIONS 32
+#define RVX_PAGER_WINDOW ((uint32_t)RVX_PAGER_WINDOW_SECTION << 20)
+#define RVX_PAGER_WINDOW_BYTES ((uint32_t)RVX_PAGER_SECTIONS << 20)
+
+static inline int rvx_page_library(uint32_t tracks, int flash)
+{
+    return flash && tracks > RVX_PAGER_TRACKS;
+}
+
+/* Whether `count` records of `slot` bytes fit behind `used` bytes of
+ * `capacity`. */
+static inline int rvx_page_span_fits(uint32_t used, uint32_t count, uint32_t slot,
+                                     uint32_t capacity)
+{
+    return slot && used <= capacity && count <= (capacity - used) / slot;
+}
+
 void rvx_pool_bind(void);
+/* Drops what pool.c remembers of a pool whose chunks go. */
+void rvx_pool_forget(const void *pool);
+void rvx_paging_bind(void);
+/* The music ArtworkDB loaded. */
+void rvx_paging_artwork(void *db);
+/* The import built every list of `owner`, a MediaBrowser. */
+void rvx_paging_imported(uint8_t *owner);
 void rvx_queue_bind(void);
 void rvx_browse_bind(void);
 void rvx_import_bind(void);

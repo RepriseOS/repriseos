@@ -4,6 +4,8 @@
 #define CFW_PANIC_H
 
 /* Shared with panic.S. Offsets are bytes from cfw_panic_frame. */
+/* The type the data abort vector passes. */
+#define PANIC_DATA_ABORT 4
 #define PANIC_EXLR 52
 #define PANIC_TYPE 56
 #define PANIC_CPSR 60
