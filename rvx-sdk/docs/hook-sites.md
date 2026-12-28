@@ -53,7 +53,7 @@ A handler must lie in the text of one of the extension's modules. A failed bind 
 
 The core and all extensions share 512 bindings. A removed binding is free again once no call is inside its site.
 
-`rv_sites.h` marks a site added after API 2.21 with its minor. An older core returns `RV_BAD_SITE` for it. Set the manifest's `api` to that minor when a descriptor hook binds the site.
+`rv_sites.h` marks a site added after API 3.0 with its minor. An older core returns `RV_BAD_SITE` for it. Set the manifest's `api` to that minor when a descriptor hook binds the site.
 
 ## Interrupts
 
