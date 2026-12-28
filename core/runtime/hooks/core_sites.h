@@ -55,3 +55,4 @@
 #define RV_CORE_SITE_FileVolume_DrainAndFlush_entry 0x9a247b46u
 #define RV_CORE_SITE_ITunesDB_ImportPlaylistOrderIndex_call 0x5f87d3dau
 #define RV_CORE_SITE_ITunesDB_OrderIndexBytesLimit_word 0x0df0de6du
+#define RV_CORE_SITE_MediaList_SortOrderIndex_entry 0xd04a2cb7u

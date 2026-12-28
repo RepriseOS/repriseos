@@ -33,8 +33,19 @@ to 32 bits, so libraries over 65,535 tracks import. The word starts at
 With artwork for every track, Apple's firmware stops playing at about 35,000
 tracks. The import and the 14 MiB cache leave no heap for the screens. With these
 rules a library of 50,000 such tracks plays on flash storage with 14.0 MB of heap
-free, and one of 70,000 such tracks with 3.6 MB free. These numbers come from the
-emulator with 64 MB of RAM.
+free. Larger libraries use the [library pager](#library-pager):
+
+| Tracks | Free heap on the main menu | Lowest free heap |
+| --- | --- | --- |
+| 70,000 | 14.7 MB | 8.9 MB |
+| 80,000 | 11.1 MB | 4.7 MB |
+| 90,000, estimated from the two above | 7.5 MB | 0.4 MB |
+
+The lowest value comes from a test that plays all songs shuffled and opens Songs,
+Artists, Albums and Cover Flow. The estimated limit for such use is about 85,000
+tracks. These numbers come from the emulator with 64 MB of RAM and flash storage.
+The libraries have the sorted orders iTunes writes. Without them 80,000 tracks
+leave 3.4 MB at the lowest point.
 
 ## Library pager
 
@@ -42,13 +53,19 @@ A library of more than 65,524 tracks on flash storage keeps part of its data
 in `/Reprise/Cache/library.swap`: the title strings, the title entries, the
 large sorted orders and the ArtworkDB's thumbnail records. Their addresses lie
 in a 32 MiB window that Apple's memory map leaves empty. 32 pages of 4 KiB are
-in memory at a time. An access to another page loads it from the file
-(`core/runtime/libraries/pager/`). A smaller library and a hard disk load as
-before, and the pager's code stays on the disk.
+in memory at a time, more during a sort. An access to another page loads it
+from the file (`core/runtime/libraries/pager/`). A smaller library and a hard
+disk load as before, and the pager's code stays on the disk.
 
 Apple's importer skips the sorted orders iTunes wrote for a list of more than
 65,524 tracks. A paging library reads them, so its lists open without a sort
 of the titles.
+
+A sort reads the titles in random order. For that time the pager takes up to
+6.4 MB more heap for pages and leaves 1 MiB free. A library without a stored
+title order sorts its titles at the end of the import when all of them fit in
+that room. Otherwise the first list that needs the order sorts them, which can
+take very long.
 
 In the emulator a library of 80,000 tracks with artwork for every track plays
 from Songs with 5.7 MB of heap free. 7.9 MB of its data are in the file.
@@ -115,7 +132,7 @@ extension declares Now Playing indicators.
 boot, or when the switch turns on, which reads the disk.
 
 `pager` holds the library pager. It loads when a library that pages starts to
-import. Its pages and tables take 222 KB of heap more.
+import. Its pages and tables take 230 KB of heap more.
 
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
@@ -124,7 +141,7 @@ import. Its pages and tables take 222 KB of heap more.
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,724 |
 | `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
-| `pager` | none: the library pager | 5,476 |
+| `pager` | none: the library pager | 6,168 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |

@@ -51,7 +51,8 @@ The [RVX SDK](rvx-sdk/README.md) builds new ones. Games and apps use the
 - Loads extensions and gives them menus, settings, screens and files.
 - Shows a crash screen and saves a report. The next start skips the extension that
   crashed.
-- Plays libraries that are too large for Apple's firmware ([memory](docs/memory.md)).
+- Plays libraries that are too large for Apple's firmware: up to about 80,000 songs
+  with artwork on flash storage ([library size](docs/memory.md#library-size)).
 - Plays songs stored outside `iPod_Control` ([song locations](docs/music-locations.md)).
 - Shows the notices and licences of everything installed in **Settings > RepriseOS Info**.
 

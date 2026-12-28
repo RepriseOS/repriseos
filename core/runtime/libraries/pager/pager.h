@@ -11,6 +11,10 @@
 #define PAGE 4096u
 #define PAGES (RVX_PAGER_WINDOW_BYTES / PAGE)
 #define FRAMES 32u /* pages in memory */
+/* A sort of an order takes up to BANKS heap blocks of BANK_FRAMES more. */
+#define BANK_FRAMES 64u
+#define BANKS 24u
+#define MAX_FRAMES (FRAMES + BANKS * BANK_FRAMES)
 
 /* What the window holds, each in a fixed range of its pages. */
 enum { AREA_TITLES, AREA_ENTRIES, AREA_ORDERS, AREA_THUMBS, AREAS };
@@ -31,8 +35,6 @@ struct pager {
     uint32_t *in_file;   /* a bit per page: its bytes are in the file. A page
                           * without the bit reads as zeros. */
     void *file;
-    int16_t owner[FRAMES]; /* frame -> page, -1 for none */
-    uint32_t sums[FRAMES]; /* frame -> hash of the bytes it took over */
     uint32_t hand;
     /* Tasks between a fault and the end of its fill. */
     volatile uint32_t active_fills;
@@ -40,6 +42,16 @@ struct pager {
     /* Counters, read with a debugger. */
     uint32_t faults, fills, reads, zero_fills, writes, written_pages, stored_pages;
     uint32_t dropped_pages, reinstalls, refused, stale, reopens;
+    uint32_t most_frames;
+    /* FRAMES, or more in a sort. */
+    uint32_t frame_count;
+    /* Sorts in progress. */
+    uint32_t sorts;
+    /* The heap is too full for one more bank. */
+    uint8_t no_room;
+    uint8_t *banks[BANKS];
+    int16_t owner[MAX_FRAMES]; /* frame -> page, -1 for none */
+    uint32_t sums[MAX_FRAMES]; /* frame -> hash of the bytes it took over */
 };
 
 /* The running pager, or NULL. */
@@ -72,6 +84,13 @@ static inline int pager_holds(const void *address)
 {
     return (uintptr_t)address - RVX_PAGER_WINDOW < RVX_PAGER_WINDOW_BYTES;
 }
+
+/* Around a sort of an order. The pager takes more frames from the heap as the
+ * sort needs them. The end of the last sort gives them back. */
+void pager_sort_begin(void);
+/* 1 when the heap has room for `pages` pages at once in a sort. */
+int pager_sort_fits(uint32_t pages);
+void pager_sort_end(void);
 
 /* The filter on FileVolume_DrainAndFlush. */
 u32 pager_drain(u32 volume, u32 ref, const void *next);

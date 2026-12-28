@@ -9,8 +9,8 @@
  *   half-filled pages would go to the file again and again.
  * - The library's large sorted orders, after the import. Among them are the
  *   orders iTunes wrote, which Apple's importer skips for a list of more
- *   than 65,524 tracks (stored_order). Without them every list sorts the
- *   titles when it opens, and a sort reads the titles in no order.
+ *   than 65,524 tracks (stored_order). Without a stored title order the
+ *   import's end sorts the titles, and a sort reads them in random order.
  * - The ArtworkDB's thumbnail records, when the track list starts.
  *
  * Each move writes the heap block to the file, points Apple's field at the
@@ -234,12 +234,18 @@ static void imported(uint8_t *owner)
     uint8_t *cache = track_data ? track_data + TrackData_title_cache : NULL;
     uint8_t *titles = cache ? RV_FIELD(cache, StringCache_data, uint8_t *) : NULL;
     uint8_t *entries = cache ? RV_FIELD(cache, StringCache_entries, uint8_t *) : NULL;
-    if (titles)
-        migrate(titles, AREA_TITLES);
-    if (entries)
-        migrate(entries, AREA_ENTRIES);
     struct MediaList **slot = RV_FIELD(owner, MediaBrowser_library, struct MediaList **);
     struct MediaList *library = slot ? *slot : NULL;
+    if (titles)
+        migrate(titles, AREA_TITLES);
+    /* A library without a stored title order sorts its titles here when all
+     * their pages fit in the heap. Beside a play queue of the whole library
+     * they seldom fit. The entries are in the heap for the sort. */
+    if (library && buffers[AREA_TITLES].buffer &&
+        pager_sort_fits(buffers[AREA_TITLES].pages))
+        NATIVE_CALL(MediaList_BuildOrderIndex)(library, MediaOrderMode_Title);
+    if (entries)
+        migrate(entries, AREA_ENTRIES);
     if (!library)
         return;
     /* Album Artists sorts its groups with lookups all over one order: the
@@ -252,6 +258,17 @@ static void imported(uint8_t *owner)
                    ? AlbumArtist_order_mode
                    : MediaOrderMode_Album;
     page_orders(library, keep);
+}
+
+/* MediaList_SortOrderIndex(list, order, mode): sorts an order of any list that
+ * has no stored copy. */
+static int sort_order(struct MediaList *list, void *order, uint32_t mode,
+                      const void *next)
+{
+    pager_sort_begin();
+    int result = (int)rvx_next(next, (u32)list, (u32)order, mode, 0, 0, 0);
+    pager_sort_end();
+    return result;
 }
 
 /* The largest order body the importer takes: 262,132 tracks. */
@@ -453,6 +470,8 @@ static const struct rvx_hook hooks[] = {
     {RV_CORE_SITE_HeapBuffer_Resize_entry, (u32)resize, 0, RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_Heap_FreeWithTag_entry, (u32)free_entry, 0, RV_HOOK_MODE_REPLACE, 0},
     {RV_CORE_SITE_FileVolume_DrainAndFlush_entry, (u32)pager_drain, 0,
+     RV_HOOK_MODE_FILTER, 0},
+    {RV_CORE_SITE_MediaList_SortOrderIndex_entry, (u32)sort_order, 0,
      RV_HOOK_MODE_FILTER, 0},
     /* The limit rises with the call that reads into its own block. */
     {RV_CORE_SITE_ITunesDB_ImportPlaylistOrderIndex_call, (u32)stored_order, 0,
