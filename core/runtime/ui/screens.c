@@ -175,9 +175,30 @@ static PATCH_ARM u32 activate(void *controller, u32 entering)
     return result;
 }
 
+/* Apple ends a game when a screen covers it, which clears the selected game.
+ * Back on the game's screen it starts the selected game again, reads list
+ * entry -1 and faults. The game's screen closes before another one opens. The
+ * list the game was started from is below it. */
+static int leave_game(void)
+{
+    void *top = rvx_top_controller();
+    if (!top || ((u32 (*)(void *))osos_method(top, ScreenController_screen_id_method))(
+                    top) != RES_Game_Screen)
+        return 0;
+    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
+                                LayoutManager_saved_transition, uint16_t);
+    *saved = Transition_Instant;
+    ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(top, 0);
+    if (*saved == Transition_Instant)
+        *saved = Transition_Standard;
+    return 1;
+}
+
 static int present(struct frame *f, void *parent)
 {
     rvx_canvas_drop();
+    if (leave_game())
+        parent = NULL;
     if (!parent) {
         void *nav = ((void *(*)(void))ADDR_Navigator_Get)();
         parent = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
