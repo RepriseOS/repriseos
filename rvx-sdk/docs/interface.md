@@ -93,11 +93,12 @@ rv_stock_screen_open(self, RV_SETTINGS_EQ);
 rv_stock_screen_open(self, RV_SETTINGS_SHUFFLE); /* steps the setting */
 ```
 
-- `RV_MAIN_` names every row the Main menu can show, also those the user turned off. The rows of Music are `RES_MainMenu_Albums_Item`, `RES_MainMenu_Artists_Item` and so on.
+- `RV_MAIN_` names every row the Main menu can show, also those the user turned off. The rows of Music are `RV_MAIN_ALBUMS`, `RV_MAIN_ARTISTS` and so on.
 - `RV_SETTINGS_` names the rows of Settings.
 - `RV_MUSIC_`, `RV_EXTRAS_` and `RV_VIDEOS_` name the rows of those menus. `RV_PHOTOS_SETTINGS` opens the settings of Photos.
 - `RV_MAIN_SETTINGS` opens Apple's Settings menu.
 - `RV_MAIN_NOW_PLAYING` opens Now Playing. The call returns `RV_NOT_FOUND` while nothing plays.
+- Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks, Podcasts, Movies, TV Shows, Rentals and Music Videos return `RV_NOT_FOUND` when the library has none.
 - Apple's rows in a list (`RV_ROW_STOCK`) come with Apple's title and value. Select does this for them.
 
 ## Apple's menus on a canvas

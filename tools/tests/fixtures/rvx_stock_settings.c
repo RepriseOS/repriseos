@@ -361,46 +361,46 @@ static void test_time_zone(void)
     assert(rvx_stock_setting_set(RV_STOCK_SETTING_TIME_ZONE, 3) == NO_MEMORY);
     assert(rvx_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE, &v) == NO_MEMORY);
     struct rv_time_zone none;
-    assert(rvx_stock_time_zone(3, &none) == NO_MEMORY);
+    assert(rv_stock_time_zone(3, &none) == NO_MEMORY);
     assert(zone_frees == 3 && selected_zone_row == 10);
     zone_alloc_fails = 0;
 
     struct rv_time_zone z;
-    assert(rvx_stock_time_zone(205, &z) == BAD_ARGUMENT);
-    assert(rvx_stock_time_zone(-1, &z) == BAD_ARGUMENT);
-    assert(rvx_stock_time_zone(0, NULL) == BAD_ARGUMENT);
-    assert(rvx_stock_time_zone(2, &z) == OK);
+    assert(rv_stock_time_zone(205, &z) == BAD_ARGUMENT);
+    assert(rv_stock_time_zone(-1, &z) == BAD_ARGUMENT);
+    assert(rv_stock_time_zone(0, NULL) == BAD_ARGUMENT);
+    assert(rv_stock_time_zone(2, &z) == OK);
     assert(!strcmp(z.city, "Calgary") && z.minutes == 302 * 15 - 720);
     assert(z.daylight_saving == 0 && z.region == 3 && !zones_sorted);
     /* A character cut by the end of the buffer is dropped whole. */
-    assert(rvx_stock_time_zone(7, &z) == OK);
+    assert(rv_stock_time_zone(7, &z) == OK);
     assert(strlen(z.city) == 46 && z.daylight_saving == 1);
 }
 
 static void test_menu_items(void)
 {
     int32_t v = -1;
-    assert(rvx_stock_menu_item_get(0x1234, &v) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_get(0, &v) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_get(RV_MAIN_PODCASTS, NULL) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_set(RV_MAIN_PODCASTS, 2) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_get(RV_MAIN_RENTALS, &v) == RV_UNSUPPORTED);
-    assert(rvx_stock_menu_item_set(RV_MAIN_RENTALS, 1) == RV_UNSUPPORTED);
+    assert(rv_stock_menu_item_get(0x1234, &v) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_get(0, &v) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, NULL) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 2) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_get(RV_MAIN_RENTALS, &v) == RV_UNSUPPORTED);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_RENTALS, 1) == RV_UNSUPPORTED);
     assert(item_calls == 0 && notify_main == 0);
 
     main_rows[5 * 0x14 + MenuSettingsRow_visible] = 1;
-    assert(rvx_stock_menu_item_set(RV_MAIN_PODCASTS, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 1) == OK);
     assert(checked(main_rows, 14) == 1 && item_shown[RV_MAIN_PODCASTS & 63] == 1);
     assert(item_calls == 1);
-    assert(rvx_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == OK && v == 1);
+    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == OK && v == 1);
     assert(notify_main == 1 && notify_music == 0);
 
     /* Playlists and Video Playlists share their preference. */
-    assert(rvx_stock_menu_item_set(RV_MAIN_VIDEO_PLAYLISTS, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_VIDEO_PLAYLISTS, 1) == OK);
     assert(checked(main_rows, 3) == 1 && checked(main_rows, 17) == 1);
-    assert(rvx_stock_menu_item_get(RV_MAIN_PLAYLISTS, &v) == OK && v == 1);
+    assert(rv_stock_menu_item_get(RV_MAIN_PLAYLISTS, &v) == OK && v == 1);
     unsigned calls = item_calls;
-    assert(rvx_stock_menu_item_set(RV_MAIN_PLAYLISTS, 0) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PLAYLISTS, 0) == OK);
     assert(checked(main_rows, 3) == 0 && checked(main_rows, 17) == 0);
     assert(item_calls == calls + 2 && notify_music == 0);
     assert(item_shown[RV_MAIN_VIDEO_PLAYLISTS & 63] == 0);
@@ -408,39 +408,39 @@ static void test_menu_items(void)
     /* Both Radio rows change together; the items show only with a tuner. */
     unsigned main_before = notify_main, music_before = notify_music;
     calls = item_calls;
-    assert(rvx_stock_menu_item_set(RV_MAIN_RADIO, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_RADIO, 1) == OK);
     assert(item_calls == calls + 2);
     assert(checked(main_rows, 8) == 1 && checked(music_rows, 7) == 1);
     assert(item_shown[RV_MAIN_RADIO & 63] == 0 && item_shown[RV_MUSIC_RADIO & 63] == 0);
-    assert(rvx_stock_menu_item_get(RV_MUSIC_RADIO, &v) == OK && v == 1);
+    assert(rv_stock_menu_item_get(RV_MUSIC_RADIO, &v) == OK && v == 1);
     assert(notify_main == main_before + 1 && notify_music == music_before + 1);
     tuner = 1;
-    assert(rvx_stock_menu_item_set(RV_MUSIC_RADIO, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MUSIC_RADIO, 1) == OK);
     assert(item_shown[RV_MAIN_RADIO & 63] == 1 && item_shown[RV_MUSIC_RADIO & 63] == 1);
 
     main_before = notify_main;
-    assert(rvx_stock_menu_item_set(RV_MUSIC_GENRES, 0) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MUSIC_GENRES, 0) == OK);
     assert(checked(music_rows, 8) == 0 && notify_main == main_before);
     /* Rows outside the item's preference keep their checkmarks. */
     assert(checked(main_rows, 5) == 1 && checked(main_rows, 4) == 0);
     for (unsigned i = 0; i < 12; i++)
         assert(checked(music_rows, i) == (i == 7));
-    assert(rvx_stock_menu_item_get(RV_MUSIC_GENRES, &v) == OK && v == 0);
+    assert(rv_stock_menu_item_get(RV_MUSIC_GENRES, &v) == OK && v == 0);
     /* Reset Menu is no item. */
-    assert(rvx_stock_menu_item_set(0x0dad0899, 1) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_set(NULL, 0x0dad0899, 1) == BAD_ARGUMENT);
 }
 
 static int set_date(uint16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute,
                     uint8_t second)
 {
     struct rv_date_time t = {year, month, day, hour, minute, second, 0};
-    return rvx_stock_date_time_set(&t);
+    return rv_stock_date_time_set(NULL, &t);
 }
 
 static void test_date_time(void)
 {
-    assert(rvx_stock_date_time_set(NULL) == BAD_ARGUMENT);
-    assert(rvx_stock_date_time_get(NULL) == BAD_ARGUMENT);
+    assert(rv_stock_date_time_set(NULL, NULL) == BAD_ARGUMENT);
+    assert(rv_stock_date_time_get(NULL) == BAD_ARGUMENT);
     assert(set_date(1999, 12, 31, 0, 0, 0) == BAD_ARGUMENT);
     assert(set_date(2100, 1, 1, 0, 0, 0) == BAD_ARGUMENT);
     assert(set_date(2027, 0, 1, 0, 0, 0) == BAD_ARGUMENT);
@@ -461,7 +461,7 @@ static void test_date_time(void)
     assert(clock_offsets == 3 && reschedules == scheduled + 3);
     clock_now[DateTime_weekday] = 4;
     struct rv_date_time t;
-    assert(rvx_stock_date_time_get(&t) == OK);
+    assert(rv_stock_date_time_get(&t) == OK);
     assert(t.year == 2099 && t.month == 12 && t.day == 31);
     assert(t.hour == 23 && t.minute == 59 && t.second == 59 && t.weekday == 4);
 }

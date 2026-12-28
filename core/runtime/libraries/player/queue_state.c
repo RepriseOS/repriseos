@@ -50,7 +50,7 @@ int player_queue_editable(void *player)
     if (!(RV_FIELD(list, MediaList_flags, uint8_t) & MediaListFlags_Unlisted))
         return 0;
     uint32_t count = player_queue_count(player), index = 0;
-    if (RV_FIELD(player, MediaPlayer_current_track, void *)) {
+    if (has_track(player)) {
         index = RV_FIELD(player, MediaPlayer_current_index, uint32_t);
         if (index >= count) /* -1 as well */
             return 0;
@@ -63,7 +63,7 @@ int player_queue_editable(void *player)
             RV_FIELD(list, MediaList_root, void *) ||
         (RV_FIELD(entry, MediaEntry_flags, uint32_t) & MediaEntryFlags_Group))
         return 0;
-    if (!(RV_FIELD(list, MediaList_flags, uint8_t) & MediaListFlags_Shuffled))
+    if (!shuffled(list))
         return 1;
     void *order = RV_FIELD(list, MediaList_shuffle_index, void *);
     return order && RV_FIELD(order, MediaOrder_count, uint32_t) == count;
@@ -100,8 +100,7 @@ uint32_t player_queue_sync(struct player_queue *queue, void *player)
                  (MediaListFlags_Shuffled | MediaListFlags_ShuffleAlbums)) |
                 (RV_FIELD(list, MediaList_order_flags, uint8_t) &
                  MediaListOrderFlags_Reversed);
-        if (queue->platform->shuffle_orders)
-            orders = queue->platform->shuffle_orders(list);
+        orders = queue->platform->shuffle_orders(list);
     }
     if (list_id != queue->seen.list_id) {
         player_ids_clear(&queue->once, queue->platform->resize);
@@ -146,7 +145,7 @@ int player_queue_index_of(void *player, uint32_t id, uint32_t *index)
 void player_queue_note(struct player_queue *queue, void *player)
 {
     uint32_t now = 0;
-    if (RV_FIELD(player, MediaPlayer_current_track, void *) && player_list(player)) {
+    if (has_track(player) && player_list(player)) {
         uint32_t index = RV_FIELD(player, MediaPlayer_current_index, uint32_t);
         if (index < player_queue_count(player))
             now = player_entry_id(player_entry_at(player, index));

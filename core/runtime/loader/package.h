@@ -18,8 +18,8 @@ struct symbol_import {
 
 enum { MAX_MANIFEST = 1024, MAX_IMAGE = 2 * 1024 * 1024 };
 
-/* The packages of `folder` join `list` in the order of their file names. */
-void rvx_scan(Pkg **list, const char *folder);
+/* The packages of /Reprise/Extensions join `list` in the order of their file names. */
+void rvx_scan(Pkg **list);
 /* RVX_RUNNING for a package the runtime can start, else why it cannot. */
 int rvx_inspect(Pkg *p, void *f);
 struct rvx_lists;
@@ -32,8 +32,8 @@ int rvx_is_library(const struct rvx_manifest *m);
 Pkg *rvx_library(u32 hash);
 /* Whether the runtime answers the library itself, as it does reprise. */
 int rvx_is_runtime_library(u32 hash);
-/* Whether the manifest's library at `index` is optional: its imports stay 0
- * when it is missing, not running or lacks the function. */
+/* Whether the manifest's library at `index` is optional: the package starts
+ * without it. */
 int rvx_optional(const Pkg *p, unsigned index);
 
 /* What `loading` holds while a module loads, before and after its first call. */

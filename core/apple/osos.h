@@ -343,6 +343,14 @@ static inline void osos_string_init_bytes(struct osos_string *string, const void
     ((fn)ADDR_CppString_InitBytes)(string, data, size, allocator);
 }
 
+static inline void osos_string_init_text(struct osos_string *string, const char *text)
+{
+    uint32_t allocator = 0, length = 0;
+    while (text[length])
+        length++;
+    osos_string_init_bytes(string, text, length, &allocator);
+}
+
 static inline void osos_string_stream_init(void *stream, struct osos_string *string,
                                            uint32_t mode)
 {

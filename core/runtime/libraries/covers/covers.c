@@ -185,7 +185,13 @@ static struct cover *add(Pkg *owner, u32 artwork, u32 size)
 {
     u32 bytes = bmap_bytes(size);
     struct cover *c;
-    /* There is one empty cover per size, beside the budget. */
+    /* There is one empty cover per size, beside the budget. One of a size the canvas
+     * no longer draws makes room. */
+    for (struct cover *next, *old = artwork ? NULL : covers; old; old = next) {
+        next = old->next;
+        if (!old->artwork && old->gone)
+            drop(old);
+    }
     while (artwork && held + bytes > BUDGET) {
         if (!(c = spare()))
             return NULL;
@@ -441,7 +447,7 @@ int rv_cover_get(rv_extension_handle self, uint32_t artwork, int size,
     void *browser = cover_browser();
     struct cover *c = artwork ? find(artwork, (u32)size) : NULL;
     int result = !artwork ? RV_NOT_FOUND : RV_CONFLICT;
-    if (artwork && !c && front && !browser) {
+    if (artwork && (!c || c->state == QUEUED) && front && !browser) {
         awaited = 1;
         rvx_ui_timer_arm(&turn, RETRY_MS);
     } else if (artwork && !c && front) {
@@ -468,32 +474,7 @@ int rv_cover_get(rv_extension_handle self, uint32_t artwork, int size,
     return result;
 }
 
-/* `m` of `p` unloads. The file task uses only the library's memory. */
-static void forget(Pkg *p, const struct rvx_module *m)
-{
-    if (m != p->modules)
-        return;
-    for (struct cover *c = covers, *next; c; c = next) {
-        next = c->next;
-        if (c->owner != p)
-            continue;
-        if (c == loading) {
-            rvx_count_free(p, bmap_bytes(c->size));
-            rvx_count_free(p, sizeof *c);
-            rvx_count_alloc(NULL, bmap_bytes(c->size));
-            rvx_count_alloc(NULL, sizeof *c);
-            c->owner = NULL;
-        }
-        drop(c);
-    }
-}
-
-static int idle(void)
-{
-    return !started;
-}
-
 static const struct rvx_covers_calls calls = {rest};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
-    RVX_LIBRARY_MAGIC, rvx_library_exports, forget, idle, &calls};
+    RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, NULL, &calls};

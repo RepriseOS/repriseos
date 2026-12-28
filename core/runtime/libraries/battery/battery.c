@@ -35,13 +35,6 @@ static struct {
     uint8_t mode, plugged_in;
 } told;
 
-static uint32_t clock(void)
-{
-    uint8_t date[DateTime_bytes] __attribute__((aligned(4))) = {0};
-    NATIVE_CALL(RTC_ReadDateTime)((struct DateTime *)date);
-    return (uint32_t)NATIVE_CALL(DateTime_ToUnixSeconds)(date, 0);
-}
-
 static uint8_t charger(void)
 {
     uint32_t state = NATIVE_CALL(Power_GetChargeState)();
@@ -71,7 +64,7 @@ static void read_voltage(uint8_t mode, int minute)
 {
     uint32_t raw = 0;
     int valid = NATIVE_CALL(Battery_ReadAdc)(&raw) == 0;
-    uint32_t now = clock();
+    uint32_t now = rvx_rtc_seconds();
     /* A clock set back is no sleep. */
     if (now > last_read && now - last_read > SLEPT_LONG_SECONDS)
         estimate_distrust(&estimate);
@@ -104,7 +97,7 @@ static void settle(void)
 static void sample(struct rvx_ui_timer *self)
 {
     uint8_t mode = charger();
-    if (mode != estimate.mode || clock() - last_read > SLEPT_SECONDS)
+    if (mode != estimate.mode || rvx_rtc_seconds() - last_read > SLEPT_SECONDS)
         settle_left = SETTLE_SAMPLES;
     read_voltage(mode, !settle_left);
     if (settle_left)

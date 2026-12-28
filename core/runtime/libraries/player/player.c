@@ -164,19 +164,25 @@ static void seek(void *player, uint32_t position_ms)
 }
 
 /* The audio task takes all its commands at once and resumes before it loads. A
- * Resume that meets the load of a paused start is lost, so the song is queued again
- * to play. */
+ * Resume that meets the load of a paused start is lost. */
+static int resume_waits(void *player)
+{
+    return cued_id && cued_id == current_id(player) &&
+           NATIVE_CALL(MediaPlayer_IsPaused)(player) && (unloaded() || audio_busy());
+}
+
+/* A song that still loads is queued again to play. */
 static void resume(void *player)
 {
-    int waits = cued_id && cued_id == current_id(player) &&
-                NATIVE_CALL(MediaPlayer_IsPaused)(player) &&
-                (unloaded() || audio_busy());
+    int waits = resume_waits(player);
     uint32_t position_ms = waits ? position_of(player) : 0;
     cued_id = 0;
     NATIVE_CALL(MediaPlayer_Resume)(player);
     if (waits)
         requeue(player, position_ms);
 }
+
+static int watch_play(void);
 
 /* Loads the track and leaves the output off, as MediaTrack_StartPaused does. That
  * one also seeks. The first song after the boot has no stream yet, and a seek
@@ -199,6 +205,8 @@ static int start_paused(void *player, uint32_t index, uint32_t position_ms)
             position_ms);
     NATIVE_CALL(AudioWorker_QueueLoad)(NATIVE_CALL(AudioWorker_Get)(), place);
     cued_id = current_id(player);
+    /* Without the hook a Play button before the end of the load is lost. */
+    (void)watch_play();
     if (paused)
         return 1;
     RV_FIELD(player, MediaPlayer_play_state, uint8_t) = 1;
@@ -281,18 +289,16 @@ static int unlock(void *player, int result)
     return result;
 }
 
-/* After an edit of the queue. */
+/* After an edit of the queue. A failed rv_player_play can leave it empty. */
 static int edited(void *player, int result)
 {
+    static uint32_t told = 1; /* the first generation */
+    int changed = result == RV_OK || queue.generation != told;
+    told = queue.generation;
     unlock(player, result);
-    if (result == RV_OK)
+    if (changed)
         rvx_event_feed(RV_EVENT_QUEUE, 0);
     return result;
-}
-
-static int has_track(void *player)
-{
-    return RV_FIELD(player, MediaPlayer_current_track, void *) != NULL;
 }
 
 /* Play-once entries. The feed runs on whatever task changes the song, with the
@@ -342,21 +348,33 @@ static int watch(void *player)
 }
 
 /* The Play button asks whether the player is stopped and leaves it alone then. A
- * queue built on an empty player starts here. */
+ * queue built on an empty player starts here, and so does a paused start that still
+ * loads. */
 static u32 play_pressed(void *player, const void *next)
 {
     NATIVE_CALL(Mutex_Lock)((uint8_t *)player + MediaPlayer_mutex);
     int waits = !has_track(player) && player_queue_count(player) &&
                 player_queue_editable(player);
-    if (waits)
+    if (waits) {
         waits = start(player, 0, 0, 0);
+    } else if (resume_waits(player)) {
+        resume(player);
+        waits = 1;
+    }
     NATIVE_CALL(Mutex_Unlock)((uint8_t *)player + MediaPlayer_mutex);
     return waits ? 1 : rvx_next(next, (u32)player, 0, 0, 0, 0, 0);
 }
 
 static const struct rvx_hook play_hook = {RV_SITE_MediaPlayer_ToggleStopped_call,
                                           (u32)play_pressed, 0, RV_HOOK_MODE_FILTER, 0};
-static uint8_t waiting;
+
+static int watch_play(void)
+{
+    static uint8_t bound;
+    if (!bound)
+        bound = rvx_bind_core(&play_hook) == OK;
+    return bound;
+}
 
 int rv_player_get(struct rv_player_state *out)
 {
@@ -564,11 +582,8 @@ int rv_queue_insert(rv_extension_handle self, const struct rv_media_selection *i
     int result = player_source_from_selection(&source, items, 1);
     if (result == RV_OK && (flags & RV_QUEUE_ONCE) && !watch(player))
         result = RV_NO_MEMORY;
-    if (result == RV_OK && !waiting && !has_track(player)) {
-        waiting = rvx_bind_core(&play_hook) == OK;
-        if (!waiting)
-            result = RV_NO_MEMORY;
-    }
+    if (result == RV_OK && !has_track(player) && !watch_play())
+        result = RV_NO_MEMORY;
     if (result == RV_OK)
         result = player_queue_insert(&queue, player, &source, at, flags, generation,
                                      first_id);
@@ -723,10 +738,5 @@ int rv_media_selection_records(rv_extension_handle self, const void *const *reco
     return RV_OK;
 }
 
-static int idle(void)
-{
-    return !watching && !waiting && !queue.once.ranges && !held.timer.vtable;
-}
-
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
-    RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, idle, NULL};
+    RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, NULL, NULL};

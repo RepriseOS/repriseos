@@ -130,6 +130,7 @@ struct rvx_package {
     u32 resource_base, resource_count;
     struct rvx_resource_text *resource_texts;
     u32 live, peak; /* heap it holds now and the most it held */
+    u32 memory;     /* the manifest's limit in bytes, 0 without one */
     Pkg *holder;    /* the extension holding what a conflict lost, NULL for the core */
     /* Its text pool in the iPod's language from its start, the newest first
      * (text.c). One turned off at startup holds only its name and description
@@ -141,6 +142,7 @@ struct rvx_package {
     uint8_t logging;
     uint8_t smooth_motion; /* its Smooth Motion switch: enum reprise_switch */
     uint8_t disabled, boot_disabled;
+    uint8_t memory_told; /* its log has the warning about `memory` */
     uint8_t used; /* a button opened a screen from it (rvx_input_covered) */
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
     uint16_t core_libraries; /* bit n: a module imports from core library n */
@@ -171,6 +173,9 @@ extern Pkg *rvx_packages, *rvx_rejected;
 
 /* Counts an Apple heap block of `bytes` to `p`, or to the core for NULL. */
 void rvx_count_alloc(Pkg *p, u32 bytes);
+/* Each pass of the UI task: warns in the log of an extension that went over the
+ * memory its manifest names. */
+void rvx_memory_tick(void);
 void rvx_count_free(Pkg *p, u32 bytes);
 /* The runtime image and the heap of its own screens. */
 u32 rvx_core_bytes(void);
@@ -245,9 +250,8 @@ void rvx_file_close(Pkg *, File *);
 int rvx_file_async(Pkg *, int when, int (*work)(void *), void (*done)(void *, int),
                    void *arg);
 void rvx_file_async_cancel(Pkg *, const void *arg);
-/* The same for the core, at once. `arg` names the work for the cancel. */
+/* The same for the core, at once. */
 int rvx_core_async(int (*work)(void *), void (*done)(void *, int), void *arg);
-void rvx_core_async_cancel(const void *arg);
 void rvx_files_save(Pkg *, const struct rvx_module *);
 void rvx_files_sleep(void);
 void rvx_files_wake(void);
@@ -425,8 +429,8 @@ int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
 /* Before a sleep, disk mode and a restart: rvx_settings_flush and the files
  * that wait. */
 void cfw_rvx_flush(void);
-/* Alarms, the logs and the settings. RV_DISK_ERROR when a setting stays unsaved. */
-int rvx_settings_flush(void);
+/* Saves alarms, the logs and the settings. */
+void rvx_settings_flush(void);
 /* The saving of Apple's alarms, and Sleep Timer (alarms.c). */
 void rvx_alarms_bind(void);
 void rvx_alarms_flush(void);

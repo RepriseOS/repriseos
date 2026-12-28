@@ -52,8 +52,8 @@ manifest.toml:
     expected = 0xeb0119f6        # the word there now; the core refuses a mismatch
     argc = 0                     # register arguments, at most 4; 0 for word
 
-The keys capabilities, memory, writes and site_request, events of a module and stack
-of a site: manifest_lists.py.
+The keys capabilities, memory and writes, events of a module and stack of a site:
+manifest_lists.py.
 
     [[asset]]
     name = "eq-icon"             # [a-z0-9_-]{1,31}

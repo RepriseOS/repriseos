@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Canvas screens: the view and controller classes they use, their ticks and
- * the last draw of one that closes. */
+/* Canvas screens: the view and controller classes they use and their
+ * ticks. */
 
 #include "screens.h"
 #include "pages.h"
@@ -237,8 +237,7 @@ void rvx_slide_end(u32 slides)
 {
     if (!slides)
         return;
-    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
-                                LayoutManager_saved_transition, uint16_t);
+    uint16_t *saved = rvx_saved_transition();
     if (*saved == Transition_ScreenPush)
         *saved = Transition_Standard;
     if (slides != 1)
@@ -271,6 +270,8 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
     if (!f || !f->covered || f->leaving || f->ctx.leaving)
         return result;
     f->covered = f->stock_above = 0;
+    if (f->pop_pending)
+        rvx_pop_later(f);
     rvx_forget_missing_bitmaps(&f->bitmaps);
     if (f->screen->canvas.uncovered)
         f->screen->canvas.uncovered(&f->ctx);

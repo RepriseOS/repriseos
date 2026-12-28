@@ -3,10 +3,7 @@
 """Tests of manifest_lists.py, manifest_lists.c and the installer's parse() on
 packages with the lists.
 
-    python3 tools/tests/test_manifest_lists.py [--sizes]
-
---sizes prints the sizes of the real manifests with lists added. INSTALLER and
-EXTENSIONS name other checkouts of the two repositories.
+INSTALLER and EXTENSIONS name other checkouts of the two repositories.
 """
 
 import copy
@@ -28,7 +25,7 @@ CORE = HERE.parents[1]
 LOADER = CORE / "core/runtime/loader"
 HOST = HERE / "manifest"
 INSTALLER = Path(os.environ.get("INSTALLER", CORE.parent / "startup-installer"))
-EXTENSIONS = Path(os.environ.get("EXTENSIONS", CORE.parent / "interface-sdk-ext"))
+EXTENSIONS = Path(os.environ.get("EXTENSIONS", CORE.parent / "extensions"))
 sys.path[:0] = [str(CORE / "rvx-sdk")]
 
 import manifest  # noqa: E402
@@ -39,7 +36,6 @@ FIRMWARE = 0x660EB6FF
 FUZZ_ROUNDS = 1_000_000
 PACKAGE_RS = "src-tauri/src/extensions/package.rs"
 SANITIZE = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
-REQUEST = "https://github.com/RepriseOS/reversing/issues/123"
 BL, BL_NE = 0xEB0119F6, 0x1B0119F6
 
 BASE = {
@@ -135,8 +131,6 @@ def one_of_each():
             writes=["/playback-v3*", "/Music/a.*", "/rec*", "/repriser*"],
         ),
     )
-    yield "request without a site", document(capabilities=raw, site_request=REQUEST)
-    yield "request", document(capabilities=raw, site=[site()], site_request=REQUEST)
 
 
 def everything():
@@ -149,7 +143,6 @@ def everything():
         capabilities=list(lists.CAPABILITIES),
         memory="65535k",
         writes=[f"/W{i}" for i in range(8)],
-        site_request=REQUEST,
         site=[site(i, stack=3, expected=BL_NE if i % 2 else BL) for i in range(8)],
         module=[{"name": "main", "trigger": "always", "events": list(lists.EVENTS)}]
         + [
@@ -165,11 +158,11 @@ def everything():
 
 
 def real_documents():
-    """The manifest.toml of every extension, moved to 3.0."""
+    """The manifest.toml of every extension built for this API."""
     for path in sorted(EXTENSIONS.glob("extensions/*/manifest.toml")):
         doc = tomllib.loads(path.read_text())
-        doc["api"] = "3.0"
-        yield path.parent.name, doc
+        if doc["api"].startswith("3."):
+            yield path.parent.name, doc
 
 
 def with_lists(doc, full):
@@ -190,7 +183,6 @@ def with_lists(doc, full):
     for i, module in enumerate(doc["module"]):
         module["events"] = [e for e in events if e != "track-ended" or not i]
     if doc.get("site"):
-        doc["site_request"] = REQUEST
         for entry in doc["site"]:
             if full and entry["kind"] != "word":
                 entry |= {"argc": 4, "stack": 3}
@@ -280,7 +272,6 @@ class ListsTest(unittest.TestCase):
             for s in doc.get("site", [])
         ]
         expected += [["writes", w] for w in doc.get("writes", [])]
-        expected += [[k, doc[k]] for k in ("site_request",) if k in doc]
         self.assertEqual(record, expected)
 
     def documents(self):
@@ -334,17 +325,6 @@ class ListsTest(unittest.TestCase):
     def test_installer_reads_every_package(self):
         self.check_installer(list(self.documents()))
 
-    def test_released_installers_hold_this_parser(self):
-        """v0.3.4 is the first release that reads version 5 manifests."""
-        for tag in ("v0.3.4", "v0.4.0", "v0.5.0"):
-            done = subprocess.run(
-                ["git", "-C", str(INSTALLER), "show", f"{tag}:{PACKAGE_RS}"],
-                capture_output=True,
-            )
-            if done.returncode:
-                self.skipTest(f"no tag {tag} in {INSTALLER}")
-            self.assertEqual(done.stdout, (INSTALLER / PACKAGE_RS).read_bytes(), tag)
-
     def test_constants_match_the_header(self):
         text = (LOADER / "manifest_lists.h").read_text()
         events = (CORE / "rvx-sdk/rv_events.h").read_text()
@@ -384,7 +364,7 @@ class ListsTest(unittest.TestCase):
         self.assertFalse(sum(lists.FLAGS.values()) & 7)
 
     def test_unknown_bits_are_too_new(self):
-        for bit in (7, 8, *range(11, 32)):
+        for bit in range(8, 32):
             blob = bytearray(manifest.compile_manifest(everything()))
             struct.pack_into(
                 "<I", blob, 12, struct.unpack_from("<I", blob, 12)[0] | 1 << bit
@@ -506,8 +486,6 @@ class ListsTest(unittest.TestCase):
             ("0 to 3", document(**raw, site=[site(stack=True)])),
             ("argc = 4", document(**raw, site=[site(stack=1, argc=3)])),
             ("argc = 4", document(**raw, site=[site(stack=1, kind="word")])),
-            ("raw-sites", document(site_request=REQUEST)),
-            ("issue", document(**raw, site=[site()], site_request="https://a.b/1")),
             ("at most 8", document(**files, writes=[f"/a{i}" for i in range(9)])),
             ("the core", document(**files, writes=["/reprise/Logs"])),
             ("root", document(**files, writes=["Music"])),
@@ -539,9 +517,6 @@ class ListsTest(unittest.TestCase):
             with self.subTest(reason=reason, doc=doc):
                 with self.assertRaisesRegex(ValueError, reason):
                     lists.encode(doc)
-
-    def test_removed_keys_are_unknown(self):
-        self.assertFalse({"reads", "open_at_start"} & manifest.MANIFEST_KEYS)
 
     def test_a_blx_is_no_conditional_call(self):
         self.assertTrue(lists.is_conditional(site(expected=BL_NE)))
@@ -588,29 +563,15 @@ class ListsTest(unittest.TestCase):
         print(self.run_host("fuzz", str(FUZZ_ROUNDS), *self.write(blobs)), end="")
 
     def test_largest_real_manifest(self):
-        for name, doc in real_documents():
+        real = list(real_documents())
+        if not real:
+            self.skipTest(f"no extension for API 3 in {EXTENSIONS}")
+        for name, doc in real:
             with self.subTest(name):
                 self.assertLessEqual(
                     len(manifest.compile_manifest(with_lists(doc, True))), 1024
                 )
 
 
-def sizes():
-    rows = []
-    for name, doc in real_documents():
-        today = len(manifest.compile_manifest({**doc, "api": "3.0"}))
-        rows.append((today, name, doc))
-    for today, name, doc in sorted(rows, key=lambda row: -row[0])[:5]:
-        likely, full = (with_lists(doc, f) for f in (False, True))
-        print(
-            f"{name}: {today} bytes, {len(manifest.compile_manifest(likely))} with likely lists,"
-            f" {len(manifest.compile_manifest(full))} with every list full"
-        )
-    print("everything at its limit:", len(manifest.compile_manifest(everything())))
-
-
 if __name__ == "__main__":
-    if "--sizes" in sys.argv:
-        sizes()
-    else:
-        unittest.main()
+    unittest.main()

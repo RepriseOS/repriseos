@@ -81,7 +81,7 @@ int events_track_read(struct events_module *module, struct rv_track_ended *out,
 /* What the platform calls on the UI task. */
 void events_deliver(void);
 void events_minute(void);
-/* The core's dark state (backlight off and no input) changed. */
+/* The core's dark state (backlight off for 10 s, unless it is set to Always Off) changed. */
 void events_dark_set(int dark);
 
 #endif

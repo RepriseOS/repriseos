@@ -48,17 +48,14 @@ static int fail(struct player_queue *queue, void *player, int result)
 {
     NATIVE_CALL(MediaPlayer_ResetPlaybackList)(player);
     player_queue_sync(queue, player);
-    player_queue_touch(queue);
     return result;
 }
 
 static int32_t place_of(struct MediaList *list, struct MediaEntry *entry)
 {
-    int shuffled = RV_FIELD(list, MediaList_flags, uint8_t) & MediaListFlags_Shuffled;
-    int reversed = (RV_FIELD(list, MediaList_order_flags, uint8_t) &
-                    MediaListOrderFlags_Reversed) != 0;
     return NATIVE_CALL(MediaList_GetEntryOrderIndex)(
-        entry, shuffled ? MediaOrderMode_Shuffle : MediaOrderMode_Database, reversed);
+        entry, shuffled(list) ? MediaOrderMode_Shuffle : MediaOrderMode_Database,
+        reversed(list));
 }
 
 int player_queue_play(struct player_queue *queue, void *player,
@@ -108,7 +105,6 @@ int player_queue_play(struct player_queue *queue, void *player,
     if (!queue->platform->start(player, place, plan->position_ms, plan->paused))
         return fail(queue, player, RV_CONFLICT);
     player_queue_sync(queue, player);
-    player_queue_touch(queue);
     return RV_OK;
 }
 

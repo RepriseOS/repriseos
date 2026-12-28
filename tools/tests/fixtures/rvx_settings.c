@@ -32,7 +32,7 @@ struct handle {
 };
 
 static struct fake files[16];
-static unsigned opens, lists, blocks, fail_alloc, fail_open;
+static unsigned opens, lists, blocks, fail_alloc, fail_open, fail_write, writes;
 static int32_t counted;
 static uint16_t changed_key;
 
@@ -94,6 +94,9 @@ int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
 {
     (void)p;
     struct handle *h = (struct handle *)f;
+    writes++;
+    if (fail_write)
+        return RV_DISK_ERROR;
     memcpy(h->file->data + h->pos, data, bytes);
     h->pos += bytes;
     if (h->file->size < h->pos)
@@ -287,6 +290,23 @@ int main(void)
     assert(opens == 2 && lookup(".settings/0004") && lookup(".settings/0077"));
     rvx_settings_load(p);
     assert(lists == 1);
+
+    /* A setting the disk refuses stays unwritten until a later save writes it. It
+     * counts for its own extension alone. */
+    static Pkg other;
+    writes = 0;
+    assert(!rvx_settings_dirty(p));
+    assert(rvx_set_int(p, 4, 5) == OK && rvx_settings_dirty(p));
+    fail_write = 1;
+    cfw_rvx_flush();
+    assert(rvx_settings_dirty(p) && !rvx_settings_dirty(&other) && writes == 1);
+    fail_write = 0;
+    cfw_rvx_flush();
+    assert(!rvx_settings_dirty(p) && writes == 2);
+    assert(rvx_set_int(p, 4, 6) == OK);
+    cfw_rvx_flush();
+    cfw_rvx_flush();
+    assert(writes == 3);
 
     /* Stored values come back at the start; later reads open nothing. */
     put(".settings/00AB", RV_SETTING_TYPE_INT, &n, sizeof n);

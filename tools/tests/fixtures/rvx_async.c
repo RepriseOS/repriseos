@@ -439,20 +439,28 @@ int main(void)
     began = clock_us;
     rvx_files_sleep();
     assert(clock_us - began == 10000000 && log_lines == 2 && logged == &pkg);
+    rvx_files_wake();
+
+    /* So do the save before the sleep and the sleep together. */
+    assert(rvx_file_async(&pkg, DISK, work, done, second) == OK);
+    began = clock_us;
+    rvx_files_save(NULL, NULL);
+    rvx_files_sleep();
+    assert(clock_us - began == 10000000 && log_lines == 3 && logged == &pkg);
     stuck = 0;
     jobs->state = JOB_ENDED;
     finish();
     rvx_files_wake();
+    run_worker();
+    deliver();
+    assert(works == 1 && dones == 2);
     clean();
 
-    /* The core's own work: no extension, its own cancel. */
+    /* The core's own work: no extension. */
     assert(rvx_core_async(work, core_done, data) == OK && core_bytes);
-    assert(rvx_core_async(work, core_done, second) == OK);
     assert(rvx_file_async(&pkg, NOW, work, done, data) == OK);
     rvx_file_async_cancel(&pkg, data);
-    assert(jobs && jobs->next && !jobs->next->next);
     rvx_drop_jobs(&pkg, modules + 1);
-    rvx_core_async_cancel(second);
     assert(jobs && !jobs->next);
     run_worker();
     deliver();

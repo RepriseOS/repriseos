@@ -110,8 +110,7 @@ int rvx_leave_game(void)
     void *top = rvx_top_controller();
     if (!top || rvx_screen_id(top) != RES_Game_Screen)
         return 0;
-    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
-                                LayoutManager_saved_transition, uint16_t);
+    uint16_t *saved = rvx_saved_transition();
     *saved = Transition_Instant;
     ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(top, 0);
     if (*saved == Transition_Instant)

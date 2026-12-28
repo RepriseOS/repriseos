@@ -32,7 +32,7 @@ enum { hold_changed };
 #include "../../../core/runtime/ui/canvas.c"
 
 volatile u32 cfw_sleep_count;
-struct frame *rvx_drawing, *rvx_closing;
+struct frame *rvx_drawing;
 static struct frame *shown;
 static uint32_t now_us, due_ms, starts;
 static int armed;
@@ -54,7 +54,6 @@ void core_clone_set_style(uint32_t l, uint32_t t, int16_t e, int16_t x)
 {
     (void)l, (void)t, (void)e, (void)x;
 }
-uint32_t core_template(enum core_template kind) { (void)kind; return 0; }
 void rvx_advance_push(struct frame *f, void *c, enum push_milestone m)
 {
     (void)f, (void)c, (void)m;
@@ -62,10 +61,9 @@ void rvx_advance_push(struct frame *f, void *c, enum push_milestone m)
 void rvx_begin_draw(void *c, const int32_t *b) { (void)c, (void)b; }
 void rvx_end_draw(void) {}
 int rvx_bind_core(const struct rvx_hook *h) { (void)h; return OK; }
-void rvx_canvas_redraw(struct frame *f) { (void)f; }
 void rvx_forget_missing_bitmaps(struct cached_bitmap **l) { (void)l; }
+void rvx_pop_later(struct frame *f) { (void)f; }
 struct frame *rvx_frame_of(void *c) { (void)c; return shown; }
-struct frame *rvx_owner_of(u32 id) { (void)id; return shown; }
 void rvx_paint_background(int y) { (void)y; }
 u32 rvx_screen_deactivate(void *c, u32 leaving) { (void)c, (void)leaving; return 0; }
 u32 rvx_screen_destroy(void *c, u32 mode) { (void)c, (void)mode; return 0; }

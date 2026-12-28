@@ -208,7 +208,8 @@ enum rv_row_kind {
  * for an album or artist list's "All" row) and `list` the controller of the
  * list it opened on (NULL for Now Playing). A screen the menu's row or action
  * opens keeps all three for all its callbacks, and so does a screen opened
- * above it; elsewhere `selection` and `list` are NULL and `row` -1. A row that
+ * above it; elsewhere `selection` and `list` are NULL and `row` -1. The songs of an
+ * album or artist end with the next menu (struct rv_media_selection). A row that
  * opens a screen from a context menu follows the menu with no frame of the
  * screen underneath. `leaving` is 1 from the screen's `closed` on, where
  * `controller` may be NULL. Valid during the callback only. */

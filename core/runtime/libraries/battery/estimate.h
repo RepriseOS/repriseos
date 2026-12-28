@@ -17,7 +17,6 @@ struct estimate {
     uint32_t samples;    /* since the start or the last change of `mode` */
     uint32_t since_step; /* samples since `percent` last moved */
     uint8_t mode;        /* enum estimate_mode */
-    uint8_t started;     /* has a reading */
     uint8_t settling;    /* follows the first readings both ways */
     uint8_t full;        /* the last reading was ESTIMATE_FULL too */
     int8_t percent;      /* -1 before the first reading */

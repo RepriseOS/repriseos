@@ -89,6 +89,8 @@ const struct rv_media_selection *rvx_selection_group(struct rv_media_selection *
                                                      void *controller, int32_t row);
 /* A screen has its own copy of the selection. */
 void rvx_selection_keep(const struct rv_media_selection *s);
+/* A screen with the selection is gone. */
+void rvx_selection_left(const struct rv_media_selection *s);
 /* A menu row's action has returned. */
 void rvx_selection_done(void);
 u32 rvx_selection_on_the_go(u32 app, u32 row, u32 browser, u32 save, const void *next);

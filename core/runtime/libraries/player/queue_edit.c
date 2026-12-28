@@ -20,17 +20,6 @@ static struct MediaEntry *root_of(struct MediaList *list)
     return RV_FIELD(list, MediaList_root, struct MediaEntry *);
 }
 
-static int shuffled(struct MediaList *list)
-{
-    return RV_FIELD(list, MediaList_flags, uint8_t) & MediaListFlags_Shuffled;
-}
-
-static int reversed(struct MediaList *list)
-{
-    return (RV_FIELD(list, MediaList_order_flags, uint8_t) &
-            MediaListOrderFlags_Reversed) != 0;
-}
-
 static struct MediaEntry *neighbour(struct MediaEntry *entry, int backwards)
 {
     return backwards ? RV_FIELD(entry, MediaEntry_previous, struct MediaEntry *)
@@ -45,11 +34,6 @@ static uint32_t *rank_of(struct MediaEntry *entry)
 static int32_t *current_index(void *player)
 {
     return &RV_FIELD(player, MediaPlayer_current_index, int32_t);
-}
-
-static int has_track(void *player)
-{
-    return RV_FIELD(player, MediaPlayer_current_track, void *) != NULL;
 }
 
 /* The songs of a shuffled list by ascending rank, until the next link. */
@@ -279,7 +263,6 @@ int player_queue_remove(struct player_queue *queue, void *player, uint32_t index
             if (!index || !NATIVE_CALL(MediaPlayer_IsRepeatAll)(player)) {
                 NATIVE_CALL(MediaPlayer_Stop)(player); /* drops the list */
                 player_queue_sync(queue, player);
-                player_queue_touch(queue);
                 return RV_OK;
             }
             next = 0;

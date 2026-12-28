@@ -95,10 +95,7 @@ static struct MediaList *opened_list(void)
     const char *name = (const char *)ADDR_NavigatorKey_PlaylistPtr;
     void *properties = (void *)ADDR_NavigatorProperties;
     struct osos_string key;
-    u32 allocator = 0, length = 0;
-    while (name[length])
-        length++;
-    osos_string_init_bytes(&key, name, length, &allocator);
+    osos_string_init_text(&key, name);
     struct MediaList *list = NULL;
     if (NATIVE_CALL(NavigatorProperties_Has)(properties, &key))
         list = NATIVE_CALL(NavigatorProperties_GetPointer)(properties, &key);

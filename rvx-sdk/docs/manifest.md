@@ -15,6 +15,7 @@
 | `note` | optional: one line under the version, such as "Ported from Rockbox" |
 | `content` | optional: a folder under `/Reprise/` the extension reads, or a list of up to four. A name is a capital letter and 1 to 15 lower-case letters or digits, such as `Themes`. `Extensions`, `Data`, `Settings`, `Firmware`, `Crashes` and `Logs` are the core's. RepriseOS creates a missing folder when the extension starts. One extension owns a folder: a second extension that names it fails to start |
 | `capabilities` | what the extension uses of the iPod, see [Capabilities](#capabilities) |
+| `memory` | optional: the most memory the extension should hold, such as `256k` or `1m`, see [Memory](#memory) |
 | `writes` | optional: up to eight files and folders on the disk the extension writes to, such as `/iPod_Control/iTunes`. A `*` at the end stands for the rest of a name, as in `/playback-v3*`. See [Files](files.md#writing-outside-the-data-folder) |
 | `[libraries]` | optional: two lists, `required` and `optional`, of the library ids whose functions the modules call; at most four ids in all; see [Libraries](modules.md#libraries) |
 | `exports` | a library's functions, by C name |
@@ -69,6 +70,20 @@ kind = "icon"
 | `files-write` | `writes` |
 | `background` | work that goes on while the screen is dark. The `minute` event comes in the dark with it, see [Events](events.md#in-the-dark). Repeating timers run in the dark in any case. Declare it for them too. The packer takes the author's word for it |
 | `smooth-motion` | a canvas with `tick_ms` under 33, see [Canvases](ui.md#canvases). The extension's page gets a Smooth Motion switch. The packer takes the author's word for it |
+
+## Memory
+
+`memory = "256k"` helps to find a leak. When the extension holds more, RepriseOS writes a warning to its [log](logging.md), once after each start of the iPod:
+
+```
+W used 270 KB of memory, the manifest says 256 KB
+```
+
+- The extension runs on and still gets memory.
+- The extension needs the Logging switch, and it has to be on. A full log buffer drops the warning like any other line.
+- The count holds the loaded modules, `rv_alloc`, assets, open files, timers, settings and the log's buffer. Memory from Apple's functions is not in it.
+- Set it a little above the most the extension holds in use. Open every screen before you read the number.
+- `reprise_extension` gives the memory an extension holds now and the most it held.
 
 ## Credits
 

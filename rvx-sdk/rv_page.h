@@ -118,7 +118,9 @@ const void *(rv_page_bitmap)(const struct rv_page *page);
  * returns to the screen below.
  *
  * RV_NOT_FOUND for any other item, such as the number of an extension's row
- * (rv_menu_row_select opens that), and for RV_MAIN_NOW_PLAYING while nothing plays.
+ * (rv_menu_row_select opens that), for RV_MAIN_NOW_PLAYING while nothing plays, and
+ * for Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks,
+ * Podcasts, Movies, TV Shows, Rentals and Music Videos without such items.
  * RV_CONFLICT in a draw callback, in `covered` while another of these screens opens,
  * while the music library loads, over a lock screen and before the first screen is
  * open. */
@@ -144,7 +146,8 @@ int (rv_menu_row)(rv_extension_handle self, enum rv_menu menu, uint32_t index,
  * Apple or of an extension. An action gets Apple's Main menu in ctx->controller.
  *
  * RV_NOT_FOUND for a row that is not shown now: rv_stock_screen_open opens Apple's
- * hidden ones. RV_CONFLICT in the cases of rv_stock_screen_open. UI task. */
+ * hidden ones. For Apple's rows also RV_NOT_FOUND and RV_CONFLICT in the cases of
+ * rv_stock_screen_open. UI task. */
 int (rv_menu_row_select)(rv_extension_handle self, uint32_t item);
 
 /* What an extension shows beside the shuffle icon of Now Playing. */

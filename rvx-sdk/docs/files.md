@@ -89,9 +89,9 @@ rv_file_async(self, RV_FILE_WHEN_NOW, read_header, header_ready, header);
 
 A handle takes one call at a time. A call of another task on it returns `RV_CONFLICT` meanwhile.
 
-Use `RV_FILE_WHEN_DISK_RUNS` to save data. The work waits until the disk runs for something else. RepriseOS runs it before the iPod sleeps, before disk mode and before a restart. It also runs before the module unloads. A crash loses work that still waits.
+Use `RV_FILE_WHEN_DISK_RUNS` to save data. The work waits until the disk runs for something else. RepriseOS runs it before the iPod sleeps, before disk mode and before a restart. It also runs before the module unloads. A module that unloads during disk mode loses it. A crash loses work that still waits.
 
-A sleep waits up to 10 seconds for work that runs. Longer work adds a line to the extension's log.
+A sleep waits up to 10 seconds for work that runs. Longer work adds a line to the extension's log. Disk mode starts only after running work has ended, however long it takes.
 
 `work` and `done` are functions of a loaded module of the extension. A module cannot start work in its entry function.
 

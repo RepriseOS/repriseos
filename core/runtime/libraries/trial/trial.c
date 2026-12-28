@@ -176,9 +176,8 @@ static const struct screen dialog = {
 /* Over the Main menu, Apple's or that of another interface. */
 static int ready(void)
 {
-    void *top = rvx_top_controller(), *app = *(void **)ADDR_App;
-    if (!top || !app ||
-        RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
+    void *top = rvx_top_controller();
+    if (!top || pages_busy())
         return 0;
     const struct frame *f = rvx_frame_of(top);
     return f ? f->root && f->settled

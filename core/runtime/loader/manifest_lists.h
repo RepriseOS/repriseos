@@ -13,7 +13,6 @@
  *   memory        u16, KiB
  *   raw sites     u8 for each raw site: enum rvx_raw_bits
  *   writes        u8 count, then as many texts
- *   site_request  one text
  *
  * A text ends in a 0 and is not empty. */
 enum rvx_list_flags {
@@ -21,11 +20,9 @@ enum rvx_list_flags {
     RVX_LIST_EVENTS = 1 << 4,
     RVX_LIST_MEMORY = 1 << 5,
     RVX_LIST_RAW_SITES = 1 << 6,
-    /* Bits 7 and 8 stay unused. */
-    RVX_LIST_WRITES = 1 << 9,
-    RVX_LIST_SITE_REQUEST = 1 << 10,
+    RVX_LIST_WRITES = 1 << 7,
     /* Bits 0-1 hold the stability, bit 2 is RVX_MANIFEST_LIBRARY. */
-    RVX_FLAGS_KNOWN = ((1 << 11) - 1) & ~(3 << 7),
+    RVX_FLAGS_KNOWN = (1 << 8) - 1,
 };
 
 /* Values are never reused or reordered. New ones go at the end. */
@@ -75,8 +72,7 @@ struct rvx_lists {
     uint32_t memory;       /* bytes, 0 without a limit */
     const uint8_t *events; /* read with rvx_lists_events */
     const uint8_t *raw;    /* read with rvx_lists_raw */
-    const char *writes; /* read with rvx_lists_text */
-    const char *site_request;
+    const char *writes;    /* read with rvx_lists_text */
     uint8_t write_count;
 };
 

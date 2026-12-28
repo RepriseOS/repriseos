@@ -53,12 +53,6 @@ static u32 replaceable(u32 screen)
     return RV_STOCK_NONE;
 }
 
-static uint16_t *saved_transition(void)
-{
-    return &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_saved_transition,
-                     uint16_t);
-}
-
 static struct frame *main_frame(void)
 {
     for (struct frame *f = rvx_top; f; f = f->parent)
@@ -124,10 +118,7 @@ static int requested(void)
     int found = 0;
     for (u32 i = 0; i < sizeof keys / sizeof *keys && !found; i++) {
         struct osos_string key;
-        u32 allocator = 0, length = 0;
-        while (keys[i][length])
-            length++;
-        osos_string_init_bytes(&key, keys[i], length, &allocator);
+        osos_string_init_text(&key, keys[i]);
         found = NATIVE_CALL(NavigatorProperties_Has)((void *)ADDR_NavigatorProperties,
                                                      &key);
         osos_string_destroy(&key);
@@ -151,7 +142,7 @@ static void open_main(void)
         rvx_ui_timer_arm(&main_timer, WAIT_MS);
         return;
     }
-    uint16_t *saved = saved_transition();
+    uint16_t *saved = rvx_saved_transition();
     int instant = *saved == Transition_Standard;
     if (instant)
         *saved = Transition_Instant;
@@ -165,7 +156,7 @@ static void open_main(void)
 /* The same from the extension's Main menu, which is on top. */
 static void follow_request(void)
 {
-    uint16_t *saved = saved_transition(), before = *saved;
+    uint16_t *saved = rvx_saved_transition(), before = *saved;
     *saved = Transition_Hidden;
     if (page_choose_stock(RES_MainMenu_Music_Item) == RV_OK)
         return;
@@ -219,7 +210,7 @@ static int replaces(u32 which, void *navigator, void *controller)
     if (RV_FIELD(navigator, Navigator_popping, uint8_t))
         return 0;
     /* Browse Album opens Albums hidden and the album's songs above it. */
-    if (*saved_transition() == Transition_Hidden ||
+    if (*rvx_saved_transition() == Transition_Hidden ||
         RV_FIELD(controller, ScreenController_pass_through, uint8_t))
         return 0;
     /* Music passes the request on. The list it is for takes it and opens the rest. */
@@ -234,7 +225,7 @@ static int replaces(u32 which, void *navigator, void *controller)
 static int passes(u32 which)
 {
     return replaced[which].owner && which != RV_STOCK_NOW_PLAYING &&
-           (*saved_transition() == Transition_Hidden ||
+           (*rvx_saved_transition() == Transition_Hidden ||
             (which != RV_STOCK_SONGS && requested()));
 }
 
@@ -307,7 +298,7 @@ static u32 on_pop_until(void *navigator, u32 screen, u32 count, const void *next
     void *target = f->ctx.controller;
     if (target == rvx_top_controller()) {
         /* The caller set it for the pop, and the next push would take it. */
-        uint16_t *saved = saved_transition();
+        uint16_t *saved = rvx_saved_transition();
         if (*saved == Transition_Instant)
             *saved = Transition_Standard;
     }

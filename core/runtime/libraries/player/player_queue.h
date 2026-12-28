@@ -43,8 +43,7 @@ struct player_platform {
     int (*install)(void *player, uint32_t index);
     /* A start hands its index to the audio task. Waits until that has loaded it. */
     void (*loaded)(void);
-    /* A number that changes with every new shuffle order of `list`. May be NULL;
-     * then the caller reports a new order with player_queue_touch. */
+    /* A number that changes with every new shuffle order of `list`. */
     uint32_t (*shuffle_orders)(struct MediaList *list);
 };
 
@@ -137,7 +136,23 @@ int player_ids_has(const struct player_ids *ids, uint32_t id);
 void player_ids_clear(struct player_ids *ids,
                       void *(*resize)(void *block, uint32_t bytes));
 
-/* Shared by queue_edit.c and queue_play.c. */
+/* Shared by the files of the library. */
+static inline int has_track(void *player)
+{
+    return RV_FIELD(player, MediaPlayer_current_track, void *) != NULL;
+}
+
+static inline int shuffled(struct MediaList *list)
+{
+    return RV_FIELD(list, MediaList_flags, uint8_t) & MediaListFlags_Shuffled;
+}
+
+static inline int reversed(struct MediaList *list)
+{
+    return (RV_FIELD(list, MediaList_order_flags, uint8_t) &
+            MediaListOrderFlags_Reversed) != 0;
+}
+
 struct MediaList *player_list(void *player);
 struct MediaEntry *player_entry_at(void *player, uint32_t index);
 uint32_t player_entry_id(const struct MediaEntry *entry);

@@ -572,16 +572,16 @@ int rvx_push(Pkg *p, const char *id, void *arg)
  * twice and faults. */
 enum { POP_POLL_MS = 250 };
 
-/* A page whose interface gave the pages up has nothing to slide out with. */
+/* A page whose interface gave the pages up has nothing to slide out with, nor has a
+ * screen after its `released`. */
 static int dead(const struct frame *f)
 {
-    return f->page && rvx_pages_library()->dead(f);
+    return f->released || (f->page && rvx_pages_library()->dead(f));
 }
 
 static void pop_top(struct frame *f)
 {
-    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
-                                LayoutManager_saved_transition, uint16_t);
+    uint16_t *saved = rvx_saved_transition();
     int instant = dead(f) && *saved == Transition_Standard;
     if (instant)
         *saved = Transition_Instant;
@@ -792,6 +792,8 @@ static void retire(struct frame *f)
      * which drops nothing. */
     if (f->screen->kind == RV_SCREEN_KIND_STATUS && f->native)
         rvx_native_notify(f->native->id + CORE_STATUS_ICON);
+    if (f->ctx.selection)
+        rvx_selection_left(f->ctx.selection);
     discard(f);
     if (!p)
         rvx_overlay_retire();

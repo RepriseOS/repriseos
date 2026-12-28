@@ -434,8 +434,10 @@ static int radio_menu_row(void *model, unsigned menu, const uint8_t *row)
     return index + 1 < menu_count(menu) && row == menu_row(menu, index);
 }
 
-static int rvx_stock_menu_item_get(u32 item, int32_t *shown)
+int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     unsigned menu = 0;
     uint8_t *row = find_menu_item(item, &menu);
@@ -452,8 +454,11 @@ static int rvx_stock_menu_item_get(u32 item, int32_t *shown)
  * list on screen: the checkmark, the item, the preference bit and the rows'
  * notification. Rows that share the preference bit change with it, and both
  * Radio rows change together. */
-static int rvx_stock_menu_item_set(u32 item, int32_t shown)
+int rv_stock_menu_item_set(rv_extension_handle self, uint32_t item, int32_t shown)
 {
+    (void)self;
+    if (!rvx_ready())
+        return CONFLICT;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     void *model = NATIVE_CALL(SettingsModel_GetInstance)();
     unsigned menu = 0;
@@ -502,7 +507,7 @@ static int valid_date_time(const struct rv_date_time *t)
     return t->day >= 1 && t->day <= last && t->hour < 24 && t->minute < 60 && t->second < 60;
 }
 
-static int rvx_stock_date_time_get(struct rv_date_time *now)
+int rv_stock_date_time_get(struct rv_date_time *now)
 {
     uint8_t date[DateTime_bytes] = {0};
     if (!now)
@@ -522,8 +527,11 @@ static int rvx_stock_date_time_get(struct rv_date_time *now)
  * alarms. The clock's offset goes into Apple's preferences, which are saved
  * before sleep. A date across the zone's daylight-saving change moves the
  * clock an hour once Apple notices, as after Settings. */
-static int rvx_stock_date_time_set(const struct rv_date_time *now)
+int rv_stock_date_time_set(rv_extension_handle self, const struct rv_date_time *now)
 {
+    (void)self;
+    if (!rvx_ready())
+        return CONFLICT;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     if (!now || !service || !valid_date_time(now))
         return BAD_ARGUMENT;
@@ -540,8 +548,10 @@ static int rvx_stock_date_time_set(const struct rv_date_time *now)
     return OK;
 }
 
-static int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
+int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     if (!zone || row < 0 || row >= TimeZone_Count)
         return BAD_ARGUMENT;
     int built = zones_open();
@@ -580,39 +590,4 @@ int rv_stock_setting_set(rv_extension_handle self, enum rv_stock_setting setting
         return CONFLICT;
     (void)self;
     return rvx_stock_setting_set(setting, value);
-}
-
-int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
-{
-    if (!rvx_ready())
-        return CONFLICT;
-    return rvx_stock_menu_item_get(item, shown);
-}
-
-int rv_stock_menu_item_set(rv_extension_handle self, uint32_t item, int32_t shown)
-{
-    if (!rvx_ready())
-        return CONFLICT;
-    (void)self;
-    return rvx_stock_menu_item_set(item, shown);
-}
-
-int rv_stock_date_time_get(struct rv_date_time *now)
-{
-    return rvx_stock_date_time_get(now);
-}
-
-int rv_stock_date_time_set(rv_extension_handle self, const struct rv_date_time *now)
-{
-    if (!rvx_ready())
-        return CONFLICT;
-    (void)self;
-    return rvx_stock_date_time_set(now);
-}
-
-int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
-{
-    if (!rvx_ready())
-        return CONFLICT;
-    return rvx_stock_time_zone(row, zone);
 }

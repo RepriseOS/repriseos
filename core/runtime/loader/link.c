@@ -7,13 +7,13 @@
 #include "rv_usb.h"
 #include "reprise.h"
 
+/* Bit 0 of an import's image offset: it may stay 0. */
+enum { IMPORT_WEAK = 1 };
+
 /* The exports of the libraries core (rvx-sdk/core.toml) and reprise
  * (rvx-sdk/reprise.toml), sorted by name hash. The runtime answers both
  * libraries itself. The firmware build generates the lists
  * (tools/recipe/rvx_exports.py). */
-/* Bit 0 of an import's image offset: it may stay 0. */
-enum { IMPORT_WEAK = 1 };
-
 struct export {
     u32 hash;
     const void *function;

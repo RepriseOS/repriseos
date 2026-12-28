@@ -84,7 +84,7 @@ void rvx_ui_timer_forget(struct rvx_ui_timer *t)
         }
 }
 
-static uint32_t seconds(void)
+uint32_t rvx_rtc_seconds(void)
 {
     uint8_t date[DateTime_bytes] __attribute__((aligned(4))) = {0};
     NATIVE_CALL(RTC_ReadDateTime)((struct DateTime *)date);
@@ -103,7 +103,7 @@ static uint32_t part_left_ms(const struct rvx_ui_timer *t)
  * iPod was on. A timer that has expired keeps its event in the queue. */
 void rvx_ui_timers_sleep(void)
 {
-    slept_from = seconds();
+    slept_from = rvx_rtc_seconds();
     for (struct rvx_ui_timer *t = timers; t; t = t->next) {
         if (!t->armed || !NATIVE_CALL(Timer_IsRunning)(t->native))
             continue;
@@ -117,7 +117,7 @@ void rvx_ui_timers_sleep(void)
  * timer between rvx_ui_timers_sleep and the sleep: its deadline is on the old clock. */
 void rvx_ui_timers_wake(void)
 {
-    uint32_t now = seconds();
+    uint32_t now = rvx_rtc_seconds();
     uint32_t slept = now > slept_from ? now - slept_from : 0;
     for (struct rvx_ui_timer *t = timers; t; t = t->next)
         if (t->held)

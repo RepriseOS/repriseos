@@ -67,8 +67,6 @@ static uint32_t use(const struct rvx_lists_source *s, const struct rvx_lists *l)
     for (uint32_t i = 0; i < l->write_count; i++)
         sum += text(s, rvx_lists_text(l->writes, l->write_count, i));
     assert(!rvx_lists_text(l->writes, l->write_count, l->write_count));
-    if (l->site_request)
-        sum += text(s, l->site_request);
     return sum;
 }
 
@@ -97,8 +95,6 @@ static void decode(const char *path)
             printf("raw=%u\n", rvx_lists_raw(&l, i));
         for (uint32_t i = 0; i < l.write_count; i++)
             printf("writes=%s\n", rvx_lists_text(l.writes, l.write_count, i));
-        if (l.site_request)
-            printf("site_request=%s\n", l.site_request);
     }
     printf("end\n");
     free((void *)s.sites);
@@ -168,9 +164,9 @@ static void fuzz(uint32_t rounds, char **paths, int count)
         if (m.sites && !below(4))
             m.data[HEADER + below(m.sites * SITE)] = (uint8_t)below(256);
         if (!below(3))
-            m.flags = below(1u << 11);
+            m.flags = below(1u << 8);
         if (!below(64))
-            m.flags |= 1u << (11 + below(21));
+            m.flags |= 1u << (8 + below(24));
         /* The counts inspect() lets through, within the records at hand. */
         uint32_t sites = below(8) ? m.sites : below(m.sites + 1);
         uint32_t modules = below(8) ? m.modules : 1 + below(15);

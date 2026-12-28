@@ -246,9 +246,9 @@ void rvx_canvas_drawn(void);
 extern u32 rvx_ui_pass;
 /* Redraws canvas `f`, which shows. */
 void rvx_canvas_redraw(struct frame *f);
-/* The list a canvas's rv_media_list_ call runs (libraries/medialist), NULL
- * without one: its context menu is over `frame`. `opening` while Apple builds
- * the menu for `row`. */
+/* The list behind a canvas's rv_media_menu_ and rv_media_row_select calls
+ * (libraries/medialist), NULL without one: its context menu is over `frame`.
+ * `opening` while Apple builds the menu for `row`. */
 struct rvx_media_list {
     void *controller;
     struct frame *frame;
@@ -264,6 +264,8 @@ struct rvx_media_list_calls {
     /* The rows of Apple's `controller`, a list (enum rv_media_list) that a screen
      * opens in place of. 0 for a list without a library. */
     int (*replaced)(u32 list, void *controller, struct rv_media_selection *out);
+    /* Whether `controller` is the list of an open canvas. */
+    int (*holds)(const void *controller);
 };
 const struct rvx_media_list_calls *rvx_media_list_library(void);
 /* Loads it for `p`, whose modules need not import from it. */

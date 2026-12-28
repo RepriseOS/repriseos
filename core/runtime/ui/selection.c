@@ -4,12 +4,12 @@
 
 #include "menus.h"
 #include "screen.h"
-#include "rv_events.h"
+#include "screens.h"
 
 /* The album or artist row the last menu opened on. Its songs are collected at the
- * first count and stay until the row's action returns, or until the next menu when it
- * opened a screen. `serial` tells a selection of an earlier
- * menu apart. */
+ * first count and stay until the row's action returns. When it opened a screen they stay
+ * until the last screen with them has closed or the next menu opens. `serial` tells a
+ * selection of an earlier menu apart. */
 static struct {
     void *controller;
     int32_t row;
@@ -91,13 +91,25 @@ static int collect(void *browser)
  * as added. */
 u32 rvx_selection_on_the_go(u32 app, u32 row, u32 browser, u32 save, const void *next)
 {
-    if (!group.collecting) {
-        u32 added = rvx_next(next, app, row, browser, save, 0, 0);
-        rvx_event_feed(RV_EVENT_QUEUE, 0);
-        return added;
-    }
+    if (!group.collecting)
+        return rvx_next(next, app, row, browser, save, 0, 0);
     if (row == UINT32_MAX && browser && !group.records)
         group.result = collect((void *)browser);
+    return 0;
+}
+
+/* Whether the menu's list is open. A screen that keeps the selection can outlast it. */
+static int list_open(void)
+{
+    void *c = rvx_top_controller();
+    while (c && c != group.controller)
+        c = RV_FIELD(c, ScreenController_below, void *);
+    const struct rvx_media_list_calls *held = rvx_media_list_library();
+    if (c || (held && held->holds(group.controller)))
+        return 1;
+    for (const struct frame *f = rvx_top; f; f = f->parent)
+        if (f->stock_controller == group.controller)
+            return 1;
     return 0;
 }
 
@@ -106,6 +118,8 @@ static int group_count(const struct rv_media_selection *s, uint32_t *count)
     if (s->value != group.serial)
         return RV_CONFLICT;
     if (!group.collected) {
+        if (!list_open())
+            return RV_CONFLICT;
         typedef void (*Add)(void *, int32_t);
         group.result = RV_NOT_FOUND;
         group.collected = group.collecting = 1;
@@ -139,10 +153,28 @@ void rvx_selection_reset(void)
     group.serial++;
 }
 
+static int is_group(const struct rv_media_selection *s)
+{
+    return s && s->count == group_count && s->value == group.serial;
+}
+
 void rvx_selection_keep(const struct rv_media_selection *s)
 {
-    if (s->count == group_count && s->value == group.serial)
+    if (is_group(s))
         group.kept = 1;
+}
+
+void rvx_selection_left(const struct rv_media_selection *s)
+{
+    if (!is_group(s))
+        return;
+    for (const struct frame *f = rvx_top; f; f = f->parent)
+        if (is_group(f->ctx.selection))
+            return;
+    for (const struct frame *f = rvx_closing; f; f = f->parent)
+        if (is_group(f->ctx.selection))
+            return;
+    rvx_selection_reset();
 }
 
 void rvx_selection_done(void)

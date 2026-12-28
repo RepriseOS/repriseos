@@ -14,11 +14,13 @@ static int order(const char *a, const char *b)
     return (unsigned char)*a - (unsigned char)*b;
 }
 
-static void collect(Pkg **list, const char *folder, const char *name)
+static const char folder[] = "/Reprise/Extensions";
+
+static void collect(Pkg **list, const char *name)
 {
-    unsigned len = 0, prefix = 0;
-    while (folder[prefix])
-        prefix++;
+    enum { prefix = sizeof folder - 1 };
+
+    unsigned len = 0;
     while (name && name[len]) {
         if (name[len] == '/' || name[len] == '\\' || name[len] == ':' ||
             prefix + 1 + len + 1 >= sizeof(((struct osos_path *)0)->text))
@@ -44,7 +46,7 @@ static void collect(Pkg **list, const char *folder, const char *name)
     *list = file;
 }
 
-void rvx_scan(Pkg **list, const char *folder)
+void rvx_scan(Pkg **list)
 {
     struct osos_directory_iterator dir;
     struct osos_native_path_string path;
@@ -53,7 +55,7 @@ void rvx_scan(Pkg **list, const char *folder)
     osos_directory_init(&dir, folder, 0);
     while (osos_directory_next(&dir, &path, &is_directory)) {
         if (!is_directory)
-            collect(list, folder, osos_path_string_text(&path));
+            collect(list, osos_path_string_text(&path));
     }
     osos_directory_destroy(&dir);
     osos_path_string_destroy(&path);
@@ -202,6 +204,7 @@ int rvx_inspect(Pkg *p, void *f)
     struct rvx_lists lists;
     switch (rvx_package_lists(p, &lists)) {
     case RVX_LISTS_OK:
+        p->memory = lists.memory;
         break;
     case RVX_LISTS_TOO_NEW:
         return RVX_FAIL_TOO_NEW;

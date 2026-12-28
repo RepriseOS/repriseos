@@ -26,21 +26,7 @@ capabilities = ["player", "background"]
 
 The packer compares the list with the calls in the code. It stops when they differ and prints the right list. Leave the key out when the extension uses none.
 
-| Capability | An extension needs it for |
-|---|---|
-| `player` | `rv_player_play`, `rv_queue_insert` and the other calls of [Player and queue](player.md). The inline helpers of `rv_media.h` need none |
-| `stock-settings` | `rv_stock_setting_get`, `rv_stock_setting_set`, the menu item calls and `rv_stock_date_time_set` |
-| `alarms` | the calls for alarms and the Sleep Timer |
-| `usb` | the calls of `rv_usb.h` |
-| `accessory` | the calls of `rv_accessory.h` |
-| `pcm` | the calls of `rv_pcm.h` |
-| `colors` | `rv_ui_look_set` |
-| `manage-extensions` | `reprise_extension_logging_set`, `reprise_extension_startup_set`, `reprise_restart`. The last two answer only the extension `extension-management` |
-| `raw-sites` | a `[[site]]` in the manifest |
-| `files-write` | writing on the disk outside the data folder |
-| `background` | work that goes on while the screen is dark. List it for a timer that repeats, too |
-
-The packer cannot see `background` in the code. Add it yourself. [Capabilities](manifest.md#capabilities) has the full table.
+[Capabilities](manifest.md#capabilities) lists them all. The packer cannot see `background` and `smooth-motion` in the code. Add those yourself. A timer that repeats needs `background` too.
 
 ### The descriptor
 

@@ -133,14 +133,11 @@ int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
 /* Creates the folders the manifest names under /Reprise/ that are missing. */
 void rvx_content_create(Pkg *p)
 {
-    static const char place[] = "content:";
     const char *folder = p->strings + p->manifest->content;
     for (unsigned i = 0; i < p->manifest->content_count; i++) {
         struct osos_path path;
-        char name[sizeof place + sizeof path.text];
-        rv_format(name, sizeof name, "%s%s", place, folder);
-        if (rvx_file_resolve(p, name, RVX_FILE_READ, &path) == OK)
-            create_folder(path.text);
+        rv_format(path.text, sizeof path.text, "/Reprise/%s", folder);
+        create_folder(path.text);
         while (*folder++) {
         }
     }

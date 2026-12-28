@@ -27,6 +27,26 @@ int rvx_present(struct frame *f, void *parent);
 /* Opens screen `id` of `p`, a core overlay's for NULL. */
 int rvx_open(Pkg *p, const char *id, void *arg, void *controller);
 
+/* How the next screen moves, for one push or pop. */
+static inline uint16_t *rvx_saved_transition(void)
+{
+    return &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_saved_transition,
+                     uint16_t);
+}
+
+/* The events of `layout`, for a controller that never shows: they otherwise load as
+ * its screen opens. `definition` is the offset of its screen definition. */
+static inline void rvx_load_events(void *controller, u32 definition, u32 layout)
+{
+    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
+        (uint8_t *)controller + definition, layout);
+    if (!prepared)
+        return;
+    void *events = ((void *(*)(void *))ADDR_UI_GetLayoutEventTable)(prepared);
+    NATIVE_CALL(Controller_AssignEventMap)(controller, events);
+    NATIVE_CALL(UI_ClearLayoutEventTables)(prepared);
+}
+
 /* moves.c */
 /* The canvas each of the two templates shows, and the template on screen. Two
  * canvases never share one while both are on screen. The third template draws the

@@ -16,7 +16,6 @@
 
 enum {
     TRACK_BYTES = 4096,
-    BACKLIGHT_OFF = 1,
     /* The screen counts as dark once the backlight was off for as long. */
     DARK_MS = 10000,
     PLAYER_EVENTS = 1 << RV_EVENT_SONG | 1 << RV_EVENT_CHAPTER | 1 << RV_EVENT_ARTWORK |
@@ -123,7 +122,7 @@ static uint8_t backlight(void)
 static void dark_settle(struct rvx_ui_timer *timer)
 {
     (void)timer;
-    events_dark_set(backlight() == BACKLIGHT_OFF && !backlight_always_off());
+    events_dark_set(backlight() == BacklightState_Off && !backlight_always_off());
 }
 
 static struct rvx_ui_timer dark_timer = {.fired = dark_settle};
@@ -133,7 +132,8 @@ static void deliver(void)
     if (backlight_moved) {
         backlight_moved = 0;
         if (dark_bound)
-            rvx_ui_timer_start(&dark_timer, backlight() == BACKLIGHT_OFF ? DARK_MS : 1);
+            rvx_ui_timer_start(&dark_timer,
+                               backlight() == BacklightState_Off ? DARK_MS : 1);
     }
     events_deliver();
 }
@@ -190,6 +190,15 @@ static u32 on_alarm(void *service, u32 a, u32 b, u32 c, const void *next)
     return result;
 }
 
+/* Apple tells the player nothing of a song added to On-The-Go. */
+static u32 on_the_go(u32 app, u32 row, u32 browser, u32 save, const void *next)
+{
+    u32 added = rvx_next(next, app, row, browser, save, 0, 0);
+    if (added)
+        events_feed(RV_EVENT_QUEUE, 0);
+    return added;
+}
+
 #define FILTER(site, function) {site, (u32)function, 0, RV_HOOK_MODE_FILTER, 0}
 #define BIT(name) RV_EVENT_BIT(RV_EVENT_##name)
 
@@ -204,6 +213,7 @@ static const struct feed {
     {BIT(TRACK_ENDED), FILTER(RV_SITE_MediaPlayer_ReleaseFinish_call, tracks_release)},
     {BIT(TRACK_ENDED), FILTER(RV_SITE_MediaPlayer_AdvanceSelect_call, tracks_advance)},
     {BIT(TRACK_ENDED), FILTER(RV_SITE_TrackSession_Complete_entry, tracks_complete)},
+    {BIT(QUEUE), FILTER(RV_SITE_MediaList_OnTheGoAdd_call, on_the_go)},
     {BIT(VOLUME), FILTER(RV_CORE_SITE_Volume_Apply_entry, on_volume)},
     {BIT(HOLD), FILTER(RV_SITE_SystemUI_HandleHoldChange_call, on_hold)},
     {BIT(DISK_MODE) | BIT(LIBRARY),
@@ -274,7 +284,7 @@ static uint32_t bind(uint32_t wanted)
     if (!dark_bound) {
         rvx_ui_timer_stop(&dark_timer);
         events_dark_set(0);
-    } else if (backlight() == BACKLIGHT_OFF) {
+    } else if (backlight() == BacklightState_Off) {
         rvx_ui_timer_arm(&dark_timer, DARK_MS);
     }
     return wanted & ~missing;
@@ -303,13 +313,6 @@ static void call(struct events_module *module, uint32_t event, uint32_t value)
     rvx_leave(outer);
 }
 
-static uint32_t clock(void)
-{
-    uint8_t date[DateTime_bytes] __attribute__((aligned(4))) = {0};
-    NATIVE_CALL(RTC_ReadDateTime)((struct DateTime *)date);
-    return (uint32_t)NATIVE_CALL(DateTime_ToUnixSeconds)(date, 0);
-}
-
 static void minute(struct rvx_ui_timer *timer)
 {
     (void)timer;
@@ -332,7 +335,7 @@ static const struct events_platform platform = {
     .post = post,
     .call = call,
     .feeds = bind,
-    .clock = clock,
+    .clock = rvx_rtc_seconds,
     .minute_timer = minute_timer,
 };
 

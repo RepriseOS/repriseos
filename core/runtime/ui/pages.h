@@ -3,6 +3,7 @@
  * library pages). A drawn page is a frame whose `screen` is a canvas and whose
  * `page` keeps the declaration. */
 #pragma once
+#include "osos-2.0.5.h"
 #include "screen.h"
 
 struct rvx_page;
@@ -54,4 +55,11 @@ static inline const struct screen *rvx_page_of(const struct frame *f)
 static inline Pkg *rvx_drawer(const struct frame *f)
 {
     return f->page ? f->drawer : f->ctx.self;
+}
+
+/* While the library loads, disk mode owns the disk, the fonts and the stack. */
+static inline int pages_busy(void)
+{
+    void *app = *(void **)ADDR_App;
+    return !app || RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle;
 }

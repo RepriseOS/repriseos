@@ -295,9 +295,8 @@ void cfw_rvx_flush(void)
     rvx_settings_flush();
 }
 
-int rvx_settings_flush(void)
+void rvx_settings_flush(void)
 {
-    int result = OK;
     rvx_alarms_flush();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         if (p->log)
@@ -314,12 +313,9 @@ int rvx_settings_flush(void)
                     v->dirty = 0;
                 rvx_file_close(p, f);
             }
-            if (v->dirty)
-                result = RV_DISK_ERROR;
             rvx_trace(RV_TRACE_KIND_FLUSH_END, !v->dirty);
         }
     }
-    return result;
 }
 
 /* For rvx_file_list. The reset deletes the file of every record. */

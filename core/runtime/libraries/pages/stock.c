@@ -14,15 +14,14 @@ enum { PREFIX = 3, METHODS = 0x200 / 4, NAME_BYTES = 72 };
 static int run(void *controller, const char *name, u32 context)
 {
     struct osos_string string;
-    u32 allocator = 0, length = 0;
-    while (name[length])
-        length++;
-    osos_string_init_bytes(&string, name, length, &allocator);
+    osos_string_init_text(&string, name);
     int handled =
         NATIVE_CALL(Controller_DispatchResourceEvent)(controller, &string, context, 0);
     osos_string_destroy(&string);
     return handled;
 }
+
+static uint8_t emitted; /* the row's handler asked for its screen */
 
 /* A handler answers with a second event, `controller.<name>`. Apple queues it
  * and drops it when another screen is on top, so it runs here at once. */
@@ -36,6 +35,7 @@ static PATCH_ARM int emit(void *controller, const char *const *name)
     for (const char *c = *name; *c && n < sizeof event - 1; c++)
         event[n++] = *c;
     event[n] = 0;
+    emitted = 1;
     run(controller, event, 1);
     return 1;
 }
@@ -72,8 +72,7 @@ static int choose(void *controller, u32 item, int stand_in)
  * Stopwatch menu hidden and then the stopwatch. The last push slides. */
 static PATCH_ARM void push_sliding(void *controller, void *screen)
 {
-    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
-                                LayoutManager_saved_transition, uint16_t);
+    uint16_t *saved = rvx_saved_transition();
     if (*saved == Transition_Standard)
         *saved = Transition_ScreenPush;
     ((void (*)(void *, void *))(
@@ -90,6 +89,24 @@ void *page_main_menu(void)
     return menu;
 }
 
+/* Apple's handlers of these rows do nothing in a library without such items. */
+static int needs_items(u32 item)
+{
+    static const u32 items[] = {
+        RES_MainMenu_CoverFlow_Item,    RES_MainMenu_Artists_Item,
+        RES_MainMenu_Songs_Item,        RES_MainMenu_Albums_Item,
+        RES_MainMenu_Genres_Item,       RES_MainMenu_Composers_Item,
+        RES_MainMenu_Compilations_Item, RES_MainMenu_Audiobooks_Item,
+        RES_MainMenu_Podcasts_Item,     RES_MainMenu_Movies_Item,
+        RES_MainMenu_TVShows_Item,      RES_MainMenu_Rentals_Item,
+        RES_MainMenu_MusicVideos_Item,
+    };
+    for (u32 i = 0; i < sizeof items / sizeof *items; i++)
+        if (items[i] == item)
+            return 1;
+    return 0;
+}
+
 static int choose_main(u32 item, int slides)
 {
     void *menu = page_main_menu();
@@ -101,9 +118,10 @@ static int choose_main(u32 item, int slides)
     uintptr_t stock = *push;
     if (slides)
         *push = (uintptr_t)push_sliding;
+    emitted = 0;
     int result = choose(menu, item, 0);
     *push = stock;
-    return result;
+    return result == RV_OK && needs_items(item) && !emitted ? RV_NOT_FOUND : result;
 }
 
 static int choose_setting(u32 item)
@@ -115,14 +133,7 @@ static int choose_setting(u32 item)
                         : NULL;
     if (!menu)
         return layout ? RV_NO_MEMORY : RV_NOT_FOUND;
-    /* The events of a layout otherwise load as its screen opens. */
-    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
-        (uint8_t *)menu + SettingsMenuListScreenController_screen_definition, layout);
-    if (prepared) {
-        void *events = ((void *(*)(void *))ADDR_UI_GetLayoutEventTable)(prepared);
-        NATIVE_CALL(Controller_AssignEventMap)(menu, events);
-        NATIVE_CALL(UI_ClearLayoutEventTables)(prepared);
-    }
+    rvx_load_events(menu, SettingsMenuListScreenController_screen_definition, layout);
     int result = choose(menu, item, 1);
     ((void (*)(void *, u32))osos_method(menu, ScreenController_destroy_method))(menu,
                                                                                 1);
@@ -225,8 +236,7 @@ int page_choose_stock(u32 item)
         f->stock_above = setting ? STOCK_SETTING : STOCK_MAIN;
     /* The first screen of Screen Lock opens the second as it shows, and only one
      * of the two can slide. */
-    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
-                                LayoutManager_saved_transition, uint16_t);
+    uint16_t *saved = rvx_saved_transition();
     int instant = !*saved && item == RES_MainMenu_ScreenLock_Item;
     if (instant)
         *saved = Transition_Instant;

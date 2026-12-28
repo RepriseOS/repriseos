@@ -46,13 +46,6 @@ static inline const struct page_row *highlighted(const struct frame *f)
     return f->selected < f->drawn->rows ? f->drawn->entries + f->selected : NULL;
 }
 
-/* While the library loads, disk mode owns the disk, the fonts and the stack. */
-static inline int pages_busy(void)
-{
-    void *app = *(void **)ADDR_App;
-    return !app || RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle;
-}
-
 /* replace.c */
 void page_replace_forget(const Pkg *p);
 void page_stand_in_closed(const struct frame *f);

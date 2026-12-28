@@ -131,7 +131,7 @@ Every UI callback receives a `struct rv_context`.
 | `self` | the extension's handle |
 | `controller` | the Apple controller of the screen or menu, for Apple calls |
 | `arg` | what `rv_ui_push` passed; NULL for a screen a row opened |
-| `selection`, `row`, `list` | in a context menu's action: what the menu opened on, as a [selection](media.md#selections), the model row (-1 on an "All" row) and the list controller (NULL for Now Playing). A screen the context row opens, by push or from its action, keeps all three until it closes. So does any screen opened above it. A screen in place of one of Apple's lists has that list's rows in `selection`, until its `released` returns. Elsewhere `selection` and `list` are NULL and `row` is -1 |
+| `selection`, `row`, `list` | in a context menu's action: what the menu opened on, as a [selection](media.md#selections), the model row (-1 on an "All" row) and the list controller (NULL for Now Playing). A screen the context row opens, by push or from its action, keeps all three until it closes. So does any screen opened above it. The songs of an album or artist end when the next context menu opens. A screen in place of one of Apple's lists has that list's rows in `selection`, until its `released` returns. Elsewhere `selection` and `list` are NULL and `row` is -1 |
 
 ## Dynamic lists
 

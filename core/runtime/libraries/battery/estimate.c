@@ -67,10 +67,9 @@ int estimate_level(int32_t mv_q8, uint8_t mode)
 
 static void average(struct estimate *e, int32_t mv_q8, int minute)
 {
-    if (!e->started || !e->samples) {
+    if (!e->samples) {
         e->mv_q8 = mv_q8;
         e->samples = 1;
-        e->started = 1;
         return;
     }
     uint32_t window = !minute                        ? WINDOW

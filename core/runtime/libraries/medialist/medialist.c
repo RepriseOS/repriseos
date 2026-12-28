@@ -109,10 +109,7 @@ static const char *event_name(void *event)
 static struct osos_string copied(const char *name)
 {
     struct osos_string copy;
-    u32 allocator = 0, length = 0;
-    while (name[length])
-        length++;
-    osos_string_init_bytes(&copy, name, length, &allocator);
+    osos_string_init_text(&copy, name);
     return copy;
 }
 
@@ -350,6 +347,17 @@ int rv_media_selection_model(rv_extension_handle self, enum rv_media_list list,
     return RV_OK;
 }
 
+/* The caller's canvas on top, in a callback other than its draw. */
+static struct frame *canvas_of(rv_extension_handle self)
+{
+    struct frame *f = self && !rvx_drawing ? rvx_shown() : NULL;
+    return f && rvx_drawer(f) == (Pkg *)self &&
+                   f->screen->kind == RV_SCREEN_KIND_CANVAS && f->ctx.controller &&
+                   !f->covered && f->ctx.controller == rvx_top_controller()
+               ? f
+               : NULL;
+}
+
 /* Apple's list of the selection, over the caller's canvas, for the row `index` of
  * rv_media_row. */
 static int create(rv_extension_handle self, const struct rv_media_selection *selection,
@@ -364,10 +372,8 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     const void *ref = selection->owner;
     const uint8_t *own = list_controller(selection);
     int32_t row = (int32_t)index;
-    struct frame *f = rvx_shown();
-    if (!f || rvx_drawer(f) != (Pkg *)self ||
-        f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->ctx.controller || f->covered ||
-        f->ctx.controller != rvx_top_controller() || row < 0)
+    struct frame *f = canvas_of(self);
+    if (!f || row < 0)
         return RV_BAD_ARGUMENT;
     void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)ref);
     if (!model)
@@ -428,14 +434,7 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     *(uintptr_t **)c = l->methods + PREFIX;
     l->next = lists;
     lists = l;
-    /* The events of a layout otherwise load as its screen opens. */
-    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
-        (uint8_t *)c + kinds[kind].definition, layout);
-    if (prepared) {
-        void *events = ((void *(*)(void *))ADDR_UI_GetLayoutEventTable)(prepared);
-        NATIVE_CALL(Controller_AssignEventMap)(c, events);
-        NATIVE_CALL(UI_ClearLayoutEventTables)(prepared);
-    }
+    rvx_load_events(c, kinds[kind].definition, layout);
     rvx_media_list.controller = c;
     rvx_media_list.frame = f;
     rvx_media_list.row = row;
@@ -530,17 +529,6 @@ static PATCH_ARM void keep_rows(void *controller, void *menu)
     typedef void (*Destroy)(void *, u32);
     if (menu)
         ((Destroy)osos_method(menu, ScreenController_destroy_method))(menu, 1);
-}
-
-/* The caller's canvas on top, in a callback other than its draw. */
-static struct frame *canvas_of(rv_extension_handle self)
-{
-    struct frame *f = self && !rvx_drawing ? rvx_shown() : NULL;
-    return f && rvx_drawer(f) == (Pkg *)self &&
-                   f->screen->kind == RV_SCREEN_KIND_CANVAS && f->ctx.controller &&
-                   !f->covered && f->ctx.controller == rvx_top_controller()
-               ? f
-               : NULL;
 }
 
 /* Apple's builder aborts without Genius, and offers its rows for a player that has
@@ -729,17 +717,32 @@ int rv_media_row_select(rv_extension_handle self,
         for (unsigned i = 0; i < sizeof next / sizeof *next; i++)
             NATIVE_CALL(UI_SetScreenState)(NATIVE_CALL(UI_GetLayoutManager)(), next[i],
                                            0, 0, 0, 0);
+    if (list_kind(selection) == RV_MEDIA_LIST_GENRES) {
+        /* This list's method selects the genre and opens nothing: the row's own
+         * event pushes the artists. Its handler asks for the index and maps it. */
+        struct osos_string chosen_row = copied("list.chosen");
+        u32 slides = rvx_slide_begin(1);
+        give_index((int32_t)index);
+        run(l, &chosen_row);
+        restore_index();
+        rvx_slide_end(slides);
+        osos_string_destroy(&chosen_row);
+        return RV_OK;
+    }
     ((RowMethod)l->stock[MediaListController_select_row_method / 4])(
         l->controller, rvx_media_list.row, 1);
     return RV_OK;
 }
 
-static int idle(void)
+static int holds(const void *controller)
 {
-    return !lists && !prepared.frame;
+    const struct list *l = lists;
+    while (l && !(l->frame && l->controller == controller))
+        l = l->next;
+    return l != NULL;
 }
 
-static const struct rvx_media_list_calls calls = {chosen, tick, replaced};
+static const struct rvx_media_list_calls calls = {chosen, tick, replaced, holds};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
-    RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, idle, &calls};
+    RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, NULL, &calls};

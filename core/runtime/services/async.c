@@ -35,7 +35,7 @@ struct job {
     void *arg;
     int result;
     volatile uint8_t state;
-    uint8_t save; /* RV_FILE_WHEN_DISK_RUNS: never dropped by an unload */
+    uint8_t save; /* RV_FILE_WHEN_DISK_RUNS: an unload runs it, except in disk mode */
 };
 
 static struct job *jobs;
@@ -46,6 +46,7 @@ static volatile u32 waits; /* jobs in JOB_WAITS */
 /* HOLD_BEGUN: Idle was seen, first at `idle_at`. */
 static uint8_t idle_seen;
 static u32 idle_at;
+static uint8_t save_late; /* the last save ran out of time */
 
 static void finish(void);
 
@@ -101,6 +102,7 @@ static void release(struct job *j)
 /* UI task. Runs the `done` of the jobs that had ended when it began. */
 static void finish(void)
 {
+    save_late = 0;
     u32 s = cfw_rvx_lock();
     for (struct job *j = jobs; j; j = j->next)
         if (j->state == JOB_ENDED)
@@ -259,11 +261,6 @@ void rvx_file_async_cancel(Pkg *p, const void *arg)
         drop(p, arg, NULL);
 }
 
-void rvx_core_async_cancel(const void *arg)
-{
-    drop(NULL, arg, NULL);
-}
-
 /* Whether a job of RV_FILE_WHEN_DISK_RUNS is left in one of the states up to
  * `state`, of `p` and `m` or of all. */
 static int unsaved(const Pkg *p, const struct rvx_module *m, int state)
@@ -297,6 +294,7 @@ static void overdue(void)
 void rvx_files_save(Pkg *p, const struct rvx_module *m)
 {
     u32 began = NATIVE_CALL(Clock_GetMicroseconds)();
+    save_late = 0;
     for (u32 i = 0; i < SAVE_ROUNDS && unsaved(p, m, JOB_DUE); i++) {
         if (hold) {
             /* Nothing starts. What has ended still gets its `done`. */
@@ -308,6 +306,7 @@ void rvx_files_save(Pkg *p, const struct rvx_module *m)
             if (NATIVE_CALL(Clock_GetMicroseconds)() - began >= SAVE_US) {
                 overdue();
                 finish();
+                save_late = 1;
                 return;
             }
             NATIVE_CALL(Scheduler_YieldOrDelay)(1);
@@ -345,10 +344,13 @@ static void resume(volatile uint8_t *reason)
 }
 
 /* The native sleep powers the disk down, so the job that runs ends first and
- * none starts until the iPod is awake. UI task. */
+ * none starts until the iPod is awake. The save before the sleep may have waited
+ * for it in vain. UI task. */
 void rvx_files_sleep(void)
 {
     resting = 1;
+    if (save_late)
+        return;
     u32 began = NATIVE_CALL(Clock_GetMicroseconds)();
     while (running()) {
         if (NATIVE_CALL(Clock_GetMicroseconds)() - began >= SAVE_US) {

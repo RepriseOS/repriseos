@@ -6,7 +6,6 @@
 #include "resident/cfw.h"
 #include "resident/settings/store.h"
 #include "osos.h"
-#include "rvx_libraries.inc"
 #include "rv_debug.h"
 
 _Static_assert(RVX_API == RV_API_VERSION, "RVX runtime and SDK versions must match");
@@ -319,7 +318,7 @@ static const struct rvx_trial_calls *trial_of_boot(void)
 static void load_extensions(void)
 {
     rvx_boot_files_begin();
-    rvx_scan(&rvx_packages, "/Reprise/Extensions");
+    rvx_scan(&rvx_packages);
     Pkg **rejected = &rvx_rejected;
     for (Pkg **link = &rvx_packages; *link;) {
         Pkg *p = *link;

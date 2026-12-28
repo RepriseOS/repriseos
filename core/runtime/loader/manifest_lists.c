@@ -126,8 +126,6 @@ enum rvx_lists_result rvx_lists_read(const struct rvx_lists_source *source,
             return RVX_LISTS_UNREADABLE;
     if ((flags & RVX_LIST_WRITES) && !(out->writes = counted(&r, &out->write_count)))
         return RVX_LISTS_UNREADABLE;
-    if ((flags & RVX_LIST_SITE_REQUEST) && !(out->site_request = texts(&r, 1)))
-        return RVX_LISTS_UNREADABLE;
     /* A package that needs a capability shows it. */
     if ((source->site_count && !rvx_lists_can(out, RVX_CAPABILITY_RAW_SITES)) ||
         (out->writes && !rvx_lists_can(out, RVX_CAPABILITY_FILES_WRITE)))

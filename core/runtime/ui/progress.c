@@ -18,6 +18,7 @@
 
 #include "runtime/ui/native/native_ui.h"
 #include "runtime/ui/pages.h"
+#include "runtime/ui/screens.h"
 #include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "resident/patch.h"
@@ -26,14 +27,6 @@ enum { FRAME_MS = 250 };
 
 static void tick(struct rvx_ui_timer *);
 static struct rvx_ui_timer tick_timer = {.fired = tick};
-
-static struct frame *frame_of(void *controller)
-{
-    for (struct frame *f = rvx_top; f; f = f->parent)
-        if (f->ctx.controller == controller)
-            return f;
-    return NULL;
-}
 
 int rvx_progress_ticks(const struct screen *d)
 {
@@ -60,8 +53,7 @@ static struct frame *top_progress(void)
 /* Puts `f`'s controller on the layout its bar asks for, when it is on top. */
 void rvx_follow_bar(struct frame *f)
 {
-    void *nav = NATIVE_CALL(Navigator_Get)();
-    if (!nav || RV_FIELD(nav, Navigator_top_controller, void *) != f->ctx.controller)
+    if (rvx_top_controller() != f->ctx.controller)
         return;
     u32 value = 0, maximum = 0;
     f->screen->progress.bar(&f->ctx, &value, &maximum);
@@ -83,8 +75,7 @@ static void tick(struct rvx_ui_timer *timer)
     if (!f)
         return;
     rvx_ui_timer_arm(timer, FRAME_MS);
-    void *nav = NATIVE_CALL(Navigator_Get)();
-    void *top = nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
+    void *top = rvx_top_controller();
     /* Every open screen with keep_awake holds the idle timer, a covered one
      * too. Only the screen on top holds the backlight. */
     int awake = 0, light = 0;
@@ -130,7 +121,7 @@ static void tick(struct rvx_ui_timer *timer)
 
 static PATCH_ARM int event(void *controller, void *e)
 {
-    struct frame *f = frame_of(controller);
+    struct frame *f = rvx_frame_of(controller);
     u32 kind = RV_FIELD(e, InputEvent_kind, u32);
     if (!f)
         return osos_controller_handle_event(controller, e);
@@ -142,7 +133,7 @@ static PATCH_ARM int event(void *controller, void *e)
     if (kind != InputEvent_ButtonUp || osos_button_ui_key(e) != UIKey_Menu ||
         !f->screen->progress.cancel)
         return 1;
-    if (f->screen->progress.cancel(&f->ctx) && frame_of(controller) == f)
+    if (f->screen->progress.cancel(&f->ctx) && rvx_frame_of(controller) == f)
         NATIVE_CALL(ScreenController_PopSelf)(controller, 0x10);
     return 1;
 }

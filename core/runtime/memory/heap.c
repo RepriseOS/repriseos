@@ -14,6 +14,7 @@ struct rvx_block {
 
 static struct rvx_block *core_heap; /* the blocks of the runtime's own screens */
 static u32 core_bytes;              /* the heap those blocks take */
+static volatile uint8_t over;       /* an extension took more than its limit */
 
 /* The heap an Apple block of `bytes` takes: the size rounded to words, an
  * 8-byte header, rounded to 8, at least 16. */
@@ -27,11 +28,31 @@ static u32 heap_cost(u32 bytes)
 void rvx_count_alloc(Pkg *p, u32 bytes)
 {
     u32 irq = cfw_rvx_lock();
-    if (!p)
+    if (!p) {
         core_bytes += heap_cost(bytes);
-    else if ((p->live += heap_cost(bytes)) > p->peak)
-        p->peak = p->live;
+    } else {
+        if ((p->live += heap_cost(bytes)) > p->peak)
+            p->peak = p->live;
+        if (p->memory && p->live > p->memory && !p->memory_told)
+            over = 1;
+    }
     cfw_rvx_unlock(irq);
+}
+
+/* The log takes memory and a lock, so the count above leaves the warning to the UI
+ * task. While logging is off it waits for the next allocation over the limit. */
+void rvx_memory_tick(void)
+{
+    if (!over)
+        return;
+    over = 0;
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        if (p->memory && p->peak > p->memory && !p->memory_told)
+            p->memory_told =
+                rv_log_warn((rv_extension_handle)p,
+                            "used %u KB of memory, the manifest says %u KB",
+                            (unsigned)((p->peak + 1023) >> 10),
+                            (unsigned)(p->memory >> 10)) != 0;
 }
 
 void rvx_count_free(Pkg *p, u32 bytes)

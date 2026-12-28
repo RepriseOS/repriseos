@@ -30,3 +30,5 @@ void rvx_ui_timer_forget(struct rvx_ui_timer *);
 /* Around Apple's sleep, on the UI task. */
 void rvx_ui_timers_sleep(void);
 void rvx_ui_timers_wake(void);
+/* The local time of the clock, in seconds since 1970. It runs on in a sleep. */
+uint32_t rvx_rtc_seconds(void);

@@ -298,7 +298,7 @@ int main(void)
 
     /* Outside a draw and with wrong sizes. */
     assert(rv_cover_get((rv_extension_handle)&one, 1, 87, &picture) == RV_BAD_ARGUMENT);
-    assert(!picture && idle());
+    assert(!picture && !started);
     open_canvas(&a, &one);
     rvx_drawing = &a;
     clip_now = full;
@@ -503,14 +503,26 @@ int main(void)
     close_canvas();
     nothing_left();
 
-    /* The extension unloads while a cover is read. */
+    /* The library goes while covers wait for their turn, and comes back. */
     open_canvas(&a, &one);
     draw(&a, full, 1, 6, 87);
-    forget(&two, two.modules);
-    assert(count_state(QUEUED) == 5);
-    rvx_top = NULL;
-    forget(&one, one.modules);
-    assert(!covers && !one.live && core_live);
+    library = 0;
+    load();
+    draw(&a, full, 1, 6, 87);
+    assert(count_state(QUEUED) && turn.armed);
+    library = 1;
+    fire(&turn);
+    rest_of(&a, 1, 6, 87);
+    all(6, RV_OK);
+
+    /* A size that changes with each draw keeps one empty cover or two. */
+    for (int size = 55; size <= 240; size++)
+        draw(&a, full, 9000, 1, size);
+    int empties = 0;
+    for (struct cover *c = covers; c; c = c->next)
+        empties += !c->artwork;
+    assert(empties <= 2);
+    close_canvas();
     nothing_left();
 
     /* Anything in any order. */

@@ -4,14 +4,12 @@
 too large. manifest_lists.h describes the bytes, manifest_lists.c reads them.
 
     capabilities = ["player", "background"]
-                                 # what the extension uses, from CAPABILITIES;
-                                 # shown on its page
-    memory = "256k"              # the heap it expects to stay under: k or m
+                                 # what the extension uses, from CAPABILITIES
+    memory = "256k"              # the most heap it should hold, k or m; the core
+                                 # warns in the extension's log when it holds more
     writes = ["/.scrobbler.log", "/playback-v3*"]
                                  # files and folders on the disk it writes to;
                                  # "*" at the end stands for the rest of a name
-    site_request = "https://github.com/RepriseOS/reversing/issues/1"
-                                 # the request for named sites in place of the raw ones
 
     [[module]]
     events = ["song", "minute"]  # what the module's event callback gets, from EVENTS;
@@ -75,21 +73,14 @@ FLAGS = {
     "events": 1 << 4,
     "memory": 1 << 5,
     "raw sites": 1 << 6,
-    # Bits 7 and 8 stay unused.
-    "writes": 1 << 9,
-    "site_request": 1 << 10,
+    "writes": 1 << 7,
 }
 RAW_CONDITIONAL = 1 << 2
 MAX_STACK = 3
 MAX_TEXTS = 8  # RVX_LIST_TEXTS_MAX
 # The keys these lists add to manifest.py's MANIFEST_KEYS, MODULE_KEYS and
 # SITE_KEYS.
-MANIFEST_KEYS = {
-    "capabilities",
-    "memory",
-    "writes",
-    "site_request",
-}
+MANIFEST_KEYS = {"capabilities", "memory", "writes"}
 MODULE_KEYS = {"events"}
 SITE_KEYS = {"stack"}
 
@@ -112,9 +103,6 @@ MODULE_BYTES = 8
 MAX_BYTES = 1024  # MAX_MANIFEST in core/runtime/loader/package.h
 
 MEMORY_PATTERN = re.compile(r"([1-9][0-9]{0,5})([km])")
-REQUEST_PATTERN = re.compile(
-    r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9._-]+/issues/[1-9][0-9]*"
-)
 # What a FAT name cannot hold, and the short form of a long name.
 PATH_UNSAFE = re.compile(r'[\\:*?"<>|]|~[0-9]')
 
@@ -288,15 +276,9 @@ def encode(document):
     for present, name, reason in (
         (sites, "raw-sites", "a [[site]]"),
         (written, "files-write", "writes"),
-        ("site_request" in document, "raw-sites", "site_request"),
     ):
         if present and not capabilities >> CAPABILITIES[name] & 1:
             raise ValueError(f"{reason} needs the capability {name}")
-    request = document.get("site_request")
-    if request is not None and (
-        not isinstance(request, str) or not REQUEST_PATTERN.fullmatch(request)
-    ):
-        raise ValueError("site_request is the https://github.com/ URL of an issue")
     size = memory(document)
     lists = {
         "capabilities": struct.pack("<I", capabilities) if capabilities else b"",
@@ -304,7 +286,6 @@ def encode(document):
         "memory": struct.pack("<H", size) if size else b"",
         "raw sites": raw if any(raw) else b"",
         "writes": counted(written, "writes"),
-        "site_request": text(request, "site_request") if request else b"",
     }
     return Lists(
         sum(FLAGS[name] for name, data in lists.items() if data),
