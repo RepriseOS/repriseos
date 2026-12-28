@@ -87,7 +87,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 | `RV_STOCK_SETTING_EQ` | the row of Settings > EQ, 0 (Off) and up; `RV_STOCK_EQ_COUNT` rows |
 | `RV_STOCK_SETTING_VOLUME_LIMIT` | a volume level up to `RV_STOCK_SETTING_VOLUME_CEILING`, which means Off |
 | `RV_STOCK_SETTING_VOLUME_CEILING` | the loudest volume level, read only |
-| `RV_STOCK_SETTING_BACKLIGHT` | seconds: 0 Always Off, 2, 5, 10, 15, 20 or 30; -1 Always On |
+| `RV_STOCK_SETTING_BACKLIGHT` | seconds: 0 Always Off, 2, 5, 10, 15 (read only), 20 or 30; -1 Always On |
 | `RV_STOCK_SETTING_BRIGHTNESS` | 0 to 100 |
 | `RV_STOCK_SETTING_CLICKER` | where the click sounds: 0 Off, 1 speaker, 2 headphones, 3 both |
 | `RV_STOCK_SETTING_CLOCK_24H` | 0 12-hour, 1 24-hour |
@@ -103,7 +103,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 - A get returns `RV_NOT_FOUND` when Apple holds a value outside the list.
 - Apple raises a Volume Limit below a tenth of the ceiling to that tenth. On an EU iPod the ceiling follows the EU volume limit, so a stored limit can read above or at a new ceiling.
 - While the combination lock is set, a Volume Limit change returns `RV_CONFLICT`.
-- Settings > Backlight has no 15 s row. Apple keeps and times 15 s all the same.
+- Settings > Backlight has no 15 s row. A get can return 15. A set of 15 returns `RV_BAD_ARGUMENT`.
 - Turning daylight saving on or off moves the clock by an hour. The clock chip keeps the choice, outside the preferences file.
 - For Clicker 1 and 2, Settings > Clicker shows Apple's labels, which name the other route: 1 shows Headphones, 2 shows Speaker.
 - A language change reloads Apple's screens. Text an extension keeps from before stays in the old language; `rv_text` gives the new one.

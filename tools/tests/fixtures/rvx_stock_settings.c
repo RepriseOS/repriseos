@@ -71,9 +71,15 @@ STUB(SettingsModel_NotifySortBy, void *a)
 STUB(SettingsModel_NotifySoundCheck, void *a)
 STUB(SettingsModel_NotifyVolumeLimit, void *a)
 STUB(SettingsModel_SelectEQMenuIndex, void *a, uint32_t b)
-STUB(SettingsModel_SetBacklightTimer, void *a, uint32_t b)
 STUB(SettingsModel_SetLanguage, void *a, uint32_t b)
 #pragma GCC diagnostic pop
+
+static uint32_t backlight_set;
+static void fake_SettingsModel_SetBacklightTimer(void *m, uint32_t id)
+{
+    (void)m;
+    backlight_set = id;
+}
 
 static void *fake_PreferencesService_Get(void) { return service; }
 static void *fake_SettingsModel_GetInstance(void) { return model; }
@@ -462,6 +468,16 @@ static void test_date_time(void)
     assert(t.hour == 23 && t.minute == 59 && t.second == 59 && t.weekday == 4);
 }
 
+/* Settings > Backlight has no row for 15 s. */
+static void test_backlight(void)
+{
+    assert(rvx_stock_setting_set(RV_STOCK_SETTING_BACKLIGHT, 15) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_set(RV_STOCK_SETTING_BACKLIGHT, 3) == BAD_ARGUMENT);
+    assert(!backlight_set);
+    assert(rvx_stock_setting_set(RV_STOCK_SETTING_BACKLIGHT, 20) == OK);
+    assert(backlight_set == BacklightTimer_20s);
+}
+
 int main(void)
 {
     setup();
@@ -470,6 +486,7 @@ int main(void)
     test_time_zone();
     test_menu_items();
     test_date_time();
+    test_backlight();
     int32_t v;
     assert(rvx_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE + 1, &v) == BAD_ARGUMENT);
     assert(rvx_stock_setting_set(RV_STOCK_SETTING_TIME_ZONE + 1, 0) == BAD_ARGUMENT);
