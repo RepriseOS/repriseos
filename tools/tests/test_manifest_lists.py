@@ -476,7 +476,9 @@ class ListsTest(unittest.TestCase):
         for name in ("rv_menu_row", "rv_menu_row_select"):
             with self.subTest(call=name):
                 self.assertEqual(lists.used({}, [name]), {"interface"})
-        self.assertEqual(lists.used({}, ["rv_indicator_get", "rv_media_menu_row"]), set())
+        self.assertEqual(
+            lists.used({}, ["rv_indicator_get", "rv_media_menu_row"]), set()
+        )
 
     def test_encoder_refuses(self):
         raw = {"capabilities": ["raw-sites"]}

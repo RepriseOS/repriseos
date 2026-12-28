@@ -8,7 +8,6 @@
  * Settings controller that never shows stands in for the Settings menu. */
 
 #include "page.h"
-#include "native/pending_names.h"
 
 enum { PREFIX = 3, METHODS = 0x200 / 4, NAME_BYTES = 72 };
 

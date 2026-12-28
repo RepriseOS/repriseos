@@ -178,7 +178,7 @@ class SdkApiTests(unittest.TestCase):
         header = set(
             re.findall(
                 r"^#define (RES_\w+_Item) ",
-                text("rvx-sdk/osos-2.0.5.h") + text("core/apple/native/pending_names.h"),
+                text("rvx-sdk/osos-2.0.5.h"),
                 re.M,
             )
         )

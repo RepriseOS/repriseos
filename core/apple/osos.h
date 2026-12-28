@@ -224,7 +224,6 @@ struct osos_path {
 };
 
 #include "native/path.h"
-#include "native/pending_names.h"
 
 /* Native file modes: 1 reads; 2 opens or creates for writing. */
 static inline int osos_file_open(const struct osos_path *path, uint32_t mode,

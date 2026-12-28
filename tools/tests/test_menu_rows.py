@@ -37,16 +37,20 @@ class MenuRowTests(unittest.TestCase):
         """A row of Music, Extras or Videos opens the Main menu's row of its name."""
         source = (PAGES / "stock.c").read_text()
         table = re.search(r"copies\[\]\[2\] = \{(.*?)\n\};", source, re.S)[1]
-        pairs = re.findall(r"\{RES_(\w+)Menu_(\w+)_Item, RES_MainMenu_(\w+)_Item\}", table)
+        pairs = re.findall(
+            r"\{RES_(\w+)Menu_(\w+)_Item, RES_MainMenu_(\w+)_Item\}", table
+        )
         self.assertEqual(len(pairs), table.count("{"))
         for menu, row, copy in pairs:
             with self.subTest(menu=menu, row=row):
                 self.assertEqual(row, copy)
         header = (ROOT / "rvx-sdk/osos-2.0.5.h").read_text()
+        # Videos > Settings has a screen of its own. Apple hides Extras > Debug.
+        alone = {"Videos": {"Settings"}, "Extras": {"Debug"}}
         for menu in ("Music", "Extras", "Videos"):
             rows = set(re.findall(rf"#define RES_{menu}Menu_(\w+)_Item ", header))
             named = {row for of, row, _ in pairs if of == menu}
-            self.assertEqual(rows - named, {"Settings"} if menu == "Videos" else set())
+            self.assertEqual(rows - named, alone.get(menu, set()))
 
 
 if __name__ == "__main__":

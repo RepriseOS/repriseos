@@ -6,7 +6,6 @@
  * template draws the rows that stay still over both (canvas.c). */
 
 #include "screens.h"
-#include "native/pending_names.h"
 #include "runtime/hooks/core_sites.h"
 #include "rv_sites.h"
 

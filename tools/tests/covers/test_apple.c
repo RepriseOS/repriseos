@@ -122,7 +122,7 @@ static void thumb(int i, u32 format, u32 bytes, u32 time)
     RV_FIELD(thumbs[i], ArtworkThumb_size, u32) = bytes;
     RV_FIELD(thumbs[i], ArtworkThumb_offset, u32) = 1000u * (u32)(i + 1);
     RV_FIELD(thumbs[i], ArtworkThumb_file, u32) = 5;
-    RV_FIELD(thumbs[i], ArtworkThumb_dimensions, u32) = time;
+    RV_FIELD(thumbs[i], ArtworkThumb_time, u32) = time;
     RV_FIELD(thumbs[i], ArtworkThumb_next, void *) = NULL;
     if (i)
         RV_FIELD(thumbs[i - 1], ArtworkThumb_next, void *) = thumbs[i];

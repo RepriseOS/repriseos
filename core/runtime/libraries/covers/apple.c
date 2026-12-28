@@ -33,7 +33,7 @@ void *cover_browser(void)
  * in the same chain with another value. Apple takes one of the two for the cover. */
 static int whole_item(const uint8_t *thumb)
 {
-    return RV_FIELD(thumb, ArtworkThumb_dimensions, u32) + 1 <= 1;
+    return RV_FIELD(thumb, ArtworkThumb_time, u32) + 1 <= 1;
 }
 
 /* Whether a thumbnail of `side` pixels serves `size` better than one of `other`: the
