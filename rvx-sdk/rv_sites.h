@@ -382,3 +382,18 @@
 #define RV_SITE_MediaFile_GetPosition_GetPosition_call 0x450f230a /* API 2.62 */
 #define RV_SITE_TrackData_CreateFileRecord_GetStat_call 0x7d6f8e70 /* API 2.62 */
 #define RV_SITE_GameArtworkProvider_GetImageLocation_entry 0x11739408 /* API 2.62 */
+/* Apple's edge blending of the covers at rest. GLAlbumArtAnimation_RenderCover uses
+ * the first one too. */
+#define RV_SITE_CoverFlowEdges_SmoothCenter_entry 0x944442a7 /* API 2.63 */
+#define RV_SITE_CoverFlowEdges_SmoothSide_entry 0x7a177a45 /* API 2.63 */
+/* The two glClear calls of a Cover Flow frame. */
+#define RV_SITE_CoverFlowView_RenderFrame_ClearColor_call 0x5aa81be9 /* API 2.63 */
+#define RV_SITE_CoverFlowView_RenderFrame_ClearDepth_call 0x9a1a3ebf /* API 2.63 */
+/* The easing of covers and screen slides. */
+#define RV_SITE_AnimationEaseOut_Update_slot 0xda31a6c0 /* API 2.63 */
+/* A font file that opens. */
+#define RV_SITE_FontFile_Construct_FT_New_Face_call 0x99fb7443 /* API 2.63 */
+/* The rate of the digital output, and the mixer's two output settings. */
+#define RV_SITE_DigitalAudio_ChooseRate_slot 0x74cf35b8 /* API 2.63 */
+#define RV_SITE_AudioMixer_SetOutputRate_literal 0x1837a5fe /* API 2.63 */
+#define RV_SITE_AudioMixer_SetOutputRoute_literal 0x5b10fe0d /* API 2.63 */
