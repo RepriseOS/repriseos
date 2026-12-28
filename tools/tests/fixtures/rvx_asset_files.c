@@ -210,11 +210,15 @@ void Timer_SetPeriod(void *timer, u32 ms)
 }
 
 static void run_reader(void);
+static File *in_call; /* until the next yield */
 
 void Scheduler_YieldOrDelay(u32 delay)
 {
     assert(delay == 1 && yields);
     yields--;
+    if (in_call)
+        in_call->busy = FILE_IDLE;
+    in_call = NULL;
     run_reader();
 }
 
@@ -350,12 +354,64 @@ int main(void)
     assert(rvx_file_write(p, f, out, 4) == NOT_FOUND);
     rvx_file_close(p, f);
     assert(!calls && !p->files && !p->live);
-    /* A file without a read stays open. */
+    /* rvx_finish_reads leaves a file without a read open. */
     assert(rvx_asset_open(p, "a", &f) == OK);
     assert(rvx_file_read(p, f, out, 4, &got) == OK);
     rvx_finish_reads();
     assert(opened == closed + 1 && rvx_file_read(p, f, out, 4, &got) == OK);
+    /* rvx_files_detach closes it, and its handle fails from then on. */
+    rvx_files_detach(p);
+    assert(opened == closed && p->files == f && !f->busy);
+    calls = 0;
+    assert(rvx_file_read(p, f, out, 4, &got) == NOT_FOUND && !got);
+    assert(rvx_file_seek(p, f, 0) == NOT_FOUND);
+    rvx_files_detach(p);
     rvx_file_close(p, f);
+    assert(!calls && !p->files && !p->live);
+
+    /* It waits for the call of another task, which finds the file taken. */
+    assert(rvx_asset_open(p, "a", &f) == OK);
+    assert(rvx_file_read(p, f, out, 4, &got) == OK);
+    f->busy = FILE_CALL;
+    assert(rvx_file_read(p, f, out, 4, &got) == CONFLICT && !got);
+    assert(rvx_file_seek(p, f, 0) == CONFLICT);
+    assert(rvx_file_size(p, f, &bytes) == CONFLICT);
+    assert(rvx_file_write(p, f, out, 4) == CONFLICT);
+    assert(rvx_file_read_async(p, f, out, 4, done, NULL) == CONFLICT);
+    in_call = f;
+    yields = 1;
+    rvx_files_detach(p);
+    assert(!yields && opened == closed);
+    /* So does a close. */
+    f->busy = FILE_CALL;
+    in_call = f;
+    yields = 1;
+    rvx_file_close(p, f);
+    assert(!yields && !p->files && !p->live);
+
+    /* It does not wait for a finished read whose callback has not run. */
+    results = 0;
+    assert(rvx_asset_open(p, "a", &f) == OK);
+    assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK);
+    run_reader();
+    assert(opened == closed + 1);
+    rvx_files_detach(p);
+    assert(opened == closed && f->busy == FILE_READING);
+    deliver();
+    assert(results == 1 && last == OK && last_got == 4 && !f->busy);
+    /* A file in memory and one that never opened stay usable. */
+    File *memory, *unopened;
+    rvx_file_close(p, f);
+    assert(rvx_asset_open(p, "a", &memory) == OK);
+    memory->unopened = NULL;
+    memory->memory = disk;
+    assert(rvx_asset_open(p, "a", &unopened) == OK);
+    rvx_files_detach(p);
+    assert(rvx_file_read(p, memory, out, 4, &got) == OK && got == 4);
+    assert(rvx_file_read(p, unopened, out, 4, &got) == OK && got == 4);
+    rvx_file_close(p, unopened);
+    rvx_file_close(p, memory);
+    rvx_file_close(p, memory);
     assert(opened == closed && !p->files && !p->live);
     free(p);
     return 0;

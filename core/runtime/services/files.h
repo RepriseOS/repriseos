@@ -11,14 +11,23 @@ struct rvx_file {
     int writable, bounded;
     /* The package's file, which the first read opens. Its path. */
     const char *unopened;
-    int busy; /* a read of rvx_file_read_async is queued or running */
+    volatile int busy; /* a FILE_ value */
+};
+
+enum {
+    FILE_IDLE,
+    FILE_READING, /* a read of rvx_file_read_async is queued, running or undelivered */
+    FILE_CALL,    /* a call of a task is on it, or rvx_files_detach */
 };
 
 /* Opens a file rvx_asset_open left unopened, on the task that reads it. */
 int rvx_file_ready(File *);
 
-/* Closes the file on the disk. The extension keeps its handle, whose calls fail. */
+/* Closes the file on the disk. The extension keeps its handle, whose reads and writes fail. */
 void rvx_file_lose(File *);
+
+/* Closes every file `p` has open on the disk, after rvx_finish_reads. */
+void rvx_files_detach(Pkg *p);
 
 /* Whether `f` is one of the package's open files. Several tasks open and close
  * files, so the list changes and is read under cfw_rvx_lock. */

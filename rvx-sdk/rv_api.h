@@ -1171,8 +1171,10 @@ int (rv_asset_set_provider)(rv_extension_handle self, const struct rv_asset_prov
  * rv_folder_list calls `each` for every entry of a folder ("" for the data
  * folder), nothing when it is missing. On a core that turns extensions off
  * while it runs, the core closes what is still open when the extension
- * unloads. RV_BAD_ARGUMENT for a bad name or handle,
- * RV_NOT_FOUND when the file layer refuses. */
+ * unloads. It closes every open file when a computer takes the disk: reads
+ * and writes on the handle then return RV_NOT_FOUND, and rv_file_close frees
+ * it. RV_BAD_ARGUMENT for a bad name or handle, RV_CONFLICT while another
+ * call runs on the handle, RV_NOT_FOUND when the file layer refuses. */
 int (rv_file_open)(rv_extension_handle self, const char *name, enum rv_file_mode mode,
                    struct rv_file **file);
 int (rv_file_read)(rv_extension_handle self, struct rv_file *file, void *out, uint32_t bytes,
@@ -1229,8 +1231,8 @@ int (rv_firmware_open)(rv_extension_handle self, struct rv_file **file);
  * for the handle. API 2.38. */
 int (rv_file_open_path)(rv_extension_handle self, const char *path, struct rv_file **file);
 /* The size of an open file in bytes, of an asset handle the asset's size.
- * RV_BAD_ARGUMENT for a handle that is not open, RV_CONFLICT while an
- * asynchronous read runs on it, RV_NOT_FOUND when the file layer refuses.
+ * RV_BAD_ARGUMENT for a handle that is not open, RV_CONFLICT while another
+ * call runs on it, RV_NOT_FOUND when the file layer refuses.
  * API 2.38. */
 int (rv_file_size)(rv_extension_handle self, struct rv_file *file, uint32_t *bytes);
 

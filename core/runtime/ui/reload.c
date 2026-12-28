@@ -11,6 +11,7 @@
  * until the caller goes. The other texts are the runtime's (text.c). */
 
 #include "runtime/ui/native/native_ui.h"
+#include "runtime/services/files.h"
 #include "resident/patch.h"
 #include "rv_sites.h"
 
@@ -119,9 +120,21 @@ static u32 handover(const void *next)
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 
+/* The last step before Apple waits for every open file. */
+static u32 volumes_go(const void *next)
+{
+    if (reloading)
+        return 0;
+    rvx_library_disk_mode();
+    rvx_finish_reads();
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        rvx_files_detach(p);
+    return rvx_next(next, 0, 0, 0, 0, 0, 0);
+}
+
 static const struct rvx_hook handover_hooks[] = {
     {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, (u32)handover, 0, 0, 0},
-    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)handover, 0, 0, 0},
+    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)volumes_go, 0, 0, 0},
 };
 
 static void *app(void)

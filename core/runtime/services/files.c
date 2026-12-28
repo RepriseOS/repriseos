@@ -2,6 +2,7 @@
 #include "runtime/ui/screen.h"
 #include "resident/cfw.h"
 #include "osos.h"
+#include "resident/patch.h"
 #include "files.h"
 #include "rv_libc.h"
 #include "directory.h"
@@ -210,86 +211,147 @@ void rvx_file_lose(File *f)
     f->handle = NULL;
 }
 
+/* Takes `f` for one call. Another task gets CONFLICT meanwhile. */
+static int claim(const Pkg *p, File *f)
+{
+    int result = BAD_ARGUMENT;
+    u32 irq = cfw_rvx_lock();
+    for (const File *it = p->files; f && it; it = it->next)
+        if (it == f)
+            result = f->busy ? CONFLICT : OK;
+    if (result == OK)
+        f->busy = FILE_CALL;
+    cfw_rvx_unlock(irq);
+    return result;
+}
+
+/* The lock keeps the file's other fields written before `busy`. */
+static void release(File *f, int busy)
+{
+    u32 irq = cfw_rvx_lock();
+    f->busy = busy;
+    cfw_rvx_unlock(irq);
+}
+
+/* A computer takes the disk. Apple waits without a limit for every open file. */
+void rvx_files_detach(Pkg *p)
+{
+    for (;;) {
+        File *f;
+        int waiting = 0;
+        u32 irq = cfw_rvx_lock();
+        for (f = p->files; f; f = f->next) {
+            /* The call of another task may be about to open the file. */
+            if (!f->memory && f->busy == FILE_CALL)
+                waiting = 1;
+            else if (!f->memory && f->handle)
+                break;
+        }
+        int before = f ? f->busy : FILE_IDLE;
+        if (f)
+            f->busy = FILE_CALL;
+        cfw_rvx_unlock(irq);
+        if (f) {
+            rvx_file_lose(f);
+            release(f, before);
+        } else if (waiting) {
+            NATIVE_CALL(Scheduler_YieldOrDelay)(1);
+        } else {
+            return;
+        }
+    }
+}
+
 int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
 {
     if (!got)
         return BAD_ARGUMENT;
     *got = 0;
-    if (!f || !rvx_has_file(p, f) || (!out && bytes))
+    if (!out && bytes)
         return BAD_ARGUMENT;
-    if (f->busy)
-        return CONFLICT;
+    int result = claim(p, f);
+    if (result != OK)
+        return result;
     if (f->bounded && bytes > f->size - f->pos)
         bytes = f->size - f->pos;
-    int result = 0;
     if (f->memory) {
         memcpy(out, f->memory + f->base + f->pos, bytes);
         *got = bytes;
     } else if (bytes) {
-        if (!rvx_file_ready(f))
-            return NOT_FOUND;
-        result = osos_file_read(f->handle, out, bytes, got);
+        int error = rvx_file_ready(f) ? osos_file_read(f->handle, out, bytes, got) : -1;
+        if (error && error != -39)
+            result = NOT_FOUND;
     }
-    if (result && result != -39)
-        return NOT_FOUND;
-    f->pos += *got;
-    return OK;
+    if (result == OK)
+        f->pos += *got;
+    release(f, FILE_IDLE);
+    return result;
 }
 
 int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
 {
     u32 n;
-    if (!f || !rvx_has_file(p, f) || !f->writable || (!data && bytes))
+    if (!data && bytes)
         return BAD_ARGUMENT;
-    if (f->busy)
-        return CONFLICT;
-    return f->handle && !osos_file_write(f->handle, data, bytes, &n) && n == bytes
-               ? OK
-               : NOT_FOUND;
+    int result = claim(p, f);
+    if (result != OK)
+        return result;
+    if (!f->writable)
+        result = BAD_ARGUMENT;
+    else if (!f->handle || osos_file_write(f->handle, data, bytes, &n) || n != bytes)
+        result = NOT_FOUND;
+    release(f, FILE_IDLE);
+    return result;
 }
 
 int rvx_file_size(Pkg *p, File *f, u32 *bytes)
 {
-    if (!f || !bytes || !rvx_has_file(p, f))
+    if (!bytes)
         return BAD_ARGUMENT;
-    if (f->busy)
-        return CONFLICT;
-    if (f->bounded) {
+    int result = claim(p, f);
+    if (result != OK)
+        return result;
+    if (f->bounded)
         *bytes = f->size;
-        return OK;
-    }
-    return !f->handle || osos_file_size(f->handle, bytes) ? NOT_FOUND : OK;
+    else if (!f->handle || osos_file_size(f->handle, bytes))
+        result = NOT_FOUND;
+    release(f, FILE_IDLE);
+    return result;
 }
 
 int rvx_file_seek(Pkg *p, File *f, u32 offset)
 {
-    if (!f || !rvx_has_file(p, f) || (f->bounded && offset > f->size))
-        return BAD_ARGUMENT;
-    if (f->busy)
-        return CONFLICT;
-    if (f->handle ? osos_file_seek(f->handle, (uint64_t)f->base + offset, 0)
-                  : !f->memory && !f->unopened)
-        return NOT_FOUND;
-    f->pos = offset;
-    return OK;
+    int result = claim(p, f);
+    if (result != OK)
+        return result;
+    if (f->bounded && offset > f->size)
+        result = BAD_ARGUMENT;
+    else if (f->handle ? osos_file_seek(f->handle, (uint64_t)f->base + offset, 0)
+                       : !f->memory && !f->unopened)
+        result = NOT_FOUND;
+    else
+        f->pos = offset;
+    release(f, FILE_IDLE);
+    return result;
 }
 
 void rvx_file_close(Pkg *p, File *f)
 {
-    if (!f || !rvx_has_file(p, f))
+    int result;
+    while ((result = claim(p, f)) == CONFLICT) {
+        if (f->busy == FILE_READING)
+            rvx_drop_reads(p, f, NULL);
+        else
+            NATIVE_CALL(Scheduler_YieldOrDelay)(1);
+    }
+    if (result != OK)
         return;
-    if (f->busy)
-        rvx_drop_reads(p, f, NULL);
     u32 irq = cfw_rvx_lock();
     File **it = &p->files;
-    while (*it && *it != f)
+    while (*it != f)
         it = &(*it)->next;
-    int found = *it != NULL;
-    if (found)
-        *it = f->next;
+    *it = f->next;
     cfw_rvx_unlock(irq);
-    if (!found)
-        return;
     if (f->cache)
         rvx_cache_release(f->cache);
     else if (f->memory)
