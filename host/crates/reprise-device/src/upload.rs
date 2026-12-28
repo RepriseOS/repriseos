@@ -656,9 +656,9 @@ pub struct StorageReport {
 }
 
 /// What the helper deleted, and what refused to go. `extensions` stands for the
-/// `/Reprise` tree apart from the two firmware files, together with the extension
-/// folders under `/Revola` and the theme packs of releases through 0.4.0. The helper
-/// skips a stuck entry and carries on, so both can be true for the tree.
+/// `/Reprise` tree apart from the two firmware files, together with the theme packs of
+/// releases through 0.4.0. The helper skips a stuck entry and carries on, so both can be
+/// true for the tree.
 #[derive(Debug, Serialize)]
 pub struct RemovalReport {
     pub companion: bool,
@@ -685,10 +685,7 @@ impl RemovalReport {
                 self.firmware_left,
                 "/Reprise/Firmware/reprise.bin or /osos-cfw.bin",
             ),
-            (
-                self.extensions_left,
-                "/Reprise, /Revola/Extensions, /Revola/Data or /themes",
-            ),
+            (self.extensions_left, "/Reprise or /themes"),
             (self.staged_uploads_left, "/.reprise-*.part"),
         ]
         .into_iter()

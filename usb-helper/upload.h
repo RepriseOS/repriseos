@@ -61,9 +61,9 @@ _Static_assert(sizeof(struct upload_result) == 320, "upload result");
 
 extern UPLOAD_CONFIG_QUALIFIER struct upload_config upload_config;
 
-/* Indexed read-only extension inventory. Folders 1 and 2 are
- * Reprise/Revola. The last entry has the folder 3 after a first setup, else 0. Its sdk
- * is the generation of default extensions the installer has offered this iPod. */
+/* Indexed read-only extension inventory. Folder 1 is /Reprise/Extensions. The last
+ * entry has the folder 3 after a first setup, else 0. Its sdk is the generation of
+ * default extensions the installer has offered this iPod. */
 struct extension_entry {
     uint32_t folder, sdk, minimum, target;
     char id[33], name[192];
