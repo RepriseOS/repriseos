@@ -94,6 +94,29 @@ static inline uint32_t rv_input_idle_ms(void)
     return (Clock_GetMicroseconds() - restart) / 1000;
 }
 
+/* 1 while the iPod's own button is down, 0 for the buttons of a remote. For
+ * what repeats while a button stays down: start at RV_INPUT_KIND_LONG_PRESS,
+ * ask in every tick and stop at 0, since no release follows a long press.
+ * Stop at RV_INPUT_KIND_HOLD too. */
+static inline int rv_button_down(enum rv_button button)
+{
+    static const uint8_t bits[] = {[RV_BUTTON_CENTER] = WheelButton_Center,
+                                   [RV_BUTTON_MENU] = WheelButton_Menu,
+                                   [RV_BUTTON_PREVIOUS] = WheelButton_Previous,
+                                   [RV_BUTTON_NEXT] = WheelButton_Next,
+                                   [RV_BUTTON_PLAY] = WheelButton_Play};
+    uint32_t down = *(const volatile uint32_t *)(ADDR_WheelState + WheelState_buttons);
+    return (uint32_t)button < sizeof bits && (down & bits[button]) != 0;
+}
+
+/* Turns the backlight off now, as its timer does. The next button or touch turns
+ * it on, and the iPod still goes to sleep on time. A release turns it on as well:
+ * call this for a release or a long press, not for a press. */
+static inline void rv_backlight_off(void)
+{
+    PowerController_PostEvent(PowerController_Get(), PowerEvent_BacklightTimeout);
+}
+
 /* The playing item into `item`, invalid when nothing plays. */
 static inline void rv_player_current(void *player, struct MediaItem *item)
 {

@@ -1,0 +1,126 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* What a canvas gets of the wheel and of a held Menu. */
+#include <assert.h>
+#include <string.h>
+#define _Static_assert(...)
+#include "../../../core/apple/osos.h"
+#include "../../../core/resident/patch.h"
+#undef PATCH_ARM
+#define PATCH_ARM
+#include "../../../core/runtime/internal.h"
+#include "../../../core/runtime/ui/screens.h"
+#include "../../../core/runtime/ui/pages.h"
+#undef _Static_assert
+
+static int turned, slow, calls, answer;
+static struct input last;
+static struct frame *open_frame;
+static uint32_t speed_of(void *e) { (void)e; return 0; }
+static int is_slow(void *w, uint32_t s) { (void)w; (void)s; return slow; }
+static void click(void) {}
+static void set_max(void *w, int m) { (void)w; (void)m; }
+#undef ADDR_WheelEvent_GetSpeed
+#define ADDR_WheelEvent_GetSpeed speed_of
+#undef ADDR_WheelAccumulator_IsSlowTurn
+#define ADDR_WheelAccumulator_IsSlowTurn is_slow
+#undef ADDR_WheelAccumulator_SetMaxMultiplier
+#define ADDR_WheelAccumulator_SetMaxMultiplier set_max
+#undef ADDR_Clicker_PlayClick
+#define ADDR_Clicker_PlayClick click
+#define osos_wheel_accumulator_reset(w) ((void)(w))
+#define osos_wheel_accumulator_init(w, t, m, i) ((void)(w))
+#define osos_wheel_decode(e) ((void)(e))
+#define osos_wheel_accumulator_step(w, d, s) ((void)(w), (void)(d), (void)(s), turned)
+#define osos_button_ui_key(e) (((uint32_t *)(e))[7])
+#include "../../../core/runtime/ui/screen_input.c"
+
+struct frame *rvx_frame_of(void *c) { return c ? open_frame : NULL; }
+int32_t rvx_shown_value(Pkg *p, uint16_t k) { (void)p; (void)k; return 0; }
+int rvx_set_int(Pkg *p, uint16_t k, int32_t v) { (void)p; (void)k; (void)v; return 0; }
+
+static int input(const struct context *ctx, const struct input *in)
+{
+    (void)ctx;
+    calls++;
+    last = *in;
+    return answer;
+}
+
+static struct screen canvas = {.kind = RV_SCREEN_KIND_CANVAS, .canvas = {.input = input}};
+static struct frame frame = {.screen = &canvas};
+
+static int send(uint32_t kind, uint32_t key, int32_t motion, uint32_t flags, uint32_t *after)
+{
+    uint32_t e[8] = {0};
+    e[InputEvent_kind / 4] = kind;
+    if (kind == InputEvent_Wheel) {
+        e[InputEvent_wheel_delta / 4] = (uint32_t)motion;
+        e[InputEvent_wheel_flags / 4] = flags;
+    }
+    e[7] = key;
+    calls = 0;
+    memset(&last, 0, sizeof last);
+    int result = rvx_screen_input(&frame, kind, e);
+    if (after)
+        *after = e[InputEvent_kind / 4];
+    return result;
+}
+
+int main(void)
+{
+    uint32_t kind;
+    frame.ctx.controller = &frame;
+    open_frame = &frame;
+
+    /* Without the fields: whole steps only, and a held Menu is Apple's. */
+    assert(send(InputEvent_Wheel, 0, 2, WheelTouch_Down, NULL) == 1 && !calls);
+    turned = 3;
+    answer = 1;
+    assert(send(InputEvent_Wheel, 0, 12, WheelTouch_Down, NULL) == 1 && calls == 1);
+    assert(last.delta == 3 && !last.motion && !last.touched);
+    assert(!send(InputEvent_ButtonPressAndHold, UIKey_Menu, 0, 0, &kind) && !calls);
+    assert(kind == InputEvent_ButtonPressAndHold);
+
+    canvas.canvas.wheel_motion = 1;
+    turned = 0;
+    slow = 1;
+    answer = 0;
+    assert(send(InputEvent_Wheel, 0, -2, WheelTouch_Down, NULL) == 1 && calls == 1);
+    assert(last.kind == RV_INPUT_KIND_WHEEL && !last.delta && last.motion == -2 && last.touched);
+    assert(send(InputEvent_Wheel, 0, 0, 0, NULL) == 1 && calls == 1);
+    assert(!last.motion && !last.touched);
+    turned = -5;
+    assert(!send(InputEvent_Wheel, 0, -9, WheelTouch_Down, NULL) && last.delta == -1);
+
+    canvas.canvas.menu_long_press = 1;
+    answer = 1;
+    assert(send(InputEvent_ButtonPressAndHold, UIKey_Menu, 0, 0, &kind) == 1 && calls == 1);
+    assert(last.kind == RV_INPUT_KIND_LONG_PRESS && last.button == RV_BUTTON_MENU);
+    answer = 0;
+    assert(!send(InputEvent_ButtonPressAndHold, UIKey_Menu, 0, 0, NULL) && calls == 1);
+
+    /* The way out runs without the callback, also on a canvas without the field. */
+    answer = 1;
+    for (int field = 0; field < 2; field++) {
+        canvas.canvas.menu_long_press = (uint8_t)field;
+        assert(!send(InputEvent_ButtonLongPressAndHold, UIKey_Menu, 0, 0, &kind));
+        assert(kind == InputEvent_ButtonPressAndHold && !calls);
+        assert(!send(InputEvent_ButtonLongPressAndHold, UIKey_Play, 0, 0, &kind));
+        assert(kind == InputEvent_ButtonLongPressAndHold && !calls);
+    }
+
+    /* The canvas in place of the Main menu stays for a Menu held on. */
+    frame.root = 1;
+    assert(!send(InputEvent_ButtonLongPressAndHold, UIKey_Menu, 0, 0, &kind));
+    assert(kind == InputEvent_ButtonLongPressAndHold && !calls);
+    assert(send(InputEvent_ButtonPressAndHold, UIKey_Menu, 0, 0, NULL) == 1 && calls == 1);
+    frame.root = 0;
+
+    /* A drawn progress page keeps its buttons. */
+    static const struct screen progress = {.kind = RV_SCREEN_KIND_PROGRESS};
+    frame.page = &progress;
+    assert(send(InputEvent_ButtonPressAndHold, UIKey_Menu, 0, 0, NULL) == 1 && !calls);
+    assert(!send(InputEvent_ButtonLongPressAndHold, UIKey_Menu, 0, 0, &kind));
+    assert(kind == InputEvent_ButtonLongPressAndHold && !calls);
+    return 0;
+}

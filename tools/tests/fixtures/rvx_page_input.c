@@ -1,0 +1,194 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* What a drawn page and its interface get of wheel motion and of a held Menu. */
+#include <assert.h>
+#include <stdlib.h>
+/* The firmware's addresses fit 32 bits, the host's do not. */
+#pragma GCC diagnostic ignored "-Wpragmas"
+#pragma GCC diagnostic ignored "-Wunknown-warning-option"
+#pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
+#pragma GCC diagnostic ignored "-Wint-to-void-pointer-cast"
+#pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
+#pragma GCC diagnostic ignored "-Wvoid-pointer-to-int-cast"
+#define _Static_assert(...)
+#include "../../../core/apple/osos.h"
+#include "../../../core/resident/patch.h"
+#undef PATCH_ARM
+#define PATCH_ARM
+#include "../../../core/runtime/internal.h"
+#undef _Static_assert
+static uint8_t app_block[App_disk_mode_state + 1];
+static void *host_app = app_block;
+static int clicks;
+static void click(void) { clicks++; }
+#undef ADDR_App
+#define ADDR_App &host_app
+#undef ADDR_Clicker_PlayClick
+#define ADDR_Clicker_PlayClick click
+#undef NATIVE_CALL
+#define NATIVE_CALL(name) name
+#define osos_import_alloc(bytes) calloc(1, bytes)
+#define osos_import_free free
+/* The host's linker has other section names. */
+#define section(name) unused
+#include "../../../core/runtime/libraries/pages/pages.c"
+
+struct frame *rvx_top, *rvx_closing, *rvx_drawing;
+struct installed *rvx_installed;
+struct cached_bitmap *rvx_interface_bitmaps;
+const struct context *rvx_origin;
+const struct rvx_library_export rvx_library_exports[1];
+static int pops;
+
+struct frame *rvx_shown(void) { return rvx_top; }
+struct frame *rvx_frame_of(void *c)
+{
+    return rvx_top && rvx_top->ctx.controller == c ? rvx_top : NULL;
+}
+void rvx_pop_frame(struct frame *f) { (void)f, pops++; }
+u32 page_count(struct frame *f) { return f->page->kind == RV_SCREEN_KIND_LIST ? 3 : 0; }
+
+/* What the rest of pages.c calls. */
+void *BitSet_AddUtf8(void *set, const char *text) { (void)text; return set; }
+int page_choose_stock(u32 item) { (void)item; return 0; }
+void page_read_rows(struct frame *f) { (void)f; }
+int page_read_bar(struct frame *f) { (void)f; return 0; }
+void page_sync(struct frame *f) { (void)f; }
+void page_replace_forget(const Pkg *p) { (void)p; }
+void page_stand_in_closed(const struct frame *f) { (void)f; }
+int page_replace_idle(void) { return 1; }
+const char *(rv_page_text)(const struct rv_page *p, enum rv_page_text t)
+{
+    (void)p, (void)t;
+    return "";
+}
+int rvx_act(const struct context *c, const struct row *r, const struct pane *p)
+{
+    (void)c, (void)r, (void)p;
+    return 0;
+}
+int rvx_menu_action(void *c, const char *a, uint32_t n, int s)
+{
+    (void)c, (void)a, (void)n, (void)s;
+    return 0;
+}
+void *rvx_text_glyphs(void) { return NULL; }
+void rvx_build_text_glyphs(void) {}
+void rvx_native_build_glyphs(struct frame *f) { (void)f; }
+void rvx_canvas_redraw(struct frame *f) { (void)f; }
+void rvx_clear_cached_bitmaps(struct cached_bitmap **l) { (void)l; }
+void rvx_forget_missing_bitmaps(struct cached_bitmap **l) { (void)l; }
+void rvx_count_alloc(Pkg *p, u32 bytes) { (void)p, (void)bytes; }
+void rvx_count_free(Pkg *p, u32 bytes) { (void)p, (void)bytes; }
+u32 rvx_enter(const Pkg *p) { (void)p; return 0; }
+void rvx_leave(u32 outer) { (void)outer; }
+int32_t rvx_get_int(Pkg *p, uint16_t k) { (void)p, (void)k; return 0; }
+int rvx_set_int(Pkg *p, uint16_t k, int32_t v) { (void)p, (void)k, (void)v; return 0; }
+void rvx_pop_later(struct frame *f) { (void)f; }
+int rvx_slide(struct frame *f, int steps) { (void)f, (void)steps; return 0; }
+
+static int answer, seen, page_seen;
+static struct input last, page_last;
+
+static void draw_page(const struct context *c, int w, int h) { (void)c, (void)w, (void)h; }
+static int interface_input(const struct context *ctx, const struct input *in)
+{
+    (void)ctx;
+    seen++;
+    last = *in;
+    return answer;
+}
+static int status_input(const struct context *ctx, const struct input *in)
+{
+    (void)ctx;
+    page_seen++;
+    page_last = *in;
+    return 0;
+}
+
+static struct screen skins[] = {{.id = "page",
+                                 .kind = RV_SCREEN_KIND_CANVAS,
+                                 .transition = RV_TRANSITION_INSTANT,
+                                 .canvas = {.draw = draw_page,
+                                            .input = interface_input,
+                                            .wheel_motion = 1,
+                                            .menu_long_press = 1}}};
+static struct row rows[3];
+static const struct context_row held[1];
+static Pkg own;
+
+/* `page` drawn by the interface, as rvx_present makes it. */
+static void open_page(struct frame *f, const struct screen *page)
+{
+    *f = (struct frame){.screen = page, .ctx = {.self = &own, .controller = f}};
+    rvx_top = NULL;
+    wrap(f);
+    assert(f->page == page && f->screen == &f->drawn->canvas);
+    rvx_top = f;
+}
+
+static int send(struct frame *f, struct input in)
+{
+    seen = page_seen = clicks = 0;
+    return f->screen->canvas.input(&f->ctx, &in);
+}
+
+int main(void)
+{
+    static const struct screen list = {.id = "list",
+                                       .kind = RV_SCREEN_KIND_LIST,
+                                       .context_rows = held,
+                                       .context_count = 1,
+                                       .list = {.rows = rows, .count = 3}};
+    static const struct screen status = {.id = "status",
+                                         .kind = RV_SCREEN_KIND_STATUS,
+                                         .status = {.input = status_input}};
+    const struct input lift = {.kind = RV_INPUT_KIND_WHEEL};
+    const struct input creep = {.kind = RV_INPUT_KIND_WHEEL, .motion = 2, .touched = 1};
+    const struct input step = {
+        .kind = RV_INPUT_KIND_WHEEL, .delta = 1, .motion = 5, .touched = 1};
+    const struct input menu = {.kind = RV_INPUT_KIND_LONG_PRESS, .button = RV_BUTTON_MENU};
+    static struct frame f;
+    static struct rvx_module module;
+    static struct rvx_descriptor descriptor;
+    descriptor.screens = (const void *)skins;
+    descriptor.screen_count = 1;
+    module.desc = &descriptor;
+    own.modules = &module;
+    app_block[App_disk_mode_state] = DiskModeState_Idle;
+    assert(rv_ui_renderer_set((rv_extension_handle)&own, "page", RV_PAGES_ALL) == RV_OK);
+
+    open_page(&f, &list);
+    assert(f.screen->transition == RV_TRANSITION_INSTANT);
+    assert(f.screen->canvas.wheel_motion && f.screen->canvas.menu_long_press);
+    /* The interface sees every event; only a whole step moves the highlight. */
+    assert(send(&f, creep) && seen == 1 && last.motion == 2 && last.touched);
+    assert(send(&f, lift) && seen == 1 && !f.selected && !clicks);
+    assert(send(&f, step) && f.selected == 1 && clicks == 1);
+    /* A held Menu the interface leaves goes to Apple, with the page's menu open too. */
+    assert(!send(&f, menu) && seen == 1);
+    f.selected = 0;
+    open_menu(&f);
+    assert(f.drawn->menu_count == 1);
+    assert(!send(&f, menu) && !pops);
+    answer = 1;
+    assert(send(&f, menu) == 1 && !pops);
+    answer = 0;
+    free_page(&f);
+
+    /* A status screen's own input gets what the stock screen gives it. */
+    open_page(&f, &status);
+    assert(send(&f, creep) && seen == 1 && !page_seen);
+    assert(send(&f, lift) && seen == 1 && !page_seen);
+    assert(!send(&f, menu) && seen == 1 && !page_seen);
+    assert(send(&f, step) && seen == 1 && page_seen == 1);
+    assert(page_last.delta == 1 && !page_last.motion && !page_last.touched);
+    assert(last.motion == 5 && last.touched);
+    free_page(&f);
+
+    /* Any other transition of the page canvas slides. */
+    skins[0].transition = RV_TRANSITION_REVEAL;
+    open_page(&f, &list);
+    assert(f.screen->transition == RV_TRANSITION_SLIDE);
+    free_page(&f);
+    return 0;
+}

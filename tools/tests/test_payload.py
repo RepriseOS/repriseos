@@ -14,6 +14,8 @@ class PayloadTests(unittest.TestCase):
         root = Path(__file__).resolve().parents[2]
         with tempfile.TemporaryDirectory(prefix="payload-test-") as temporary:
             directory = Path(temporary)
+            # The build generates it; the fixtures use none of its texts.
+            (directory / "translations.h").touch()
             for name in (
                 "media_menus",
                 "ui_visibility",
@@ -34,6 +36,11 @@ class PayloadTests(unittest.TestCase):
                 "rvx_log",
                 "rvx_reads",
                 "rvx_ui_timer",
+                "rvx_screen_input",
+                "rvx_page_input",
+                "rvx_canvas_tick",
+                "rvx_gfx_read",
+                "rvx_setting_flush",
                 "rvx_asset_files",
                 "rvx_fat_names",
                 "rvx_fat_info",
@@ -57,6 +64,8 @@ class PayloadTests(unittest.TestCase):
                             str(root / "core/apple"),
                             "-I",
                             str(root / "rvx-sdk"),
+                            "-I",
+                            str(directory),
                             str(Path(__file__).parent / "fixtures" / f"{name}.c"),
                             "-o",
                             str(executable),

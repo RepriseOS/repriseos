@@ -60,6 +60,8 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.transition` | how a slider or canvas opens; see the table below |
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_ROLE_BACKGROUND` |
 | `.canvas.full_screen` | 1 for a canvas with no title bar. It fills the screen, 320 x 240. It opens as Extras > Games opens a game: the whole screen slides. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.released` runs up to 2 s after it closes. |
+| `.canvas.wheel_motion` | 1 for a canvas that follows the finger: `input` gets every wheel event, see [Wheel motion](#wheel-motion) |
+| `.canvas.menu_long_press` | 1 sends a held Menu to `input` as a long press, see [Held Menu](#held-menu) |
 | `.canvas.covered`, `.canvas.uncovered` | for a canvas: `covered` runs when another screen, the extension's or Apple's, comes over it. `uncovered` runs when the canvas shows again after that screen closed. Each runs once per change, and only before `.closed`. |
 | `.canvas.tick`, `.canvas.tick_ms` | for a canvas: `tick(ctx, elapsed_ms)` runs every `tick_ms` while the canvas is on top. It starts at `.settled`, stops while the canvas is covered and ends when it closes. See [Canvases](#canvases). |
 | `.caption`, `.caption_text`, `.bitmap` | the line of text and the icon beside a list in the split layout; the callback gives the line as it is now |
@@ -75,6 +77,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `RV_TRANSITION_SLIDE` | as Settings > About |
 | `RV_TRANSITION_FROM_PANE` | from a split list, as Extras > Stopwatch; from anywhere else as `RV_TRANSITION_SLIDE`; closes as Settings > About |
 | `RV_TRANSITION_REVEAL` | over the Main, Music and Videos menus, as Music > Cover Flow; over any other screen as `RV_TRANSITION_SLIDE` |
+| `RV_TRANSITION_INSTANT` | at once, and closes at once. A screen that opens over it uses its own transition. Apple's screens slide |
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes. It returns `const char *`: the text of an id comes from `rv_text(self, id)`.
 
@@ -193,7 +196,7 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | `rv_gfx_about_top` | the top of Settings > About, at `RV_GFX_ABOUT_TOP_Y` where stock has it |
 | `rv_gfx_title_bar(&bar)` | Apple's title bar on a full-screen canvas, see [Title bar](#title-bar) |
 | `rv_gfx_clip()` | the part of the canvas this draw covers |
-| `rv_gfx_read(&rect, pixels)` | copies what the draw has painted in a rectangle, as RGB565 |
+| `rv_gfx_read(&rect, pixels)` | copies what the draw has painted in a rectangle, as RGB565. Returns `RV_CONFLICT` outside a draw and `RV_BAD_ARGUMENT` for a rectangle outside `rv_gfx_clip` |
 | `rv_gfx_color(role)`, `rv_gfx_mix(from, to, weight)` | a colour role, and a mix between two colours |
 | `rv_gfx_stock_text(color)` | the colour a stock label drawn in `color` takes in the current look |
 | `rv_gfx_stock_tint(color)` | the same for a Settings icon mask |
@@ -212,11 +215,13 @@ The core paints a canvas's background over the whole screen before each draw. Th
 - A bitmap background has its top left at the screen's. A full-screen bitmap is 320 x 240.
 - The bitmap stays decoded while the screen is open and while it closes.
 
-Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_KIND_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_KIND_HOLD`, 1 when the switch locked). A long press of Menu goes to the system. `RV_INPUT_KIND_LONG_PRESS` arrives after a key is held for about a second, with no release after it. `RV_INPUT_KIND_HOLD` arrives when the hold switch moves, also while an Apple screen covers the canvas. [`rv_canvas_step`](canvas.md#input) moves the selection of a canvas. It plays the click wheel sound. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
+Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_KIND_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_KIND_HOLD`, 1 when the switch locked). A long press of Menu goes to the system unless the canvas has [`.canvas.menu_long_press`](#held-menu). `RV_INPUT_KIND_LONG_PRESS` arrives after a key is held for half a second, with no release after it. `RV_INPUT_KIND_HOLD` arrives when the hold switch moves, also while an Apple screen covers the canvas. [`rv_canvas_step`](canvas.md#input) moves the selection of a canvas. It plays the click wheel sound. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
 
 A headphone remote has buttons of its own. `RV_BUTTON_VOLUME_UP` and `RV_BUTTON_VOLUME_DOWN` are its volume keys, and those of an accessory. `RV_BUTTON_REMOTE_CENTER` is its centre button. A volume key the callback leaves moves the iPod's volume. A centre button event it leaves controls the iPod's player.
 
 A click of the centre button arrives as `RV_INPUT_KIND_PRESS` and then `RV_INPUT_KIND_RELEASE`. Act on the release. Two clicks arrive as `RV_INPUT_KIND_DOUBLE_CLICK`, three as `RV_INPUT_KIND_TRIPLE_CLICK`, and two clicks with the second held as `RV_INPUT_KIND_DOUBLE_CLICK_HOLD`. The callback's return value counts for each of the centre button's events, its release too.
+
+`Clicker_PlayClick()` plays the click wheel sound. It is silent when Settings > Clicker is Off. [`rv_button_down`](media.md) tells whether a button is still down.
 
 `rv_ui_invalidate(self, &rect)` redraws part of the canvas, NULL all of it.
 
@@ -239,7 +244,25 @@ RV_SCREEN_CANVAS("dial", RV_TEXT(dial), draw, input,
 - Ticks stop while another screen covers the canvas. `rv_timer_start` timers keep running. Ticks run with the backlight off. They wait while the display is off, as when the iPod sleeps.
 - `.canvas.covered` and `.canvas.uncovered` run inside the push or pop of the other screen. They must leave screens alone: no `rv_ui_push`, `rv_ui_pop` or `rv_ui_close` there.
 - Set `tick_ms` in whole milliseconds (1–65535, or 0 to disable ticks). This is a minimum interval. Drawing and other UI work can delay ticks. Use `elapsed_ms` to advance animations and invalidate only the area that changed.
+- `rv_ui_tick_set(self, ms)` changes `tick_ms` of the canvas in front. 0 stops the tick. Start it when an animation begins and stop it when nothing moves, to save battery. `elapsed_ms` counts from the call. The value lasts until the canvas closes.
 - Apple's main loop gives up to 30 ticks a second. For up to 60, set `tick_ms = 16` and list the capability `smooth-motion` in the manifest. The extension's page in Settings > Extensions then has a Smooth Motion switch, off at first. The fast rhythm runs while the canvas is in front, the switch is on and the backlight is on. It needs Dynamic Frame Rate and uses more battery.
+
+### Wheel motion
+
+`input` gets whole steps of the wheel. With `.canvas.wheel_motion = 1` it gets every wheel event.
+
+- `delta` counts whole steps and can be 0.
+- `motion` counts how far the finger moved since the last event, 96 for a full turn.
+- `touched` is 1 while a finger is on the wheel. An event with `motion` 0 tells of a finger that came down or lifted.
+- The Smooth Motion switch concerns ticks. It does not change these events.
+
+### Held Menu
+
+With `.canvas.menu_long_press = 1` a held Menu arrives in `input` as `RV_INPUT_KIND_LONG_PRESS` after half a second.
+
+- Return 1 to keep it, 0 to go to the Main menu.
+- Menu held for one and a half seconds goes to the Main menu from every canvas, also from one the long press opened.
+- No release follows a long press.
 
 ### Title bar
 

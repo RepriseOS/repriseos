@@ -21,7 +21,7 @@ static void draw(const struct rv_context *ctx, int width, int height)
     struct rv_page *page = ctx->arg;
     rv_gfx_text(8, 4, RV_FONT_TITLE, text, rv_page_text(page, RV_PAGE_TEXT_TITLE));
     for (uint32_t i = 0; i < page->count; i++) {
-        struct rv_page_row row;
+        struct rv_page_row row = {.size = sizeof row};
         if (rv_page_row(page, i, &row) == RV_OK)
             draw_row(i, row.label, row.value, i == page->selected);
     }
@@ -66,8 +66,13 @@ The interface's `input` sees every event first and returns 1 for the ones it use
 | Select | acts when the button is released; closes a slider |
 | Held Select | opens the long-press menu on the same page |
 | Menu | closes the menu or the page; on a progress page it asks the page's `cancel` |
+| Held Menu | goes to the Main menu; on a progress page nothing. It reaches `input` with `menu_long_press` |
 
 A status screen's own `input` runs before the interface's.
+
+`wheel_motion`, `menu_long_press` and `RV_TRANSITION_INSTANT` of your page canvas apply to the pages it draws. A status screen's own `input` does not get the events these add. A progress page keeps a held Menu.
+
+`rv_ui_tick_set` changes the tick of the page in front. The next page starts with the `tick_ms` of your page canvas.
 
 ## Which screens stay stock
 

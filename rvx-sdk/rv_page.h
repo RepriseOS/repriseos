@@ -47,9 +47,11 @@ struct rv_page {
     void *data;            /* the interface's own, NULL when the page opens */
 };
 
-/* A row, paragraph, button or slider position. The texts stay valid until the
+/* A row, paragraph, button or slider position. Set `size` before the call: the core
+ * writes every other field. The texts stay valid until the
  * next rv_page_ call or until the callback returns. */
 struct rv_page_row {
+    uint32_t size;
     const char *label;
     const char *value;     /* "" for none */
     const char *extension; /* the id of the extension the row belongs to */
@@ -95,7 +97,8 @@ enum rv_page_text {
  * memory for the page. */
 int (rv_ui_renderer_set)(rv_extension_handle self, const char *screen, uint32_t kinds);
 
-/* Row `index` of the page. RV_NOT_FOUND past the last one. */
+/* Row `index` of the page. RV_NOT_FOUND past the last one, RV_BAD_ARGUMENT for a
+ * `size` below the struct's. */
 int (rv_page_row)(const struct rv_page *page, uint32_t index, struct rv_page_row *row);
 /* A text of the page, "" for none. It stays valid as a row's texts do. */
 const char *(rv_page_text)(const struct rv_page *page, enum rv_page_text text);

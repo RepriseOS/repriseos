@@ -682,14 +682,14 @@ const struct rv_rect *rv_gfx_clip(void)
 int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
 {
     if (!gc)
-        return 0;
+        return RV_CONFLICT;
     const struct rect *c = clip();
     const uint8_t *target = *(uint8_t *const *)((const uint8_t *)gc + GraphicsContext_bitmap);
     u32 format = RV_FIELD(target, Bitmap_format, u32);
     if (r->x < c->x || r->y < c->y || r->x + r->width > c->x + c->w ||
         r->y + r->height > c->y + c->h ||
         (format != BMapFormat_BGRA8888 && format != BMapFormat_RGB565))
-        return 0;
+        return RV_BAD_ARGUMENT;
     u32 stride = RV_FIELD(target, Bitmap_stride, u32), deep = format != BMapFormat_RGB565;
     const uint8_t *row =
         RV_FIELD(target, Bitmap_pixels, const uint8_t *) +
@@ -703,7 +703,7 @@ int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
                 pixel = (pixel >> 8 & 0xf800) | (pixel >> 5 & 0x07e0) | (pixel >> 3 & 0x1f);
             *pixels++ = (uint16_t)pixel;
         }
-    return 1;
+    return RV_OK;
 }
 
 

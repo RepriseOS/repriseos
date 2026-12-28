@@ -13,6 +13,8 @@ A MediaItem is a non-owning view of a library record. `rv_player_current` and `r
 | `rv_player_lock()`, `rv_player_unlock(player)` | `lock` takes the MediaPlayer's mutex, which stops the playback task changing the track or list during a read, and returns the player; `unlock` releases it. `lock` returns NULL before the extension's [`ready`](modules.md#the-start). Call `unlock` only with a player |
 | `rv_player_playing()` | 1 while the player plays, 0 when it is stopped or paused and before `ready` |
 | `rv_input_idle_ms()` | milliseconds since the backlight timer last restarted. Every button or wheel input restarts it, on battery and on external power. Playback does not restart it. It counts up to about 71 minutes and then starts again from 0 |
+| `rv_button_down(button)` | 1 while a button of the iPod is down. Remotes do not count. Ask in `tick` after a long press, for what repeats while the button stays down |
+| `rv_backlight_off()` | turns the backlight off. The next button or touch turns it on. Call it for a release or a long press: the release after a press turns the light on again |
 | `rv_player_current(player, item)` | with the player locked: the playing item, invalid when nothing plays |
 | `rv_media_model_item(model, row, item)` | row `row` of a song model, the Apple object behind a song list. In a context menu action of a song list, `LibraryModelRef_Get((uint8_t *)ctx->list + MediaListController_model)` returns it. On Now Playing `ctx->list` is NULL |
 | `rv_player_position_of(player, item, &ms)` | with the player locked: 1 when `item` views the record that plays, with `ms` its position |

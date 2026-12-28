@@ -91,11 +91,12 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
         osos_wheel_decode(e);
         int steps = osos_wheel_accumulator_step(
             wheel, RV_FIELD(e, InputEvent_wheel_delta, int32_t), speed);
-        if (!steps)
+        int whole = s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.wheel_motion;
+        if (!steps && !whole)
             return 1;
         /* One detent moves one step, as a stock list does, unless the wheel
          * turns fast enough to scroll by more. */
-        if (((int (*)(void *, u32))ADDR_WheelAccumulator_IsSlowTurn)(wheel, speed))
+        if (steps && ((int (*)(void *, u32))ADDR_WheelAccumulator_IsSlowTurn)(wheel, speed))
             steps = steps > 0 ? 1 : -1;
         if (s->kind == RV_SCREEN_KIND_SLIDER) {
             if (rvx_slide(f, steps))
@@ -104,6 +105,10 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
         }
         in.kind = RV_INPUT_KIND_WHEEL;
         in.delta = (int16_t)steps;
+        if (whole) {
+            in.motion = (int16_t)RV_FIELD(e, InputEvent_wheel_delta, int32_t);
+            in.touched = (RV_FIELD(e, InputEvent_wheel_flags, u32) & WheelTouch_Down) != 0;
+        }
     } else if (kind == InputEvent_ButtonDown || kind == InputEvent_ButtonUp ||
                kind == InputEvent_ButtonPressAndHold || kind == InputEvent_ButtonDoubleClick ||
                kind == InputEvent_ButtonDoubleClickAndHold ||
@@ -118,7 +123,9 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
             return 1;
         /* A held Menu is the system's way to the main menu. Only the remote's
          * centre button counts clicks. */
-        if (key < 0 || (kind == InputEvent_ButtonPressAndHold && key == RV_BUTTON_MENU) ||
+        if (key < 0 ||
+            (kind == InputEvent_ButtonPressAndHold && key == RV_BUTTON_MENU &&
+             !(s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.menu_long_press)) ||
             (clicks && key != RV_BUTTON_REMOTE_CENTER))
             return 0;
         if (s->kind == RV_SCREEN_KIND_SLIDER) {
@@ -138,6 +145,15 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
                                                          : RV_INPUT_KIND_RELEASE;
         in.button = (uint8_t)key;
     } else {
+        /* A second after press-and-hold the firmware reports the same button once
+         * more. A canvas that took the held Menu leaves here: Apple's binding of
+         * press-and-hold goes to the Main menu. The canvas in place of the Main
+         * menu stays. */
+        if (kind == InputEvent_ButtonLongPressAndHold &&
+            s->kind == RV_SCREEN_KIND_CANVAS && !f->root &&
+            !(f->page && f->page->kind == RV_SCREEN_KIND_PROGRESS) &&
+            key_of(osos_button_ui_key(e)) == RV_BUTTON_MENU)
+            RV_FIELD(e, InputEvent_kind, u32) = InputEvent_ButtonPressAndHold;
         return 0;
     }
     void *controller = f->ctx.controller;
@@ -146,6 +162,8 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
                    s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.input &&
                    s->canvas.input(&f->ctx, &in);
     if (rvx_frame_of(controller) != f) /* the callback closed the screen */
+        return 1;
+    if (in.kind == RV_INPUT_KIND_WHEEL && !in.delta)
         return 1;
     /* Apple acts on the release of the remote's centre button, so the
      * callback decides for each of its events. */

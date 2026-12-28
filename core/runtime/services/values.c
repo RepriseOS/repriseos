@@ -206,6 +206,14 @@ int rvx_set_int(Pkg *p, uint16_t key, int32_t n)
     return rvx_write_setting(p, key, RV_SETTING_TYPE_INT, &n, sizeof n);
 }
 
+int rvx_settings_dirty(const Pkg *p)
+{
+    for (const struct rvx_value *v = p->settings; v; v = v->next)
+        if (v->dirty)
+            return 1;
+    return 0;
+}
+
 void cfw_rvx_flush(void)
 {
     rvx_alarms_flush();

@@ -26,7 +26,7 @@ static struct frame *tick_target(void)
     struct frame *f = rvx_shown();
     if (!f || f != ticking || f->ctx.leaving ||
         f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->settled || f->covered ||
-        !f->ctx.controller || !f->screen->canvas.tick || !f->screen->canvas.tick_ms)
+        !f->ctx.controller || !f->screen->canvas.tick || !f->tick_ms)
         return NULL;
     return f;
 }
@@ -50,19 +50,40 @@ static void canvas_tick(struct rvx_ui_timer *timer)
     u32 elapsed;
     int deliver = canvas_elapsed(&tick_clock, NATIVE_CALL(Clock_GetMicroseconds)(),
                                  cfw_sleep_count, off, &elapsed);
-    rvx_ui_timer_start(timer, off ? LCD_OFF_POLL_MS : f->screen->canvas.tick_ms);
+    rvx_ui_timer_start(timer, off ? LCD_OFF_POLL_MS : f->tick_ms);
     if (deliver)
         f->screen->canvas.tick(&f->ctx, elapsed);
 }
 
 void rvx_canvas_start_tick(struct frame *f)
 {
-    if (!f->screen->canvas.tick || !f->screen->canvas.tick_ms)
+    if (!f->screen->canvas.tick || !f->tick_ms)
         return;
     ticking = f;
     tick_clock = (struct canvas_clock){NATIVE_CALL(Clock_GetMicroseconds)(),
                                        cfw_sleep_count, 0};
-    rvx_ui_timer_start(&tick_timer, f->screen->canvas.tick_ms);
+    rvx_ui_timer_start(&tick_timer, f->tick_ms);
+}
+
+int rv_ui_tick_set(rv_extension_handle self, uint32_t ms)
+{
+    struct frame *f = rvx_shown();
+    if (!f || f->leaving || f->ctx.leaving || f->screen->kind != RV_SCREEN_KIND_CANVAS ||
+        !f->screen->canvas.tick || rvx_drawer(f) != (Pkg *)self)
+        return RV_NOT_FOUND;
+    if (ms > UINT16_MAX)
+        return RV_BAD_ARGUMENT;
+    if (f->tick_ms == ms)
+        return RV_OK;
+    f->tick_ms = (uint16_t)ms;
+    /* `settled` and `uncovered` start the tick of a canvas that waits for them. */
+    if (!f->settled || f->covered || f->push_wait)
+        return RV_OK;
+    if (ms)
+        rvx_canvas_start_tick(f);
+    else
+        rvx_canvas_stop_tick(f);
+    return RV_OK;
 }
 
 void rvx_canvas_stop_tick(const struct frame *f)
@@ -77,7 +98,7 @@ enum { STOCK_PASS_MS = 33 };
 int rv_ui_smooth_motion_active(void)
 {
     const struct frame *f = tick_target();
-    return f && f->screen->canvas.tick_ms < STOCK_PASS_MS &&
+    return f && f->tick_ms < STOCK_PASS_MS &&
            rvx_drawer(f)->smooth_motion == REPRISE_SWITCH_ON &&
            *(const volatile uint8_t *)ADDR_Backlight_state != BacklightState_Off;
 }
@@ -281,7 +302,7 @@ static u32 hold_changed(u32 system, u32 locked, const void *next)
     struct frame *f = rvx_shown();
     if (f && !f->ctx.leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
         f->screen->canvas.input) {
-        struct input in = {RV_INPUT_KIND_HOLD, 0, !!locked};
+        struct input in = {.kind = RV_INPUT_KIND_HOLD, .delta = !!locked};
         f->screen->canvas.input(&f->ctx, &in);
     }
     return result;

@@ -58,7 +58,7 @@ static void draw_mark(int y, int opens)
 
 static void draw_row(const struct rv_page *page, uint32_t index, int y, int height)
 {
-    struct rv_page_row row;
+    struct rv_page_row row = {.size = sizeof row};
     if (rv_page_row(page, index, &row) != RV_OK)
         return;
     int right = WIDTH - 2 * EDGE;
@@ -81,7 +81,7 @@ static void draw_row(const struct rv_page *page, uint32_t index, int y, int heig
 static void draw_rows(const struct rv_page *page)
 {
     struct view *view = page->data;
-    struct rv_page_row one;
+    struct rv_page_row one = {.size = sizeof one};
     if (!page->count) {
         rv_gfx_text_in(&(struct rv_rect){EDGE, BAR, WIDTH - 2 * EDGE, HEIGHT - BAR},
                        RV_FONT_TEXT, dim, rv_page_text(page, RV_PAGE_TEXT_EMPTY),
@@ -107,7 +107,7 @@ static void draw_text(struct rv_page *page)
 {
     int y = BAR + 8 - page->scroll;
     for (uint32_t i = 0; i < page->count; i++) {
-        struct rv_page_row paragraph;
+        struct rv_page_row paragraph = {.size = sizeof paragraph};
         if (rv_page_row(page, i, &paragraph) == RV_OK)
             y = rv_gfx_paragraph(EDGE, y, WIDTH - 2 * EDGE, RV_FONT_TEXT, ink,
                                  paragraph.label, 1000) +
@@ -149,7 +149,7 @@ static void draw_message(const struct rv_page *page)
                         i == at ? ink : card);
     }
     for (uint32_t i = 0; i < page->count; i++) {
-        struct rv_page_row button;
+        struct rv_page_row button = {.size = sizeof button};
         int width = (WIDTH - 2 * EDGE) / (int)page->count;
         struct rv_rect box = {(int16_t)(EDGE + (int)i * width + 3), 176,
                               (int16_t)(width - 6), 32};
@@ -161,7 +161,7 @@ static void draw_message(const struct rv_page *page)
 
 static void draw_slider(const struct rv_page *page)
 {
-    struct rv_page_row position;
+    struct rv_page_row position = {.size = sizeof position};
     if (rv_page_row(page, page->selected, &position) == RV_OK)
         rv_gfx_text_in(&(struct rv_rect){EDGE, 84, WIDTH - 2 * EDGE, 30}, RV_FONT_LARGE,
                        ink, position.label, RV_ALIGN_CENTER);

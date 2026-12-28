@@ -177,7 +177,8 @@ static int stock_input(struct frame *f, const struct input *in)
     struct rvx_page *p = f->drawn;
     const struct screen *d = f->page;
     if (in->kind == RV_INPUT_KIND_WHEEL) {
-        turn(f, in->delta);
+        if (in->delta)
+            turn(f, in->delta);
         return 1;
     }
     if (in->button == RV_BUTTON_CENTER) {
@@ -189,6 +190,8 @@ static int stock_input(struct frame *f, const struct input *in)
             (p->menu_count ? act_menu : act)(f);
         return 1;
     }
+    if (in->button == RV_BUTTON_MENU && in->kind == RV_INPUT_KIND_LONG_PRESS)
+        return 0;
     if (p->menu_count && in->button == RV_BUTTON_MENU) {
         if (in->kind == RV_INPUT_KIND_RELEASE) {
             p->menu_count = 0;
@@ -239,6 +242,13 @@ static void draw(const struct context *ctx, int width, int height)
     rvx_leave(outer);
 }
 
+/* What only a canvas with wheel_motion or menu_long_press gets. */
+static int interface_only(const struct input *in)
+{
+    return (in->kind == RV_INPUT_KIND_WHEEL && !in->delta) ||
+           (in->kind == RV_INPUT_KIND_LONG_PRESS && in->button == RV_BUTTON_MENU);
+}
+
 static int input(const struct context *ctx, const struct input *in)
 {
     struct frame *f = frame_of(ctx);
@@ -246,8 +256,12 @@ static int input(const struct context *ctx, const struct input *in)
     if (f->drawn->dead)
         return 1;
     if (f->page->kind == RV_SCREEN_KIND_STATUS && f->page->status.input &&
-        in->kind != RV_INPUT_KIND_HOLD && f->page->status.input(&f->ctx, in))
-        return 1;
+        in->kind != RV_INPUT_KIND_HOLD && !interface_only(in)) {
+        /* The same event as on the stock screen. */
+        struct input plain = {.kind = in->kind, .button = in->button, .delta = in->delta};
+        if (f->page->status.input(&f->ctx, &plain))
+            return 1;
+    }
     if (!alive(f, controller))
         return 1;
     const struct screen *s = f->drawn->skin;
@@ -350,10 +364,15 @@ static void wrap(struct frame *f)
     p->rows = rows; /* the room, until `start` reads them */
     p->canvas = (struct screen){.id = layout_name(skin->canvas.full_screen),
                                 .kind = RV_SCREEN_KIND_CANVAS,
+                                .transition = skin->transition == RV_TRANSITION_INSTANT
+                                                  ? RV_TRANSITION_INSTANT
+                                                  : RV_TRANSITION_SLIDE,
                                 .canvas = {.draw = draw,
                                            .input = input,
                                            .background = skin->canvas.background,
                                            .full_screen = skin->canvas.full_screen,
+                                           .wheel_motion = skin->canvas.wheel_motion,
+                                           .menu_long_press = skin->canvas.menu_long_press,
                                            .tick_ms = skin->canvas.tick_ms,
                                            .covered = covered,
                                            .uncovered = uncovered,

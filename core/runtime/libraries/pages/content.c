@@ -287,9 +287,13 @@ static void read_row(struct frame *f, const struct page_row *e, u32 index,
 
 int rv_page_row(const struct rv_page *page, uint32_t index, struct rv_page_row *out)
 {
+    if (!out || out->size < sizeof *out)
+        return RV_BAD_ARGUMENT;
     struct frame *f = readable(page);
-    *out = (struct rv_page_row){
-        .label = "", .value = "", .extension = page ? page->extension : ""};
+    *out = (struct rv_page_row){.size = out->size,
+                                .label = "",
+                                .value = "",
+                                .extension = page ? page->extension : ""};
     if (!f)
         return RV_NOT_FOUND;
     const struct rvx_page *p = f->drawn;

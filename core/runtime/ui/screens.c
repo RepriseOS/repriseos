@@ -86,6 +86,11 @@ static int slide_in(struct frame *f, u32 screen, u32 *layout,
                                                               LayoutKind_SplitList)
                                  : -1,
                              -1);
+    if (transition == RV_TRANSITION_INSTANT) {
+        /* The slide of rvx_slide_begin would win over it. */
+        rvx_slide_end(1);
+        return Transition_Instant;
+    }
     if ((full && !reveal) || from == LayoutKind_FullScreen ||
         from == LayoutKind_CoverFlow)
         return Transition_ScreenPush;
@@ -299,6 +304,8 @@ int rvx_present(struct frame *f, void *parent)
         rvx_pages_library()->wrap(f);
     if (f->page)
         dialog = status = progress = 0;
+    if (f->screen->kind == RV_SCREEN_KIND_CANVAS)
+        f->tick_ms = f->screen->canvas.tick_ms;
     int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
                  f->screen->kind != RV_SCREEN_KIND_STOCK;
     int over_copy = 0;

@@ -8,7 +8,7 @@ Settings are declared in the descriptor. The core stores them under the extensio
 | `rv_setting_int_set(self, key, value)` | clamps to the declared range and stores; when the value changed, redraws the rows that show the setting and calls `setting_changed(key)` |
 | `rv_setting_read(self, key, out, capacity)` | copies at most `capacity` bytes and returns how many, 0 when absent |
 | `rv_setting_write(self, key, type, data, bytes)` | stores up to 255 bytes, for strings and blobs; more returns `RV_BAD_ARGUMENT` |
-| `rv_setting_flush()` | writes the extensions' unsaved settings and logs and Apple's alarms to disk now; [Apple's settings](#apples-settings) are saved before sleep |
+| `rv_setting_flush(self)` | writes the extensions' unsaved settings and logs and Apple's alarms to disk now; [Apple's settings](#apples-settings) are saved before sleep. Returns `RV_DISK_ERROR` when a setting of the extension is still unwritten. The core tries again at the next save |
 
 `rv_setting_read` and `rv_setting_write` apply no fallback.
 

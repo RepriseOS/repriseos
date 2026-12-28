@@ -66,7 +66,8 @@ struct menu_entry {
 
 struct input {
     uint8_t kind, button;
-    int16_t delta;
+    int16_t delta, motion;
+    uint8_t touched, reserved;
 };
 
 struct rect {
@@ -112,8 +113,8 @@ struct screen {
             void (*draw)(const struct context *, int, int);
             int (*input)(const struct context *, const struct input *);
             const struct background *background;
-            uint8_t full_screen, reserved;
-            uint16_t tick_ms;
+            uint8_t full_screen, wheel_motion, menu_long_press, reserved;
+            uint16_t tick_ms, reserved2;
             void (*covered)(const struct context *), (*uncovered)(const struct context *);
             void (*tick)(const struct context *, u32);
         } canvas;
@@ -206,6 +207,7 @@ struct frame {
     uint8_t released;       /* `released` ran: the frame answers nothing more */
     uint8_t settled;        /* a canvas whose open transition ended */
     uint8_t covered;        /* a canvas another screen covers */
+    uint16_t tick_ms;       /* a canvas's, until rv_ui_tick_set */
     uint8_t stock_look;     /* never a drawn page */
     uint8_t stock_above;    /* a screen that opened Apple's screen above it: */
     uint8_t root;           /* stands in for the Main menu: nothing closes it */
@@ -347,6 +349,8 @@ int rvx_value_shown(Pkg *, const struct rvx_setting *s, u32 value);
  * value when the fallback is hidden too. A multi-choice or unlabelled
  * setting's value as stored. */
 int32_t rvx_shown_value(Pkg *, uint16_t);
+/* 1 while a setting of the package waits for a write. */
+int rvx_settings_dirty(const Pkg *);
 /* The choice of row `row` of a choice or multi-choice screen, which is the
  * row's index unless its setting's `available` hides choices before it; the
  * choice count past the last shown one. */

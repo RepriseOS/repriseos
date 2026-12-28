@@ -286,6 +286,8 @@ enum rv_transition {
                              slide ends, except on a full-screen canvas. On close the
                              screen below slides back over it. This works over the Main, Music and Videos menus. Over any
                              other screen it opens as RV_TRANSITION_SLIDE */
+    RV_TRANSITION_INSTANT,   /* opens and closes at once, nothing slides. A screen that opens
+                             over it uses its own transition */
 };
 
 /* A bitmap asset of the extension by name, from a PNG in manifest.toml:
@@ -449,15 +451,17 @@ void (rv_gfx_title_bar)(const struct rv_title_bar *bar);
  * outside it is clipped away, so a canvas may skip it. */
 const struct rv_rect *(rv_gfx_clip)(void);
 /* Copies what this draw has painted in `rect` as RGB565, row after row, for a
- * picture that fades into it. Returns 0 and copies nothing outside a
- * draw and when part of `rect` lies outside rv_gfx_clip. */
-int (rv_gfx_read)(const struct rv_rect *rect, uint16_t *pixels);
+ * picture that fades into it. RV_CONFLICT outside a draw and RV_BAD_ARGUMENT
+ * when part of `rect` lies outside rv_gfx_clip: `pixels` stay as they were. */
+int (rv_gfx_read)(const struct rv_rect *rect, uint16_t *pixels)
+    __attribute__((warn_unused_result));
 
 /* RV_INPUT_KIND_HOLD: the hold switch moved; `delta` is 1 when it locked, 0 when it
  * unlocked. What the input callback returns for it is ignored. It also comes
  * while an Apple screen covers the canvas. A status screen does not get it.
- * RV_INPUT_KIND_LONG_PRESS: `button` has been held for about a second; it comes once,
- * and no release follows it. A long press of Menu is the system's.
+ * RV_INPUT_KIND_LONG_PRESS: `button` has been held for half a second; it comes once,
+ * and no release follows it. A long press of Menu is the system's unless the canvas
+ * has `menu_long_press`.
  * A headphone remote's buttons: RV_BUTTON_VOLUME_UP and _DOWN are
  * its volume keys, and those of an accessory, and RV_BUTTON_REMOTE_CENTER is
  * its centre button. One the callback leaves goes to Apple: the volume keys move the iPod's
@@ -494,6 +498,10 @@ struct rv_input {
     uint8_t kind;
     uint8_t button; /* rv_button for presses and releases */
     int16_t delta;  /* wheel steps, signed */
+    /* For a canvas with `wheel_motion`, 0 elsewhere. */
+    int16_t motion;  /* how far the finger moved since the last event, 96 a turn, signed */
+    uint8_t touched; /* 1 while a finger is on the wheel */
+    uint8_t reserved;
 };
 
 /* Where a dynamic list row shows its detail. */
@@ -604,11 +612,21 @@ struct rv_screen {
              * title bar drops in. draw may run twice for one redraw, for the
              * top 20 rows and for the rest; rv_gfx_clip gives the part. */
             uint8_t full_screen;
+            /* 1: input gets every wheel event, also one that is no whole step.
+             * `delta` is then 0, and `motion` and `touched` tell what happened.
+             * A finger that comes down or lifts brings an event with motion 0. */
+            uint8_t wheel_motion;
+            /* 1: a held Menu reaches input as RV_INPUT_KIND_LONG_PRESS after half
+             * a second. Return 0 to go to the Main menu as elsewhere. No release
+             * follows. Menu held for another second goes to the Main menu from
+             * every canvas. A drawn progress page (rv_page.h) keeps a held Menu. */
+            uint8_t menu_long_press;
             uint8_t reserved;
             /* Minimum interval in whole milliseconds, 0 to disable ticks. Apple's
              * main loop gives up to 30 ticks a second. 16 ms, the capability
              * `smooth-motion`, its switch and Dynamic Frame Rate give up to 60. */
             uint16_t tick_ms;
+            uint16_t reserved2;
             /* covered runs when another screen, the extension's or Apple's,
              * comes over the canvas; uncovered when the canvas shows again
              * after that screen closed. Each runs once per change, and only
@@ -933,8 +951,9 @@ int (rv_setting_write)(rv_extension_handle self, uint16_t key, uint8_t type, con
 /* Writes the extensions' unsaved settings and logs and Apple's alarms to
  * disk. It leaves Apple's own settings and menu items (rv_stock_setting_set,
  * rv_stock_menu_item_set, rv_stock_date_time_set) unwritten. The iPod saves
- * those before sleep. */
-void (rv_setting_flush)(rv_extension_handle self);
+ * those before sleep. RV_DISK_ERROR when a setting of this extension is
+ * still unwritten: the core tries again at the next save. */
+int (rv_setting_flush)(rv_extension_handle self);
 
 /* Apple's own settings, each with the values below. A set changes
  * the setting as Settings does, updates Settings' rows and is saved before
@@ -1166,6 +1185,12 @@ int (rv_battery_get)(struct rv_battery *out);
  * under 33, the Smooth Motion switch of its extension is on and the backlight is on.
  * For the extension that times the main loop. UI task. */
 int (rv_ui_smooth_motion_active)(void);
+/* Changes `tick_ms` of the extension's canvas in front: 0 stops the tick, 1 to
+ * 65535 starts it again. elapsed_ms counts from the call. The value lasts until
+ * the canvas closes. RV_NOT_FOUND when the canvas in front is not the
+ * extension's or has no `tick`. Start a fast tick when an animation begins and
+ * stop it when the animation ends: a stopped tick costs no battery. UI task. */
+int (rv_ui_tick_set)(rv_extension_handle self, uint32_t ms);
 /* 1 while a screen that can wait should not open by itself: a game or an app, a
  * video, a question before a video or a lock screen is on top. Ask before
  * opening a tip or a message from a timer or an event. The answer is advice:

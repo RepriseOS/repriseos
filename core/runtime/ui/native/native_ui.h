@@ -45,11 +45,14 @@ _Static_assert(sizeof(struct background) == sizeof(struct rv_background) &&
                    offsetof(struct screen, canvas.tick) ==
                        offsetof(struct rv_screen, canvas.tick),
                "RVX canvas screen ABI");
-/* The canvas fits in the room the dynamic list gives the union: struct
- * rv_screen keeps its size and RVX_API_LAYOUT stays. */
-_Static_assert(sizeof(((struct rv_screen *)0)->canvas) <=
-                   sizeof(((struct rv_screen *)0)->dynamic),
-               "RVX canvas fits the screen union");
+_Static_assert(sizeof(struct input) == sizeof(struct rv_input) &&
+                   offsetof(struct input, motion) == offsetof(struct rv_input, motion) &&
+                   offsetof(struct input, touched) == offsetof(struct rv_input, touched) &&
+                   offsetof(struct screen, canvas.wheel_motion) ==
+                       offsetof(struct rv_screen, canvas.wheel_motion) &&
+                   offsetof(struct screen, canvas.menu_long_press) ==
+                       offsetof(struct rv_screen, canvas.menu_long_press),
+               "RVX input ABI");
 _Static_assert(offsetof(struct screen, settled) == offsetof(struct rv_screen, settled),
                "RVX screen callbacks ABI");
 _Static_assert(offsetof(struct screen, progress.cancel) ==

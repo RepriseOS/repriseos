@@ -108,10 +108,10 @@ int rv_sleep_timer_set(rv_extension_handle self, int choice)
     return rvx_sleep_timer_set(choice);
 }
 
-void rv_setting_flush(rv_extension_handle self)
+int rv_setting_flush(rv_extension_handle self)
 {
-    (void)self;
     cfw_rvx_flush();
+    return rvx_settings_dirty(PKG) ? RV_DISK_ERROR : RV_OK;
 }
 
 void *rv_alloc(rv_extension_handle self, uint32_t bytes)
