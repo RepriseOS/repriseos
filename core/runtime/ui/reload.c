@@ -118,10 +118,20 @@ static u32 handover(const void *next)
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 
+/* The last step before Apple waits for every open file. */
+static u32 volumes_go(const void *next)
+{
+    if (reloading)
+        return 0;
+    rvx_library_disk_mode();
+    rvx_files_hand_over();
+    return rvx_next(next, 0, 0, 0, 0, 0, 0);
+}
+
 static const struct rvx_hook handover_hooks[] = {
     {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, (u32)handover, 0,
      RV_HOOK_MODE_FILTER, 0},
-    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)handover, 0,
+    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)volumes_go, 0,
      RV_HOOK_MODE_FILTER, 0},
 };
 

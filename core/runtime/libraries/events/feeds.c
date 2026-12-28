@@ -343,6 +343,12 @@ static void feed(uint32_t event, uint32_t value)
         events_feed(event, value);
 }
 
+static void deliver_now(void)
+{
+    if (started)
+        deliver();
+}
+
 static int add(Pkg *p, const struct rvx_module *m, uint32_t declared, int background)
 {
     struct listener *l = rvx_alloc(NULL, sizeof *l);
@@ -414,7 +420,8 @@ int rv_event_track_ended(rv_extension_handle self, struct rv_track_ended *out,
     return RV_NOT_FOUND;
 }
 
-static const struct rvx_events_calls calls = {.add = add, .feed = feed};
+static const struct rvx_events_calls calls = {
+    .add = add, .feed = feed, .deliver = deliver_now};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
     RVX_LIBRARY_MAGIC, rvx_library_exports, forget, idle, &calls};

@@ -49,6 +49,14 @@ int rvx_package_lists(const Pkg *p, struct rvx_lists *lists)
 void rvx_setting_updated(Pkg *p, uint16_t key) { (void)p, (void)key; }
 void rvx_menus_settings_reset(void) {}
 void rvx_reset_startup(void) {}
+void rvx_events_deliver(void) {}
+void rvx_files_save(Pkg *p, const struct rvx_module *m) { (void)p, (void)m; }
+int rvx_on_ui_task(void) { return 1; }
+int rvx_file_list(Pkg *p, const char *f, ListFn visit, void *c)
+{
+    (void)p, (void)f, (void)visit, (void)c;
+    return NOT_FOUND;
+}
 
 /* The name is all that tells the packages' files apart here. */
 int rvx_file_open(Pkg *p, const char *name, int mode, File **out)

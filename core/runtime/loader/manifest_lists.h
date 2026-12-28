@@ -12,8 +12,7 @@
  *   events        u32 for each module, bit n for enum rv_event n
  *   memory        u16, KiB
  *   raw sites     u8 for each raw site: enum rvx_raw_bits
- *   open_at_start one text
- *   reads, writes u8 count, then as many texts
+ *   writes        u8 count, then as many texts
  *   site_request  one text
  *
  * A text ends in a 0 and is not empty. */
@@ -22,12 +21,11 @@ enum rvx_list_flags {
     RVX_LIST_EVENTS = 1 << 4,
     RVX_LIST_MEMORY = 1 << 5,
     RVX_LIST_RAW_SITES = 1 << 6,
-    RVX_LIST_OPEN_AT_START = 1 << 7,
-    RVX_LIST_READS = 1 << 8,
+    /* Bits 7 and 8 stay unused. */
     RVX_LIST_WRITES = 1 << 9,
     RVX_LIST_SITE_REQUEST = 1 << 10,
     /* Bits 0-1 hold the stability, bit 2 is RVX_MANIFEST_LIBRARY. */
-    RVX_FLAGS_KNOWN = (1 << 11) - 1,
+    RVX_FLAGS_KNOWN = ((1 << 11) - 1) & ~(3 << 7),
 };
 
 /* Values are never reused or reordered. New ones go at the end. */
@@ -60,7 +58,7 @@ enum rvx_raw_bits {
 };
 
 enum {
-    RVX_LIST_TEXTS_MAX = 8, /* entries of reads, and of writes */
+    RVX_LIST_TEXTS_MAX = 8, /* entries of writes */
 };
 
 /* What the caller has checked: `strings` holds `bytes` bytes, `sites` holds
@@ -77,10 +75,9 @@ struct rvx_lists {
     uint32_t memory;       /* bytes, 0 without a limit */
     const uint8_t *events; /* read with rvx_lists_events */
     const uint8_t *raw;    /* read with rvx_lists_raw */
-    const char *open_at_start;
-    const char *reads, *writes; /* read with rvx_lists_text */
+    const char *writes; /* read with rvx_lists_text */
     const char *site_request;
-    uint8_t read_count, write_count;
+    uint8_t write_count;
 };
 
 enum rvx_lists_result {
@@ -105,7 +102,7 @@ static inline uint32_t rvx_lists_raw(const struct rvx_lists *lists, uint32_t sit
     return lists->raw ? lists->raw[site] : 0;
 }
 
-/* Text `index` of `first`, which is `reads` or `writes`. NULL at `count`. */
+/* Text `index` of `first`, which is `writes`. NULL at `count`. */
 const char *rvx_lists_text(const char *first, uint32_t count, uint32_t index);
 
 static inline int rvx_lists_can(const struct rvx_lists *lists,

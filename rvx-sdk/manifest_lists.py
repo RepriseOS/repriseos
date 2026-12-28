@@ -7,11 +7,9 @@ too large. manifest_lists.h describes the bytes, manifest_lists.c reads them.
                                  # what the extension uses, from CAPABILITIES;
                                  # shown on its page
     memory = "256k"              # the heap it expects to stay under: k or m
-    open_at_start = "home"       # the screen an interface opens at startup
-    reads = ["data:playback-log", "content:Themes"]
-                                 # data and content folders of other extensions
-    writes = ["/iPod_Control/iTunes"]
-                                 # folders on the disk it writes to
+    writes = ["/.scrobbler.log", "/playback-v3*"]
+                                 # files and folders on the disk it writes to;
+                                 # "*" at the end stands for the rest of a name
     site_request = "https://github.com/RepriseOS/reversing/issues/1"
                                  # the request for named sites in place of the raw ones
 
@@ -77,8 +75,7 @@ FLAGS = {
     "events": 1 << 4,
     "memory": 1 << 5,
     "raw sites": 1 << 6,
-    "open_at_start": 1 << 7,
-    "reads": 1 << 8,
+    # Bits 7 and 8 stay unused.
     "writes": 1 << 9,
     "site_request": 1 << 10,
 }
@@ -90,8 +87,6 @@ MAX_TEXTS = 8  # RVX_LIST_TEXTS_MAX
 MANIFEST_KEYS = {
     "capabilities",
     "memory",
-    "open_at_start",
-    "reads",
     "writes",
     "site_request",
 }
@@ -197,42 +192,26 @@ def memory(document):
     return size
 
 
-def reads(document):
-    """The folders of other extensions the extension reads, checked."""
-    own = document.get("content", [])
-    own = [own] if isinstance(own, str) else own
-    for name in names(document.get("reads", []), "reads"):
-        place, _, folder = name.partition(":")
-        if place == "data" and ID_PATTERN.fullmatch(folder):
-            if folder == document.get("id"):
-                raise ValueError(f"reads: {name} is the extension's own folder")
-        elif place == "content" and CONTENT_PATTERN.fullmatch(folder):
-            if folder in own:
-                raise ValueError(f"reads: {name} is the extension's own folder")
-            if folder in CONTENT_RESERVED:
-                raise ValueError(f"reads: {name} belongs to the core")
-        else:
-            raise ValueError(
-                f"reads: {name!r} is not data: and an extension id,"
-                " or content: and a content folder"
-            )
-    return document.get("reads", [])
-
-
 def writes(document):
-    """The disk folders the extension writes to, checked. FAT compares names
-    without case and drops dots and spaces at their end."""
+    """The files and folders on the disk the extension writes to, checked. A "*" at
+    the end stands for the rest of a name. FAT compares names without case and drops
+    dots and spaces at their end."""
     value = names(document.get("writes", []), "writes")
     if len({path.lower() for path in value}) != len(value):
         raise ValueError("writes repeats an entry")
     for path in value:
-        parts = path.split("/")
-        if path[:1] != "/" or not path.isprintable() or PATH_UNSAFE.search(path):
+        stem = path.removesuffix("*")
+        parts = stem.split("/")
+        if stem[:1] != "/" or not path.isprintable() or PATH_UNSAFE.search(stem):
             raise ValueError(f"writes: {path!r} is not a path from the disk's root")
-        for part in parts[1:]:
-            if not part or part[-1] in ". " or part[0] == " ":
+        for i, part in enumerate(parts[1:], 1):
+            begun = stem != path and i == len(parts) - 1  # the "*" goes on with it
+            if not part or part[0] == " " or (part[-1] in ". " and not begun):
                 raise ValueError(f"writes: {path!r} has the bad folder name {part!r}")
-        if parts[1].lower() == "reprise":
+        first = parts[1].lower()
+        if first == "reprise" or (
+            stem != path and len(parts) == 2 and "reprise".startswith(first)
+        ):
             raise ValueError(f"writes: {path} belongs to the core")
     return value
 
@@ -307,13 +286,10 @@ def encode(document):
     for present, name, reason in (
         (sites, "raw-sites", "a [[site]]"),
         (written, "files-write", "writes"),
-        ("open_at_start" in document, "interface", "open_at_start"),
         ("site_request" in document, "raw-sites", "site_request"),
     ):
         if present and not capabilities >> CAPABILITIES[name] & 1:
             raise ValueError(f"{reason} needs the capability {name}")
-    if "open_at_start" in document and document.get("library"):
-        raise ValueError("a library has no open_at_start")
     request = document.get("site_request")
     if request is not None and (
         not isinstance(request, str) or not REQUEST_PATTERN.fullmatch(request)
@@ -325,10 +301,6 @@ def encode(document):
         "events": struct.pack(f"<{len(events)}I", *events) if any(events) else b"",
         "memory": struct.pack("<H", size) if size else b"",
         "raw sites": raw if any(raw) else b"",
-        "open_at_start": text(document["open_at_start"], "open_at_start")
-        if "open_at_start" in document
-        else b"",
-        "reads": counted(reads(document), "reads"),
         "writes": counted(written, "writes"),
         "site_request": text(request, "site_request") if request else b"",
     }

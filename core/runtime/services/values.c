@@ -40,7 +40,7 @@ static struct rvx_value *value(Pkg *p, uint16_t key)
     File *f = NULL;
     uint8_t header[2] = {0, 0};
     u32 got;
-    if (rvx_file_open(p, name, 1, &f) == OK &&
+    if (rvx_file_open(p, name, RV_FILE_READ, &f) == OK &&
         (rvx_file_read(p, f, header, sizeof header, &got) != OK ||
          got != sizeof header))
         header[0] = header[1] = 0;
@@ -146,7 +146,7 @@ static int set_switch(Pkg *p, uint16_t key, int on)
     int32_t n = on != 0;
     int result = store(p, key, RV_SETTING_TYPE_BOOL, &n, sizeof n);
     if (result == OK)
-        cfw_rvx_flush();
+        rvx_settings_flush();
     return result;
 }
 
@@ -216,6 +216,19 @@ int rvx_settings_dirty(const Pkg *p)
 
 void cfw_rvx_flush(void)
 {
+    /* Apple's save for an event of the player runs on the player's task. The
+     * callbacks of extensions belong to the UI task: what waits there goes with
+     * the next save or once the disk runs. */
+    if (rvx_on_ui_task()) {
+        rvx_events_deliver();
+        rvx_files_save(NULL, NULL);
+    }
+    rvx_settings_flush();
+}
+
+int rvx_settings_flush(void)
+{
+    int result = OK;
     rvx_alarms_flush();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         if (p->log)
@@ -227,20 +240,24 @@ void cfw_rvx_flush(void)
             filename(v->key, name);
             File *f;
             rvx_trace(RV_TRACE_KIND_FLUSH_BEGIN, 2 + v->bytes);
-            if (rvx_file_open(p, name, 2, &f) == OK) {
+            if (rvx_file_open(p, name, RV_FILE_WRITE, &f) == OK) {
                 if (rvx_file_write(p, f, &v->type, 2 + v->bytes) == OK)
                     v->dirty = 0;
                 rvx_file_close(p, f);
             }
+            if (v->dirty)
+                result = RV_DISK_ERROR;
             rvx_trace(RV_TRACE_KIND_FLUSH_END, !v->dirty);
         }
     }
+    return result;
 }
 
-static void reset_record(const char *name, int folder, void *arg)
+/* For rvx_file_list. */
+static int reset_record(const char *name, int folder, void *arg)
 {
     if (folder || !name)
-        return;
+        return 1;
     unsigned key = 0;
     for (unsigned i = 0; i < 4; i++) {
         unsigned c = (unsigned char)name[i];
@@ -249,11 +266,12 @@ static void reset_record(const char *name, int folder, void *arg)
         else if ((c | 32) >= 'a' && (c | 32) <= 'f')
             c = (c | 32) - 'a' + 10;
         else
-            return;
+            return 1;
         key = (key << 4) | c;
     }
     if (!name[4])
         value(arg, key);
+    return 1;
 }
 
 /* Reset All Settings empties every package's settings, started or not; menus
@@ -262,7 +280,7 @@ void cfw_rvx_reset(void)
 {
     rvx_reset_startup();
     for (Pkg *p = rvx_packages; p; p = p->next) {
-        rvx_folder_list(p, ".settings", reset_record, p);
+        rvx_file_list(p, ".settings", reset_record, p);
         while (p->settings) {
             struct rvx_value *v = p->settings;
             char name[15];

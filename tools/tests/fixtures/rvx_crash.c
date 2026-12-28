@@ -9,6 +9,7 @@
 #define _Static_assert(...)
 #include "../../../core/runtime/internal.h"
 #include "../../../rvx-sdk/osos-2.0.5.h"
+#include "../../../rvx-sdk/rv_api.h"
 #undef _Static_assert
 #include "../../../core/resident/panic/recovery.h"
 #include "../../../core/resident/settings/store.h"
@@ -55,6 +56,15 @@ void cfw_recovery_release(uint32_t hash)
     releases++;
 }
 
+static int logged;
+
+uint32_t(rv_log_write)(rv_extension_handle self, uint32_t level, const char *format, ...)
+{
+    (void)self, (void)level, (void)format;
+    logged++;
+    return 0;
+}
+
 #include "../../../core/runtime/loader/crash.c"
 
 /* Images are padded so that one past an image lies in no other image. */
@@ -98,6 +108,19 @@ static u32 at(unsigned image, unsigned offset)
 
 int main(void)
 {
+    /* A call of the UI task in the work of rv_file_async is logged. */
+    static int tasks[2];
+    assert(!rvx_on_file_task());
+    current_task = tasks;
+    rvx_note_file_task();
+    current_task = tasks + 1;
+    rvx_ui_call(NULL, "a");
+    assert(!rvx_on_file_task() && !logged);
+    current_task = tasks;
+    rvx_ui_call(NULL, "a");
+    assert(rvx_on_file_task() && logged == 1);
+    current_task = NULL;
+
     Pkg *a = make(0, "alpha", "Alpha Tools", "/Reprise/Extensions/alpha.rvx");
     Pkg *b = make(1, "beta", "Beta", "/Reprise/Extensions/beta.rvx");
     a->next = b;

@@ -8,7 +8,7 @@
 typedef uint32_t u32;
 typedef struct rvx_package Pkg;
 typedef struct rvx_file File;
-typedef void (*ListFn)(const char *, int, void *);
+typedef int (*ListFn)(const char *, int, void *);
 /* A firmware function by its ADDR_ constant, with the prototype's type. */
 #define NATIVE_CALL(name) ((__typeof__(&name))ADDR_##name)
 
@@ -235,9 +235,20 @@ int rvx_file_write(Pkg *, File *, const void *, u32);
 int rvx_file_seek(Pkg *, File *, u32);
 int rvx_file_size(Pkg *, File *, u32 *);
 void rvx_file_close(Pkg *, File *);
-typedef void (*ReadDone)(void *, int, u32);
-/* Reads on the reader task; `done` runs on the UI task (files.c). */
-int rvx_file_read_async(Pkg *, File *, void *, u32, ReadDone, void *);
+/* Work off the UI task (async.c): `work` on the file task, then `done` on the
+ * UI task. */
+int rvx_file_async(Pkg *, int when, int (*work)(void *), void (*done)(void *, int),
+                   void *arg);
+void rvx_file_async_cancel(Pkg *, const void *arg);
+/* The same for the core, at once. `arg` names the work for the cancel. */
+int rvx_core_async(int (*work)(void *), void (*done)(void *, int), void *arg);
+void rvx_core_async_cancel(const void *arg);
+void rvx_files_save(Pkg *, const struct rvx_module *);
+void rvx_files_sleep(void);
+void rvx_files_wake(void);
+void rvx_files_hand_over(void);
+void rvx_files_tick(void);
+void rvx_drop_jobs(Pkg *, const struct rvx_module *);
 /* Core interrupt handlers, for the files of the core library usb
  * (libraries/usb/irq.c). */
 int rvx_irq_attach(u32 number, void (*core)(void (*apple)(void)));
@@ -279,16 +290,9 @@ int rvx_usb_function_connected(void);
 /* The USB connection picker and the disk holder (usb.c). */
 void rvx_usb_function_ended(void);
 void rvx_usb_forget(Pkg *, const struct rvx_module *);
-/* Wait for running reads and discard callbacks matching the file or module. */
-void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
 int rvx_file_delete(Pkg *, const char *);
-int rvx_folder_list(Pkg *, const char *, ListFn, void *);
-int rvx_content_list(Pkg *, const char *, ListFn, void *);
-int rvx_content_open(Pkg *, const char *, File **);
+int rvx_file_list(Pkg *, const char *, ListFn, void *);
 void rvx_content_create(Pkg *);
-int rvx_firmware_open(Pkg *, File **);
-int rvx_volume_open(Pkg *, const char *, File **);
-int rvx_asset_open(Pkg *, const char *, File **);
 void *rvx_asset_load(Pkg *, const char *, u32 *);
 int rvx_asset_read(Pkg *, const char *, u32, void *, u32, u32 *);
 /* open_entry reads from the boot's memory when that has the entry, else from
@@ -374,18 +378,24 @@ void rvx_libraries_forget(Pkg *, const struct rvx_module *);
 struct rvx_events_calls {
     int (*add)(Pkg *, const struct rvx_module *, uint32_t events, int background);
     void (*feed)(uint32_t event, uint32_t value);
+    void (*deliver)(void);
 };
 
 /* 0 without memory or without the library. */
 int rvx_events_add(Pkg *, const struct rvx_module *, uint32_t events, int background);
 /* An event of the core itself, enum rv_event. Any task that may wait. */
 void rvx_event_feed(uint32_t event, uint32_t value);
-/* After a sleep: the timers go on, then WAKE. */
+/* Hands out the events that wait. UI task. */
+void rvx_events_deliver(void);
+/* Before a sleep: the file task rests, then the timers stop. */
+void rvx_sleeps(void);
+/* After a sleep: both go on, then WAKE. */
 void rvx_woke(void);
 /* One call on the UI task for the core. Each caller has a place of its own (posts.c). A
  * call that already waits there runs once. Any task that may wait. */
 enum rvx_core_post {
     RVX_CORE_POST_EVENTS,
+    RVX_CORE_POST_FILES,
     RVX_CORE_POST_TITLE_BAR,
     RVX_CORE_POST_BATTERY,
     RVX_CORE_POSTS
@@ -399,7 +409,11 @@ int32_t rvx_get_int(Pkg *, uint16_t);
 int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
+/* Before a sleep, disk mode and a restart: rvx_settings_flush and the files
+ * that wait. */
 void cfw_rvx_flush(void);
+/* Alarms, the logs and the settings. RV_DISK_ERROR when a setting stays unsaved. */
+int rvx_settings_flush(void);
 /* The saving of Apple's alarms, and Sleep Timer (alarms.c). */
 void rvx_alarms_bind(void);
 void rvx_alarms_flush(void);
@@ -486,6 +500,12 @@ void rvx_leave(u32 outer);
  * (crash.c). */
 void rvx_note_ui_task(void);
 int rvx_on_ui_task(void);
+/* The task of async.c, which notes itself. */
+void rvx_note_file_task(void);
+int rvx_on_file_task(void);
+/* One line in the log of `p` when `work` of rv_file_async makes a call of the
+ * UI task. */
+void rvx_ui_call(const Pkg *p, const char *name);
 
 struct panic_frame;
 struct cfw_crash_owner;

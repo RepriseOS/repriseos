@@ -72,6 +72,7 @@ int32_t rv_setting_int_get(rv_extension_handle self, uint16_t key)
 
 int rv_setting_int_set(rv_extension_handle self, uint16_t key, int32_t value)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_set_int(PKG, key, value);
 }
 
@@ -84,6 +85,7 @@ uint32_t rv_setting_read(rv_extension_handle self, uint16_t key, void *out,
 int rv_setting_write(rv_extension_handle self, uint16_t key, uint8_t type,
                      const void *data, uint32_t bytes)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_write_setting(PKG, key, type, data, bytes);
 }
 
@@ -110,7 +112,7 @@ int rv_sleep_timer_set(rv_extension_handle self, int choice)
 
 int rv_setting_flush(rv_extension_handle self)
 {
-    cfw_rvx_flush();
+    rvx_settings_flush();
     return rvx_settings_dirty(PKG) ? RV_DISK_ERROR : RV_OK;
 }
 
@@ -141,11 +143,13 @@ void rv_irq_restore(uint32_t state)
 
 int rv_module_load(rv_extension_handle self, uint32_t module)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_load(PKG, module);
 }
 
 void rv_module_unload(rv_extension_handle self, uint32_t module)
 {
+    rvx_ui_call(PKG, __func__);
     rvx_unload(PKG, module, (u32)__builtin_return_address(0));
 }
 
@@ -161,16 +165,19 @@ const void *rv_extension_service(const char *id)
 
 int rv_ui_push(rv_extension_handle self, const char *screen, void *arg)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_push(PKG, screen, arg);
 }
 
 void rv_ui_pop(rv_extension_handle self)
 {
+    rvx_ui_call(PKG, __func__);
     rvx_pop(PKG);
 }
 
 int rv_ui_close(rv_extension_handle self, const char *screen)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_close(PKG, screen);
 }
 
@@ -181,6 +188,7 @@ int rv_ui_screen_is_top(rv_extension_handle self, const char *screen)
 
 void rv_ui_select(rv_extension_handle self, const char *screen, uint32_t row)
 {
+    rvx_ui_call(PKG, __func__);
     rvx_select(PKG, screen, row);
 }
 
@@ -205,11 +213,6 @@ int rv_asset_read(rv_extension_handle self, const char *name, uint32_t offset, v
     return rvx_asset_read(PKG, name, offset, out, bytes, got);
 }
 
-int rv_asset_open(rv_extension_handle self, const char *name, struct rv_file **file)
-{
-    return rvx_asset_open(PKG, name, (File **)file);
-}
-
 int rv_asset_provider_set(rv_extension_handle self,
                           const struct rv_asset_provider *provider)
 {
@@ -226,13 +229,6 @@ int rv_file_read(rv_extension_handle self, struct rv_file *file, void *out,
                  uint32_t bytes, uint32_t *got)
 {
     return rvx_file_read(PKG, (File *)file, out, bytes, got);
-}
-
-int rv_file_read_async(rv_extension_handle self, struct rv_file *file, void *out,
-                       uint32_t bytes, void (*done)(void *arg, int result, uint32_t got),
-                       void *arg)
-{
-    return rvx_file_read_async(PKG, (File *)file, out, bytes, done, arg);
 }
 
 int rv_file_write(rv_extension_handle self, struct rv_file *file, const void *data,
@@ -256,36 +252,28 @@ int rv_file_delete(rv_extension_handle self, const char *name)
     return rvx_file_delete(PKG, name);
 }
 
-int rv_folder_list(rv_extension_handle self, const char *name,
-                   void (*each)(const char *entry, int is_folder, void *arg), void *arg)
-{
-    return rvx_folder_list(PKG, name, each, arg);
-}
-
-int rv_content_open(rv_extension_handle self, const char *name, struct rv_file **file)
-{
-    return rvx_content_open(PKG, name, (File **)file);
-}
-
-int rv_content_list(rv_extension_handle self, const char *name,
-                    void (*each)(const char *entry, int is_folder, void *arg), void *arg)
-{
-    return rvx_content_list(PKG, name, each, arg);
-}
-
-int rv_firmware_open(rv_extension_handle self, struct rv_file **file)
-{
-    return rvx_firmware_open(PKG, (File **)file);
-}
-
-int rv_file_open_path(rv_extension_handle self, const char *path, struct rv_file **file)
-{
-    return rvx_volume_open(PKG, path, (File **)file);
-}
-
 int rv_file_size(rv_extension_handle self, struct rv_file *file, uint32_t *bytes)
 {
     return rvx_file_size(PKG, (File *)file, bytes);
+}
+
+int rv_file_list(rv_extension_handle self, const char *name,
+                 int (*each)(const char *entry, int is_folder, void *arg), void *arg)
+{
+    return rvx_file_list(PKG, name, each, arg);
+}
+
+int rv_file_async(rv_extension_handle self, enum rv_file_when when, int (*work)(void *arg),
+                  void (*done)(void *arg, int result), void *arg)
+{
+    rvx_ui_call(PKG, __func__);
+    return rvx_file_async(PKG, when, work, done, arg);
+}
+
+void rv_file_async_cancel(rv_extension_handle self, const void *arg)
+{
+    rvx_ui_call(PKG, __func__);
+    rvx_file_async_cancel(PKG, arg);
 }
 
 const char *rv_text(rv_extension_handle self, rv_text_id id)
@@ -305,6 +293,7 @@ int rv_language_set(rv_extension_handle self, const char *tag)
 
 int rv_media_library_reload(rv_extension_handle self)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_library_reload(PKG);
 }
 

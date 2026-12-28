@@ -12,7 +12,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Status indicators](indicators.md) | Marks on Now Playing beside the shuffle and repeat glyphs |
 | [Interfaces](interface.md) | One extension draws the screens of all others |
 | [Settings](settings.md) | Reading, writing and reacting to settings |
-| [Files](files.md) | The extension's data folder and the content folders it owns |
+| [Files](files.md) | Reading and writing files, and file work that leaves the screen running |
 | [Alarms](alarms.md) | Apple's alarms and Sleep Timer |
 | [Logging](logging.md) | The extension's log files and the Logging switch |
 | [Assets](assets.md) | Bitmaps and data packed into the `.rvx` |

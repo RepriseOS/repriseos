@@ -224,6 +224,7 @@ struct osos_path {
 };
 
 #include "native/path.h"
+#include "native/pending_names.h"
 
 /* Native file modes: 1 reads; 2 opens or creates for writing. */
 static inline int osos_file_open(const struct osos_path *path, uint32_t mode,
@@ -231,6 +232,35 @@ static inline int osos_file_open(const struct osos_path *path, uint32_t mode,
 {
     typedef int (*fn)(const struct osos_path *, uint32_t, uint32_t, void **);
     return ((fn)ADDR_File_OpenLegacyPath)(path, FileFork_Data, mode, handle);
+}
+
+/* Opens a file as File_OpenLegacyPath does. Returns 0 or a FileStatus_ value.
+ * FileHandle_OpenNative leaves FileHandle_status alone when another handle
+ * excludes this one, and the allocation holds what was in the heap. The field
+ * therefore starts as that result. A write that creates its file can answer
+ * FileStatus_NotFound with the handle open. The same status without an open
+ * handle says that the folder is missing. */
+static inline int osos_file_open_status(const struct osos_path *path, int write,
+                                        void **handle)
+{
+    typedef void *(*new_fn)(uint32_t);
+    typedef void *(*open_fn)(void *, const char *, int, int, uint32_t, int, int);
+    typedef int (*close_fn)(void *);
+    uint8_t *h = ((new_fn)ADDR_Runtime_OperatorNew)(FileHandle_bytes);
+    if (!h)
+        return FileStatus_NoSlot;
+    *(int *)(void *)(h + FileHandle_status) = FileStatus_OpenForWrite;
+    ((open_fn)ADDR_FileHandle_Open)(h, path->text, !write, path->volume,
+                                    FileHandle_DefaultBufferBytes,
+                                    FileHandle_DefaultBufferCount, 0);
+    int status = *(int *)(void *)(h + FileHandle_status);
+    if (status && !(write && status == FileStatus_NotFound &&
+                    ((close_fn)ADDR_FileHandle_IsOpen)(h))) {
+        ((close_fn)ADDR_File_CloseLegacyHandle)(h);
+        return status;
+    }
+    *handle = h;
+    return 0;
 }
 
 static inline int osos_file_read(void *handle, void *data, uint32_t bytes,

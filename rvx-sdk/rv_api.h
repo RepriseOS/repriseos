@@ -59,13 +59,28 @@ struct rv_context;
 struct rv_debug_info;     /* rv_debug.h */
 struct rv_asset_provider; /* rv_theme.h */
 
-enum rv_file_mode { RV_FILE_READ = 1, RV_FILE_WRITE = 2 };
+enum rv_file_mode {
+    RV_FILE_NONE,
+    RV_FILE_READ,
+    RV_FILE_WRITE, /* reads too; creates a missing file and the folders above it */
+};
+
+/* When rv_file_async runs its work. */
+enum rv_file_when {
+    RV_FILE_WHEN_NONE,
+    RV_FILE_WHEN_NOW,
+    /* Once the disk runs for something else. At the latest before the iPod
+     * sleeps, before disk mode, before a restart and before the module
+     * unloads. For data to save: it costs no disk start of its own. */
+    RV_FILE_WHEN_DISK_RUNS,
+};
 
 enum rv_result {
     RV_OK,
     RV_CONFLICT,   /* a replace handler meets another handler, or the site is exclusive;
-                      the music library is busy; a file handle or the read queue is busy;
-                      the iPod is still starting: call again from the descriptor's `ready` */
+                      the music library is busy; a file is open elsewhere or its
+                      handle is in use; the iPod is still starting: call again from the
+                      descriptor's `ready` */
     RV_NO_MEMORY,
     RV_NOT_BOUND,
     RV_BAD_SITE,   /* no site with that id in this core */
@@ -76,7 +91,7 @@ enum rv_result {
                          the asset provider */
     RV_UNSUPPORTED,   /* this core does not do that */
     RV_DISK_ERROR,
-    RV_READ_ONLY,     /* a file or a queue that cannot be changed */
+    RV_READ_ONLY,     /* a file, a place or a queue that cannot be changed */
 };
 
 enum rv_hook_mode {
@@ -1296,18 +1311,11 @@ int (rv_resource_bmap_update)(rv_extension_handle self, uint32_t id, const void 
  * damaged or does not fit; free it with rv_free. A preloaded asset is copied
  * from RAM. rv_asset_read copies up to `bytes` from `offset` of an asset
  * stored raw (compress = false), *got the count; RV_BAD_ARGUMENT for a
- * compressed one, RV_NOT_FOUND when it is missing or unreadable. */
+ * compressed one, RV_NOT_FOUND when it is missing, RV_DISK_ERROR when it is
+ * unreadable. */
 void *(rv_asset_load)(rv_extension_handle self, const char *name, uint32_t *bytes);
 int (rv_asset_read)(rv_extension_handle self, const char *name, uint32_t offset, void *out,
                     uint32_t bytes, uint32_t *got);
-/* An asset stored raw (compress = false) as a file handle for rv_file_read,
- * rv_file_seek and rv_file_close, with offsets from the asset's start, for
- * streaming through it without reopening the extension's file on every
- * read as rv_asset_read does. RV_BAD_ARGUMENT for a compressed asset or one
- * whose preload is not never (rv_asset_load, rv_asset_read), RV_NOT_FOUND
- * when it is missing. The call reads no disk. The first read opens the
- * extension's file, and returns RV_NOT_FOUND when that fails. */
-int (rv_asset_open)(rv_extension_handle self, const char *name, struct rv_file **file);
 /* Before the core decodes a bitmap asset for a Settings pane or a canvas
  * it asks `provider` (rv_theme.h; any function may be NULL, and a
  * replacement needs replacement and replacement_read) for a replacement,
@@ -1319,74 +1327,86 @@ int (rv_asset_open)(rv_extension_handle self, const char *name, struct rv_file *
  * or releasing it decodes the bitmaps on screen again. */
 int (rv_asset_provider_set)(rv_extension_handle self, const struct rv_asset_provider *provider);
 
-/* Files in the extension's data folder, /Reprise/Data/Extensions/<id>/.
- * `name` is a path inside it ("presets/rock.bin") without "..". rv_file_open
- * with RV_FILE_WRITE creates the folders above it and a missing file; to
- * replace a file, delete it first. rv_file_read sets *got, short at the end.
- * rv_folder_list calls `each` for every entry of a folder ("" for the data
- * folder), nothing when it is missing. On a core that turns extensions off
- * while it runs, the core closes what is still open when the extension
- * unloads. RV_BAD_ARGUMENT for a bad name or handle,
- * RV_NOT_FOUND when the file layer refuses. */
+/* Files. A name starts at one of these places:
+ *
+ *   presets/rock.bin       the extension's data folder
+ *   content:Themes/a.rvt   a folder the manifest lists in `content`
+ *   asset:song             an asset with `compress = false, preload = "never"`
+ *   firmware:              the booted firmware image
+ *   /iPod_Control/...      the disk from its root
+ *
+ * "/" and "\" both separate the parts. The extension can write in its data
+ * folder, and on the disk where the manifest's `writes` says so. Nothing under
+ * /Reprise opens by a disk name.
+ *
+ * Opening an asset reads no disk. Its first read opens the file, on the task
+ * that reads, and returns what went wrong there.
+ *
+ * Results of every call here: RV_BAD_ARGUMENT for a bad name, place, handle or
+ * mode. RV_NOT_FOUND when the file or a folder above it is missing.
+ * RV_READ_ONLY for a write to a place or a handle that is only for reading.
+ * RV_CONFLICT when the file is open in a way that excludes this one, or when
+ * another task is in a call on the handle. RV_NO_MEMORY. RV_DISK_ERROR for
+ * every other failure, a full disk too.
+ *
+ * Any task, not in an interrupt handler. A call waits while a hard disk
+ * starts, about two seconds: use rv_file_async for that on the UI task. */
+
+/* Opens a file. RV_FILE_WRITE keeps what the file holds and starts at offset 0.
+ * To append, seek to rv_file_size. To replace a file, delete it first. *file is
+ * NULL after an error. The core closes what is still open when the extension
+ * unloads. When disk mode starts, the core closes every file on the disk: a
+ * later call on the handle returns RV_DISK_ERROR, and rv_file_close is still
+ * due. */
 int (rv_file_open)(rv_extension_handle self, const char *name, enum rv_file_mode mode,
                    struct rv_file **file);
-int (rv_file_read)(rv_extension_handle self, struct rv_file *file, void *out, uint32_t bytes,
-                   uint32_t *got);
-/* rv_file_read on a task of its own: a read that wakes the disk leaves the
- * screen running. `done` runs on the UI task with the result and the bytes
- * read. Keep out and arg valid until completion or cancellation. Other
- * reads, writes and seeks on the handle return RV_CONFLICT meanwhile.
- * Closing the file or unloading a module containing done, out or arg
- * cancels delivery and waits for any running read. Close the file before
- * freeing a pending read's heap storage. RV_BAD_ARGUMENT if done is outside
- * the extension's code or any of these pointers refers to a module still
- * loading or unloading. RV_CONFLICT if all 8 slots are occupied.
- * RV_NO_MEMORY if the reader cannot start. UI task. */
-int (rv_file_read_async)(rv_extension_handle self, struct rv_file *file, void *out,
-                         uint32_t bytes, void (*done)(void *arg, int result, uint32_t got),
-                         void *arg);
+/* Reads up to `bytes` from the handle's position and moves it. RV_OK with *got
+ * below `bytes` at the end of the file, 0 past it. */
+int (rv_file_read)(rv_extension_handle self, struct rv_file *file, void *out,
+                   uint32_t bytes, uint32_t *got);
+/* Writes at the handle's position and moves it. After an error the file may
+ * hold a part of the data. */
 int (rv_file_write)(rv_extension_handle self, struct rv_file *file, const void *data,
                     uint32_t bytes);
+/* Moves the position to `offset`. RV_BAD_ARGUMENT past the end of the file. */
 int (rv_file_seek)(rv_extension_handle self, struct rv_file *file, uint32_t offset);
+int (rv_file_size)(rv_extension_handle self, struct rv_file *file, uint32_t *bytes);
+/* Waits for a call of another task on the handle. NULL is allowed. */
 void (rv_file_close)(rv_extension_handle self, struct rv_file *file);
 int (rv_file_delete)(rv_extension_handle self, const char *name);
-int (rv_folder_list)(rv_extension_handle self, const char *name,
-                     void (*each)(const char *entry, int is_folder, void *arg), void *arg);
-/* Files of the content folders the manifest names under /Reprise/
- * (`content = "Themes"`): what a listener copies onto the iPod for the
- * extension to find. `name` starts with the folder ("Themes/example.rvt");
- * rv_content_open opens for reading, and rv_file_read, rv_file_seek and
- * rv_file_close work on the handle, closed on unload like a data file.
- * rv_content_list is rv_folder_list for a folder there ("Themes" for the
- * folder itself). The core creates a missing folder when the extension
- * starts. A folder has one owner: an extension naming one another
- * holds does not load. RV_BAD_ARGUMENT for a bad name or a folder the
- * manifest does not name, RV_NOT_FOUND when the file layer refuses. */
-int (rv_content_open)(rv_extension_handle self, const char *name, struct rv_file **file);
-int (rv_content_list)(rv_extension_handle self, const char *name,
-                      void (*each)(const char *entry, int is_folder, void *arg), void *arg);
-/* The booted firmware image, /Reprise/Firmware/reprise.bin, open for reading
- * as a handle for rv_file_read, rv_file_seek and rv_file_close, closed on
- * unload like a data file: where a theme reads the stock artwork from.
- * RV_NOT_FOUND when the file layer refuses. */
-int (rv_firmware_open)(rv_extension_handle self, struct rv_file **file);
-/* Any file of the iPod's volume, open for reading as a handle for
- * rv_file_read, rv_file_read_async, rv_file_seek and rv_file_close, closed
- * on unload like a data file. `path` starts at the volume's root, in UTF-8,
- * with "/" or "\" between its parts and with or without one in front:
- * "/iPod_Control/iTunes/iTunesDB", or a track's path as MediaItem_GetPath
- * gives it. rv_file_write on the handle returns RV_BAD_ARGUMENT.
- * RV_BAD_ARGUMENT for an empty path, one over 256 bytes, an empty part, a
- * part that ends in a dot or a space ("." and ".." too), a ":" or a control
- * character, and for a path under /Reprise/Data, where each folder has its
- * owner (rv_file_open).
- * RV_NOT_FOUND when the file layer refuses, RV_NO_MEMORY without memory
- * for the handle. */
-int (rv_file_open_path)(rv_extension_handle self, const char *path, struct rv_file **file);
-/* The size of an open file in bytes, of an asset handle the asset's size.
- * RV_BAD_ARGUMENT for a handle that is not open, RV_CONFLICT while an
- * asynchronous read runs on it, RV_NOT_FOUND when the file layer refuses. */
-int (rv_file_size)(rv_extension_handle self, struct rv_file *file, uint32_t *bytes);
+/* Calls `each` for every entry of a folder until it returns 0. "" is the data
+ * folder, "content:Themes" a content folder, "/" the disk. `entry` is the name
+ * alone and valid during the call. `each` must not delete or create entries of
+ * the folder. RV_OK also for a missing folder, which has no entries. */
+int (rv_file_list)(rv_extension_handle self, const char *name,
+                   int (*each)(const char *entry, int is_folder, void *arg), void *arg);
+
+/* Runs `work(arg)` on the core's file task and then `done(arg, result)` on the
+ * UI task, with what `work` returned. The screen keeps running while the disk
+ * starts. `done` may be NULL.
+ *
+ * `work` may call rv_file_*, rv_asset_read, rv_format, rv_log_write, rv_irq_save and
+ * rv_irq_restore, and nothing that waits for the UI task or belongs to it. All
+ * extensions share the task: a long `work` holds the others, and a sleep waits
+ * up to 10 seconds for it. A call on a handle returns RV_CONFLICT while `work`
+ * is in one on the same handle.
+ *
+ * The same work, done and arg that still wait are not queued twice. A second
+ * call with RV_FILE_WHEN_NOW ends the wait for the disk. During disk mode the
+ * work waits for its end.
+ *
+ * `work` and `done` are functions of loaded modules of the extension, else
+ * RV_BAD_ARGUMENT. It is also returned for a module that is loading or
+ * unloading, so not in the module's entry. When a module unloads, the core
+ * first runs its work of RV_FILE_WHEN_DISK_RUNS with its `done`, and cancels the
+ * rest. RV_NO_MEMORY. UI task. */
+int (rv_file_async)(rv_extension_handle self, enum rv_file_when when,
+                    int (*work)(void *arg), void (*done)(void *arg, int result),
+                    void *arg);
+/* Drops the extension's work with this `arg`, without its `done`. NULL drops the
+ * work that was given NULL. Waits for one that runs. After the call `arg` can be
+ * freed. UI task. */
+void (rv_file_async_cancel)(rv_extension_handle self, const void *arg);
 
 /* Text into `out`, NUL-terminated within `capacity`; the length. A number
  * with thousands separators ("12,345"); bytes as KB or MB with one decimal

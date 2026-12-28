@@ -2,6 +2,17 @@
 /* Names on their way into rvx-sdk/osos-2.0.5.h. A name goes when the header has it. */
 #pragma once
 
+/* What File_OpenLegacyPath passes to FileHandle_Open for the handle's buffer. */
+#ifndef FileHandle_DefaultBufferBytes
+#define FileHandle_DefaultBufferBytes 0x400
+#endif
+#ifndef FileHandle_DefaultBufferCount
+#define FileHandle_DefaultBufferCount 1
+#endif
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* Names on their way into rvx-sdk/osos-2.0.5.h. A name goes when the header has it. */
+#pragma once
+
 /* Adds the way of a window's origin to a point to an animation: (manager,
  * animation, window, point, 0). */
 #ifndef ADDR_UI_AddWindowMove
@@ -31,6 +42,14 @@
 /* List over list: into layer 1, out of layer 2, sideways by push or pop. */
 #ifndef InstanceStyle_ListSlide
 #define InstanceStyle_ListSlide 0x1c
+#endif
+
+/* What File_OpenLegacyPath passes to FileHandle_Open for the handle's buffer. */
+#ifndef FileHandle_DefaultBufferBytes
+#define FileHandle_DefaultBufferBytes 0x400
+#endif
+#ifndef FileHandle_DefaultBufferCount
+#define FileHandle_DefaultBufferCount 1
 #endif
 /* The second bitmap of a window on the display, beside Window_bitmap. */
 #ifndef Window_back_bitmap

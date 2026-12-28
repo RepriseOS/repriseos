@@ -2,6 +2,8 @@
 #pragma once
 #include "runtime/internal.h"
 
+struct osos_path;
+
 struct rvx_file {
     File *next;
     void *handle; /* NULL for one in memory, which `memory` starts, or unopened */
@@ -11,20 +13,17 @@ struct rvx_file {
     int writable, bounded;
     /* The package's file, which the first read opens. Its path. */
     const char *unopened;
-    int busy; /* a read of rvx_file_read_async is queued or running */
+    volatile int busy; /* a call of a task or rvx_files_detach is on it */
 };
 
-/* Opens a file rvx_asset_open left unopened, on the task that reads it. */
-int rvx_file_ready(File *);
+/* What a name is for (names.c). */
+enum { RVX_FILE_READ, RVX_FILE_WRITE, RVX_FILE_LIST };
 
-/* Whether `f` is one of the package's open files. Several tasks open and close
- * files, so the list changes and is read under cfw_rvx_lock. */
-static inline int rvx_has_file(const Pkg *p, const File *f)
-{
-    u32 irq = cfw_rvx_lock();
-    const File *it = p->files;
-    while (it && it != f)
-        it = it->next;
-    cfw_rvx_unlock(irq);
-    return it != NULL;
-}
+/* The path on the disk of an extension's name for a file. BAD_ARGUMENT for a
+ * name that is not valid, RV_READ_ONLY for a write where it cannot write. */
+int rvx_file_resolve(Pkg *, const char *name, int use, struct osos_path *);
+/* The length of `head` when `text` starts with it, in either case, else 0. */
+u32 rvx_name_starts(const char *text, const char *head);
+
+/* Closes the package's handles on the disk. Their owners still close the files. */
+void rvx_files_detach(Pkg *);

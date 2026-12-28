@@ -15,6 +15,7 @@
 | `note` | optional: one line under the version, such as "Ported from Rockbox" |
 | `content` | optional: a folder under `/Reprise/` the extension reads, or a list of up to four. A name is a capital letter and 1 to 15 lower-case letters or digits, such as `Themes`. `Extensions`, `Data`, `Settings`, `Firmware`, `Crashes` and `Logs` are the core's. RepriseOS creates a missing folder when the extension starts. One extension owns a folder: a second extension that names it fails to start |
 | `capabilities` | what the extension uses of the iPod, see [Capabilities](#capabilities) |
+| `writes` | optional: up to eight files and folders on the disk the extension writes to, such as `/iPod_Control/iTunes`. A `*` at the end stands for the rest of a name, as in `/playback-v3*`. See [Files](files.md#writing-outside-the-data-folder) |
 | `[libraries]` | optional: two lists, `required` and `optional`, of the library ids whose functions the modules call; at most four ids in all; see [Libraries](modules.md#libraries) |
 | `exports` | a library's functions, by C name |
 | `[[module]]` | one table per module, at most 15. The first is `name = "main"`, `trigger = "always"`. Each other one has a unique `name` (`[a-z0-9_-]+`), a `trigger` of `screen` or `manual`, for `screen` a `screens` list of the screen ids that load it, and optionally `preload`, see [Triggers](modules.md#triggers), and `events`, see [Events](events.md) |
@@ -65,6 +66,7 @@ kind = "icon"
 | `colors` | the interface's colours and shapes, `rv_ui_look_set` |
 | `manage-extensions` | `reprise_extension_logging_set`, `reprise_extension_smooth_motion_set`, `reprise_extension_startup_set` and `reprise_restart` |
 | `raw-sites` | a `[[site]]` |
+| `files-write` | `writes` |
 | `background` | work that goes on while the screen is dark. The `minute` event comes in the dark with it, see [Events](events.md#in-the-dark). Repeating timers run in the dark in any case. Declare it for them too. The packer takes the author's word for it |
 | `smooth-motion` | a canvas with `tick_ms` under 33, see [Canvases](ui.md#canvases). The extension's page gets a Smooth Motion switch. The packer takes the author's word for it |
 

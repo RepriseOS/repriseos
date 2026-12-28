@@ -124,18 +124,13 @@ enum rvx_lists_result rvx_lists_read(const struct rvx_lists_source *source,
         if (!raw_valid((const uint8_t *)source->sites + i * SITE_BYTES,
                        rvx_lists_raw(out, i)))
             return RVX_LISTS_UNREADABLE;
-    if ((flags & RVX_LIST_OPEN_AT_START) && !(out->open_at_start = texts(&r, 1)))
-        return RVX_LISTS_UNREADABLE;
-    if ((flags & RVX_LIST_READS) && !(out->reads = counted(&r, &out->read_count)))
-        return RVX_LISTS_UNREADABLE;
     if ((flags & RVX_LIST_WRITES) && !(out->writes = counted(&r, &out->write_count)))
         return RVX_LISTS_UNREADABLE;
     if ((flags & RVX_LIST_SITE_REQUEST) && !(out->site_request = texts(&r, 1)))
         return RVX_LISTS_UNREADABLE;
     /* A package that needs a capability shows it. */
     if ((source->site_count && !rvx_lists_can(out, RVX_CAPABILITY_RAW_SITES)) ||
-        (out->writes && !rvx_lists_can(out, RVX_CAPABILITY_FILES_WRITE)) ||
-        (out->open_at_start && !rvx_lists_can(out, RVX_CAPABILITY_INTERFACE)))
+        (out->writes && !rvx_lists_can(out, RVX_CAPABILITY_FILES_WRITE)))
         return RVX_LISTS_UNREADABLE;
     return RVX_LISTS_OK;
 }

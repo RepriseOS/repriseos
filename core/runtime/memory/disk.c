@@ -151,6 +151,7 @@ static u32 process_message(u32 wait, u32 quit, const void *next)
     rvx_trim_bitmaps(0);
     rvx_cache_tick();
     rvx_canvas_drawn();
+    rvx_files_tick();
     if (idle_ticks)
         rvx_retire_later();
     return result;

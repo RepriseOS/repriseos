@@ -3,6 +3,8 @@
 #include "resident/panic/recovery.h"
 #include "resident/settings/store.h"
 #include "osos-2.0.5.h"
+#include "rv_api.h"
+#include "rv_debug.h"
 
 #define CURRENT_TASK (*(void *volatile *)ADDR_Kernel_current_task)
 /* rvx_enter's result when it left the marker alone. */
@@ -22,6 +24,24 @@ void rvx_note_ui_task(void)
 int rvx_on_ui_task(void)
 {
     return CURRENT_TASK == ui_task;
+}
+
+static void *file_task;
+
+void rvx_note_file_task(void)
+{
+    file_task = CURRENT_TASK;
+}
+
+int rvx_on_file_task(void)
+{
+    return file_task && CURRENT_TASK == file_task;
+}
+
+void rvx_ui_call(const Pkg *p, const char *name)
+{
+    if (rvx_on_file_task())
+        rv_log_error((rv_extension_handle)p, "%s called in work of rv_file_async", name);
 }
 
 u32 rvx_enter(const Pkg *p)

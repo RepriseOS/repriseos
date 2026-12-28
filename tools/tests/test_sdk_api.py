@@ -125,10 +125,10 @@ class SdkApiTests(unittest.TestCase):
             with self.subTest(export=name):
                 self.assertIn(f"int ({name})(rv_extension_handle self,", header)
 
-    def test_volume_files_are_declared(self):
+    def test_files_are_declared(self):
         self.assertIn(
-            "int (rv_file_open_path)(rv_extension_handle self, const char *path, "
-            "struct rv_file **file);",
+            "int (rv_file_open)(rv_extension_handle self, const char *name, "
+            "enum rv_file_mode mode,\n                   struct rv_file **file);",
             text("rvx-sdk/rv_api.h"),
         )
         self.assertIn(

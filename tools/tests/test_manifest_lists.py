@@ -118,9 +118,6 @@ def one_of_each():
             ],
         ),
     )
-    yield "open_at_start", document(capabilities=["interface"], open_at_start="home")
-    yield "read", document(reads=["data:playback-log"])
-    yield "reads", document(reads=[f"content:Folder{i}" for i in range(8)])
     yield (
         "write",
         document(capabilities=["files-write"], writes=["/iPod_Control/iTunes"]),
@@ -129,6 +126,13 @@ def one_of_each():
         "writes",
         document(
             capabilities=["files-write"], writes=[f"/Müsik/{i}" for i in range(8)]
+        ),
+    )
+    yield (
+        "the start of names",
+        document(
+            capabilities=["files-write"],
+            writes=["/playback-v3*", "/Music/a.*", "/rec*", "/repriser*"],
         ),
     )
     yield "request without a site", document(capabilities=raw, site_request=REQUEST)
@@ -144,8 +148,6 @@ def everything():
         stability="beta",
         capabilities=list(lists.CAPABILITIES),
         memory="65535k",
-        open_at_start="home",
-        reads=[f"data:e{i}" for i in range(8)],
         writes=[f"/W{i}" for i in range(8)],
         site_request=REQUEST,
         site=[site(i, stack=3, expected=BL_NE if i % 2 else BL) for i in range(8)],
@@ -173,19 +175,14 @@ def real_documents():
 def with_lists(doc, full):
     """A real document with lists: what iAP2 may need, or every list full."""
     doc = copy.deepcopy(doc)
-    library = doc.get("library", False)
     capabilities = {"usb", "accessory", "pcm", "player", "background"}
     capabilities |= {"raw-sites"} if doc.get("site") else set()
     events = ["song", "play-state", "play-order", "queue", "position", "volume", "wake"]
     if full:
         capabilities = set(lists.CAPABILITIES)
         events = list(lists.EVENTS)
-        doc["reads"] = [f"data:extension-{i}" for i in range(8)]
         doc["writes"] = [f"/iPod_Control/Folder{i}" for i in range(8)]
-        if not library:
-            doc["open_at_start"] = "home"
     else:
-        doc["reads"] = ["data:other-extension"]
         doc["writes"] = ["/iPod_Control/iTunes"]
         capabilities.add("files-write")
     doc["capabilities"] = [c for c in lists.CAPABILITIES if c in capabilities]
@@ -282,9 +279,8 @@ class ListsTest(unittest.TestCase):
             ]
             for s in doc.get("site", [])
         ]
-        expected += [["reads", r] for r in doc.get("reads", [])]
         expected += [["writes", w] for w in doc.get("writes", [])]
-        expected += [[k, doc[k]] for k in ("open_at_start", "site_request") if k in doc]
+        expected += [[k, doc[k]] for k in ("site_request",) if k in doc]
         self.assertEqual(record, expected)
 
     def documents(self):
@@ -311,7 +307,7 @@ class ListsTest(unittest.TestCase):
         )
 
     def test_empty_lists_change_nothing(self):
-        doc = document(capabilities=[], reads=[], writes=[])
+        doc = document(capabilities=[], writes=[])
         doc["module"][0]["events"] = []
         self.assertEqual(lists.encode(doc), (0, b"", []))
         self.assertEqual(
@@ -388,7 +384,7 @@ class ListsTest(unittest.TestCase):
         self.assertFalse(sum(lists.FLAGS.values()) & 7)
 
     def test_unknown_bits_are_too_new(self):
-        for bit in range(11, 32):
+        for bit in (7, 8, *range(11, 32)):
             blob = bytearray(manifest.compile_manifest(everything()))
             struct.pack_into(
                 "<I", blob, 12, struct.unpack_from("<I", blob, 12)[0] | 1 << bit
@@ -414,6 +410,7 @@ class ListsTest(unittest.TestCase):
             return blob
 
         raw = {"capabilities": ["raw-sites"]}
+        files = {"capabilities": ["files-write"]}
         one = document(**raw, site=[site(stack=1)])
         plain = document(**raw, site=[site()])
         call = manifest.HEADER.size
@@ -440,26 +437,20 @@ class ListsTest(unittest.TestCase):
                 b"\3",
             ),
             "no memory": damaged(document(memory="1k"), strings, bytes(2)),
-            "no reads": damaged(document(reads=["data:a"]), strings, b"\0"),
-            "nine reads": damaged(
-                document(reads=[f"data:a{i}" for i in range(8)]), strings, b"\x09"
-            ),
-            "an empty read": damaged(document(reads=["data:a"]), strings + 1, b"\0"),
-            "no screen": damaged(
-                document(capabilities=["interface"], open_at_start="a"),
+            "no writes": damaged(document(**files, writes=["/a"]), strings + 4, b"\0"),
+            "nine writes": damaged(
+                document(**files, writes=[f"/a{i}" for i in range(8)]),
                 strings + 4,
-                b"\0",
+                b"\x09",
+            ),
+            "an empty text": damaged(
+                document(**files, writes=["/a"]), strings + 5, b"\0"
             ),
             "raw site without its capability": damaged(plain, sited, b"\1\0\0\0"),
             "writes without its capability": damaged(
                 document(capabilities=["files-write"], writes=["/a"]),
                 strings,
                 b"\1\0\0\0",
-            ),
-            "open_at_start without interface": damaged(
-                document(capabilities=["interface"], open_at_start="a"),
-                strings,
-                b"\2\0\0\0",
             ),
             "an empty raw list": damaged(one, sited + 4, b"\0"),
             "stack after three registers": damaged(one, call + 9, b"\3"),
@@ -503,24 +494,13 @@ class ListsTest(unittest.TestCase):
             ("memory", document(memory=256)),
             ("raw-sites", document(site=[site()])),
             ("files-write", document(writes=["/a"])),
-            ("interface", document(open_at_start="home")),
-            ("a text", document(capabilities=["interface"], open_at_start="")),
-            (
-                "a library",
-                document(capabilities=["interface"], open_at_start="a", library=True),
-            ),
             ("0 to 3", document(**raw, site=[site(stack=4)])),
             ("0 to 3", document(**raw, site=[site(stack=True)])),
             ("argc = 4", document(**raw, site=[site(stack=1, argc=3)])),
             ("argc = 4", document(**raw, site=[site(stack=1, kind="word")])),
             ("raw-sites", document(site_request=REQUEST)),
             ("issue", document(**raw, site=[site()], site_request="https://a.b/1")),
-            ("own folder", document(reads=["data:sample"])),
-            ("own folder", document(reads=["content:Themes"], content="Themes")),
-            ("the core", document(reads=["content:Logs"])),
-            ("extension id", document(reads=["asset:a"])),
-            ("extension id", document(reads=["data:../a"])),
-            ("at most 8", document(reads=[f"data:a{i}" for i in range(9)])),
+            ("at most 8", document(**files, writes=[f"/a{i}" for i in range(9)])),
             ("the core", document(**files, writes=["/reprise/Logs"])),
             ("root", document(**files, writes=["Music"])),
             ("root", document(**files, writes=["/a:b"])),
@@ -536,10 +516,24 @@ class ListsTest(unittest.TestCase):
             ("bad folder", document(**files, writes=["/Reprise."])),
             ("bad folder", document(**files, writes=["//Reprise"])),
             ("repeats", document(**files, writes=["/a", "/A"])),
+            ("root", document(**files, writes=["*"])),
+            ("root", document(**files, writes=["/a*b"])),
+            ("root", document(**files, writes=["/a**"])),
+            ("root", document(**files, writes=["/a*/b"])),
+            ("bad folder", document(**files, writes=["/*"])),
+            ("bad folder", document(**files, writes=["/a/*"])),
+            ("bad folder", document(**files, writes=["/a./b*"])),
+            ("the core", document(**files, writes=["/r*"])),
+            ("the core", document(**files, writes=["/Re*"])),
+            ("the core", document(**files, writes=["/reprise*"])),
+            ("the core", document(**files, writes=["/Reprise/a*"])),
         ):
             with self.subTest(reason=reason, doc=doc):
                 with self.assertRaisesRegex(ValueError, reason):
                     lists.encode(doc)
+
+    def test_removed_keys_are_unknown(self):
+        self.assertFalse({"reads", "open_at_start"} & manifest.MANIFEST_KEYS)
 
     def test_a_blx_is_no_conditional_call(self):
         self.assertTrue(lists.is_conditional(site(expected=BL_NE)))
@@ -565,12 +559,13 @@ class ListsTest(unittest.TestCase):
         doc = document(
             description="d" * 500,
             note="n" * 400,
-            reads=[f"data:{'x' * 20}{i}" for i in range(8)],
+            capabilities=["files-write"],
+            writes=[f"/{'x' * 24}{i}" for i in range(8)],
         )
         with self.assertRaises(ValueError) as caught:
             manifest.compile_manifest(doc)
         self.assertIn(
-            "The largest items: description 501, note 401, reads 217, ",
+            "The largest items: description 501, note 401, writes 217, ",
             str(caught.exception),
         )
 

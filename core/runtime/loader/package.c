@@ -53,10 +53,14 @@ static void release(Pkg *p, struct rvx_module *m)
     if (!m->image)
         return;
     rvx_trace(RV_TRACE_KIND_UNLOAD, p->owner);
+    /* The `done` of work that saves may call the SDK, and may unload the module. */
+    rvx_files_save(p, m);
+    if (!m->image)
+        return;
     m->loading = 1;
-    /* Reads stop before unload, which may free their buffers; the module takes
-     * no new ones while it unloads. */
-    rvx_drop_reads(p, NULL, m);
+    /* The other jobs stop before unload, which may free what they use. The
+     * module takes no new ones while it unloads. */
+    rvx_drop_jobs(p, m);
     rvx_usb_forget(p, m);
     rvx_libraries_forget(p, m);
     if (m->desc && m->desc->unload) {

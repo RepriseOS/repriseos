@@ -145,9 +145,23 @@ void rvx_event_feed(uint32_t event, uint32_t value)
         ((const struct rvx_events_calls *)l->calls)->feed(event, value);
 }
 
+void rvx_events_deliver(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_EVENTS);
+    if (l)
+        ((const struct rvx_events_calls *)l->calls)->deliver();
+}
+
+void rvx_sleeps(void)
+{
+    rvx_files_sleep();
+    rvx_ui_timers_sleep();
+}
+
 void rvx_woke(void)
 {
     rvx_ui_timers_wake();
+    rvx_files_wake();
     rvx_event_feed(RV_EVENT_WAKE, 0);
 }
 

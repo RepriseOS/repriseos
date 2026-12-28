@@ -64,14 +64,9 @@ static uint32_t use(const struct rvx_lists_source *s, const struct rvx_lists *l)
         sum += rvx_lists_events(l, i);
     for (uint32_t i = 0; i < s->site_count; i++)
         sum += rvx_lists_raw(l, i);
-    for (uint32_t i = 0; i < l->read_count; i++)
-        sum += text(s, rvx_lists_text(l->reads, l->read_count, i));
     for (uint32_t i = 0; i < l->write_count; i++)
         sum += text(s, rvx_lists_text(l->writes, l->write_count, i));
-    assert(!rvx_lists_text(l->reads, l->read_count, l->read_count));
     assert(!rvx_lists_text(l->writes, l->write_count, l->write_count));
-    if (l->open_at_start)
-        sum += text(s, l->open_at_start);
     if (l->site_request)
         sum += text(s, l->site_request);
     return sum;
@@ -100,12 +95,8 @@ static void decode(const char *path)
             printf("events=%u\n", rvx_lists_events(&l, i));
         for (uint32_t i = 0; i < m.sites; i++)
             printf("raw=%u\n", rvx_lists_raw(&l, i));
-        for (uint32_t i = 0; i < l.read_count; i++)
-            printf("reads=%s\n", rvx_lists_text(l.reads, l.read_count, i));
         for (uint32_t i = 0; i < l.write_count; i++)
             printf("writes=%s\n", rvx_lists_text(l.writes, l.write_count, i));
-        if (l.open_at_start)
-            printf("open_at_start=%s\n", l.open_at_start);
         if (l.site_request)
             printf("site_request=%s\n", l.site_request);
     }
