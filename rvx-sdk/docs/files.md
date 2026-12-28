@@ -60,6 +60,7 @@ A hard disk sleeps a few seconds after its last access. The next read waits abou
 - `rv_file_close` drops a queued read without its callback. It waits for a read already on the disk.
 - Unloading a module cancels reads whose `done`, `out` or `arg` points into its image. Close the file before freeing heap storage used by a pending read.
 - `done` has to be a function of a loaded module of the extension. The call returns `RV_BAD_ARGUMENT` for any other callback or if `done`, `out` or `arg` points into a module that is loading or unloading.
+- When a computer takes the disk, the core finishes the pending reads and closes their files. `done` then runs as usual. Later reads and writes on such a handle fail with `RV_NOT_FOUND`, which `rv_file_read_async` passes to `done`. Close the handle and open the file again after disk mode. Close each file after its last read. Disk mode waits for a file that stays open, and the iPod hangs.
 - Other file calls on the UI task wait for the disk while the reader task spins it up. That includes Apple's own reads, such as artwork.
 - Up to 8 reads queue across all extensions. A further one returns `RV_CONFLICT`.
 - `rv_file_open` and `rv_file_seek` stay synchronous. Opening a file can wake the disk too. `rv_asset_open` reads nothing: the first read opens the package.

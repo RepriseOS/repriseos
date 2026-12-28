@@ -333,6 +333,8 @@ void rvx_usb_function_ended(void);
 void rvx_usb_forget(Pkg *, const struct rvx_module *);
 /* Wait for running reads and discard callbacks matching the file or module. */
 void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
+/* Finish the reads and close their files before a computer takes the disk. */
+void rvx_finish_reads(void);
 int rvx_file_delete(Pkg *, const char *);
 int rvx_folder_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_list(Pkg *, const char *, ListFn, void *);

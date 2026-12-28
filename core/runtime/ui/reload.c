@@ -115,6 +115,7 @@ static u32 handover(const void *next)
     if (reloading)
         return 0;
     rvx_library_disk_mode();
+    rvx_finish_reads();
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 

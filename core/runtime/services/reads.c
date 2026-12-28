@@ -195,6 +195,26 @@ int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, vo
     return OK;
 }
 
+/* A computer takes the disk. Apple releases the volume on the UI task and waits there for
+ * open files. A callback that would close its file needs the UI task too. So the reads
+ * finish here and their files close. The callbacks follow from the timer. UI task. */
+void rvx_finish_reads(void)
+{
+    for (;;) {
+        int pending = 0;
+        u32 s = cfw_rvx_lock();
+        for (const struct read *r = reads; r < reads + READS; r++)
+            pending |= r->state == READ_QUEUED || r->state == READ_RUNNING;
+        cfw_rvx_unlock(s);
+        if (!pending)
+            break;
+        NATIVE_CALL(Scheduler_YieldOrDelay)(1);
+    }
+    for (struct read *r = reads; r < reads + READS; r++)
+        if (r->state == READ_DONE)
+            rvx_file_lose(r->file);
+}
+
 /* Drops `p`'s reads on `f`, or those whose callback, buffer or argument lies in `m`, or
  * all of them: a queued or finished read goes without its callback, a running one is
  * waited for, as the buffer may go once this returns. UI task. */

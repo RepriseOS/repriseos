@@ -4,7 +4,7 @@
 
 struct rvx_file {
     File *next;
-    void *handle; /* NULL for one in memory, which `memory` starts, or unopened */
+    void *handle; /* NULL for one in memory, which `memory` starts, unopened or lost */
     const uint8_t *memory;
     struct bitmap_cache *cache; /* the cache `memory` lies in, NULL for the boot's */
     u32 base, size, pos;
@@ -16,6 +16,9 @@ struct rvx_file {
 
 /* Opens a file rvx_asset_open left unopened, on the task that reads it. */
 int rvx_file_ready(File *);
+
+/* Closes the file on the disk. The extension keeps its handle, whose calls fail. */
+void rvx_file_lose(File *);
 
 /* Whether `f` is one of the package's open files. Several tasks open and close
  * files, so the list changes and is read under cfw_rvx_lock. */
