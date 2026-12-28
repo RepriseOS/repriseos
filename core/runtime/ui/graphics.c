@@ -67,10 +67,10 @@ static void font(unsigned index)
     osos_graphics_set_font(gc, font_handle(index));
 }
 
-/* The text font's object: the handle's first word without its style bit. */
-static void *text_font(void)
+/* A font's object: the handle's first word without its style bit. */
+static void *font_object(unsigned index)
 {
-    return (void *)(font_handle(RV_FONT_TEXT)[0] & ~1u);
+    return (void *)(font_handle(index)[0] & ~1u);
 }
 
 static uintptr_t font_method(void *object, u32 offset)
@@ -78,9 +78,9 @@ static uintptr_t font_method(void *object, u32 offset)
     return RV_FIELD(RV_FIELD(object, 0, void *), offset, uintptr_t);
 }
 
-void *rvx_text_glyphs(void)
+void *rvx_font_glyphs(unsigned index)
 {
-    void *f = text_font();
+    void *f = font_object(index);
     if (!f || !((int (*)(void *))font_method(f, Font_uses_glyph_set_method))(f))
         return NULL;
     /* A closed scalable font maps only its permanent characters. */
@@ -88,18 +88,27 @@ void *rvx_text_glyphs(void)
     return ((void *(*)(void *))font_method(f, Font_glyph_set_method))(f);
 }
 
+void *rvx_text_glyphs(void)
+{
+    return rvx_font_glyphs(RV_FONT_TEXT);
+}
+
 void rvx_build_text_glyphs(void)
 {
-    void *f = text_font();
     u32 count = 0;
-    ((int (*)(void *, u32, u32 *))font_method(f, Font_build_glyphs_method))(
-        f, GlyphStrikeKind_Append, &count);
+    for (unsigned i = RV_FONT_TITLE; i <= RV_FONT_LARGE; i++) {
+        void *f = font_object(i);
+        if (f && ((int (*)(void *))font_method(f, Font_uses_glyph_set_method))(f))
+            ((int (*)(void *, u32, u32 *))font_method(f, Font_build_glyphs_method))(
+                f, GlyphStrikeKind_Append, &count);
+    }
     NATIVE_CALL(FontCache_BuildAllGlyphs)(GlyphStrikeKind_Append);
 }
 
 static int measure(uint8_t i, const char *s)
 {
     font(i);
+    rvx_want_glyphs(i, s);
     return s ? osos_graphics_text_width(gc, s) : 0;
 }
 
@@ -116,6 +125,7 @@ static void text(int x, int y, uint8_t i, u32 c, const char *s)
     uint8_t fg[4];
     rgba(c, fg);
     font(i);
+    rvx_want_glyphs(i, s);
     osos_graphics_set_pen(gc, left + x, top + y + osos_graphics_font_ascent(gc));
     osos_graphics_set_color(gc, fg);
     osos_graphics_set_mode(gc, GraphicsDrawMode_Text);

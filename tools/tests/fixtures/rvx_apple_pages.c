@@ -50,7 +50,6 @@ static void *host_ResourceService_GetIndexedResource(void *s, u32 type, u32 prop
 static void *host_SettingsModel_GetInstance(void);
 static void *host_ContactsModel_Get(void);
 static const char *host_SettingsModel_FormatBytes(void *model, uint64_t bytes);
-static void *host_BitSet_AddUtf8(void *set, const char *text);
 static void *host_UI_GetSelectionModel(void);
 static void *host_Navigator_Get(void);
 static uint16_t *host_saved(void);
@@ -651,21 +650,16 @@ int page_draws_text(void)
 
 struct frame *rvx_drawing;
 
-void *rvx_text_glyphs(void)
-{
-    return &rvx_bank;
-}
-
-void rvx_build_text_glyphs(void)
-{
-}
-
 static char wanted[512];
 
-static void *host_BitSet_AddUtf8(void *set, const char *text)
+void page_want(const char *text)
 {
     strcat(wanted, text);
-    return set;
+}
+
+int rvx_build_wanted_glyphs(void)
+{
+    return 0;
 }
 
 static void *host_SettingsModel_GetInstance(void)

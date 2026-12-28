@@ -135,6 +135,8 @@ void page_text_row(struct frame *f, u32 index, struct rv_page_row *out);
 void page_text_read(struct frame *f);
 void page_text_free(struct frame *f);
 /* pages.c */
+/* The first draw has the characters of this text in the two fonts of rows. */
+void page_want(const char *text);
 void page_redraw(struct frame *f);
 /* The open page `f` shows `s` from now on. */
 void page_turn_into(struct frame *f, const struct screen *s);

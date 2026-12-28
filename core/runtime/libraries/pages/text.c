@@ -343,19 +343,16 @@ void page_text_free(struct frame *f)
     osos_import_free(t);
 }
 
-/* The characters of names and values can be missing in the font. */
 static void build_glyphs(struct frame *f)
 {
-    void *set = rvx_drawing ? NULL : rvx_text_glyphs();
     struct rv_page_row row = {.size = sizeof row};
-    if (!set)
-        return;
     for (u32 i = 0; i < page_text_count(f); i++) {
         page_text_row(f, i, &row);
-        NATIVE_CALL(BitSet_AddUtf8)(set, row.label);
-        NATIVE_CALL(BitSet_AddUtf8)(set, row.value);
+        page_want(row.label);
+        page_want(row.value);
     }
-    rvx_build_text_glyphs();
+    if (!rvx_drawing)
+        (void)rvx_build_wanted_glyphs();
 }
 
 static void views_of(const struct frame *f, struct views *all)

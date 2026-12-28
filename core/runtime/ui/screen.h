@@ -313,10 +313,19 @@ void rvx_paint_background(int screen_y);
  * BitSet_AddUtf8. rvx_build_text_glyphs then builds the characters no strike
  * holds yet as one more strike, and FontCache_BuildAllGlyphs builds those the
  * font sends to its fallback fonts. The build deletes the set, so get it again
- * before adding. Apple's next normal build frees the added strikes once the
- * font holds ten or more. */
+ * before adding. Apple's next preload frees every strike but the permanent
+ * ones once the font holds ten or more. */
 void *rvx_text_glyphs(void);
+/* The same for a font of rv_font. rvx_build_text_glyphs builds all three. */
+void *rvx_font_glyphs(unsigned index);
 void rvx_build_text_glyphs(void);
+/* How often a build of Apple's may have freed characters (font_lock.c). */
+extern u32 rvx_strikes_freed;
+/* Asks a font of rv_font for the characters of a text (glyphs.c). UI task. */
+void rvx_want_glyphs(unsigned font, const char *text);
+/* Builds those that were asked for, 1 when there were any. They wait for the end of
+ * Apple's preload. Not in a draw. */
+int rvx_build_wanted_glyphs(void);
 int rvx_prepare_native(struct frame *, u32 *screen, u32 *layout);
 int rvx_native_property(u32, u32, uintptr_t *);
 /* The open or closing frame whose screen owns resource `id`, else NULL. */

@@ -52,6 +52,10 @@ static void draw(const char *s)
 #undef _Static_assert
 
 struct frame *rvx_drawing;
+void rvx_want_glyphs(unsigned font, const char *text)
+{
+    (void)font, (void)text;
+}
 
 rv_color rvx_role_color(uint8_t role)
 {

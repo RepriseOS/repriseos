@@ -33,7 +33,6 @@ static void *host_ResourceService_GetIndexedResource(void *s, u32 type, u32 prop
 static void *host_ContactsModel_Get(void);
 static void *host_SettingsModel_GetInstance(void);
 static const char *host_SettingsModel_FormatBytes(void *model, uint64_t bytes);
-static void *host_BitSet_AddUtf8(void *set, const char *text);
 
 #include "../../../core/runtime/libraries/pages/text.c"
 
@@ -118,12 +117,6 @@ static const char *host_SettingsModel_FormatBytes(void *m, uint64_t bytes)
 {
     (void)m, (void)bytes;
     return NULL;
-}
-
-static void *host_BitSet_AddUtf8(void *set, const char *text)
-{
-    (void)text;
-    return set;
 }
 
 int(rv_disk_usage_get)(struct rv_disk_usage *usage)
@@ -214,13 +207,14 @@ void apple_closed(const struct context *ctx)
     (void)ctx;
 }
 
-void *rvx_text_glyphs(void)
+void page_want(const char *text)
 {
-    return NULL;
+    (void)text;
 }
 
-void rvx_build_text_glyphs(void)
+int rvx_build_wanted_glyphs(void)
 {
+    return 0;
 }
 
 struct frame *rvx_drawing;

@@ -53,6 +53,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_canvas_tick",
                 "rvx_gfx_read",
                 "rvx_paragraph",
+                "rvx_glyphs",
                 "rvx_disk_usage",
                 "rvx_asset_files",
                 "rvx_fat_names",

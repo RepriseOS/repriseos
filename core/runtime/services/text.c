@@ -321,6 +321,8 @@ static u32 preload_built(u32 preloader, u32 kind, u32 incremental, const void *n
     if (done) {
         fonts_built = 1;
         rvx_text_build();
+        /* An open canvas asks again for the characters it needs. */
+        osos_ui_invalidate();
     }
     return done;
 }

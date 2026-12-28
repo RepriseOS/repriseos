@@ -48,7 +48,6 @@ void rvx_pop_frame(struct frame *f) { (void)f, pops++; }
 u32 page_count(struct frame *f) { return f->page->kind == RV_SCREEN_KIND_LIST ? 3 : 0; }
 
 /* What the rest of pages.c calls. */
-void *BitSet_AddUtf8(void *set, const char *text) { (void)text; return set; }
 int page_choose_stock(u32 item) { (void)item; return 0; }
 void page_read_rows(struct frame *f) { (void)f; }
 int page_read_bar(struct frame *f) { (void)f; return 0; }
@@ -86,9 +85,14 @@ int rvx_menu_action(void *c, const char *a, uint32_t n, int s)
     (void)c, (void)a, (void)n, (void)s;
     return 0;
 }
-void *rvx_text_glyphs(void) { return NULL; }
-void rvx_build_text_glyphs(void) {}
-void rvx_native_build_glyphs(struct frame *f) { (void)f; }
+const char *rvx_paragraph_text(struct frame *f, u32 i) { (void)f, (void)i; return ""; }
+void rvx_want_glyphs(unsigned font, const char *text) { (void)font, (void)text; }
+int rvx_build_wanted_glyphs(void) { return 0; }
+int(rv_page_row)(const struct rv_page *p, uint32_t i, struct rv_page_row *row)
+{
+    (void)p, (void)i, (void)row;
+    return RV_NOT_FOUND;
+}
 void rvx_canvas_redraw(struct frame *f) { (void)f; }
 void rvx_clear_cached_bitmaps(struct cached_bitmap **l) { (void)l; }
 void rvx_forget_missing_bitmaps(struct cached_bitmap **l) { (void)l; }

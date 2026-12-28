@@ -185,6 +185,9 @@ u32 rvx_ui_pass;
 void rvx_canvas_drawn(void)
 {
     rvx_ui_pass++;
+    if (rvx_build_wanted_glyphs())
+        osos_ui_invalidate_rect(
+            (const int32_t[]){0, 0, RVX_SCREEN_HEIGHT, RVX_SCREEN_WIDTH});
     if (next_draw[0] >= next_draw[2])
         return;
     osos_ui_invalidate_rect(next_draw);

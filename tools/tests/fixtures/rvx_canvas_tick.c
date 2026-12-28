@@ -76,6 +76,7 @@ void rvx_canvas_show_layout(void *c, u32 l, int entering, int pushes, u32 reason
 }
 int core_canvas_slot(uint32_t layout) { (void)layout; return -1; }
 void rvx_moves_bind(void) {}
+int rvx_build_wanted_glyphs(void) { return 0; }
 uint32_t core_canvas_template(int slot) { (void)slot; return 0; }
 uint32_t core_canvas_built(int slot) { (void)slot; return 0; }
 

@@ -312,7 +312,7 @@ rv_ui_look_set(self, &look); /* NULL gives it up */
 
 ## Drawing
 
-- The font holds only characters that are in a text. Draw arrows, dots and check marks as shapes.
+- A character the font has not drawn yet shows one redraw later. Draw arrows, dots and check marks as shapes.
 - The interface's pictures (`rv_gfx_bitmap`) are kept once for all pages, until the last page closes.
 - Free large pictures in `covered` and load them again in `uncovered`.
 - Nothing in a draw callback may read the disk or wait.

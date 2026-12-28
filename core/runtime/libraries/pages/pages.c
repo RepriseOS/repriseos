@@ -40,22 +40,41 @@ void page_redraw(struct frame *f)
         rvx_canvas_redraw(f);
 }
 
-/* Characters that are in no text pool. A line that changes while the page is
- * open draws the ones the font holds. */
+void page_want(const char *text)
+{
+    rvx_want_glyphs(RV_FONT_TITLE, text);
+    rvx_want_glyphs(RV_FONT_TEXT, text);
+}
+
+/* The rows around the highlighted one. */
+static void want_rows(struct frame *f)
+{
+    enum { ROWS = 9 };
+    u32 count = page_count(f), first = f->selected > ROWS ? f->selected - ROWS : 0;
+    struct rv_page_row row = {.size = sizeof row};
+    for (u32 i = first; i < count && i < f->selected + ROWS; i++)
+        if (rv_page_row(&f->drawn->page, i, &row) == RV_OK) {
+            page_want(row.label);
+            page_want(row.value);
+        }
+    (void)rvx_build_wanted_glyphs();
+}
+
+/* The first draw then has the characters of a text that is in no text pool. */
 static void build_glyphs(struct frame *f)
 {
-    void *set = rvx_drawing || !message(f->page) ? NULL : rvx_text_glyphs();
     if (f->page == &page_apple_text)
         page_text_read(f);
-    else if (f->page->kind == RV_SCREEN_KIND_TEXT && !rvx_drawing)
-        rvx_native_build_glyphs(f);
-    if (!set)
+    if (rvx_drawing)
         return;
-    NATIVE_CALL(BitSet_AddUtf8)(set,
-                                rv_page_text(&f->drawn->page, RV_PAGE_TEXT_MESSAGE));
-    NATIVE_CALL(BitSet_AddUtf8)(set,
-                                rv_page_text(&f->drawn->page, RV_PAGE_TEXT_DETAIL));
-    rvx_build_text_glyphs();
+    if (f->page->kind == RV_SCREEN_KIND_TEXT && f->page != &page_apple_text)
+        for (u32 i = 0; i < f->page->text.count; i++)
+            page_want(rvx_paragraph_text(f, i));
+    if (message(f->page)) {
+        page_want(rv_page_text(&f->drawn->page, RV_PAGE_TEXT_MESSAGE));
+        page_want(rv_page_text(&f->drawn->page, RV_PAGE_TEXT_DETAIL));
+    }
+    (void)rvx_build_wanted_glyphs();
 }
 
 /* The long-press menu. */
@@ -445,9 +464,11 @@ static void event(struct frame *f, enum rvx_page_event e)
     struct rvx_page *p = f->drawn;
     const struct screen *s = p->skin;
     void *controller = f->ctx.controller;
-    if (e == RVX_PAGE_OPENED)
+    if (e == RVX_PAGE_OPENED) {
         p->begun = 1;
-    else if (e != RVX_PAGE_RELEASED && !p->begun)
+        if (f->page->kind == RV_SCREEN_KIND_DYNAMIC_LIST)
+            want_rows(f);
+    } else if (e != RVX_PAGE_RELEASED && !p->begun)
         return;
     call(f, e == RVX_PAGE_OPENED    ? s->opened
             : e == RVX_PAGE_SETTLED ? s->settled
