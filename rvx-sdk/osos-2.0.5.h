@@ -436,6 +436,7 @@ int CalendarEvent_OccursOn(void *event, const void *first_day, const void *day, 
 int CalendarEvent_Repeats(const void *event);
 void CalendarEvent_ToEventZone(void *event, const uint32_t range[4], uint32_t out[4]);
 void CalendarEvent_ToLocal(void *event, uint32_t range[4]);
+int CalendarRange_ContainsDay(const uint32_t range[4], const uint32_t *day);
 int CalendarRange_Overlaps(const uint32_t a[4], const uint32_t b[4]);
 void *CalendarService_Get(void);
 int CalendarService_IsLoading(void *service);
@@ -1310,6 +1311,7 @@ const char *GameUser_GetName(struct GameUser *user);
 void GameUser_Remove(struct GameUser *user);
 void GameUser_SetName(struct GameUser *user, const char *name);
 uint32_t GamesMenuScreenController_Deactivate(void *controller, uint32_t leaving);
+int GamesMenu_HandleSelect(void *controller);
 void GamesService_AbortGame(void *service);
 uint32_t GamesService_BuildList(void *service);
 void GamesService_ClearList(void *service);
@@ -1506,7 +1508,13 @@ int IAPGeneral_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 int IAPHardwareTest_HandleCommand(void *lingo, void *packet);
 int IAPHardwareTest_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 void *IAPIncomingThread_Create(void *manager);
+void IAPIncoming_HandleData(void *thread, void *data);
+int IAPIncoming_HandleMessage(void *thread, void *message);
+int IAPIncoming_HandlePacket(void *thread, void *packet);
+int IAPIncoming_Post(void *thread, uint32_t message, uint32_t bytes, const void *payload);
+int IAPIncoming_PostData(void *thread, void *data, int keep);
 void IAPIncoming_PostPacket(void *thread, void *packet);
+void IAPIncoming_ResumeTransport(void *thread);
 int IAPLingo_AddOpenRequest(void *lingo, uint32_t accessory, uint32_t transaction, uint32_t command, uint32_t value, uint32_t milliseconds);
 int IAPLingo_TakeOpenRequest(void *lingo, uint32_t accessory, uint16_t *transaction, uint16_t *command, uint32_t *out_value);
 void *IAPManager_Get(void);
@@ -1536,9 +1544,10 @@ int IAPTuner_HandleEvent(void *lingo, uint32_t event, uint32_t value);
 int IAPTuner_HandlePacket(void *lingo, void *packet);
 int IAPUSBHost_HandleCommand(void *lingo, void *packet);
 int IAPUSBHost_HandleEvent(void *lingo, uint32_t event, uint32_t value);
+int IAP_BuildPacketFrame(void *packet);
 uint32_t IAP_GetPacketAccessoryId(void *packet);
-void *IAP_GetPacketPayload(void *packet);
-uint16_t IAP_GetPacketPayloadLength(void *packet);
+void *IAP_GetPacketFrame(void *packet);
+uint16_t IAP_GetPacketFrameLength(void *packet);
 int16_t IAP_GetPayloadLimit(void *session, int lingo);
 int IAP_VerifyDeviceSignatureAlternate(void *authentication, void *signature, uint32_t signature_bytes);
 int IAP_VerifyDeviceSignatureRSA(void *manager, uint32_t channel, uint32_t key_id, void *signature, uint32_t signature_bytes);
@@ -2329,6 +2338,7 @@ int MessageQueue_ReceiveWait(void *queue, void *out, void **out_node);
 int MessageQueue_ReleaseNode(void *node);
 int MessageQueue_Send(void *source, void *destination, void *message, int wait_for_node, int synchronous, int drop_when_pending);
 int MessageQueue_TryReceive(void *queue, void *out, void **out_node);
+void MessageThread_Run(void *thread);
 int MicrophoneManager_AttachDock(void *manager);
 int MicrophoneManager_AttachHeadset(void *manager, uint32_t input, uint32_t type);
 int MicrophoneManager_DetachDock(void *manager);
@@ -2691,6 +2701,7 @@ int Rect_IsEmpty(const int32_t *rect);
 void Rect_Offset(int32_t *rect, int dx, int dy);
 void Rect_SetEmpty(int32_t *rect);
 void Rect_Union(int32_t *rect, const int32_t *other);
+int RemoteUI_Activate(void *controller, int entering);
 void RemoteUI_ApplyState(void *remote_ui_service, int active, int remote_ui, int argument);
 void *RemoteUI_Get(void);
 int RemoteUI_HandleAction(void *controller, const char *action, void *argument);
@@ -2929,6 +2940,7 @@ int SongRecord_GetTitleView(void *record, void **data, uint32_t *units);
 int SongRecord_IsInList(void *record, struct MediaList *list);
 void SongRecord_PostChanged(void *record, uint32_t unused, uint32_t mask_low, uint32_t mask_high);
 void SongRecord_ReleaseStrings(void *record);
+int SongRecord_SetTitle(void *record, const uint16_t *name);
 int SongRecord_StorePath(void *record, const char *path, int32_t bytes);
 int SongRecord_UpdateDerivedDisplayArtist(void *record);
 int SongText_CompareByWeight(uint32_t options, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint8_t *equal, int32_t *order);
@@ -2966,6 +2978,7 @@ void *StreamEngine_Get(void);
 int StreamEngine_GetStreamInfo(void *holder, uint32_t id, void *info);
 int StreamEngine_OpenStream(void *engine, const char *path, uint32_t *out_id, const void *params);
 int StreamEngine_WakeReadTask(void *engine);
+int StringCacheEntry_IsUsed(const void *entry);
 int StringCache_AcquireReadAccess(void *cache);
 void StringCache_Compact(void *cache, int force);
 int StringCache_CopyCountedUtf16(void *cache, uint32_t token, uint16_t *counted_out);
@@ -2982,12 +2995,14 @@ int StringCache_PeekTokenView(void *cache, uint32_t token, void **data, uint32_t
 int StringCache_ReadToken(void *cache, uint32_t token, void *destination, uint32_t *bytes, uint32_t maximum_bytes);
 int StringCache_ReleaseReadAccess(void *cache);
 int StringCache_ReleaseToken(void *cache, uint32_t token);
+int StringCache_ReplaceCountedUtf16(void *cache, const uint16_t *counted, uint32_t *token);
 int StringCache_ReplaceToken(void *cache, const void *data, uint32_t bytes, uint32_t *token);
 int StringCache_TrimData(void *cache);
 void StringInputStream_Destroy(void *stream, uint32_t flags, void *storage);
 void StringInputStream_Init(void *stream, void *string, uint32_t mode);
 int String_CompareCString(const char *left, const char *right);
 int String_CompareUtf8(const char *left, const char *right);
+int String_CompareUtf8IgnoreCase(const char *left, const char *right);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
 void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
@@ -3702,8 +3717,10 @@ extern uint8_t HeadphoneJack_state[];
 extern void *const HfsVolume_vtable[];
 extern volatile uint32_t I2C0Controller[];
 extern uint8_t IAPDigitalAudioState[];
+extern void *const IAPIncomingThread_vtable[3];
 extern uint8_t IAPManagerState[];
 extern const uint32_t IAPModelLingoes[][3];
+extern uint8_t IAPStorage_files[3][16][0x210];
 extern uint8_t IAP_AuthRecords[];
 extern uint8_t IRQ_Nesting;
 extern void *const ITunesUController_vtable[];
@@ -4414,6 +4431,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CalendarEvent_Repeats 0x08291c30
 #define ADDR_CalendarEvent_ToEventZone 0x082921b4
 #define ADDR_CalendarEvent_ToLocal 0x08292210
+#define ADDR_CalendarRange_ContainsDay 0x08292794
 #define ADDR_CalendarRange_Overlaps 0x082927b4
 #define ADDR_CalendarService_Get 0x0811cc70
 #define ADDR_CalendarService_IsLoading 0x0811bd14
@@ -5368,6 +5386,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameUser_Remove 0x082c0fe8
 #define ADDR_GameUser_SetName 0x082c1128
 #define ADDR_GamesMenuScreenController_Deactivate 0x0839736c
+#define ADDR_GamesMenu_HandleSelect 0x081010d8
 #define ADDR_GamesService_AbortGame 0x080f55a4
 #define ADDR_GamesService_BuildList 0x080f543c
 #define ADDR_GamesService_ClearList 0x080f5858
@@ -5606,7 +5625,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPHardwareTest_HandleCommand 0x0812f518
 #define ADDR_IAPHardwareTest_HandleEvent 0x0812f8cc
 #define ADDR_IAPIncomingThread_Create 0x081cc820
+#define ADDR_IAPIncoming_HandleData 0x081cc690
+#define ADDR_IAPIncoming_HandleMessage 0x081cc9f4
+#define ADDR_IAPIncoming_HandlePacket 0x081cca8c
+#define ADDR_IAPIncoming_Post 0x081cce10
+#define ADDR_IAPIncoming_PostData 0x081cd030
 #define ADDR_IAPIncoming_PostPacket 0x081ccf24
+#define ADDR_IAPIncoming_ResumeTransport 0x081ccfbc
 #define ADDR_IAPLingo_AddOpenRequest 0x0812e628
 #define ADDR_IAPLingo_TakeOpenRequest 0x0812e56c
 #define ADDR_IAPManager_Create 0x0815af58
@@ -5639,9 +5664,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPTuner_HandlePacket 0x08189cf8
 #define ADDR_IAPUSBHost_HandleCommand 0x081ff04c
 #define ADDR_IAPUSBHost_HandleEvent 0x081ff1f0
+#define ADDR_IAP_BuildPacketFrame 0x080ebc38
 #define ADDR_IAP_GetPacketAccessoryId 0x080ebd1c
-#define ADDR_IAP_GetPacketPayload 0x080ebd34
-#define ADDR_IAP_GetPacketPayloadLength 0x080ec040
+#define ADDR_IAP_GetPacketFrame 0x080ebd34
+#define ADDR_IAP_GetPacketFrameLength 0x080ec040
 #define ADDR_IAP_GetPayloadLimit 0x08114a20
 #define ADDR_IAP_HandleDeviceAuthenticationSignature 0x081892b8
 #define ADDR_IAP_SetAccessoryAuthState 0x08185e18
@@ -6529,6 +6555,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MessageQueue_ReleaseNode 0x080e2b38
 #define ADDR_MessageQueue_Send 0x08093d34
 #define ADDR_MessageQueue_TryReceive 0x080747b8
+#define ADDR_MessageThread_Run 0x0824e1b8
 #define ADDR_MicrophoneManager_AttachDock 0x0824eeec
 #define ADDR_MicrophoneManager_AttachHeadset 0x0824ee14
 #define ADDR_MicrophoneManager_DetachDock 0x0824eb7c
@@ -6926,6 +6953,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Rect_Offset 0x08262f00
 #define ADDR_Rect_SetEmpty 0x08262f34
 #define ADDR_Rect_Union 0x08262d64
+#define ADDR_RemoteUI_Activate 0x080f422c
 #define ADDR_RemoteUI_ApplyState 0x081245d4
 #define ADDR_RemoteUI_Get 0x081243c4
 #define ADDR_RemoteUI_HandleAction 0x080f40f0
@@ -7196,6 +7224,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongRecord_IsInList 0x0804ed9c
 #define ADDR_SongRecord_PostChanged 0x080524e8
 #define ADDR_SongRecord_ReleaseStrings 0x080bfb00
+#define ADDR_SongRecord_SetTitle 0x0805cdac
 #define ADDR_SongRecord_StorePath 0x080dc4c8
 #define ADDR_SongRecord_UpdateDerivedDisplayArtist 0x080d1c20
 #define ADDR_SongText_CompareByWeight 0x08060afc
@@ -7239,6 +7268,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StreamEngine_GetStreamInfo 0x082034f4
 #define ADDR_StreamEngine_OpenStream 0x081be33c
 #define ADDR_StreamEngine_WakeReadTask 0x081bdee8
+#define ADDR_StringCacheEntry_IsUsed 0x080a1334
 #define ADDR_StringCache_AcquireReadAccess 0x08083330
 #define ADDR_StringCache_Compact 0x0809b698
 #define ADDR_StringCache_CopyCountedUtf16 0x080b2a90
@@ -7255,12 +7285,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StringCache_ReadToken 0x080a94ec
 #define ADDR_StringCache_ReleaseReadAccess 0x08094920
 #define ADDR_StringCache_ReleaseToken 0x080bb0c8
+#define ADDR_StringCache_ReplaceCountedUtf16 0x080b39e8
 #define ADDR_StringCache_ReplaceToken 0x080aa034
 #define ADDR_StringCache_TrimData 0x0806b270
 #define ADDR_StringInputStream_Destroy 0x0829e81c
 #define ADDR_StringInputStream_Init 0x0829e7b8
 #define ADDR_String_CompareCString 0x0838886c
 #define ADDR_String_CompareUtf8 0x0826d75c
+#define ADDR_String_CompareUtf8IgnoreCase 0x0826ca94
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
 #define ADDR_Surface_CopyRect 0x080e67e0
 #define ADDR_Surface_FillRect 0x08069a5c
@@ -8029,8 +8061,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HfsVolume_vtable 0x0899488c
 #define ADDR_I2C0Controller 0x3c600000
 #define ADDR_IAPDigitalAudioState 0x089d5084
+#define ADDR_IAPIncomingThread_vtable 0x08995cdc
 #define ADDR_IAPManagerState 0x089d2f94
 #define ADDR_IAPModelLingoes 0x083ea5e0
+#define ADDR_IAPStorage_files 0x08ad2a7c
 #define ADDR_IAP_AuthRecords 0x08a2dc3c
 #define ADDR_IRQ_Nesting 0x22008af4
 #define ADDR_ITunesUController_vtable 0x089a8574
@@ -8491,6 +8525,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GameMetadata_ImageGetThumbAt_slot 0x08a18ab8
 #define SITE_GameSettings_TimeFormatTable_word 0x089d297c
 #define SITE_GamesMenuScreenController_Deactivate_slot 0x0899c888
+#define SITE_GamesMenu_HandleSelect_MediaArtworkProvider_Stop_call 0x08101100
 #define SITE_GamesService_BuildList_entry 0x080f543c
 #define SITE_GamesService_GetArtworkId_entry 0x080f5af0
 #define SITE_GamesService_GetArtworkPath_entry 0x080f6264
@@ -8543,6 +8578,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_IAPArtwork_SendFormats_ExtendedInterface_call 0x0819ec48
 #define SITE_IAPArtwork_SendTrackArtworkData_DisplayRemote_call 0x081f3d20
 #define SITE_IAPArtwork_SendTrackArtworkData_ExtendedInterface_call 0x081a3230
+#define SITE_IAPIncoming_HandleMessage_slot 0x08995cdc
 #define SITE_IAP_VerifyDeviceSignatureAlternate_call 0x081893fc
 #define SITE_IAP_VerifyDeviceSignatureRSA_call 0x081893a8
 #define SITE_IRQ_Dispatch_entry 0x22008150
@@ -8824,6 +8860,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_RTC_SetZoneOffsets_entry 0x080d15bc
 #define SITE_RTC_WriteClock_entry 0x0805c5f0
 #define SITE_RegionalVolumeResult_word 0x0804b188
+#define SITE_RemoteUI_Activate_MediaArtworkProvider_Stop_call 0x080f4250
 #define SITE_RemoteUI_SetActive_slot 0x0898be00
 #define SITE_ResistorAccessoryTask_Run_Init_call 0x080bee90
 #define SITE_ResistorAccessoryTask_Run_PostEvent_call 0x080bee04
@@ -10492,11 +10529,26 @@ extern const uint8_t tt_driver_class[];
 #define IAPDigitalAudioState_active 0x0
 #define IAPDigitalAudioState_supported_rates 0x10
 #define IAPDigitalAudioState_sample_rate 0x14
+#define IAPIncomingThread_queue_lock 0x130
+#define IAPIncomingThread_manager 0x150
+#define IAPIncomingThread_free_slots 0x23c
+#define IAPIncomingThread_bytes 0x240
 #define IAPManagerState_mode 0x0
 #define IAPManagerState_previous_mode 0x1
 #define IAPManagerState_manager 0x4
+#define IAPPacket_transport 0x0
+#define IAPPacket_payload 0x8
+#define IAPPacket_payload_length 0xc
+#define IAPPacket_lingo 0xe
+#define IAPPacket_command 0x10
+#define IAPPacket_frame 0x14
+#define IAPPacket_frame_length 0x18
+#define IAPPacket_bytes 0x24
 #define IAPPort_transport 0x8
 #define IAPPort_bytes 0x20
+#define IAPStorageFile_file 0x0
+#define IAPStorageFile_feature 0x8
+#define IAPStorageFile_bytes 0x210
 #define IRQFrame_spsr 0x0
 #define IRQFrame_r0 0x4
 #define IRQFrame_lr 0x38
@@ -12031,6 +12083,9 @@ extern const uint8_t tt_driver_class[];
 #define StringCache_released_bytes 0x34
 #define StringCache_name 0x38
 #define StringCache_bytes 0x58
+#define StringCacheEntry_offset 0x0
+#define StringCacheEntry_length 0x4
+#define StringCacheEntry_bytes 0x8
 #define StringInputStream_next 0x24
 #define StringInputStream_end 0x28
 #define StringInputStream_bytes 0x7c
@@ -12108,6 +12163,13 @@ extern const uint8_t tt_driver_class[];
 #define TextViewDescriptor_color 0x70
 #define TextViewDescriptor_align 0x78
 #define TextViewDescriptor_vertical_align 0x7c
+#define ThreadMessage_kind 0x4
+#define ThreadMessage_body 0x8
+#define ThreadMessage_bytes 0xc
+#define ThreadMessageBody_id 0x4
+#define ThreadMessageBody_payload_bytes 0x8
+#define ThreadMessageBody_payload 0xc
+#define ThreadMessageBody_bytes 0x10
 #define ThreadRecord_kernel_thread 0x0
 #define ThreadRecord_entry 0x4
 #define ThreadRecord_context 0x8
@@ -13099,6 +13161,10 @@ extern const uint8_t tt_driver_class[];
 #define IAPHardwareTestCommand_SetUSBRole 0x1
 #define IAPHardwareTestCommand_Sleep 0xb
 #define IAPHardwareTestCommand_Text 0x9
+#define IAPIncomingMessage_Data 0x501
+#define IAPIncomingMessage_Packet 0x500
+#define IAPIncoming_QueueFull 0x21
+#define IAPIncoming_QueueSlots 0x1e
 #define IAPLingoEvent_Attached 0x4
 #define IAPLingoEvent_Authentication 0x40
 #define IAPLingoEvent_Detached 0x8
@@ -13119,6 +13185,10 @@ extern const uint8_t tt_driver_class[];
 #define IAPLingoId_USBHost 0x6
 #define IAPManagerMode_PowerOn 0x4
 #define IAPManagerMode_Sleep 0x3
+#define IAPSimpleRemoteCommand_AudioButtons 0x4
+#define IAPSimpleRemoteCommand_ContextButtons 0x0
+#define IAPSimpleRemoteCommand_ImageButtons 0x2
+#define IAPSimpleRemoteCommand_VideoButtons 0x3
 #define IAPStorageCommand_Ack 0x0
 #define IAPStorageCommand_Capabilities 0x2
 #define IAPStorageCommand_CloseFile 0x8
@@ -13687,6 +13757,8 @@ extern const uint8_t tt_driver_class[];
 #define SourceDestination_Title 0x1
 #define StreamFrameFlags_AfterSeek 0x2
 #define StreamFrameFlags_GaplessEnd 0x1
+#define StringCacheEntry_Free 0x80000000
+#define StringCacheEntry_Released 0x80000001
 #define StringCacheFlags_Counted 0x1
 #define StringCacheFlags_HashIndex 0x4
 #define StringCacheFlags_ReadOnly 0x40
@@ -13714,6 +13786,8 @@ extern const uint8_t tt_driver_class[];
 #define TextViewFlags_VerticalCenter 0x1000000
 #define TextViewFlags_VerticalCenterAscent 0x2000000
 #define TextViewFlags_Wrapped 0x8000000
+#define ThreadMessageKind_Body 0x0
+#define ThreadMessageKind_Timer 0x1
 #define TimeZoneOffset_Count 0x20
 #define TimeZoneRegion_Africa 0x1
 #define TimeZoneRegion_Asia 0x2

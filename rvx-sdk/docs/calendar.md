@@ -37,7 +37,7 @@ Every read gives new ids. `rv_calendar_text` gives "" for an id from before. Aft
 | `repeats` | 1 for a repeating event |
 | `alarm` | 1 for an event with an alarm |
 
-- The events come by start, then the all-day ones first, then by title. Capital letters come before small ones.
+- The events come by start, then the all-day ones first, then by title. Capital and small Western letters count as the same, as in Apple's list.
 - An event that began before `from` and lasts longer is one of them. One that ends at `from` is not. An event that starts at `to` is not. An event without an end that starts at `from` is.
 - The array gets the first `capacity` events. `count` gets the number of all. With NULL and 0 the call only counts.
 - A repeating event comes once for each time it takes place. A deleted date is left out, the first one too.

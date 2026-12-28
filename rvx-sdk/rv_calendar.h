@@ -35,10 +35,10 @@ struct rv_calendar_event {
 };
 
 /* The events that take place from `from` up to `to`, by start, all-day ones first, then by
- * title, capital letters first. An event that began earlier and lasts into the range is
- * one of them. One that began earlier and ends at `from` is not. A deleted date of a
- * repeating event is left out, the first one too. Writes the first `capacity` and the
- * number of all to `count`. NULL and 0 only count.
+ * title. Capital and small Western letters count as the same. An event that began
+ * earlier and lasts into the range is one of them. One that began earlier and ends at
+ * `from` is not. A deleted date of a repeating event is left out, the first one too.
+ * Writes the first `capacity` and the number of all to `count`. NULL and 0 only count.
  *
  * Ask for all days on screen in one call and keep the result: a repeating event costs
  * time for every day of the range. RV_BAD_ARGUMENT for a range above

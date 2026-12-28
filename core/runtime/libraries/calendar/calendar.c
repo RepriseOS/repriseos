@@ -151,7 +151,8 @@ static int before(const struct search *q, const struct rv_calendar_event *a,
         return a->start < b->start;
     if (a->all_day != b->all_day)
         return a->all_day;
-    int order = NATIVE_CALL(String_CompareUtf8)(title(q, a->id), title(q, b->id));
+    int order =
+        NATIVE_CALL(String_CompareUtf8IgnoreCase)(title(q, a->id), title(q, b->id));
     return order ? order < 0 : a->id < b->id;
 }
 

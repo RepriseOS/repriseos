@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 /* The firmware's addresses fit 32 bits, the host's do not. */
 #pragma GCC diagnostic ignored "-Waddress-of-packed-member"
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
@@ -129,9 +130,9 @@ FAKE(void, CalendarZone_RefreshLocalOffset, void)
     local_offset = 2 * HOUR;
 }
 
-FAKE(int, String_CompareUtf8, const char *left, const char *right)
+FAKE(int, String_CompareUtf8IgnoreCase, const char *left, const char *right)
 {
-    return strcmp(left ? left : "", right ? right : "");
+    return strcasecmp(left ? left : "", right ? right : "");
 }
 
 FAKE(int, CalendarEvent_Repeats, const void *event)
@@ -315,7 +316,7 @@ static void test_order(void)
     event_in(&work, "Lunch", MONDAY, 12 * HOUR, MONDAY, 13 * HOUR);
     event_in(&work, "Early", MONDAY, 0, MONDAY, HOUR);
     event_in(&home, "Birthday", MONDAY, 0, MONDAY + 1, 0);
-    event_in(&home, "Coffee", MONDAY, 12 * HOUR, MONDAY, 12 * HOUR);
+    event_in(&home, "coffee", MONDAY, 12 * HOUR, MONDAY, 12 * HOUR);
     event_in(&other, "Trip", MONDAY - 3, 20 * HOUR, MONDAY, 10 * HOUR);
     event_in(&other, "Yesterday", MONDAY - 1, 0, MONDAY, 0);
     event_in(&other, "Tomorrow", MONDAY + 1, 0, MONDAY + 1, HOUR);
@@ -330,7 +331,7 @@ static void test_order(void)
     assert(got[1].all_day && got[1].alarm && got[1].calendar == 1);
     assert(got[1].end == at(MONDAY + 1, 0));
     titled(2, "Early");
-    titled(3, "Coffee");
+    titled(3, "coffee");
     assert(got[3].start == got[3].end);
     titled(4, "Lunch");
 
@@ -345,7 +346,7 @@ static void test_order(void)
     /* An event without a length belongs to the range that starts with it. */
     ask(at(MONDAY, 12 * HOUR), at(MONDAY, 12 * HOUR + 1), 64);
     assert(found == 3);
-    titled(1, "Coffee");
+    titled(1, "coffee");
     ask(at(MONDAY, 13 * HOUR), at(MONDAY, 14 * HOUR), 64);
     assert(found == 1); /* the birthday */
     ask(at(MONDAY, 12 * HOUR), at(MONDAY, 12 * HOUR), 64);
