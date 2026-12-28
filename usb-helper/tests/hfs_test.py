@@ -115,6 +115,7 @@ static void report_traffic(void)
 }
 
 /* hfs-test IMAGE install|keep|batch|staged|inspect|remove [LOCAL=/ipod/path ...]
+ * hfs-test IMAGE extension /Reprise/Extensions/NAME.rvx removes one package.
  * batch marks every file but the last with UPLOAD_MORE, staged every file.
  * Prints "none" without an HFS+ volume, else one result line per request and
  * one for the end of the session when that changes the result.
@@ -131,19 +132,20 @@ int main(int argc, char **argv)
     const char *mode = argv[2];
     bool drop = !strcmp(mode, "drop");
     bool inventory = !strcmp(mode, "inventory");
+    bool extension = !strcmp(mode, "extension");
     unsigned overwrite = inventory || !strcmp(mode, "inspect") || drop ? 2 : !strcmp(mode, "remove") ? 3 :
-                         !strcmp(mode, "keep") ? 0 : 1;
+                         extension ? UPLOAD_REMOVE_EXTENSION : !strcmp(mode, "keep") ? 0 : 1;
     bool staged = !strcmp(mode, "staged"), batch = staged || !strcmp(mode, "batch");
     uint8_t *data = NULL;
     struct upload_config c;
-    if (argc > 3 && !drop) {
+    if (argc > 3 && !drop && !extension) {
         configure(&c, argv[3], overwrite, &data);
         if (batch && (staged || argc > 4))
             c.overwrite |= UPLOAD_MORE;
     } else {
         memset(&c, 0, sizeof(c));
         c.overwrite = overwrite;
-        strcpy(c.path, "/Reprise/x");
+        strcpy(c.path, extension ? argv[3] : "/Reprise/x");
     }
     memcpy(&upload_config, &c, sizeof(c));
     memset(test_result.nonce, 7, 16);
@@ -543,12 +545,15 @@ extern struct storage_result test_storage;
         os.environ.get("REPRISE_TEST_RVX"), "requires a local homebrew RVX"
     )
     def test_extension_inventory_does_not_change_volume(self):
-        files = inventory_files(Path(os.environ["REPRISE_TEST_RVX"]).read_bytes())
+        files = inventory_files(
+            Path(os.environ["REPRISE_TEST_RVX"]).read_bytes(),
+            b"RepriseOS default extensions 12\n",
+        )
         self.assertEqual(
             self.helper("batch", files), [f"rc=0 {path}" for path, _ in files]
         )
         before = self.disk.read_bytes()
-        self.assertEqual(set(self.helper("inventory")), inventory_rows(files[0][1]))
+        self.assertEqual(set(self.helper("inventory")), inventory_rows(files[0][1], 12))
         self.assertEqual(self.disk.read_bytes(), before)
 
     def test_upload_creates_folders_and_reads_back(self):
@@ -596,6 +601,22 @@ extern struct storage_result test_storage;
                 ),
             )
         self.assertRegex(self.helper("remove")[0], r"^rc=0 existing=0 free=\d+$")
+
+    def test_one_package_goes_and_the_others_stay(self):
+        files = self.install()
+        remove = lambda path: run(  # noqa: E731
+            self.root / "hfs-test", self.disk, "extension", path
+        ).splitlines()[0]
+        self.assertRegex(remove("/Reprise/Extensions/eq.rvx"), "^rc=0 existing=4 ")
+        self.assertRegex(remove("/Reprise/Extensions/eq.rvx"), "^rc=0 existing=0 ")
+        self.assertRegex(remove("/Reprise/Extensions/fx/dsp.rvx"), "^rc=-302 ")
+        self.assertRegex(remove("/Reprise/Firmware/loader.bin"), "^rc=-302 ")
+        with MountedVolume(self, self.disk) as mount:
+            names = tree(mount)
+        self.assertNotIn("/Reprise/Extensions/eq.rvx", names)
+        for path in set(files) - {"/Reprise/Extensions/eq.rvx"}:
+            self.assertIn(path, names)
+        self.assertLessEqual(set(self.library), set(names))
 
     def test_mac_copied_files_go_and_locked_files_stay(self):
         files = {

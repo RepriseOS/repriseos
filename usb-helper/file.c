@@ -142,12 +142,27 @@ static bool take_mode(void)
     return !more || current.overwrite <= 1;
 }
 
+/* /Reprise/Extensions/<name>.rvx, the only file UPLOAD_REMOVE_EXTENSION takes. */
+static bool extension_path(const char *path)
+{
+    static const char folder[] = "/Reprise/Extensions/";
+    const size_t start = sizeof(folder) - 1, length = strlen(path);
+    return length > start + 4 && !strncasecmp(path, folder, start) &&
+           !strchr(path + start, '/') && !strcasecmp(path + length - 4, ".rvx");
+}
+
+static bool storage_mode(void)
+{
+    return current.overwrite == 2 || current.overwrite == 3 ||
+           (current.overwrite == UPLOAD_REMOVE_EXTENSION && extension_path(current.path));
+}
+
 static bool load_config(void)
 {
     const volatile uint8_t *source = (const volatile uint8_t *)&upload_config;
     for (unsigned i = 0; i < sizeof(current); ++i)
         ((uint8_t *)&current)[i] = source[i];
-    if (current_valid() && take_mode() && current.overwrite <= 3)
+    if (current_valid() && take_mode() && (current.overwrite <= 1 || storage_mode()))
         return true;
     upload_fail(-302);
     return false;
@@ -300,8 +315,22 @@ static void remove_installation(void)
     writes_enabled = false;
 }
 
+/* existing_files: 4 when the package is gone, 64 when it refused to go. Neither when
+   there was none. */
+static void remove_extension(void)
+{
+    if (!file_exists(current.path))
+        return;
+    writes_enabled = true;
+    STORAGE_RESULT->existing_files = remove(current.path) ? 64 : 4;
+    writes_enabled = false;
+}
+
 #define MIGRATION_RECEIPT "/Reprise/Firmware/core-extensions-v1.done"
 #define RECEIPT_DATA "RepriseOS core extensions v1\n"
+/* A number and a line break follow. */
+#define OFFERED_RECEIPT "/Reprise/Firmware/default-extensions.done"
+#define OFFERED_DATA "RepriseOS default extensions "
 #define MAX_EXTENSIONS 200
 _Static_assert((MAX_EXTENSIONS + 1) * sizeof(struct extension_entry) <= UPLOAD_CHUNK,
                "inventory must fit the shared upload buffer");
@@ -428,33 +457,59 @@ done:
     return rc;
 }
 
+/* Reads a receipt of at most `size` bytes. Returns its length, 0 without one. */
+static int read_receipt(bool mac, const char *path, char *text, unsigned size)
+{
+    if (mac) {
+        int exists = hfs_upload_exists(path);
+        uint32_t n = 0;
+        if (exists <= 0)
+            return exists;
+        if (hfs_upload_open(path, &n) || !n || n > size || hfs_upload_read(0, text, n))
+            return -358;
+        return (int)n;
+    }
+    if (!file_exists(path))
+        return 0;
+    int f = open(path, O_RDONLY);
+    if (f < 0)
+        return -358;
+    int n = read(f, text, size);
+    if (close(f) || n <= 0)
+        return -358;
+    return n;
+}
+
+/* The generation of default extensions offered last: 0 before the first setup, 1
+ * where only the first receipt exists. */
+static int offered_defaults(bool mac)
+{
+    const unsigned first = sizeof RECEIPT_DATA - 1, start = sizeof OFFERED_DATA - 1;
+    char text[64];
+    int n = read_receipt(mac, MIGRATION_RECEIPT, text, sizeof text);
+    if (n <= 0)
+        return n;
+    if (n != (int)first || memcmp(text, RECEIPT_DATA, first))
+        return -358;
+    n = read_receipt(mac, OFFERED_RECEIPT, text, sizeof text);
+    if (n <= 0)
+        return n ? n : 1;
+    int generation = 0;
+    unsigned at = start;
+    if (n < (int)start + 2 || n > (int)start + 4 || memcmp(text, OFFERED_DATA, start))
+        return -358;
+    for (; at < (unsigned)n - 1 && text[at] >= '0' && text[at] <= '9'; at++)
+        generation = generation * 10 + text[at] - '0';
+    return at == (unsigned)n - 1 && text[at] == '\n' && generation ? generation : -358;
+}
+
 static int inventory_extensions(bool mac)
 {
-    bool receipt = false;
-    const char expected[] = RECEIPT_DATA;
-    char actual[sizeof expected];
     extension_count = 0;
     have_inventory = false;
-    if (mac) {
-        int exists = hfs_upload_exists(MIGRATION_RECEIPT);
-        if (exists < 0)
-            return exists;
-        if (exists) {
-            uint32_t n = 0;
-            if (hfs_upload_open(MIGRATION_RECEIPT, &n) || n != sizeof expected - 1 ||
-                hfs_upload_read(0, actual, n) || memcmp(actual, expected, n))
-                return -358;
-            receipt = true;
-        }
-    } else if (file_exists(MIGRATION_RECEIPT)) {
-        int f = open(MIGRATION_RECEIPT, O_RDONLY);
-        if (f < 0)
-            return -358;
-        int n = read(f, actual, sizeof actual);
-        if (close(f) || n != (int)sizeof expected - 1 || memcmp(actual, expected, n))
-            return -358;
-        receipt = true;
-    }
+    int offered = offered_defaults(mac);
+    if (offered < 0)
+        return offered;
     struct inventory_folder folders[] = {{"/Reprise/Extensions", 1},
                                          {"/Revola/Extensions", 2}};
     for (unsigned i = 0; i < 2; ++i) {
@@ -478,7 +533,8 @@ static int inventory_extensions(bool mac)
             return rc;
     }
     memset(EXTENSIONS + extension_count, 0, sizeof EXTENSIONS[0]);
-    EXTENSIONS[extension_count].folder = receipt ? 3 : 0;
+    EXTENSIONS[extension_count].folder = offered ? 3 : 0;
+    EXTENSIONS[extension_count].sdk = (uint32_t)offered;
     have_inventory = true;
     return 0;
 }
@@ -511,6 +567,17 @@ static int remove_hfs_installation(void)
         if (set[5 + i].outcome)
             *bits |= set[5 + i].outcome == 2 ? 1u << (i & 1) : 16u << (i & 1);
     return 0;
+}
+
+static int remove_hfs_extension(void)
+{
+    struct hfs_removal file = {current.path, false, 0};
+    writes_enabled = true;
+    int rc = hfs_upload_remove(&file, 1);
+    writes_enabled = false;
+    if (!rc && file.outcome)
+        STORAGE_RESULT->existing_files = file.outcome == 2 ? 4 : 64;
+    return rc;
 }
 
 /* The disk holds an HFS+ volume, behind an Apple Partition Map at the start of
@@ -556,7 +623,7 @@ bool upload_prepare_hfs(uint64_t sectors)
             return true;
         }
     } else {
-        rc = remove_hfs_installation();
+        rc = current.overwrite == 3 ? remove_hfs_installation() : remove_hfs_extension();
         if (rc) {
             upload_fail(rc);
             return true;
@@ -620,8 +687,11 @@ void upload_prepare(uint64_t start, uint64_t end, unsigned bytes)
         STORAGE_RESULT->existing_files =
             file_exists("/Reprise/Firmware/loader.bin") |
             (file_exists("/Reprise/Firmware/reprise.bin") << 1);
-    } else
+    } else if (current.overwrite == 3) {
         remove_installation();
+    } else {
+        remove_extension();
+    }
     UPLOAD_RESULT->state = 4;
 }
 

@@ -20,6 +20,8 @@ use transport::{open_bulk, same_port, BulkTransport};
 
 pub const MAX_UPLOAD_SIZE: u64 = 0x7fff_ffff;
 const CHUNK: usize = 65536;
+/// The path of a storage mode that takes none. It passes the helper's path check.
+const STORAGE_PATH: &str = "/Reprise/Firmware/loader.bin";
 
 #[derive(Clone, Debug)]
 pub struct UploadOptions {
@@ -625,6 +627,9 @@ impl Session {
 #[derive(Debug, Serialize, Default)]
 pub struct ExtensionInventory {
     pub migrated: bool,
+    /// The generation of default extensions the installer offered last, 0 before the
+    /// first setup.
+    pub offered: u32,
     pub files: Vec<DiskExtension>,
 }
 
@@ -726,9 +731,10 @@ impl Session {
                 "Storage inspection requires a current helper and checked DFU session",
             ));
         }
-        self.run_storage_helper(
+        let (session, report) = self.run_storage_helper(
             helper,
             2,
+            STORAGE_PATH,
             required_bytes,
             directory,
             log,
@@ -737,7 +743,8 @@ impl Session {
                 report.extensions = inventory;
                 Ok(report)
             },
-        )
+        )?;
+        Ok((session, report?))
     }
 
     /// Delete the RepriseOS files from the data volume, then recover the nonce-verified
@@ -757,21 +764,57 @@ impl Session {
         if !self.operation_ready || self.info.port_path.is_empty() {
             return Err(invalid("File removal requires a checked DFU session"));
         }
-        self.run_storage_helper(helper, 3, 0, directory, log, |data, _| removal_report(data))
+        let (session, report) =
+            self.run_storage_helper(helper, 3, STORAGE_PATH, 0, directory, log, |data, _| {
+                removal_report(data)
+            })?;
+        Ok((session, report?))
     }
 
-    /// Run the helper in a storage mode (2 inspect, 3 remove), read its 32-byte storage
-    /// result over DFU and parse it, then recover the nonce-verified session. The
-    /// caller has checked the platform and the session.
+    /// Delete one package from `/Reprise/Extensions`, then recover the nonce-verified
+    /// DFU session. The inner result is true when the package is gone or was missing. It
+    /// is an error when the helper failed and the session is ready for the next step.
+    pub fn remove_extension_with_log(
+        self,
+        helper: &UploadHelper,
+        path: &str,
+        directory: Option<&std::path::Path>,
+        log: impl FnMut(String),
+    ) -> Result<(Self, Result<bool>)> {
+        if !helper.extension_removal {
+            return Err(invalid(
+                "This package's upload helper cannot remove extensions. Choose a newer package.",
+            ));
+        }
+        UploadOptions {
+            destination: path.into(),
+            overwrite: false,
+        }
+        .validate()?;
+        helper.validate_platform()?;
+        if !self.operation_ready || self.info.port_path.is_empty() {
+            return Err(invalid("Extension removal requires a checked DFU session"));
+        }
+        self.run_storage_helper(helper, 8, path, 0, directory, log, |data, _| {
+            Ok(!removal_report(data)?.extensions_left)
+        })
+    }
+
+    /// Run the helper in a storage mode (2 inspect, 3 remove, 8 remove `path`), read its
+    /// 32-byte storage result over DFU and parse it, then recover the nonce-verified
+    /// session. The inner result is the helper's. The caller has checked the platform
+    /// and the session.
+    #[allow(clippy::too_many_arguments)]
     fn run_storage_helper<T>(
         mut self,
         helper: &UploadHelper,
         mode: u32,
+        path: &str,
         required_bytes: u32,
         directory: Option<&std::path::Path>,
         mut log: impl FnMut(String),
         parse: impl FnOnce(&[u8], Option<ExtensionInventory>) -> Result<T>,
-    ) -> Result<(Self, T)> {
+    ) -> Result<(Self, Result<T>)> {
         let operation = if mode == 2 {
             "Storage inspection"
         } else {
@@ -783,7 +826,7 @@ impl Session {
             .verified_rom
             .as_deref()
             .ok_or_else(|| invalid("Missing checked BootROM"))?;
-        let image = helper.prepare_storage(rom, &nonce, required_bytes, mode)?;
+        let image = helper.prepare_storage(rom, &nonce, required_bytes, mode, path)?;
         let info = self.info.clone();
         let verified_rom = self.verified_rom.take();
         log(if mode == 2 {
@@ -856,10 +899,9 @@ impl Session {
             });
         }
         log("DFU cleanup: idle".into());
-        let report = result?;
         session.verified_rom = verified_rom;
         session.operation_ready = true;
-        Ok((session, report))
+        Ok((session, result))
     }
 }
 

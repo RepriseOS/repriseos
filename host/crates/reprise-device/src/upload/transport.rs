@@ -43,6 +43,8 @@ impl Bulk {
             let folder = match word(0) {
                 end @ (0 | 3) => {
                     inventory.migrated = end == 3;
+                    // A helper before the generations leaves the word 0.
+                    inventory.offered = word(4).max(inventory.migrated.into());
                     return Ok(inventory);
                 }
                 1 => "/Reprise/Extensions",

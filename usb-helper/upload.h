@@ -13,10 +13,13 @@
    publishes a batch with its last file; FAT32 ignores the bit. */
 #define UPLOAD_MORE 4u
 
+/* Mode that removes the file at path, a package in /Reprise/Extensions. */
+#define UPLOAD_REMOVE_EXTENSION 8u
+
 struct upload_config {
     uint8_t tag[16];
-    /* overwrite: 0 create, 1 replace, 2 inspect storage, 3 remove the installation;
-       uploads may add UPLOAD_MORE. */
+    /* overwrite: 0 create, 1 replace, 2 inspect storage, 3 remove the installation,
+       UPLOAD_REMOVE_EXTENSION; uploads may add UPLOAD_MORE. */
     uint32_t size, overwrite;
     uint8_t sha256[32];
     char path[192];
@@ -55,8 +58,9 @@ _Static_assert(sizeof(struct upload_result) == 320, "upload result");
 
 extern UPLOAD_CONFIG_QUALIFIER struct upload_config upload_config;
 
-/* Indexed read-only extension inventory. A zero folder ends the list, 3 marks
- * a verified migration receipt at the end. Folders 1 and 2 are Reprise/Revola. */
+/* Indexed read-only extension inventory. Folders 1 and 2 are
+ * Reprise/Revola. The last entry has the folder 3 after a first setup, else 0. Its sdk
+ * is the generation of default extensions the installer has offered this iPod. */
 struct extension_entry {
     uint32_t folder, sdk, minimum, target;
     char id[33], name[192];

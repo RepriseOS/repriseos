@@ -1,5 +1,8 @@
 # Fixes to Apple's firmware
 
+A fix makes the iPod do what Apple meant, correctly or faster. A change to how
+the iPod looks or behaves is not a fix. It gets its own extension.
+
 A fix to Apple's firmware goes in the core or in the
 [Firmware Fixes](https://github.com/RepriseOS/extensions/tree/main/extensions/firmware-fixes)
 extension.

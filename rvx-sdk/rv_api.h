@@ -606,7 +606,7 @@ struct rv_screen {
             uint8_t reserved;
             /* Minimum interval in whole milliseconds, 0 to disable ticks. Apple's
              * main loop gives up to 30 ticks a second. 16 ms, the capability
-             * `smooth-motion`, its switch and Firmware Fixes give up to 60. */
+             * `smooth-motion`, its switch and Dynamic Frame Rate give up to 60. */
             uint16_t tick_ms;
             /* covered runs when another screen, the extension's or Apple's,
              * comes over the canvas; uncovered when the canvas shows again
