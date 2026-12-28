@@ -375,7 +375,7 @@ static u32 image_by_dbid(u32 db, u32 a1, u32 dbid_low, u32 dbid_high, const void
     return image;
 }
 
-static const struct rvx_hook hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook hooks[] = {
     {RV_SITE_ArtworkDatabase_Import_call, (u32)import, 0, RV_HOOK_MODE_FILTER, 0},
     {RV_SITE_ArtworkDatabase_ReadImageThumbs_call, (u32)image_thumbs_read, 0,
      RV_HOOK_MODE_FILTER, 0},
@@ -390,7 +390,7 @@ static const struct rvx_hook hooks[] = {
      RV_HOOK_MODE_FILTER, 0},
 };
 
-void rvx_artwork_bind(void)
+RVX_BOOT void rvx_artwork_bind(void)
 {
     for (u32 i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
         rvx_bind_core(&hooks[i]);

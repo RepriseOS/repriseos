@@ -180,15 +180,15 @@ int rvx_disk_idle_tick(void)
     return 0;
 }
 
-static const struct rvx_hook wait_hook = {RV_SITE_ATA_Open_WaitNotBusy_call,
+RVX_BOOT_DATA static const struct rvx_hook wait_hook = {RV_SITE_ATA_Open_WaitNotBusy_call,
                                           (u32)open_wait, 0, RV_HOOK_MODE_FILTER, 0};
-static const struct rvx_hook open_hook = {
+RVX_BOOT_DATA static const struct rvx_hook open_hook = {
     RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch, (u32)init_and_open, 0,
     RV_HOOK_MODE_FILTER, 0};
 
-void rvx_disk_bind(void)
+RVX_BOOT void rvx_disk_bind(void)
 {
-    static const struct rvx_hook hooks[] = {
+    RVX_BOOT_DATA static const struct rvx_hook hooks[] = {
         {RV_SITE_UI_ProcessMessage_call, (u32)process_message, 0,
          RV_HOOK_MODE_FILTER, 0},
         {RV_SITE_ATA_DriverTable_ReadSectors_slot, (u32)transfer, 0,

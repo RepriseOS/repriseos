@@ -86,7 +86,6 @@ static void hold(Pkg *p)
 {
     p->boot_disabled = 1;
     p->state = 3;
-    rvx_text_load(p);
     p->failure = RVX_FAIL_DISABLED;
     if (!held)
         held = p;

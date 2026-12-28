@@ -131,7 +131,7 @@ int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
 }
 
 /* Creates the folders the manifest names under /Reprise/ that are missing. */
-void rvx_content_create(Pkg *p)
+RVX_BOOT void rvx_content_create(Pkg *p)
 {
     const char *folder = p->strings + p->manifest->content;
     for (unsigned i = 0; i < p->manifest->content_count; i++) {
@@ -525,7 +525,7 @@ void *rvx_asset_load(Pkg *p, const char *name, u32 *bytes)
 }
 
 /* An asset that cannot be kept in memory stays on disk and is read when used. */
-void rvx_preload_assets(Pkg *p)
+RVX_BOOT void rvx_preload_assets(Pkg *p)
 {
     for (u32 i = p->manifest->modules; i < p->entries; i++) {
         if (p->catalog[i].preload != 0)

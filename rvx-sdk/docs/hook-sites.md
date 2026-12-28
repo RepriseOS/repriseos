@@ -14,7 +14,7 @@ A named site's id is the 32-bit FNV-1a hash of its name, such as `Preferences_Lo
 |---|---|
 | id | the site id |
 | address | the patched word |
-| stock word | the word Apple has there; the first bind refuses any other word, except at a word the RepriseOS core patches itself |
+| stock word | the word Apple has there; the runtime keeps a 16-bit check of it, and the first bind refuses a word that fails the check, except at a word the RepriseOS core patches itself |
 | kind | what the word is, see [Kinds](#kinds) |
 | chain | 1 when several filters may share the site, 0 for an exclusive site |
 | argc | Apple's register arguments in the low four bits, its stack arguments in the three bits above; `20` (0x14) is four register arguments and one stack argument |

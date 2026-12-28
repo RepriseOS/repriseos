@@ -56,7 +56,6 @@ int rvx_startup_set(const Pkg *p, int on) { assert(!on); off = p->hash; return O
 static const Pkg *holder;
 static int role;
 int rvx_interface_role(const Pkg *p) { return p == holder ? role : 0; }
-int rvx_text_load(Pkg *p) { assert(p->boot_disabled); return 1; }
 const char *rvx_text(const Pkg *p, uint16_t id) { (void)id; return p ? "Renew" : "Keep using %s?"; }
 static int cfw_restart(void) { restarts++; return 0; }
 int cfw_restart_device(void) { return cfw_restart(); }

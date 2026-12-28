@@ -8,7 +8,7 @@
  * (Copyright (C) 2002 by Alan Korr). Modified by the RepriseOS and RevolaOS
  * authors, 2026. Rockbox is GPL-2.0-or-later; this version is GPL-3.0-only. */
 
-#include <stdint.h>
+#include "runtime/internal.h"
 
 enum {
     ID_CONFIG = 0,
@@ -22,7 +22,7 @@ enum {
 };
 
 /* IDENTIFY stores two ASCII characters per word, high byte first. */
-static void model_text(const uint16_t *identify, char *model)
+RVX_BOOT static void model_text(const uint16_t *identify, char *model)
 {
     for (int i = 0; i < ID_MODEL_WORDS; i++) {
         model[2 * i] = (char)(identify[ID_MODEL + i] >> 8);
@@ -31,7 +31,7 @@ static void model_text(const uint16_t *identify, char *model)
     model[ID_MODEL_WORDS * 2] = 0;
 }
 
-static int contains(const char *text, const char *needle)
+RVX_BOOT static int contains(const char *text, const char *needle)
 {
     for (; *text; text++) {
         int i = 0;
@@ -45,7 +45,7 @@ static int contains(const char *text, const char *needle)
 
 /* Toshiba (MK1634GAL) and Samsung (HS12YHA) 1.8" drives, the only hard disks
  * Apple fitted to these iPods, optionally after the vendor name. */
-static int hard_disk_model(const char *model)
+RVX_BOOT static int hard_disk_model(const char *model)
 {
     if (contains(model, "TOSHIBA") || contains(model, "SAMSUNG"))
         return 1;
@@ -62,7 +62,7 @@ static int hard_disk_model(const char *model)
 /* Flash adapters report themselves inconsistently: a reported rotation rate
  * decides first, then the flash markers Rockbox checks, then the known hard-disk
  * models; any other disk in a Classic is an adapter. */
-int rvx_storage_is_flash(const uint16_t *identify)
+RVX_BOOT int rvx_storage_is_flash(const uint16_t *identify)
 {
     char model[ID_MODEL_WORDS * 2 + 1];
     model_text(identify, model);

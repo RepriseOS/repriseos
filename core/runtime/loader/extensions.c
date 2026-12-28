@@ -30,8 +30,7 @@ static const char *manifest_text(const Pkg *p, unsigned field)
 {
     if (p->pool && (field == 1 || field == 2))
         return rvx_text(p, (uint16_t)field);
-    u32 offset = p->manifest ? p->manifest->text[field] : 0;
-    return p->manifest && offset < p->manifest->strings ? p->strings + offset : "";
+    return p->manifest ? p->manifest->text[field] : "";
 }
 
 /* The manifest's library at `index`, NULL past the last. */
@@ -58,6 +57,7 @@ int reprise_extension(uint32_t index, struct reprise_extension *out)
     out->id = p->id;
     out->name = manifest_text(p, 1);
     out->description = manifest_text(p, 2);
+    p->described |= !p->pool;
     out->version = manifest_text(p, 3);
     out->author = manifest_text(p, 4);
     out->note = manifest_text(p, 7);

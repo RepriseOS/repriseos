@@ -36,6 +36,24 @@ rules a library of 50,000 such tracks plays on flash storage with 14.0 MB of hea
 free, and one of 70,000 such tracks with 3.6 MB free. These numbers come from the
 emulator with 64 MB of RAM.
 
+## Boot code
+
+Functions marked `RVX_BOOT` (`core/runtime/internal.h`) run only while the
+extensions start. The linker places them behind the rest of the runtime.
+`cfw_rvx_boot` gives their memory back to the heap at its end. The build fails
+when any other function refers to them, or an overlay or a library does.
+
+## What an extension keeps
+
+The runtime keeps one heap block for each installed extension besides its loaded
+modules (`core/runtime/loader/inspect.c`). It holds the module catalog, the texts
+of the manifest and the raw hook sites. Extensions with the same author, licence,
+repository, version or notice share that text.
+
+A hook site gets its chain at the first bind (`core/runtime/hooks/hooks.c`). The
+chain stays until the restart. Chains and bindings share blocks, so many of them
+cost one heap header.
+
 ## Core overlays
 
 The screens of Settings > RepriseOS Info are a core overlay. An overlay is a
@@ -45,7 +63,7 @@ module in the asset trailer of `reprise.bin`, built from the files of
 is open (`core/runtime/loader/overlay.c`). The build links it against the runtime
 and writes two lists of word offsets. One adds the overlay's address, the other
 the runtime's. The Info row and its pane stay in the runtime. The overlay
-keeps 5,792 bytes of the runtime off the heap while Info is closed.
+keeps 9,436 bytes of the runtime off the heap while Info is closed.
 
 ## Core libraries
 
@@ -79,18 +97,18 @@ interface ran.
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,328 |
 | `alarms` | `rv_alarm_*` | 1,940 |
-| `battery` | `rv_battery_get`, and the `battery` event | 1,636 |
-| `covers` | `rv_cover_get` | 4,108 |
-| `events` | `rv_event_*`, and the events a manifest lists | 5,900 |
+| `battery` | `rv_battery_get`, and the `battery` event | 1,576 |
+| `covers` | `rv_cover_get` | 4,040 |
+| `events` | `rv_event_*`, and the events a manifest lists | 5,916 |
 | `indicators` | none: the indicators an extension declares | 2,452 |
-| `log` | none: the extension log | 2,732 |
-| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 6,732 |
-| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 11,652 |
+| `log` | none: the extension log | 2,724 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 6,712 |
+| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 19,044 |
 | `pcm` | `rv_pcm_*` | 1,708 |
-| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,816 |
+| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,868 |
 | `settings` | `rv_stock_*` | 2,916 |
 | `titlebar` | `rv_gfx_title_bar` | 1,476 |
-| `trial` | none: the trial start of an interface | 1,612 |
+| `trial` | none: the trial start of an interface | 1,596 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 `covers` holds up to 384 KB of pictures while a canvas shows them, one empty cover
@@ -99,6 +117,6 @@ the canvas only the pictures on it stay, at most 150 KB for a screen where none
 overlap. They go too when less than 1 MB of the heap is free. After the canvas
 closed none stays.
 
-With none of them loaded the runtime keeps about 28 KB off the heap. The
+With none of them loaded the runtime keeps about 76 KB off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
 `rv_usb_disk_hold`) stay in the runtime.

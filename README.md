@@ -39,9 +39,7 @@ in the [extension catalog](https://repriseos.com/extensions/) and install them
 with **Manage extensions** in RepriseOS Installer. Restart the iPod to load them.
 
 To install one by hand, copy its `.rvx` file and the libraries it needs to
-`/Reprise/Extensions/`, eject and restart. RepriseOS also loads extensions from
-`/Revola/Extensions/`. If both folders hold the same extension, the one in
-`/Reprise/Extensions/` loads.
+`/Reprise/Extensions/`, eject and restart.
 
 The [RVX SDK](rvx-sdk/README.md) builds new ones. Games and apps use the
 [eApp SDK](https://github.com/RepriseOS/eapp-sdk).

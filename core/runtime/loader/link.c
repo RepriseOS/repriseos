@@ -164,7 +164,7 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
     if (h->imports > bytes / sizeof(struct symbol_import))
         return 0;
     bytes -= h->imports * sizeof(struct symbol_import);
-    if (bytes % 8 || h->exports != bytes / 8)
+    if (bytes % 8 || h->exports != bytes / 8 || h->exports > UINT16_MAX)
         return 0;
     m->size = code + h->bss;
     m->text = h->text;
@@ -174,8 +174,8 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
         p->failure = RVX_FAIL_NO_MEMORY;
         return 0;
     }
-    m->image_bytes = m->size + bytes;
-    rvx_count_alloc(p, m->image_bytes);
+    m->export_count = (uint16_t)h->exports;
+    rvx_count_alloc(p, m->size + bytes);
     if (!rvx_read_exact(p, file, m->image, code))
         return 0;
     u32 offsets[32], previous = 0;
@@ -205,7 +205,6 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
             return 0;
     }
     m->exports = (void *)(m->image + m->size);
-    m->export_count = h->exports;
     if (bytes && !rvx_read_exact(p, file, m->exports, bytes))
         return 0;
     for (u32 i = 0; i < h->exports; i++)

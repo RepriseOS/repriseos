@@ -18,7 +18,8 @@
 #include "../../../core/runtime/memory/heap.c"
 
 Pkg *rvx_packages;
-const struct rvx_trailer_spec rvx_trailer;
+const struct rvx_host rvx_exports;
+const uint8_t __rvx_boot_start[1];
 static int locked, logging, lines;
 static Pkg *logged;
 static char line[128];

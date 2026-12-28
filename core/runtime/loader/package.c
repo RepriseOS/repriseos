@@ -2,6 +2,7 @@
 #include "runtime/loader/package.h"
 #include "runtime/loader/manifest_lists.h"
 #include "runtime/runtime.h"
+#include "runtime/host.h"
 #include "runtime/services/text.h"
 #include "resident/cfw.h"
 #include "resident/settings/store.h"
@@ -37,10 +38,9 @@ static void free_image(Pkg *p, struct rvx_module *m)
 {
     if (!m->image)
         return;
-    rvx_count_free(p, m->image_bytes);
+    rvx_count_free(p, m->size + m->export_count * sizeof *m->exports);
     osos_import_free(m->image);
     m->image = NULL;
-    m->image_bytes = 0;
     m->desc = NULL;
     m->exports = NULL;
     m->export_count = 0;
@@ -113,8 +113,8 @@ static int listen(Pkg *p, u32 i)
     if (!events)
         return 1;
     if (!m->desc || !m->desc->event) {
-        rv_log_error((rv_extension_handle)p, "%s has events and no event callback",
-                     p->strings + p->records[i].name);
+        rv_log_error((rv_extension_handle)p, "module %u has events and no event callback",
+                     (unsigned)i);
         return 0;
     }
     if (rvx_events_add(p, m, events, rvx_lists_can(&lists, RVX_CAPABILITY_BACKGROUND)))
@@ -203,7 +203,7 @@ const void *rvx_extension_service(const char *id)
     return NULL;
 }
 
-static void stop(Pkg *p)
+RVX_BOOT static void stop(Pkg *p)
 {
     for (u32 i = p->manifest->modules; i; i--)
         release(p, p->modules + i - 1);
@@ -211,7 +211,7 @@ static void stop(Pkg *p)
     rvx_text_release(p);
 }
 
-static int start(Pkg *p)
+RVX_BOOT static int start(Pkg *p)
 {
     if (p->state)
         return p->state == 2;
@@ -280,7 +280,7 @@ failed:
 }
 
 /* Whether a started package lists library `lib`. */
-static int in_use(const Pkg *lib)
+RVX_BOOT static int in_use(const Pkg *lib)
 {
     u32 hash = rvx_hash(lib->id);
     for (const Pkg *p = rvx_packages; p; p = p->next) {
@@ -306,7 +306,7 @@ int rvx_is_interface(const Pkg *p)
 
 /* The library trial when an extension that may become an interface is about to
  * start. One that crashed or is turned off has a state by now and does not count. */
-static const struct rvx_trial_calls *trial_of_boot(void)
+RVX_BOOT static const struct rvx_trial_calls *trial_of_boot(void)
 {
     const Pkg *p = rvx_packages;
     while (p && (p->state || !rvx_is_interface(p)))
@@ -315,67 +315,28 @@ static const struct rvx_trial_calls *trial_of_boot(void)
 }
 
 /* Finds, checks and starts the extensions. */
-static void load_extensions(void)
+RVX_BOOT static void load_extensions(void)
 {
-    rvx_boot_files_begin();
-    rvx_scan(&rvx_packages);
-    Pkg **rejected = &rvx_rejected;
-    for (Pkg **link = &rvx_packages; *link;) {
-        Pkg *p = *link;
-        struct osos_path path;
-        osos_path_init(&path, p->path);
-        void *f;
-        int failure = RVX_FAIL_UNREADABLE;
-        if (!osos_file_open(&path, 1, &f)) {
-            failure = rvx_inspect(p, f);
-            osos_file_close(f);
-        }
-        for (Pkg *prior = rvx_packages; !failure && prior != p; prior = prior->next)
-            if (cfw_string_equal(prior->id, p->id))
-                failure = RVX_FAIL_DUPLICATE;
-        if (!failure) {
-            link = &p->next;
-            continue;
-        }
-        /* A rejected file keeps its record, without the manifest, to name
-         * the file and why it was refused; the record counts to the core. */
-        *link = p->next;
-        if (p->manifest)
-            osos_import_free(p->manifest);
-        if (p->modules)
-            osos_import_free(p->modules);
-        u32 record = sizeof *p + 1;
-        for (const char *c = p->path; *c; c++)
-            record++;
-        p->live = p->peak = 0;
-        rvx_count_alloc(NULL, record);
-        p->manifest = NULL;
-        p->modules = NULL;
-        p->sites = NULL;
-        p->records = NULL;
-        p->strings = NULL;
-        p->catalog = NULL;
-        p->failure = (uint8_t)failure;
-        p->state = 3;
-        p->next = NULL;
-        *rejected = p;
-        rejected = &p->next;
-    }
+    rvx_find_packages();
     rvx_quarantine();
     cfw_rvx_refresh_startup();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         p->boot_disabled = p->disabled;
         if (p->disabled && !p->state) {
             p->state = 3;
-            /* Extensions names it from the pool; a failed read leaves the
-             * manifest's English. */
-            rvx_text_load(p);
             p->failure = RVX_FAIL_DISABLED;
         }
     }
     const struct rvx_trial_calls *trial = trial_of_boot();
     if (trial)
-        trial->boot();
+        trial->boot(); /* turns off more of them */
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        if (p->failure == RVX_FAIL_DISABLED) {
+            /* Extensions names it from the pool; a failed read leaves the
+             * manifest's English. */
+            rvx_text_load(p);
+            p->failure = RVX_FAIL_DISABLED;
+        }
     /* A library starts with the first extension that lists it, and stops
      * again when every such extension failed. */
     for (Pkg *p = rvx_packages; p; p = p->next)
@@ -389,16 +350,13 @@ static void load_extensions(void)
     rvx_libraries_settle();
     if (trial)
         trial->started();
+    rvx_trim_packages();
 }
 
-void cfw_rvx_boot(const void *preferences)
+RVX_BOOT static void boot(const void *preferences)
 {
-    static int scanned;
     struct cfw_interface stored;
     const struct rvx_trial_calls *trial;
-    if (scanned)
-        return;
-    scanned = 1;
     rvx_note_ui_task();
     rvx_text_boot(preferences);
     rvx_memory_bind();
@@ -422,6 +380,17 @@ void cfw_rvx_boot(const void *preferences)
     rvx_indicators_bind();
     rvx_cache_bitmaps();
     rvx_boot_files_end();
+}
+
+void cfw_rvx_boot(const void *preferences)
+{
+    static int booted;
+    if (booted)
+        return;
+    booted = 1;
+    boot(preferences);
+    /* gate.c rounds the image up to 8 bytes, as Apple's heap already does. */
+    osos_import_shrink((void *)&rvx_exports, rvx_kept_bytes());
 }
 
 void rvx_release_screen(Pkg *p, u32 index)

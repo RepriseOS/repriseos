@@ -33,9 +33,9 @@ static u32 loop_starts(void *timer, u32 period_ms, const void *next)
     return result;
 }
 
-void rvx_ready_bind(void)
+RVX_BOOT void rvx_ready_bind(void)
 {
-    static const struct rvx_hook hook = {
+    RVX_BOOT_DATA static const struct rvx_hook hook = {
         RV_CORE_SITE_UI_RunMessageLoop_SetPeriod_call, (u32)loop_starts, 0,
         RV_HOOK_MODE_FILTER, 0};
     rvx_bind_core(&hook);

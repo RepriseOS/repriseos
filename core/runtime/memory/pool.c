@@ -216,7 +216,7 @@ static void pool_destroy(uint8_t *pool, const void *next)
     rvx_next(next, (u32)pool, 0, 0, 0, 0, 0);
 }
 
-static const struct rvx_hook destroy_hook = {
+RVX_BOOT_DATA static const struct rvx_hook destroy_hook = {
     RV_CORE_SITE_FixedPool_Destroy_entry, (u32)pool_destroy, 0, RV_HOOK_MODE_FILTER, 0};
 
 /* The import and the library screens make hundreds of thousands of these calls, so the
@@ -231,7 +231,7 @@ static struct rvx_hook allocate_hook = {RV_CORE_SITE_FixedPool_Allocate_entry, 0
 extern u32 rvx_pool_jumps[2][2];
 
 /* Binds a B from the function's entry to a resident jump that goes to an ARM handler. */
-static int jump_to(struct rvx_hook *hook, u32 *jump, u32 entry, u32 handler)
+RVX_BOOT static int jump_to(struct rvx_hook *hook, u32 *jump, u32 entry, u32 handler)
 {
     cfw_rvx_write((u32)&jump[1], handler);
     hook->value = 0xea000000 | ((((u32)jump - entry - 8) >> 2) & 0xffffff);
@@ -240,7 +240,7 @@ static int jump_to(struct rvx_hook *hook, u32 *jump, u32 entry, u32 handler)
 
 /* Hints name chunks: they hold while destroyed pools drop theirs and every free clears
  * full_from, so allocation is only replaced once both hooks are in. */
-void rvx_pool_bind(void)
+RVX_BOOT void rvx_pool_bind(void)
 {
     if (rvx_bind_core(&destroy_hook) == OK &&
         jump_to(&free_hook, rvx_pool_jumps[0], ADDR_FixedPool_Free, (u32)pool_free) ==

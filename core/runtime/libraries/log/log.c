@@ -296,9 +296,9 @@ static u32 header(const Pkg *p, char *out)
     at = put(out, at, " ");
     at = put(out, at, p->id);
     const struct rvx_manifest *m = p->manifest;
-    if (m && m->text[3] < m->strings) {
+    if (m) {
         out[at++] = ' ';
-        const char *version = p->strings + m->text[3];
+        const char *version = m->text[3];
         for (u32 i = 0; version[i] && at < 94; i++)
             out[at++] = version[i];
     }

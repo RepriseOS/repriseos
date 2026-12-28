@@ -44,14 +44,14 @@ static void link_imported(uint32_t entry, uint32_t cursor, uint32_t invalidate_a
 }
 
 /* The gate comes first: the link only batches inside a watched pass. */
-static const struct rvx_hook import_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook import_hooks[] = {
     {RV_CORE_SITE_ITunesDB_ImportPlaylistDataset_call, (u32)import_playlists, 0,
      RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_MediaList_AddRecordEntry_LinkEntryAfterCursor_call,
      (u32)link_imported, 0, RV_HOOK_MODE_FILTER, 0},
 };
 
-void rvx_import_bind(void)
+RVX_BOOT void rvx_import_bind(void)
 {
     if (rvx_bind_core(&import_hooks[0]) == OK)
         rvx_bind_core(&import_hooks[1]);

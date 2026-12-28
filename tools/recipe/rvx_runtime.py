@@ -5,7 +5,7 @@ import struct
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 
-from . import rvx_exports
+from . import rvx_exports, rvx_sites
 from .symbols import read, require
 from .toolchain import FLAGS, run
 
@@ -33,6 +33,25 @@ def relocation_words(raw, mirror, base, memory_size):
             raise ValueError(f"RVX relocation at {offset:#x} exceeds the 16-bit index")
         relocations.append(index)
     return relocations
+
+
+def check_boot_references(raw, moved, symbols, kept):
+    """`moved` is the image with its boot part (RVX_BOOT, core/runtime/internal.h)
+    further on. In the part that stays only cfw_rvx_boot, which runs and frees the
+    boot part, may differ."""
+    names = sorted(
+        (address & ~1, name)
+        for name, address in symbols.items()
+        if address is not None and name[0] != "$"
+    )
+    start = symbols["cfw_rvx_boot"] & ~1
+    end = min(address for address, _ in names if address > start)
+    for offset in range(0, kept, 2):
+        if raw[offset : offset + 2] != moved[offset : offset + 2] and not (
+            start <= offset < end
+        ):
+            name = max(item for item in names if item[0] <= offset)[1]
+            raise ValueError(f"{name} refers to code the boot frees ({offset:#x})")
 
 
 def runtime_sources(source):
@@ -101,6 +120,7 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
                 raise ValueError(f"Two core libraries define {export}")
             moved[export] = index
     rvx_exports.write(directory, moved=moved)
+    rvx_sites.write(source, directory)
     text = (
         "".join(
             f"#define RVX_LIBRARY_{name.upper()} {index}\n"
@@ -184,8 +204,7 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
                 f".global {name}",
                 f".type {name},%function",
                 f"{name}:",
-                "ldr ip,[pc,#0]",
-                "bx ip",
+                "ldr pc,[pc,#-4]",
                 f".word {require(resident, name):#x}",
             ]
         )
@@ -219,8 +238,13 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         + """
 SECTIONS {
     . = RVX_BASE;
-    .image : { KEEP(*(.rvx.exports)) *(.text*) *(.rodata*) __rvx_data_start = .; *(.data*) __rvx_data_end = .; . = ALIGN(4); }
-    .bss (NOLOAD) : { *(.bss*) *(COMMON) . = ALIGN(4); }
+    .image : { KEEP(*(.rvx.exports)) *(.text*) *(.rodata*) __rvx_data_start = .; *(.data*) __rvx_data_end = .; . = ALIGN(4);
+        *(.bss*) *(COMMON) . = ALIGN(8); }
+    /* RVX_BOOT (core/runtime/internal.h). An output section of its own keeps the
+     * linker's stubs for the code above out of it. */
+    __rvx_boot_start = .;
+    . += RVX_BOOT_GAP;
+    .boot : { *(.rvx.boot.text) *(.glue_7*) *(.rvx.boot.rodata) . = ALIGN(4); }
     __runtime_end = .;
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }
 }
@@ -228,8 +252,8 @@ SECTIONS {
     )
     (out / "image.lds").write_text(layout)
 
-    def link_at(base):
-        name = f"link-{base:x}"
+    def link_at(base, gap=0):
+        name = f"link-{base:x}" + (f"-{gap:x}" if gap else "")
         run(
             [
                 prefix + "gcc",
@@ -237,9 +261,11 @@ SECTIONS {
                 "-mthumb-interwork",
                 *RUNTIME_CFLAGS,
                 "-nostdlib",
+                "-Wl,--use-blx",
                 "-Wl,-u,memset",
                 *(f"-Wl,-u,{name}" for name in needed),
                 f"-Wl,--defsym,RVX_BASE={base}",
+                f"-Wl,--defsym,RVX_BOOT_GAP={gap}",
                 "-Wl,-T,image.lds",
                 *objects,
                 "imports.o",
@@ -263,6 +289,9 @@ SECTIONS {
         raise ValueError("RVX runtime changes memory size at the second link address")
     relocs = relocation_words(raw, mirror, mirror_base, memory)
 
+    kept = require(read(raw_elf, prefix), "__rvx_boot_start")
+    check_boot_references(raw, link_at(0, gap=0x1000)[0], read(raw_elf, prefix), kept)
+
     # Check the encoded relocations against a direct link at a guest heap address.
     heap_base = 0x09501238
     check, check_mem, check_elf = link_at(heap_base)
@@ -280,13 +309,22 @@ SECTIONS {
         h = ((h ^ byte) * 16777619) & 0xFFFFFFFF
     runtimes = {0: raw_elf, mirror_base: mirror_elf, heap_base: check_elf}
     modules = [
-        (name, link_overlay(name, obj, names, runtimes, memory, h, out, prefix))
+        (name, link_overlay(name, obj, names, runtimes, memory, kept, h, out, prefix))
         for name, obj, names, _ in overlays
     ] + [
         (
             name,
             link_overlay(
-                name, obj, names, runtimes, memory, h, out, prefix, "rvx_library"
+                name,
+                obj,
+                names,
+                runtimes,
+                memory,
+                kept,
+                h,
+                out,
+                prefix,
+                "rvx_library",
             ),
         )
         for name, obj, names, _ in libraries
@@ -386,6 +424,7 @@ def link_overlay(
     names,
     runtimes,
     runtime_memory,
+    runtime_kept,
     runtime_hash,
     out,
     prefix,
@@ -453,6 +492,8 @@ SECTIONS {{
     runtime, _ = link(0, 0x10000)
     own = relocation_words(raw, moved, 0x10000, memory)
     outside = relocation_words(raw, runtime, 0x10000, runtime_memory)
+    if any(WORD.unpack_from(raw, i * 4)[0] >= runtime_kept for i in outside):
+        raise ValueError(f"Overlay {name} refers to code the boot frees")
     if set(own) & set(outside):
         raise ValueError(f"Overlay {name} has a word that moves with both bases")
     # Check both lists against a direct link at guest heap addresses.

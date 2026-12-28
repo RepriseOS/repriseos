@@ -79,9 +79,9 @@ static u32 stop_artwork(void *provider, const void *next)
     return rvx_next(next, (uintptr_t)provider, 0, 0, 0, 0, 0);
 }
 
-void rvx_library_step_bind(void)
+RVX_BOOT void rvx_library_step_bind(void)
 {
-    static const struct rvx_hook hook = {
+    RVX_BOOT_DATA static const struct rvx_hook hook = {
         RV_CORE_SITE_DiskModeController_Activate_MediaArtworkProvider_Stop_call,
         (u32)stop_artwork, 0, RV_HOOK_MODE_FILTER, 0};
     rvx_bind_core(&hook);

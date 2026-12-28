@@ -337,7 +337,11 @@ static uint32_t build(uint32_t stock_template, uint32_t ids, template_writer wri
  * invalidation since its last frame. A status bar update during a scroll
  * stretches that rect up into the bar. Scrolled paragraphs then draw up to the
  * rect's top edge, above their container. The bar draws after them and covers
- * them. */
+ * them.
+ *
+ * A paragraph is as tall as its text, so TextVerticalAlign_Top draws it where
+ * the stock TextVerticalAlign_Center does. With Center the firmware measures
+ * the whole text again on every draw. */
 #define TEXT_TOP 15
 #define PARAGRAPH_GAP 12
 #define HEADING_GAP 2
@@ -378,9 +382,10 @@ static int write_text(struct core_writer *w, uint32_t t, const void *views,
                             ViewDescriptor_top_reference_view, previous,
                             ViewDescriptor_top_anchor_mode, previous ? AnchorMode_Bottom : 0,
                             ViewDescriptor_id, id, TextViewDescriptor_source, rows + i,
-                            TextViewDescriptor_font, font};
+                            TextViewDescriptor_font, font,
+                            TextViewDescriptor_vertical_align, TextVerticalAlign_Top};
         uint32_t begin = core_write_block_begin(w, paragraph.kind);
-        core_write_copy(w, paragraph.data, paragraph.bytes, words, 6);
+        core_write_copy(w, paragraph.data, paragraph.bytes, words, 7);
         core_write_block_end(w, begin);
         previous = id;
     }

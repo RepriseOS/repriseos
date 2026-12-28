@@ -74,6 +74,7 @@ struct rvx_lists {
     const uint8_t *raw;    /* read with rvx_lists_raw */
     const char *writes;    /* read with rvx_lists_text */
     uint8_t write_count;
+    uint32_t bytes; /* of all lists, which the texts follow */
 };
 
 enum rvx_lists_result {

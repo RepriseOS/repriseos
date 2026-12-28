@@ -23,8 +23,6 @@ struct overlay_header {
     u32 magic, runtime_hash, stored, memory, own, runtime;
 };
 
-extern const struct rvx_host rvx_exports;
-
 static u32 loaded_name;
 static uint8_t *image;
 static u32 image_bytes;

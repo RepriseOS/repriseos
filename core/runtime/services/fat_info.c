@@ -32,9 +32,9 @@ static u32 next_cluster(uint8_t *drive, u32 cluster, uint32_t *entry, const void
     return rvx_next(next, (uintptr_t)drive, cluster, (uintptr_t)entry, 0, 0, 0);
 }
 
-void rvx_fat_info_bind(void)
+RVX_BOOT void rvx_fat_info_bind(void)
 {
-    static const struct rvx_hook hooks[] = {
+    RVX_BOOT_DATA static const struct rvx_hook hooks[] = {
         {RV_CORE_SITE_Fat_WriteFsInfo_WriteSectors_call, (u32)write_info, 0, RV_HOOK_MODE_FILTER,
          0},
         {RV_CORE_SITE_Fat_GrowFile_GetFatEntry_call, (u32)next_cluster, 0, RV_HOOK_MODE_FILTER, 0},

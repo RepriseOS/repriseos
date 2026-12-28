@@ -33,7 +33,7 @@ const struct rvx_library *rvx_library_at(u32 index)
                                  : NULL;
 }
 
-static void unload(u32 index)
+RVX_BOOT static void unload(u32 index)
 {
     rvx_count_free(NULL, loaded[index].bytes);
     osos_import_free(loaded[index].image);
@@ -91,7 +91,7 @@ void rvx_libraries_forget(Pkg *p, const struct rvx_module *m)
             rvx_library_at(i)->forget(p, m);
 }
 
-void rvx_libraries_settle(void)
+RVX_BOOT void rvx_libraries_settle(void)
 {
     for (u32 i = 0; i < RVX_LIBRARIES; i++) {
         if (!loaded[i].image)
@@ -107,7 +107,7 @@ void rvx_libraries_settle(void)
 /* The indicators library has no importer. It loads here, behind the boot's
  * extension loads and so after rvx_libraries_settle, and stays: its idle
  * answers 0 once the filter is bound. */
-void rvx_indicators_bind(void)
+RVX_BOOT void rvx_indicators_bind(void)
 {
     for (const Pkg *p = rvx_packages; p; p = p->next) {
         const struct rvx_descriptor *d =

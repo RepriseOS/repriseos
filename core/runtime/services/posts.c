@@ -72,7 +72,7 @@ static struct rvx_ui_timer post_timer = {.fired = post_event};
 
 /* Binds the timer to the calling task's event queue: on the UI task, at boot,
  * where the extensions' own timers start too. */
-void rvx_posts_bind(void)
+RVX_BOOT void rvx_posts_bind(void)
 {
     rvx_ui_timer_init(&post_timer);
 }

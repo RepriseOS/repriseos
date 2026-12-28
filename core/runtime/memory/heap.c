@@ -3,6 +3,7 @@
 #include "resident/cfw.h"
 #include "osos.h"
 #include "runtime/runtime.h"
+#include "runtime/host.h"
 
 /* A block an extension holds: linked both ways on its owner's list, so a free
  * unlinks it without a walk, 16 bytes so the data stays 8-byte aligned. */
@@ -62,11 +63,16 @@ void rvx_count_free(Pkg *p, u32 bytes)
     cfw_rvx_unlock(irq);
 }
 
-/* The runtime image's block, 7 bytes over its size for gate.c to align it,
- * and the heap of the runtime's own screens. */
+extern const uint8_t __rvx_boot_start[];
+
+u32 rvx_kept_bytes(void)
+{
+    return __rvx_boot_start - (const uint8_t *)&rvx_exports;
+}
+
 u32 rvx_core_bytes(void)
 {
-    return heap_cost(rvx_trailer.memory + 7) + core_bytes;
+    return heap_cost(rvx_kept_bytes()) + core_bytes;
 }
 
 void *rvx_alloc(Pkg *p, u32 bytes)

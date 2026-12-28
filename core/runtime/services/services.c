@@ -5,7 +5,7 @@
 #include "runtime/ui/native/native_ui.h"
 #include "rv_debug.h"
 
-void rvx_cleanup(Pkg *p)
+RVX_BOOT void rvx_cleanup(Pkg *p)
 {
     rvx_stop_timers(p, NULL);
     rvx_drop_posts(p, NULL);
