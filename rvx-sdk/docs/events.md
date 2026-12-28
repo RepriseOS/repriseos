@@ -36,7 +36,7 @@ An event means "this changed, read the state". It runs on the UI task. Changes t
 | `volume` | `RV_EVENT_VOLUME` | the volume changed. `value` is the level |
 | `hold` | `RV_EVENT_HOLD` | the hold switch moved. `value` is 1 for locked |
 | `disk-mode` | `RV_EVENT_DISK_MODE` | disk mode started (`value` 1) or ended (0) |
-| `library` | `RV_EVENT_LIBRARY` | the music library was loaded again. Records and lists from before are gone |
+| `library` | `RV_EVENT_LIBRARY` | the music library was loaded again. Records and lists from before are gone. The load at the start of the iPod sends no event: use [`ready`](modules.md#the-start) |
 | `backlight` | `RV_EVENT_BACKLIGHT` | the backlight changed. `value` is its state |
 | `wake` | `RV_EVENT_WAKE` | the iPod woke from sleep |
 | `clock-set` | `RV_EVENT_CLOCK_SET` | the date, the time or the time zone was set |

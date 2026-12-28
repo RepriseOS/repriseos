@@ -55,11 +55,14 @@ static inline const char *rv_media_item_text(const void *item, uint32_t slot,
 }
 
 /* The MediaPlayer with its mutex taken, so the playback task cannot change the
- * current track or the playing list until rv_player_unlock. */
+ * current track or the playing list until rv_player_unlock. NULL while the iPod
+ * starts, before the extension's `ready`: call rv_player_unlock only with a
+ * player. */
 static inline void *rv_player_lock(void)
 {
-    void *player = MediaPlayer_GetInstance();
-    Mutex_Lock((uint8_t *)player + MediaPlayer_mutex);
+    void *player = MediaPlayer_Instance;
+    if (player)
+        Mutex_Lock((uint8_t *)player + MediaPlayer_mutex);
     return player;
 }
 
@@ -68,10 +71,11 @@ static inline void rv_player_unlock(void *player)
     Mutex_Unlock((uint8_t *)player + MediaPlayer_mutex);
 }
 
-/* 1 while the player plays; 0 when it is stopped or paused. */
+/* 1 while the player plays; 0 when it is stopped or paused, and before `ready`. */
 static inline int rv_player_playing(void)
 {
-    return MediaPlayer_IsPlaying(MediaPlayer_GetInstance());
+    void *player = MediaPlayer_Instance;
+    return player && MediaPlayer_IsPlaying(player);
 }
 
 /* Milliseconds since the power controller last restarted its backlight

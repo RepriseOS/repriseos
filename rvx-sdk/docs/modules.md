@@ -14,7 +14,22 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 | `indicators`, `indicator_count` | `RV_INDICATORS(array)`, see [Status indicators](indicators.md) |
 | `unload` | called before the hooks are unbound; may be NULL |
 | `setting_changed` | see [Settings](settings.md); may be NULL |
+| `ready` | runs once when the iPod has started, see [The start](#the-start); `main` only; may be NULL |
 | `service` | a table of the module's own functions for the extension's other modules and, for `main`, for other extensions; see [Services](#services); may be NULL |
+
+## The start
+
+The core loads your extension while the iPod reads its preferences. Hooks, settings, files, assets, texts, timers and `rv_stock_screen_replace` work from the start. Apple creates the player, the music library, its settings and the alarms after that. Until then:
+
+- Their calls return `RV_CONFLICT`. `rv_stock_date_time_get` works.
+- `rv_alarm_count`, `rv_alarm_tone_count` and `rv_sleep_timer_count` return 0, `rv_sleep_timer_minutes` returns -1 and `rv_alarm_tone_name` gives "".
+- `rv_player_lock` returns NULL and `rv_player_playing` returns 0.
+
+`.ready = fn` in the descriptor runs once when they exist, before the first menu opens. Timers, posts and events come after it, also those started in the module entry. It runs before any screen opens: `rv_ui_push`, `rv_stock_screen_open`, `rv_media_library_reload` and `rv_media_library_reload_offer` return `RV_CONFLICT` in it.
+
+The first menu waits for `ready`. Start a timer in it for work that takes long. The order between extensions is open: a service of another extension may run before that extension's `ready`. The core refuses a module other than `main` that sets `ready`.
+
+The player and library calls also return `RV_CONFLICT` while a computer uses the iPod's disk. The events `disk-mode` and `library` tell when that ends.
 
 ## Versions
 
@@ -65,7 +80,7 @@ RV_DESCRIPTOR(module, .service = &service);
 const struct worker_service *worker = rv_module_service(self, 1);
 ```
 
-Extensions start one at a time, in path order, after the core has listed them all. An extension's entry finds no service of an extension later in that order. Fetch a service after boot, from a timer, a hook or a screen. `reprise_extension` in the entry lists every installed extension. One the core has yet to start reads as running.
+Extensions start one at a time, in path order, after the core has listed them all. An extension's entry finds no service of an extension later in that order. Fetch a service in `ready` or later, from a timer, a hook or a screen. `reprise_extension` in the entry lists every installed extension. One the core has yet to start reads as running.
 
 ## Libraries
 
@@ -73,7 +88,7 @@ A library is an extension whose functions other extensions call directly.
 
 - Its manifest says `library = true`, has no `category` and lists the functions in `exports`. Settings > Extensions lists it under Libraries.
 - Each export name starts with the library's id and an underscore: `dsp_biquad` for `dsp`. A `-` in the id is written as `_`. The `rv_` prefix is the core's.
-- A library has one module, no raw sites, no content folders and no `[libraries]`. Its entry returns NULL, or a descriptor with hooks and an unload callback.
+- A library has one module, no raw sites, no content folders and no `[libraries]`. Its entry returns NULL, or a descriptor with hooks, `ready` and an unload callback.
 - A library's hooks stay bound while it is loaded.
 - A caller lists the library's id under `[libraries]`, as `required` or `optional`. It lists at most four ids in all.
 - `rv.mk` finds the library's directory under `LIBRARY_PATH` (`..` by default) and adds it to the include path.

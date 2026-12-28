@@ -96,7 +96,7 @@ struct rv_pcm_status {
  * rv_pcm_volume_set. A track the user starts meanwhile mixes in, and the core
  * sets its rate back. RV_ALREADY_BOUND while another extension holds the
  * output, RV_CONFLICT while this one does or while the audio goes to a USB
- * accessory, RV_UNSUPPORTED for an unknown flag, RV_BAD_ARGUMENT for a bad
+ * accessory and before `ready`, RV_UNSUPPORTED for an unknown flag, RV_BAD_ARGUMENT for a bad
  * source, RV_NO_MEMORY without the heap for the core's timer. UI task. */
 int (rv_pcm_open)(rv_extension_handle self, const struct rv_pcm_source *source, void *arg);
 /* Gives the output back. The output device stops around the swap, so `pull`

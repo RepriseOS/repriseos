@@ -32,7 +32,7 @@ With `RV_PCM_FLAG_OVER_PLAYER` the source plays over the music at the player's r
 
 The core closes the output when the module that holds the source, its ring, `pull` or `arg` unloads. Keep a ring's frames allocated until `rv_pcm_close` returns. Keep a USB `iso_ring`'s frames until `rv_usb_close` has returned too.
 
-While the iPod sends its audio to a USB accessory, such as a car, `rv_pcm_open` returns `RV_CONFLICT`. It returns `RV_NO_MEMORY` without the heap for the core's timer. `rv_pcm_rate_set`, `rv_pcm_volume_set` and `rv_pcm_status` return `RV_NOT_BOUND` without the output.
+While the iPod sends its audio to a USB accessory, such as a car, `rv_pcm_open` returns `RV_CONFLICT`. It also does before the extension's [`ready`](modules.md#the-start). It returns `RV_NO_MEMORY` without the heap for the core's timer. `rv_pcm_rate_set`, `rv_pcm_volume_set` and `rv_pcm_status` return `RV_NOT_BOUND` without the output.
 
 Set `struct_size` of the status to `sizeof(struct rv_pcm_status)` before the call. The core writes at most that many bytes. `playing` of `rv_pcm_status` is 1 while a ring plays and 0 while it fills. For a `pull` it is 1 once the callback ran. Mute keeps it.
 

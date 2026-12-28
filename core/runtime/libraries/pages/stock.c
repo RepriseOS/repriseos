@@ -126,7 +126,7 @@ static int choose_setting(u32 item)
 int page_choose_stock(u32 item)
 {
     static uint8_t opening; /* `covered` runs inside the push */
-    if (rvx_drawing || opening || pages_busy() || rvx_locked())
+    if (rvx_drawing || opening || pages_busy() || !rvx_top_controller() || rvx_locked())
         return RV_CONFLICT;
     rvx_leave_game();
     int setting = core_lists_settings_row(item) != NULL;

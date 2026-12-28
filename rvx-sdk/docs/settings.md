@@ -75,7 +75,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 
 ## Apple's settings
 
-`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(setting, value)` changes it. A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps. `rv_setting_flush()` leaves them unwritten.
+`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(setting, value)` changes it. A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps. `rv_setting_flush()` leaves them unwritten. The calls work from the extension's [`ready`](modules.md#the-start) on. Before that they return `RV_CONFLICT`, as do the menu item, time zone and date set calls below.
 
 | Setting | Values |
 |---|---|

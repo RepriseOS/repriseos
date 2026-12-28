@@ -160,6 +160,8 @@ int rv_pcm_open(rv_extension_handle self, const struct rv_pcm_source *source, vo
         return RV_UNSUPPORTED;
     if (pcm.owner)
         return pcm.owner == p ? CONFLICT : ALREADY_BOUND;
+    if (!rvx_ready())
+        return CONFLICT;
     void *output = NATIVE_CALL(AudioOutputDevice_Get)();
     if (!headphones(output))
         return CONFLICT;

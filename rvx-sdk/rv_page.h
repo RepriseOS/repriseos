@@ -110,7 +110,7 @@ const void *(rv_page_bitmap)(const struct rv_page *page);
  * (RV_SETTINGS_) in rv_menus.h, shown there or not. Menu then returns to the
  * screen below. RV_NOT_FOUND for any other item. RV_CONFLICT in a draw callback,
  * in `covered` while another of these screens opens, while the music library
- * loads and over a lock screen. */
+ * loads, over a lock screen and before the first screen is open. */
 int (rv_stock_screen_open)(rv_extension_handle self, uint32_t item);
 
 /* Apple's screens an extension can replace. */

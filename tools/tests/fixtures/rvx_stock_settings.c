@@ -77,7 +77,8 @@ STUB(SettingsModel_SetLanguage, void *a, uint32_t b)
 
 static void *fake_PreferencesService_Get(void) { return service; }
 static void *fake_SettingsModel_GetInstance(void) { return model; }
-static void *fake_Volume_Get(void) { return player; }
+static int volume_gets;
+static void *fake_Volume_Get(void) { volume_gets++; return player; }
 static void *fake_MediaPlayer_GetInstance(void) { return player; }
 static void *fake_RadioModel_Get(void) { return radio; }
 static void *fake_DateTimeSettings_Get(void) { return settings; }
@@ -263,6 +264,9 @@ static char *fake_ResourceService_GetString(void *s, uint32_t id)
     assert(s == service);
     return id == 0x77 ? long_city : "Calgary";
 }
+
+static int started;
+int rvx_ready(void) { return started; }
 
 #include "../../../core/runtime/libraries/settings/settings.c"
 
@@ -462,9 +466,26 @@ static void test_date_time(void)
     assert(t.hour == 23 && t.minute == 59 && t.second == 59 && t.weekday == 4);
 }
 
+/* While the iPod starts every call answers without touching Apple's objects. */
+static void test_before_ready(void)
+{
+    int32_t v = 7;
+    struct rv_time_zone zone;
+    struct rv_date_time now = {.year = 2026, .month = 1, .day = 1};
+    assert(rv_stock_setting_get(RV_STOCK_SETTING_CLOCK_24H, &v) == RV_CONFLICT);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_CLOCK_24H, 1) == RV_CONFLICT);
+    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == RV_CONFLICT);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 1) == RV_CONFLICT);
+    assert(rv_stock_date_time_set(NULL, &now) == RV_CONFLICT);
+    assert(rv_stock_time_zone(2, &zone) == RV_CONFLICT);
+    assert(v == 7 && !volume_gets);
+    started = 1;
+}
+
 int main(void)
 {
     setup();
+    test_before_ready();
     test_audiobook_speed();
     test_radio_region();
     test_time_zone();

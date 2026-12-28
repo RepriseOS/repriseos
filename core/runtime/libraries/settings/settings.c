@@ -568,23 +568,31 @@ static int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 
 int rv_stock_setting_get(enum rv_stock_setting setting, int32_t *value)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     return rvx_stock_setting_get(setting, value);
 }
 
 int rv_stock_setting_set(rv_extension_handle self, enum rv_stock_setting setting,
                          int32_t value)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     (void)self;
     return rvx_stock_setting_set(setting, value);
 }
 
 int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     return rvx_stock_menu_item_get(item, shown);
 }
 
 int rv_stock_menu_item_set(rv_extension_handle self, uint32_t item, int32_t shown)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     (void)self;
     return rvx_stock_menu_item_set(item, shown);
 }
@@ -596,11 +604,15 @@ int rv_stock_date_time_get(struct rv_date_time *now)
 
 int rv_stock_date_time_set(rv_extension_handle self, const struct rv_date_time *now)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     (void)self;
     return rvx_stock_date_time_set(now);
 }
 
 int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     return rvx_stock_time_zone(row, zone);
 }

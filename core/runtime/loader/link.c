@@ -228,7 +228,7 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
         !within(m, d->screens, d->screen_count, sizeof(struct screen)) ||
         !within(m, d->entries, d->entry_count, sizeof(struct menu_entry)) ||
         (index == 0 && !rvx_entries_valid(p, d->entries, d->entry_count)) ||
-        (index && d->indicator_count) ||
+        (index && (d->indicator_count || d->ready)) ||
         !within(m, d->indicators, d->indicator_count, sizeof(struct rv_indicator)))
         return 0;
     const struct screen *screens = d->screens;

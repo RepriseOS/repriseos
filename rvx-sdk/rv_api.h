@@ -64,7 +64,8 @@ enum rv_file_mode { RV_FILE_READ = 1, RV_FILE_WRITE = 2 };
 enum rv_result {
     RV_OK,
     RV_CONFLICT,   /* a replace handler meets another handler, or the site is exclusive;
-                      the music library is busy; a file handle or the read queue is busy */
+                      the music library is busy; a file handle or the read queue is busy;
+                      the iPod is still starting: call again from the descriptor's `ready` */
     RV_NO_MEMORY,
     RV_NOT_BOUND,
     RV_BAD_SITE,   /* no site with that id in this core */
@@ -843,7 +844,9 @@ struct rv_descriptor {
     void (*unload)(void); /* before the hooks are unbound; may be NULL */
     /* After a setting changed, whether from a row, a choice or slider screen or
      * the extension's own write; RV_SETTING_KEY_ALL once the main module has
-     * loaded and after Reset All Settings. UI task; may be NULL. */
+     * loaded and after Reset All Settings. At the start of the iPod that call
+     * comes before Apple's player, library and settings exist: see `ready`. UI
+     * task; may be NULL. */
     void (*setting_changed)(uint16_t key);
     const struct rv_screen *screens;
     uint32_t screen_count;
@@ -856,6 +859,14 @@ struct rv_descriptor {
     const void *service;
     /* The events the manifest lists for the module (rv_events.h). UI task. */
     void (*event)(uint32_t event, uint32_t value);
+    /* Once per start of the iPod, when Apple's software is up and the music
+     * library is loaded: before the first screen opens and before any timer,
+     * post or event. Calls that return RV_CONFLICT while the iPod starts work
+     * from here on. rv_ui_push, rv_stock_screen_open and the
+     * library reload need an open screen and still return it. The first
+     * menu waits for this callback: put long work in a timer. The main
+     * module's only. UI task; may be NULL. */
+    void (*ready)(void);
 };
 
 /* The section rvx-pack reads the descriptor from. A host build has none. */
@@ -929,8 +940,8 @@ void (rv_setting_flush)(rv_extension_handle self);
  * the setting as Settings does, updates Settings' rows and is saved before
  * sleep. RV_BAD_ARGUMENT for an unknown id or a value outside its range, also
  * for a set of VOLUME_CEILING; RV_CONFLICT for a Volume Limit change while
- * the combination lock is on; RV_NOT_FOUND when Apple holds a value the list
- * lacks. UI task. */
+ * the combination lock is on and before `ready`; RV_NOT_FOUND when Apple holds
+ * a value the list lacks. UI task. */
 enum rv_stock_setting {
     RV_STOCK_SETTING_NONE,
     RV_STOCK_SETTING_SHUFFLE,         /* 0 Off, 1 Songs, 2 Albums */
@@ -976,7 +987,8 @@ int (rv_stock_setting_set)(rv_extension_handle self, enum rv_stock_setting setti
  * before sleep. rv_alarm_add writes the new alarm's index to `index`, which
  * may be NULL. RV_BAD_ARGUMENT for an index or field out of range;
  * RV_CONFLICT for a change of a calendar alarm, which comes from a synced
- * calendar and is read only, and while Apple's alarm screen edits an alarm;
+ * calendar and is read only, while Apple's alarm screen edits an alarm and
+ * before `ready`, when rv_alarm_count is 0;
  * RV_NO_MEMORY when rv_alarm_add cannot create the alarm. UI task.
  *
  * An index holds within one callback. A ringing alarm leaves the list until
@@ -1008,7 +1020,8 @@ uint32_t (rv_alarm_tone_name)(int index, char *out, uint32_t capacity);
 /* The Sleep Timer of Extras > Alarms: its choices (0 is Off), each one's
  * minutes, the choice set and its minutes left (0 while Off), and a new
  * choice, which starts the countdown. RV_BAD_ARGUMENT for a choice out of
- * range; rv_sleep_timer_minutes returns -1 for one. UI task. */
+ * range; rv_sleep_timer_minutes returns -1 for one. RV_CONFLICT, a count of 0
+ * and -1 before `ready`. UI task. */
 int (rv_sleep_timer_count)(void);
 int (rv_sleep_timer_minutes)(int choice);
 int (rv_sleep_timer_get)(int *choice, uint32_t *minutes_left);
@@ -1018,7 +1031,7 @@ int (rv_sleep_timer_set)(rv_extension_handle self, int choice);
  * RV_MUSIC_ id (rv_menus.h): 0 hidden, 1 shown. A set works as
  * Settings > Main Menu or Music Menu does. RV_BAD_ARGUMENT for another id or
  * a value other than 0 and 1; RV_UNSUPPORTED for an item this iPod keeps no
- * saved setting for, such as Rentals. UI task. */
+ * saved setting for, such as Rentals; RV_CONFLICT before `ready`. UI task. */
 int (rv_stock_menu_item_get)(uint32_t item, int32_t *shown);
 int (rv_stock_menu_item_set)(rv_extension_handle self, uint32_t item, int32_t shown);
 
@@ -1033,7 +1046,7 @@ struct rv_date_time {
     uint8_t weekday; /* 0 Sunday to 6 Saturday; a set ignores it */
 };
 /* A set works as Settings > Date & Time does. RV_BAD_ARGUMENT for NULL or a
- * date that does not exist. UI task. */
+ * date that does not exist, RV_CONFLICT for a set before `ready`. UI task. */
 int (rv_stock_date_time_get)(struct rv_date_time *now);
 int (rv_stock_date_time_set)(rv_extension_handle self, const struct rv_date_time *now);
 
@@ -1046,7 +1059,8 @@ struct rv_time_zone {
                                 6 North America, 7 Pacific, 8 South America */
 };
 /* RV_BAD_ARGUMENT for NULL or a row of RV_STOCK_TIME_ZONE_COUNT and up;
- * RV_NO_MEMORY when the heap cannot hold Apple's zone list. UI task. */
+ * RV_NO_MEMORY when the heap cannot hold Apple's zone list; RV_CONFLICT before
+ * `ready`. UI task. */
 int (rv_stock_time_zone)(int32_t row, struct rv_time_zone *zone);
 
 /* Zeroed memory from the Apple heap, counted against the extension. On a
@@ -1123,8 +1137,8 @@ int (rv_ui_post)(rv_extension_handle self, void (*callback)(void *arg), void *ar
 /* Screens by id, from code on the UI task: rows, timers, hooks there.
  * rv_ui_push opens one above the top screen, loading the screen's module
  * first; `arg` reaches the screen's callbacks as ctx->arg. RV_NOT_FOUND
- * for an unknown id, RV_CONFLICT inside a draw callback and over a
- * lock screen. rv_ui_pop closes the extension's top screen;
+ * for an unknown id, RV_CONFLICT inside a draw callback, over a
+ * lock screen and before the first screen is open. rv_ui_pop closes the extension's top screen;
  * a screen another one covers closes when it is on top again. When rv_ui_push asks for it before that, its `closed` and `released`
  * run and a new one opens. rv_ui_pop takes no screen id: code that closes one
  * screen from a timer or an event calls rv_ui_close.
@@ -1455,7 +1469,8 @@ int (rv_media_row_select)(rv_extension_handle self, const struct rv_media_select
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;
- * RV_CONFLICT while a sync, disk mode or a load is in progress;
+ * RV_CONFLICT while a sync, disk mode or a load is in progress and before the
+ * first screen is open;
  * RV_NO_MEMORY when the loading screen cannot open. */
 int (rv_media_library_reload)(rv_extension_handle self);
 /* Opens the core's dialog "Reload the music library?" with `title` and
@@ -1466,8 +1481,8 @@ int (rv_media_library_reload)(rv_extension_handle self);
  * closes the dialog; Menu closes it without calling `later`. The strings
  * stay the caller's and must live until the dialog closes; when the module
  * or heap block holding them goes the dialog forgets them, and closes when
- * it is on top. RV_OK; RV_CONFLICT while the dialog is open or the
- * library is busy; RV_NO_MEMORY when it cannot open; RV_BAD_ARGUMENT
+ * it is on top. RV_OK; RV_CONFLICT while the dialog is open, while the
+ * library is busy or before the first screen is open; RV_NO_MEMORY when it cannot open; RV_BAD_ARGUMENT
  * without `title`. */
 int (rv_media_library_reload_offer)(rv_extension_handle self, const char *title,
                                     const char *detail, void (*later)(void *arg), void *arg);

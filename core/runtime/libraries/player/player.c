@@ -265,7 +265,8 @@ static const struct player_platform platform = {
 static void *lock(void)
 {
     void *app = *(void **)ADDR_App;
-    if (!app || RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
+    if (!rvx_ready() || !app ||
+        RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
         return NULL;
     if (!queue.platform)
         player_queue_init(&queue, &platform);
@@ -631,7 +632,8 @@ int rv_queue_index_of(uint32_t id, uint32_t *index, uint32_t *generation)
 static void *track_data(void)
 {
     void *app = *(void **)ADDR_App;
-    if (!app || RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
+    if (!rvx_ready() || !app ||
+        RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
         return NULL;
     void *browser = RV_FIELD(app, App_browser, void *);
     void *owner = browser ? NATIVE_CALL(MediaBrowser_GetOwner)(browser) : NULL;

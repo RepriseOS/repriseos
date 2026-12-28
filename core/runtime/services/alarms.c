@@ -19,7 +19,7 @@
 
 static void *service(void)
 {
-    return NATIVE_CALL(AlarmsService_Get)();
+    return rvx_ready() ? NATIVE_CALL(AlarmsService_Get)() : NULL;
 }
 
 static void mark_changed(void *s)
@@ -108,6 +108,8 @@ int rvx_sleep_timer_minutes(int choice)
 
 int rvx_sleep_timer_get(int *choice, u32 *minutes_left)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     void *s = service();
     void *app = *(void **)ADDR_App;
     if (!s || !app)
@@ -122,6 +124,8 @@ int rvx_sleep_timer_get(int *choice, u32 *minutes_left)
 
 int rvx_sleep_timer_set(int choice)
 {
+    if (!rvx_ready())
+        return CONFLICT;
     void *s = service();
     if (!s || choice < 0 || choice >= rvx_sleep_timer_count())
         return BAD_ARGUMENT;

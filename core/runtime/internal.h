@@ -52,6 +52,7 @@ struct rvx_descriptor {
     u32 indicator_count;
     const void *service;
     void (*event)(u32, u32);
+    void (*ready)(void);
 };
 
 struct rvx_site {
@@ -447,9 +448,13 @@ int rvx_set_smooth_motion(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
 /* The calls rv_ui_post queued for the UI task (posts.c). */
 void rvx_posts_bind(void);
+/* 1 once Apple's start has ended: the App, the player, the volume and the
+ * library exist (ready.c). */
+int rvx_ready(void);
+void rvx_ready_bind(void);
 void rvx_drop_posts(Pkg *, const struct rvx_module *);
 
-_Static_assert(sizeof(struct rvx_descriptor) == 80 &&
+_Static_assert(sizeof(struct rvx_descriptor) == 84 &&
                    sizeof(struct rvx_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
@@ -477,6 +482,11 @@ void rvx_indicators_refresh(Pkg *p);
 extern u32 cfw_rvx_running;
 u32 rvx_enter(const Pkg *p);
 void rvx_leave(u32 outer);
+/* The boot runs on the UI task and notes it. rvx_on_ui_task is 1 on that task
+ * (crash.c). */
+void rvx_note_ui_task(void);
+int rvx_on_ui_task(void);
+
 struct panic_frame;
 struct cfw_crash_owner;
 int rvx_crash_owner(const struct panic_frame *, struct cfw_crash_owner *);

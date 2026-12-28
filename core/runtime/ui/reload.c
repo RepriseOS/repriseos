@@ -10,7 +10,7 @@
  * and detail are read on every draw, so they point at the caller's strings
  * until the caller goes. The other texts are the runtime's (text.c). */
 
-#include "runtime/ui/native/native_ui.h"
+#include "screens.h"
 #include "resident/patch.h"
 #include "rv_sites.h"
 
@@ -133,7 +133,7 @@ static void *app(void)
 /* Disk mode leaves Idle for the reload and returns once the load has ended. */
 static int idle(void)
 {
-    return RV_FIELD(app(), App_disk_mode_state, uint8_t) == DiskModeState_Idle;
+    return app() && RV_FIELD(app(), App_disk_mode_state, uint8_t) == DiskModeState_Idle;
 }
 
 /* Only from Idle with the data volume the OS's: a sync or another disk-mode
@@ -142,8 +142,9 @@ static int idle(void)
  * is DiskClient. */
 static int ready(void)
 {
-    return idle() && RV_FIELD((void *)ADDR_StorageArbiter, StorageArbiter_owner,
-                              void *) == (void *)ADDR_DiskClient;
+    return rvx_ready() && rvx_top_controller() && idle() &&
+           RV_FIELD((void *)ADDR_StorageArbiter, StorageArbiter_owner, void *) ==
+               (void *)ADDR_DiskClient;
 }
 
 /* The loading screen goes up first: without it the reload does not start. */

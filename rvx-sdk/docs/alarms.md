@@ -1,6 +1,6 @@
 # Alarms
 
-The calls on this page read and change Apple's alarms and Sleep Timer, the ones in Extras > Alarms. They run on the UI task.
+The calls on this page read and change Apple's alarms and Sleep Timer, the ones in Extras > Alarms. They run on the UI task and work from the extension's [`ready`](modules.md#the-start) on.
 
 ## Alarms
 

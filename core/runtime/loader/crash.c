@@ -11,6 +11,19 @@
 /* The task that set cfw_rvx_running. */
 static void *running_task;
 
+/* The task that ran the boot. */
+static void *ui_task;
+
+void rvx_note_ui_task(void)
+{
+    ui_task = CURRENT_TASK;
+}
+
+int rvx_on_ui_task(void)
+{
+    return CURRENT_TASK == ui_task;
+}
+
 u32 rvx_enter(const Pkg *p)
 {
     void *task = CURRENT_TASK;

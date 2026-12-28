@@ -10,8 +10,8 @@ A MediaItem is a non-owning view of a library record. `rv_player_current` and `r
 | `rv_media_item_same(a, b)` | the two view the same record; a record slot reused after a library reload does not match |
 | `rv_media_item_value(item, slot)` | calls the getter at `slot`, a `MediaItem_*_method` offset such as `MediaItem_duration_method`, and returns its word |
 | `rv_media_item_text(item, slot, string)` | calls a getter that fills a NativeString, such as `MediaItem_title_method`, and returns its UTF-8, NULL when empty. Free `string` with `NativeString_Destroy` once done with the text |
-| `rv_player_lock()`, `rv_player_unlock(player)` | `lock` takes the MediaPlayer's mutex, which stops the playback task changing the track or list during a read, and returns the player; `unlock` releases it |
-| `rv_player_playing()` | 1 while the player plays, 0 when it is stopped or paused |
+| `rv_player_lock()`, `rv_player_unlock(player)` | `lock` takes the MediaPlayer's mutex, which stops the playback task changing the track or list during a read, and returns the player; `unlock` releases it. `lock` returns NULL before the extension's [`ready`](modules.md#the-start). Call `unlock` only with a player |
+| `rv_player_playing()` | 1 while the player plays, 0 when it is stopped or paused and before `ready` |
 | `rv_input_idle_ms()` | milliseconds since the backlight timer last restarted. Every button or wheel input restarts it, on battery and on external power. Playback does not restart it. It counts up to about 71 minutes and then starts again from 0 |
 | `rv_player_current(player, item)` | with the player locked: the playing item, invalid when nothing plays |
 | `rv_media_model_item(model, row, item)` | row `row` of a song model, the Apple object behind a song list. In a context menu action of a song list, `LibraryModelRef_Get((uint8_t *)ctx->list + MediaListController_model)` returns it. On Now Playing `ctx->list` is NULL |
@@ -142,7 +142,7 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
 | Returns | When |
 |---|---|
 | `RV_OK` | the reload started |
-| `RV_CONFLICT` | a sync, disk mode or a load is in progress |
+| `RV_CONFLICT` | a sync, disk mode or a load is in progress, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the loading screen fails to open |
 
 Call it when the extension's import hooks missed a library that loaded before the extension started. Its hooks then see every record.
@@ -157,7 +157,7 @@ Call it when the extension's import hooks missed a library that loaded before th
 | Returns | When |
 |---|---|
 | `RV_OK` | the dialog opened |
-| `RV_CONFLICT` | the dialog is open or the library is busy |
+| `RV_CONFLICT` | the dialog is open, the library is busy, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the dialog fails to open |
 | `RV_BAD_ARGUMENT` | `title` is NULL |
 
