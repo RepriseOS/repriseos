@@ -13,6 +13,9 @@
    publishes a batch with its last file; FAT32 ignores the bit. */
 #define UPLOAD_MORE 4u
 
+/* Mode that inspects the storage before an install. */
+#define UPLOAD_INSPECT 2u
+
 /* Mode that removes the file at path, a package in /Reprise/Extensions. */
 #define UPLOAD_REMOVE_EXTENSION 8u
 

@@ -85,6 +85,8 @@ pub(super) fn log_storage(raw: &[u8], log: &mut dyn FnMut(String)) -> Result<()>
         25 => "FAT32 legacy 16-bit FAT size must be zero",
         26 => "unsupported FAT32 filesystem version",
         27 => "Apple Partition Map detected; the HFS+ volume is checked instead",
+        28 => "Apple's resource image is missing from the firmware partition",
+        29 => "the firmware partition could not be read; its resource image was not checked",
         _ => "unknown validation result",
     };
     log(format!(
@@ -152,7 +154,9 @@ pub(super) fn log_attempt(
     if slot > 4 || !matches!(mult, 1 | 2 | 4 | 8) || result > 9 {
         return Err(invalid("Invalid storage read attempt"));
     }
-    let label = if slot == 0 {
+    let label = if slot == 0 && result == 7 {
+        "Firmware partition".into()
+    } else if slot == 0 {
         "MBR".into()
     } else {
         format!("Partition {slot}")

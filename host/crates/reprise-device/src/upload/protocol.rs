@@ -245,6 +245,7 @@ pub(super) fn helper_error(rc: i32, errno: u32) -> Error {
         -352 => "Invalid HFS+ catalog node size or tree length",
         -353 => "Invalid HFS+ catalog leaf bounds",
         -354 => "Invalid HFS+ catalog record during root-file lookup",
+        -356 => "Apple's firmware is missing from the iPod's disk. Restore the iPod with Finder or iTunes, then install again",
         -358 => "Could not read the extension inventory or migration receipt",
         -355 => "Unreadable or inconsistent HFS+ catalog leaf during root-file lookup",
         -323 => "Mac-formatted disk (Apple Partition Map) without a supported HFS+ volume",
