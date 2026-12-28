@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 
 
-def inventory_rows(data):
+def inventory_rows(data, offered=1):
     modules, sites = struct.unpack_from("<II", data, 44)
     offset = struct.unpack_from("<H", data, 62)[0]
     version = data[84 + modules * 8 + sites * 12 + offset :].split(b"\0")[0].decode()
@@ -24,11 +24,11 @@ def inventory_rows(data):
         f"1 renamed.rvx homebrew {version} {digest}",
         f"1 damaged.rvx   {damaged}",
         f"2 legacy.RVX homebrew {version} {digest}",
-        "end=3",
+        f"end=3 offered={offered}",
     }
 
 
-def inventory_files(data):
+def inventory_files(data, offered=None):
     return [
         ("/Reprise/Extensions/renamed.rvx", data),
         ("/Reprise/Extensions/damaged.rvx", data[:-1] + bytes([data[-1] ^ 1])),
@@ -38,6 +38,11 @@ def inventory_files(data):
             "/Reprise/Firmware/core-extensions-v1.done",
             b"RepriseOS core extensions v1\n",
         ),
+        *(
+            [("/Reprise/Firmware/default-extensions.done", offered)]
+            if offered is not None
+            else []
+        ),
     ]
 
 
@@ -46,7 +51,7 @@ INVENTORY_PRINT = r"""
         const struct extension_entry *entry = upload_extension_entry(i);
         assert(entry);
         if (!entry->folder || entry->folder == 3) {
-            printf("end=%u\n", entry->folder);
+            printf("end=%u offered=%u\n", entry->folder, entry->sdk);
             assert(!upload_extension_entry(i+1));
             break;
         }
@@ -247,7 +252,8 @@ int main(int argc,char **argv)
     const char *second=argc==7 ? argv[6] : NULL;
     unsigned size=strtoul(argv[1],0,10); unsigned overwrite=atoi(argv[2]); bool exists=atoi(argv[3]);fault=atoi(argv[4]);
     if(exists){int f=open("os.bin",O_WRONLY|O_CREAT,0600);assert(write(f,"old",3)==3);close(f);}
-    if(overwrite==3)installation();
+    if(overwrite==3||overwrite==UPLOAD_REMOVE_EXTENSION)installation();
+    if(overwrite==UPLOAD_REMOVE_EXTENSION)touch("Reprise/Extensions/old.rvx");
     upload_config.size=size;upload_config.overwrite=overwrite;strcpy(upload_config.path,target);
     struct sha256 hash;sha256_init(&hash);
     for(unsigned off=0;off<size;){unsigned n=MIN(size-off,65536);pattern(off,n);sha256_update(&hash,test_buffer,n);off+=n;}
@@ -257,6 +263,15 @@ int main(int argc,char **argv)
     upload_prepare(394224,1001390072,4096);
     if(fault>=9 && fault<=11){assert(test_result.rc==-303);assert(opens==0);assert(!upload_write_allowed(394224,1));upload_close();return 0;}
     if(overwrite==3){removal();return 0;}
+    if(overwrite==UPLOAD_REMOVE_EXTENSION){
+        bool package=!strcasecmp(target,"/Reprise/Extensions/old.rvx"),missing=!strcmp(target,"/Reprise/Extensions/none.rvx");
+        assert(test_result.state==4&&test_result.rc==(package||missing ? 0 : -302));
+        assert(test_storage.existing_files==(package ? 4 : 0)&&!opens);
+        assert(present("Reprise/Extensions/old.rvx")==!package);
+        assert(present("Reprise/Extensions/eq/main.rvx")&&present("Reprise/Firmware/reprise.bin")&&present("iPod_Control/Music/song.m4a"));
+        assert(!upload_write_allowed(394224,1));
+        close_repeatedly();return 0;
+    }
     if(fault==8){assert(test_result.rc==-322);assert(opens==0);upload_close();return 0;}
     if(overwrite==2 && fault==21){assert(!test_result.rc);
 """
@@ -527,6 +542,38 @@ extern struct storage_result test_storage;
             )
             self.assertEqual(set(output.splitlines()), inventory_rows(data))
 
+    def test_inventory_tells_the_offered_defaults(self):
+        first = ("core-extensions-v1.done", b"RepriseOS core extensions v1\n")
+        text = b"RepriseOS default extensions "
+        cases = {
+            "end=0 offered=0": [],
+            "end=3 offered=1": [first],
+            "end=3 offered=2": [first, ("default-extensions.done", text + b"2\n")],
+            "end=3 offered=999": [first, ("default-extensions.done", text + b"999\n")],
+        }
+        for tail in (b"", b"2", b"\n", b"0\n", b"1000\n", b"2x\n", b"2\n\n"):
+            cases[f"refused {tail}"] = [first, ("default-extensions.done", text + tail)]
+        for expected, files in cases.items():
+            with (
+                self.subTest(expected),
+                tempfile.TemporaryDirectory(dir=self.root) as temporary,
+            ):
+                folder = Path(temporary) / "Reprise/Firmware"
+                folder.mkdir(parents=True)
+                for name, content in files:
+                    (folder / name).write_bytes(content)
+                result = subprocess.run(
+                    [self.root / "file-test", "1", "2", "0", "21"],
+                    cwd=temporary,
+                    capture_output=True,
+                    text=True,
+                )
+                if expected.startswith("refused"):
+                    self.assertNotEqual(result.returncode, 0)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), expected)
+
     def test_storage_inspection_is_read_only(self):
         self.run_file(12000000, 2, True, 0)
 
@@ -534,6 +581,20 @@ extern struct storage_result test_storage;
         for fault in [0, 8, 14, 15, 17, 18, 19]:
             with self.subTest(fault=fault):
                 self.run_file(0, 3, False, fault)
+
+    def test_extension_removal_takes_one_package(self):
+        for path in [
+            "/Reprise/Extensions/old.rvx",
+            "/Reprise/Extensions/none.rvx",
+            "/Reprise/Extensions/eq/main.rvx",
+            "/Reprise/Extensions/.rvx",
+            "/Reprise/Extensions/eq",
+            "/Reprise/Firmware/reprise.bin",
+            "/iPod_Control/Music/song.m4a",
+        ]:
+            with self.subTest(path=path):
+                self.run_file(0, 8, False, 0, path)
+        self.run_file(0, 8, False, 8, "/Reprise/Extensions/old.rvx")
 
     def test_mount_must_match_validated_geometry_before_writes(self):
         for fault in [9, 10, 11]:
