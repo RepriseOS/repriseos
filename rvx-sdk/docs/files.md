@@ -65,4 +65,4 @@ Flash storage stays on while the backlight is on, for up to 30 s after the last 
 - Other file calls on the UI task wait for the disk while the reader task spins it up. That includes Apple's own reads, such as artwork.
 - Up to 8 reads queue across all extensions. A further one returns `RV_CONFLICT`.
 - `rv_file_open` and `rv_file_seek` stay synchronous. Opening a file can wake the disk too. `rv_asset_open` reads nothing: the first read opens the package.
-- The reader task starts with the first read and keeps 20 KiB of the heap from then on.
+- The reader task starts with the first read, or the first Startup or Logging switch the listener changes, and keeps 20 KiB of the heap from then on.

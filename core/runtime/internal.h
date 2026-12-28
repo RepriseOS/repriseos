@@ -168,7 +168,11 @@ struct rvx_package {
     /* Its Logging switch as reprise_extension_logging reports it, kept here so
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
-    uint8_t disabled, boot_disabled;
+    /* The Startup switch, as the file holds it, and as it was at boot
+     * (startup.c). */
+    uint8_t disabled, saved_disabled, boot_disabled;
+    uint8_t startup_tried; /* a write of its switch runs or failed */
+    uint8_t logging_unsaved; /* its record waits for rvx_logging_save */
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
     uint8_t described; /* reprise_extension gave out the manifest's description */
     uint16_t core_libraries; /* bit n: a module imports from core library n */
@@ -333,7 +337,14 @@ void rvx_usb_function_ended(void);
 void rvx_usb_forget(Pkg *, const struct rvx_module *);
 /* Wait for running reads and discard callbacks matching the file or module. */
 void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
-/* Finish the reads and close their files before a computer takes the disk. */
+/* Writes the changed Startup and Logging switches on the reader task (reads.c).
+ * rvx_finish_saves waits until they are on the disk or have failed. */
+void rvx_save_soon(void);
+void rvx_finish_saves(void);
+/* The two saves, for the reader task. */
+void rvx_startup_save(void);
+void rvx_logging_save(void);
+/* Finish the reads and saves and close the files before a computer takes the disk. */
 void rvx_finish_reads(void);
 int rvx_file_delete(Pkg *, const char *);
 int rvx_folder_list(Pkg *, const char *, ListFn, void *);

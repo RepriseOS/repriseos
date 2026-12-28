@@ -74,13 +74,14 @@ static u32 locate(const struct startup *s, const char *id)
 static void publish(const struct startup *s)
 {
     for (Pkg *p = rvx_packages; p; p = p->next)
-        p->disabled = ordinary(p) && locate(s, p->id) < s->size;
+        p->disabled = p->saved_disabled = ordinary(p) && locate(s, p->id) < s->size;
 }
 
 void cfw_rvx_refresh_startup(void)
 {
     if (!rvx_packages)
         return;
+    rvx_finish_saves();
     struct startup *s = osos_import_alloc(sizeof *s);
     if (s) {
         if (read_startup(s) > 0)
@@ -89,7 +90,32 @@ void cfw_rvx_refresh_startup(void)
     }
 }
 
-static int save(const Pkg *p, int on)
+/* Puts `p` on the list or takes it off. 1 for a change, 0 for none, -1 when
+ * the list is full. */
+static int list(struct startup *s, const Pkg *p, int disabled)
+{
+    u32 pos = locate(s, p->id);
+    u32 n = 1;
+    if (disabled == (pos < s->size))
+        return 0;
+    while (p->id[n - 1])
+        n++;
+    if (!disabled) {
+        s->size -= n;
+        for (u32 i = pos; i < s->size; i++)
+            s->ids[i] = s->ids[i + n];
+        return 1;
+    }
+    if (n > sizeof s->ids - s->size)
+        return -1;
+    for (u32 i = 0; i < n; i++)
+        s->ids[s->size++] = p->id[i];
+    return 1;
+}
+
+/* Writes the switches that differ from the file, or an empty list with
+ * `clear`. */
+static int save(int clear)
 {
     struct startup *s = osos_import_alloc(2 * sizeof *s);
     if (!s)
@@ -104,47 +130,71 @@ static int save(const Pkg *p, int on)
         s->key = OFF1;
         s->size = 0;
     }
-    if (!p) {
-        if (!s->size && valid)
-            goto saved;
+    int changed = !valid;
+    if (clear) {
+        changed |= s->size != 0;
         s->size = 0;
-    } else {
-        u32 pos = locate(s, p->id);
-        u32 n = 1;
-        while (p->id[n - 1])
-            n++;
-        if (on && pos < s->size) {
-            s->size -= n;
-            for (u32 i = pos; i < s->size; i++)
-                s->ids[i] = s->ids[i + n];
-        } else if (!on && pos == s->size) {
-            if (n > sizeof s->ids - s->size) {
-                result = NO_MEMORY;
-                goto done;
-            }
-            for (u32 i = 0; i < n; i++)
-                s->ids[s->size++] = p->id[i];
-        } else if (valid)
-            goto saved;
     }
-    for (u32 i = s->size; i & 3; i++)
-        s->ids[i] = 0;
-    s->header[2] = 24 + ((s->size + 3) & ~3u);
-    ((int (*)(const char *, u32))ADDR_Directory_CreateWithParents)("/Reprise/Data/Core",
-                                                                   0);
-    if (!cfw_records_save(PRIMARY, BACKUP, s->header, s[1].header, WORDS))
-        goto done;
-saved:
-    publish(s);
+    for (Pkg *p = rvx_packages; p && !clear; p = p->next) {
+        uint8_t disabled = p->disabled;
+        p->startup_tried = ordinary(p) && disabled != p->saved_disabled;
+        if (!p->startup_tried)
+            continue;
+        int listed = list(s, p, disabled);
+        if (listed < 0) {
+            result = NO_MEMORY;
+            goto done;
+        }
+        changed |= listed;
+    }
+    if (changed) {
+        for (u32 i = s->size; i & 3; i++)
+            s->ids[i] = 0;
+        s->header[2] = 24 + ((s->size + 3) & ~3u);
+        ((int (*)(const char *, u32))ADDR_Directory_CreateWithParents)(
+            "/Reprise/Data/Core", 0);
+        if (!cfw_records_save(PRIMARY, BACKUP, s->header, s[1].header, WORDS))
+            goto done;
+    }
+    /* A switch the listener moved during the write differs from the file
+     * again, and its own request saves it. */
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        p->saved_disabled = ordinary(p) && locate(s, p->id) < s->size;
     result = OK;
 done:
     osos_import_free(s);
     return result;
 }
 
+/* A failed write put a switch back since the last change or restart. */
+static volatile uint8_t save_failed;
+
+/* After a failed write its switches show what the file holds. One the listener
+ * moved during the write keeps its request. */
+void rvx_startup_save(void)
+{
+    const Pkg *p = rvx_packages;
+    while (p && p->disabled == p->saved_disabled)
+        p = p->next;
+    if (!p)
+        return;
+    for (Pkg *it = rvx_packages; it; it = it->next)
+        it->startup_tried = it->disabled != it->saved_disabled;
+    if (save(0) == OK)
+        return;
+    for (Pkg *it = rvx_packages; it; it = it->next)
+        if (it->startup_tried && it->disabled != it->saved_disabled) {
+            it->disabled = it->saved_disabled;
+            save_failed = 1;
+        }
+}
+
 void rvx_reset_startup(void)
 {
-    save(NULL, 1);
+    rvx_finish_saves();
+    if (save(1) == OK)
+        for (Pkg *p = rvx_packages; p; p = p->next)
+            p->disabled = 0;
 }
 
 int reprise_extension_startup(u32 index)
@@ -160,7 +210,15 @@ int reprise_extension_set_startup(u32 index, int state)
     Pkg *p = rvx_extension_at(index);
     if (state != REPRISE_SWITCH_OFF && state != REPRISE_SWITCH_ON)
         return BAD_ARGUMENT;
-    return ordinary(p) ? save(p, state == REPRISE_SWITCH_ON) : BAD_ARGUMENT;
+    if (!ordinary(p))
+        return BAD_ARGUMENT;
+    uint8_t disabled = state == REPRISE_SWITCH_OFF;
+    if (p->disabled != disabled) {
+        p->disabled = disabled;
+        save_failed = 0;
+        rvx_save_soon();
+    }
+    return OK;
 }
 
 /* A crashed package stays quarantined until it changes, so a restart applies
@@ -186,7 +244,10 @@ int reprise_restart_pending(void)
 
 int reprise_restart(void)
 {
-    if (reprise_restart_pending())
+    rvx_finish_saves();
+    if (save_failed)
+        save_failed = 0;
+    else if (reprise_restart_pending())
         cfw_restart_device();
     return CONFLICT;
 }

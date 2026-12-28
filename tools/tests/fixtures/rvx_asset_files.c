@@ -69,6 +69,14 @@ static void fake_close(void *handle)
 #include "../../../core/runtime/services/files.c"
 #include "../../../core/runtime/services/reads.c"
 
+void rvx_startup_save(void)
+{
+}
+
+void rvx_logging_save(void)
+{
+}
+
 /* The parts of the core that asset files do not reach. */
 const unsigned char __payload_start[1], __payload_limit[1];
 const struct rvx_trailer_spec rvx_trailer;

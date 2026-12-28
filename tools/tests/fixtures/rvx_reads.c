@@ -79,6 +79,20 @@ void Semaphore_Post(void *sem)
         reader_main(0, NULL);
 }
 
+static int startup_saves, logging_saves;
+
+void rvx_startup_save(void)
+{
+    /* A request made during a save gets a save of its own. */
+    if (++startup_saves == 1 && !immediate)
+        rvx_save_soon();
+}
+
+void rvx_logging_save(void)
+{
+    logging_saves++;
+}
+
 void rvx_ui_timer_arm(struct rvx_ui_timer *timer, u32 ms)
 {
     assert(timer == &read_timer && ms);
@@ -94,7 +108,13 @@ static void fire(void)
 
 void Scheduler_YieldOrDelay(u32 delay)
 {
-    assert(delay && reads[0].state == READ_RUNNING);
+    assert(delay);
+    if (saves_done != saves_asked) {
+        if (!setjmp(idle))
+            reader_main(0, NULL);
+        return;
+    }
+    assert(reads[0].state == READ_RUNNING);
     reads[0].got = 1;
     reads[0].state = READ_DONE;
 }
@@ -131,6 +151,11 @@ int main(void)
     reads[0].state = READ_RUNNING;
     rvx_drop_reads(&pkg, NULL, modules + 1);
     assert(!file.busy && file.pos == 1 && !callbacks);
+
+    rvx_save_soon();
+    assert(!startup_saves);
+    rvx_finish_reads();
+    assert(startup_saves == 2 && logging_saves == 2 && saves_done == 2);
 
     /* Complete even a reentrant submission before its caller returns. */
     immediate = 1;
