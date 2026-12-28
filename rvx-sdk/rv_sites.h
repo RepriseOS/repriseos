@@ -397,3 +397,6 @@
 #define RV_SITE_DigitalAudio_ChooseRate_slot 0x74cf35b8 /* API 2.63 */
 #define RV_SITE_AudioMixer_SetOutputRate_literal 0x1837a5fe /* API 2.63 */
 #define RV_SITE_AudioMixer_SetOutputRoute_literal 0x5b10fe0d /* API 2.63 */
+/* The wheel of Cover Flow: (accumulator, motion, speed) with speed 0. The wheel event is
+ * the added value, see rv_hook_added. The result is the number of albums to move. */
+#define RV_SITE_CoverFlowController_HandleWheel_ConsumeMotion_call 0x77ee9152 /* API 2.64 */

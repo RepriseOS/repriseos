@@ -762,3 +762,5 @@
      ADDR_AudioMixer_SetOutputRate, VTABLE, 1, 2, 0x0},
     {RV_SITE_AudioMixer_SetOutputRoute_literal, SITE_AudioMixer_SetOutputRoute_literal,
      ADDR_AudioMixer_SetOutputRoute, VTABLE, 1, 2, 0x0},
+    {RV_SITE_CoverFlowController_HandleWheel_ConsumeMotion_call, SITE_CoverFlowController_HandleWheel_ConsumeMotion_call,
+     0xeb0137b3, CALL, 1, 3, 0x40000},
