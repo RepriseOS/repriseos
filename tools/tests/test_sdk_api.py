@@ -123,6 +123,7 @@ class SdkApiTests(unittest.TestCase):
         """The caller owns them, so the core tells an older caller by the size."""
         check = """
             #include <stddef.h>
+            #include "rv_contacts.h"
             #include "rv_page.h"
             _Static_assert(offsetof(struct rv_menu_row, size) == 0, "row");
             _Static_assert(offsetof(struct rv_menu_row, item) == 4, "row");
@@ -131,6 +132,9 @@ class SdkApiTests(unittest.TestCase):
             _Static_assert(offsetof(struct rv_indicator_info, size) == 0, "indicator");
             _Static_assert(sizeof(struct rv_indicator_info) == 4 * sizeof(void *),
                            "indicator");
+            _Static_assert(offsetof(struct rv_contact_field, size) == 0, "contact");
+            _Static_assert(sizeof(struct rv_contact_field) == 8 + 2 * sizeof(void *),
+                           "contact");
         """
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "layout.c"

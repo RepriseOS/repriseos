@@ -98,6 +98,7 @@ interface ran.
 | `accessory` | `rv_accessory_*` | 11,328 |
 | `alarms` | `rv_alarm_*` | 1,940 |
 | `battery` | `rv_battery_get`, and the `battery` event | 1,576 |
+| `contacts` | `rv_contact_*` | 668 |
 | `covers` | `rv_cover_get` | 4,040 |
 | `events` | `rv_event_*`, and the events a manifest lists | 5,916 |
 | `indicators` | none: the indicators an extension declares | 2,452 |

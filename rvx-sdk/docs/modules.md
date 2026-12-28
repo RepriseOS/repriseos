@@ -25,6 +25,8 @@ The core loads your extension while the iPod reads its preferences. Hooks, setti
 - `rv_alarm_count`, `rv_alarm_tone_count` and `rv_sleep_timer_count` return 0, `rv_sleep_timer_minutes` returns -1 and `rv_alarm_tone_name` gives "".
 - `rv_player_lock` returns NULL and `rv_player_playing` returns 0.
 
+The iPod reads the [contacts](contacts.md) in the background. Their calls can return `RV_CONFLICT` after `ready` too.
+
 `.ready = fn` in the descriptor runs once when they exist, before the first menu opens. Timers, posts and events come after it, also those started in the module entry. It runs before any screen opens: `rv_ui_push`, `rv_stock_screen_open`, `rv_media_library_reload` and `rv_media_library_reload_offer` return `RV_CONFLICT` in it.
 
 The first menu waits for `ready`. Start a timer in it for work that takes long. The order between extensions is open: a service of another extension may run before that extension's `ready`. The core refuses a module other than `main` that sets `ready`.

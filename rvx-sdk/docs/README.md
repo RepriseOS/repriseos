@@ -15,6 +15,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Settings](settings.md) | Reading, writing and reacting to settings |
 | [Files](files.md) | Reading and writing files, and file work that leaves the screen running |
 | [Alarms](alarms.md) | Apple's alarms and Sleep Timer |
+| [Contacts](contacts.md) | The names, numbers and addresses of Extras > Contacts |
 | [Logging](logging.md) | The extension's log files and the Logging switch |
 | [Assets](assets.md) | Bitmaps and data packed into the `.rvx` |
 | [Translations](translations.md) | Text ids, the key files and the iPod's language |
@@ -46,6 +47,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
 | `rv_player.h` | [Player and queue](player.md): the player's state, playing a list, the queue |
 | `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
+| `rv_contacts.h` | [Contacts](contacts.md): the number of contacts and the fields of one |
 | `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio, reconnect, accessory supply |
 | `rv_usb.h` | [USB connections](usb.md): the connection picker, the disk holder and the USB function |
 | `rv_pcm.h` | [PCM output](pcm.md): the PCM source, the ring and the output's rate and volume |
