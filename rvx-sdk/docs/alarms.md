@@ -16,7 +16,7 @@ The calls on this page read and change Apple's alarms and Sleep Timer, the ones 
 | `tone` | the sound, an index of `rv_alarm_tone_name`; -1 for none |
 | `playlist` | the playlist's row in Music > Playlists less one; -1 for none |
 
-`rv_alarm_add(&alarm, &index)` adds an alarm and writes its index to `index`, which may be NULL. `rv_alarm_set(index, &alarm)` changes one, and `rv_alarm_remove(index)` deletes one. They work as Apple's alarm screen does. A time that has passed moves to the next ring of the alarm's repeat.
+`rv_alarm_add(self, &alarm, &index)` adds an alarm and writes its index to `index`, which may be NULL. `rv_alarm_set(self, index, &alarm)` changes one, and `rv_alarm_remove(self, index)` deletes one. They work as Apple's alarm screen does. A time that has passed moves to the next ring of the alarm's repeat.
 
 - A field out of range returns `RV_BAD_ARGUMENT`.
 - `rv_alarm_add` returns `RV_NO_MEMORY` when the iPod cannot create the alarm.
@@ -46,6 +46,6 @@ An index is the alarm's place in the list at the time of the call. Use it within
 | `rv_sleep_timer_count()` | the choices of Apple's Sleep Timer list |
 | `rv_sleep_timer_minutes(choice)` | a choice's minutes; choice 0 is Off; -1 for a choice out of range |
 | `rv_sleep_timer_get(&choice, &minutes_left)` | the choice set and the minutes left, 0 while Off |
-| `rv_sleep_timer_set(choice)` | sets a choice and starts its countdown; 0 stops it |
+| `rv_sleep_timer_set(self, choice)` | sets a choice and starts its countdown; 0 stops it |
 
 The Sleep Timer starts Off after a restart, as on a stock iPod.

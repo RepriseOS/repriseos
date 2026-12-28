@@ -131,7 +131,7 @@ Every UI callback receives a `struct rv_context`.
 | `self` | the extension's handle |
 | `controller` | the Apple controller of the screen or menu, for Apple calls |
 | `arg` | what `rv_ui_push` passed; NULL for a screen a row opened |
-| `item`, `row`, `list` | in a context menu's action: the song, episode, audiobook or video (NULL on the album and artist menus), the model row (-1 on an "All" row) and the list controller (NULL for Now Playing). A screen the context row opens, by push or from its action, keeps all three until it closes. So does any screen opened above it. Elsewhere `item` and `list` are NULL and `row` is -1 |
+| `selection`, `row`, `list` | in a context menu's action: what the menu opened on, as a [selection](media.md#selections), the model row (-1 on an "All" row) and the list controller (NULL for Now Playing). A screen the context row opens, by push or from its action, keeps all three until it closes. So does any screen opened above it. A screen in place of one of Apple's lists has that list's rows in `selection`, until its `released` returns. Elsewhere `selection` and `list` are NULL and `row` is -1 |
 
 ## Dynamic lists
 
@@ -317,11 +317,10 @@ rv_gfx_title_bar(&(struct rv_title_bar){
 
 ## Timers
 
-`rv_timer_start(self, ms, repeat, callback, arg)`, called on the UI task, calls `callback(arg)` on the UI task after `ms`. With `repeat` it calls it every `ms` after that. It returns NULL when the heap is full.
+`rv_timer_start(self, ms, callback, arg)`, called on the UI task, calls `callback(arg)` once on the UI task after `ms`. `rv_timer_repeat(self, ms, callback, arg)` calls it every `ms`. Both return NULL when the heap is full.
 
-- `rv_timer_stop(self, timer)` ends one.
-- A one-shot timer ends by itself once it fired. Stop it only before then. Its handle is stale after that, and stopping it may stop a newer timer of the extension. A callback that fires once clears the stored handle first.
-- `rv_timer_stop(self, &timer)` stops a timer the extension keeps and clears it.
+- `rv_timer_stop(self, &timer)` stops a timer the extension keeps and sets the variable to NULL.
+- A timer of `rv_timer_start` ends by itself once it fired. Its handle is stale after that, and stopping it may stop a newer timer of the extension. Its callback clears the stored handle first.
 - The core stops a module's timers before the module unloads.
 
 `rv_ui_post(self, callback, arg)` calls `callback(arg)` once on the UI task, soon after the call. Accessory, USB and PCM callbacks run on other tasks, and screens, the player and timers belong to the UI task. Such a callback posts the work.
@@ -334,4 +333,4 @@ rv_gfx_title_bar(&(struct rv_title_bar){
 
 ## Resource ids
 
-Screens and entries are limited by the heap. `rv_resource_string`, `rv_resource_text` and `rv_resource_bmap` each take one of the extension's 4,096 resource ids. They return 0 once those run out. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions. `rv_alloc` and `rv_free` work on any task. They take the heap's blocking lock, so an interrupt handler and code between `rv_irq_save` and `rv_irq_restore` leave them out. A block that holds colour roles, an asset provider or the text of a reload offer is freed on the UI task. `rv_heap_free_bytes()` returns the bytes free on the Apple heap across all its free blocks. The largest single block may be smaller.
+Screens and entries are limited by the heap. `rv_resource_text` and `rv_resource_bmap` each take one of the extension's 4,096 resource ids. They return 0 once those run out. Memory from `rv_alloc` counts against the extension and shows in Settings > Extensions. `rv_alloc` and `rv_free` work on any task. They take the heap's blocking lock, so an interrupt handler and code between `rv_irq_save` and `rv_irq_restore` leave them out. A block that holds colour roles, an asset provider or the text of a reload offer is freed on the UI task. `rv_heap_free_bytes()` returns the bytes free on the Apple heap across all its free blocks. The largest single block may be smaller.

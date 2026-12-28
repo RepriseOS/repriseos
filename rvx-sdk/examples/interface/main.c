@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* An interface: draws the screens of the other extensions and of RepriseOS as
- * dark cards. Settings > Interface turns it on and off. */
+/* An interface: draws the Main menu and the screens of the other extensions and of
+ * RepriseOS as dark cards. Settings > Interface turns each on and off. */
+#include "rv_canvas.h"
+#include "rv_menus.h"
 #include "rv_page.h"
 #include "rv_ui.h"
 
-enum { DRAWN = 1 };
+enum { DRAWN = 1, MAIN = 2 };
 
 enum { WIDTH = 320, HEIGHT = 240, BAR = 28, EDGE = 12, ROW = 30, TALL_ROW = 42 };
 
@@ -34,11 +36,11 @@ static void released(const struct rv_context *ctx)
         rv_free(ctx->self, page->data);
 }
 
-static void title_bar(const struct rv_page *page)
+static void title_bar(const char *title)
 {
     rv_gfx_fill(&(struct rv_rect){0, 0, WIDTH, BAR}, card);
     rv_gfx_text_in(&(struct rv_rect){EDGE, 0, WIDTH - 2 * EDGE, BAR}, RV_FONT_TITLE,
-                   ink, rv_page_text(page, RV_PAGE_TEXT_TITLE), RV_ALIGN_CENTER);
+                   ink, title, RV_ALIGN_CENTER);
 }
 
 /* A chevron for a row that opens a screen, else a dot. The font draws only
@@ -185,23 +187,94 @@ static void draw(const struct rv_context *ctx, int width, int height)
         draw_message(page);
     else
         draw_rows(page);
-    title_bar(page);
+    title_bar(rv_page_text(page, RV_PAGE_TEXT_TITLE));
 }
 
 static rv_extension_handle me;
+
+/* The Main menu, with the rows of Apple, RepriseOS and the extensions. It stays open,
+ * so its state needs no memory of its own. */
+static struct {
+    uint32_t item; /* of the selected row: its index changes when a row appears */
+    int chosen, first;
+} menu;
+
+/* The number of rows. Finds the selected one again. */
+static int menu_count(void)
+{
+    struct rv_menu_row row = {.size = sizeof row};
+    int count = 0;
+    while (rv_menu_row(me, RV_MENU_MAIN, (uint32_t)count, &row) == RV_OK) {
+        if (row.item == menu.item)
+            menu.chosen = count;
+        count++;
+    }
+    return count;
+}
+
+static void draw_menu(const struct rv_context *ctx, int width, int height)
+{
+    (void)ctx;
+    int shown = (height - BAR) / ROW, count = menu_count();
+    /* The selected row can go while the menu is open. */
+    menu.chosen = rv_clamp(menu.chosen, 0, count ? count - 1 : 0);
+    menu.first = rv_clamp(menu.first, menu.chosen - shown + 1, menu.chosen);
+    rv_gfx_fill(&(struct rv_rect){0, 0, (int16_t)width, (int16_t)height}, back);
+    for (int i = 0; i < shown; i++) {
+        struct rv_menu_row row = {.size = sizeof row};
+        int at = menu.first + i, y = BAR + i * ROW;
+        if (rv_menu_row(me, RV_MENU_MAIN, (uint32_t)at, &row) != RV_OK)
+            break;
+        if (at == menu.chosen) {
+            menu.item = row.item;
+            rv_gfx_fill(&(struct rv_rect){0, (int16_t)y, WIDTH, ROW}, lit);
+        }
+        rv_gfx_text_in(&(struct rv_rect){EDGE, (int16_t)y, WIDTH - 3 * EDGE, ROW},
+                       RV_FONT_TEXT, ink, row.label, RV_ALIGN_LEFT);
+        if (row.opens)
+            draw_mark(y + ROW / 2, 1);
+    }
+    title_bar("iPod");
+}
+
+static int menu_input(const struct rv_context *ctx, const struct rv_input *input)
+{
+    (void)ctx;
+    if (input->kind == RV_INPUT_KIND_WHEEL) {
+        struct rv_menu_row row = {.size = sizeof row};
+        int last = menu_count() - 1;
+        menu.chosen = rv_canvas_step(menu.chosen, input->delta, last);
+        if (rv_menu_row(me, RV_MENU_MAIN, (uint32_t)menu.chosen, &row) == RV_OK)
+            menu.item = row.item;
+        rv_ui_invalidate(me, NULL);
+        return 1;
+    }
+    if (input->button != RV_BUTTON_CENTER)
+        return 0;
+    if (input->kind == RV_INPUT_KIND_RELEASE)
+        rv_menu_row_select(me, menu.item);
+    return 1;
+}
 
 static void changed(uint16_t key)
 {
     if (key == DRAWN || key == RV_SETTING_KEY_ALL)
         rv_ui_renderer_set(me, rv_setting_int_get(me, DRAWN) ? "page" : NULL,
                            RV_PAGES_ALL);
+    if (key == MAIN || key == RV_SETTING_KEY_ALL)
+        rv_stock_screen_replace(me, RV_STOCK_MAIN_MENU,
+                                rv_setting_int_get(me, MAIN) ? "main" : NULL);
 }
 
-static const struct rv_setting settings[] = {RV_SETTING_BOOL(DRAWN, RV_TEXT(draw), 0)};
-static const struct rv_row rows[] = {RV_ROW_SETTING(RV_TEXT(draw), DRAWN)};
+static const struct rv_setting settings[] = {RV_SETTING_BOOL(DRAWN, RV_TEXT(draw), 0),
+                                             RV_SETTING_BOOL(MAIN, RV_TEXT(main), 0)};
+static const struct rv_row rows[] = {RV_ROW_SETTING(RV_TEXT(draw), DRAWN),
+                                     RV_ROW_SETTING(RV_TEXT(main), MAIN)};
 static const struct rv_screen screens[] = {
     RV_SCREEN_CANVAS("page", RV_TEXT(interface), draw, NULL, .canvas.full_screen = 1,
                      .opened = opened, .released = released),
+    RV_SCREEN_CANVAS("main", RV_TEXT(interface), draw_menu, menu_input,
+                     .canvas.full_screen = 1),
     RV_SCREEN_LIST("home", RV_TEXT(interface), rows),
 };
 static const struct rv_menu_entry entries[] = {

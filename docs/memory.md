@@ -78,19 +78,19 @@ interface ran.
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,328 |
-| `alarms` | `rv_alarm_*` | 1,848 |
+| `alarms` | `rv_alarm_*` | 1,940 |
 | `battery` | `rv_battery_get`, and the `battery` event | 1,636 |
 | `covers` | `rv_cover_get` | 4,108 |
-| `events` | `rv_event_*`, and the events a manifest lists | 5,872 |
-| `indicators` | none: the indicators an extension declares | 2,448 |
+| `events` | `rv_event_*`, and the events a manifest lists | 5,900 |
+| `indicators` | none: the indicators an extension declares | 2,452 |
 | `log` | none: the extension log | 2,732 |
-| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 6,724 |
-| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 11,300 |
-| `pcm` | `rv_pcm_*` | 1,700 |
-| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,780 |
-| `settings` | `rv_stock_*` | 2,816 |
-| `titlebar` | `rv_gfx_title_bar` | 1,472 |
-| `trial` | none: the trial start of an interface | 1,604 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 6,732 |
+| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 11,652 |
+| `pcm` | `rv_pcm_*` | 1,708 |
+| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,816 |
+| `settings` | `rv_stock_*` | 2,916 |
+| `titlebar` | `rv_gfx_title_bar` | 1,476 |
+| `trial` | none: the trial start of an interface | 1,612 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 `covers` holds up to 384 KB of pictures while a canvas shows them, one empty cover

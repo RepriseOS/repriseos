@@ -1,6 +1,6 @@
 # Translations
 
-Every text an extension's descriptors show is a text id, `rv_text_id`, a 16-bit number. The extension writes its English texts in `translations/en.toml`, beside `manifest.toml`. The build turns each key of that file into an id. Other files in `translations/` translate the texts. The extension needs `api = "2.12"` or newer.
+Every text an extension's descriptors show is a text id, `rv_text_id`, a 16-bit number. The extension writes its English texts in `translations/en.toml`, beside `manifest.toml`. The build turns each key of that file into an id. Other files in `translations/` translate the texts.
 
 ## en.toml
 

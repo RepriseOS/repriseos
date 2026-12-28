@@ -61,8 +61,6 @@ The core and all extensions share 512 bindings. A removed binding is free again 
 
 Every handler on the site runs, lowest priority first. The core ignores the results. Apple's function runs after the last handler has returned. The site takes filters only. A replace hook gets `RV_BAD_ARGUMENT`.
 
-Set `api = "2.41"` or later in `manifest.toml` to bind the site. An older core runs Apple's function only when the handler calls `rv_hook_next`.
-
 Handlers run on Apple's 512-byte interrupt stack with interrupts masked. These rules apply:
 
 - Use at most 128 bytes of stack, including the functions the handler calls. `rv_hook_next` alone takes about 100.

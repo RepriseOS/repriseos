@@ -10,7 +10,7 @@
 
 ## Session
 
-Set `api = "2.38"` or later in `manifest.toml`. `rv_accessory_capabilities` tells which transports and options the core has.
+`rv_accessory_capabilities` tells which transports and options the core has.
 
 | Call | Does | Task |
 |---|---|---|

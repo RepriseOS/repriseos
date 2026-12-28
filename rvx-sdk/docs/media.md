@@ -36,7 +36,7 @@ A `struct rv_media_selection` stands for one item, or for the songs of an album,
 | `rv_media_selection_model(self, list, model, &selection)` | the rows of an Apple list |
 | `rv_media_selection_records` | records you collected, see [the library](player.md#the-library) |
 
-`selection->item` is the item when there is one, and NULL for an album or artist. `selection->count(selection, &count)` and `selection->get(selection, index, item)` read all of them.
+`selection->item` is the item when there is one, and NULL for an album or artist. `selection->count(selection, &count)` and `selection->get(selection, index, item)` read all of them. Prepare the item once with `MediaItem_InitFromRecord(item, NULL, 0)` and end with `MediaItem_Destroy(item)`. A callback on the UI task needs no lock for them.
 
 ```c
 static void play_next(const struct rv_context *ctx)

@@ -1,6 +1,6 @@
 # Interfaces
 
-An interface draws the screens of all other extensions and of RepriseOS. Lists, choices, sliders, text pages, dialogs, progress and status screens then have its look. [`examples/interface`](../examples/interface/main.c) is a complete one.
+An interface draws the screens of all other extensions and of RepriseOS. Lists, choices, sliders, text pages, dialogs, progress and status screens then have its look. [`examples/interface`](../examples/interface/main.c) is a complete one, with a Main menu of its own.
 
 ```c
 #include "rv_page.h"
@@ -159,7 +159,10 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 - `count` and `get` of that selection answer for `RV_STOCK_SONGS` and for the songs of a playlist. Their index leaves out Save Playlist and Clear Playlist. Other lists return `RV_UNSUPPORTED`.
 - One canvas can stand in for several lists. `info.list` says which one it shows.
 - Apple's screen opens when yours cannot: without memory, while the music library loads and over a lock screen.
-- Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music menu and list below what they show. Menu leads back through them.
+- Browse Album, Browse Artist, Browse Compilation and Start Genius go back to the Main menu and open their screen from there. Menu returns to your Main menu. It leaves out the Music menu and the lists you replace.
+- The first draw can come before `opened`. Data you allocate in `opened` is missing then.
+- `ctx->selection` is still set in `released`.
+- An event reaches the extension whatever is on screen. `rv_ui_screen_is_top(self, "player")` tells whether that screen of yours is in front.
 - One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.
 
 ## Trial start

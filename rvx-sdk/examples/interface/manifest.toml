@@ -1,6 +1,6 @@
 id = "interface"
 name = "Interface"
-description = "Draws the screens of the other extensions."
+description = "Draws the Main menu and the screens of the other extensions."
 version = "0.1.0"
 author = "Your Name"
 license = "GPL-3.0-only"

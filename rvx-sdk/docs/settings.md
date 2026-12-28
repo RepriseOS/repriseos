@@ -22,7 +22,6 @@ Settings are declared in the descriptor. The core stores them under the extensio
 | `RV_SETTING_CHOICE` | a labelled setting with a choice screen, which the row opens |
 | `RV_SETTING_SLIDER` | a labelled setting with a slider screen, which the row opens |
 | `RV_SETTING_MULTI` | a labelled setting with a multi-choice screen, which the row opens |
-| `RV_SETTING_LABELLED_SCREEN(key, label, fallback, labels, screen, maximum)` | a labelled setting with screen kind `screen` (0 for none) and its own maximum |
 
 Keys are unique within the extension. Keys 0, 0xfffd, 0xfffe and 0xffff belong to the core. 0xfffe is the [Logging](logging.md) switch. 0xfffd is the Smooth Motion switch, see [Canvases](ui.md#canvases). A multi-choice value is a bit mask: bit n is label n, at most 32 labels, and the fallback is a mask too.
 
@@ -75,7 +74,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 
 ## Apple's settings
 
-`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(setting, value)` changes it. A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps. `rv_setting_flush()` leaves them unwritten. The calls work from the extension's [`ready`](modules.md#the-start) on. Before that they return `RV_CONFLICT`, as do the menu item, time zone and date set calls below.
+`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(self, setting, value)` changes it. A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps. `rv_setting_flush(self)` leaves them unwritten. The calls work from the extension's [`ready`](modules.md#the-start) on. Before that they return `RV_CONFLICT`, as do the menu item, time zone and date set calls below.
 
 | Setting | Values |
 |---|---|
@@ -112,7 +111,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 
 ### Main Menu and Music Menu items
 
-`rv_stock_menu_item_get(item, &shown)` reads whether an item of Apple's Main Menu or Music Menu shows, and `rv_stock_menu_item_set(item, shown)` shows (1) or hides (0) it. `item` is an `RV_MAIN_` or `RV_MUSIC_` id of `rv_menus.h`. A set works as a row of Settings > Main Menu or Music Menu: the menu changes at once and the row's checkmark follows.
+`rv_stock_menu_item_get(item, &shown)` reads whether an item of Apple's Main Menu or Music Menu shows, and `rv_stock_menu_item_set(self, item, shown)` shows (1) or hides (0) it. `item` is an `RV_MAIN_` or `RV_MUSIC_` id of `rv_menus.h`. A set works as a row of Settings > Main Menu or Music Menu: the menu changes at once and the row's checkmark follows.
 
 - Another id, or a value other than 0 and 1, returns `RV_BAD_ARGUMENT`.
 - `RV_MAIN_RENTALS` returns `RV_UNSUPPORTED`: Apple keeps no saved setting for it. Search returns the same on iPods that keep none for Search.
@@ -122,7 +121,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 
 ### Date and time
 
-`rv_stock_date_time_get(&now)` reads the iPod's local date and time into a `struct rv_date_time`, and `rv_stock_date_time_set(&now)` sets it. A set works as Settings > Date & Time does.
+`rv_stock_date_time_get(&now)` reads the iPod's local date and time into a `struct rv_date_time`, and `rv_stock_date_time_set(self, &now)` sets it. A set works as Settings > Date & Time does.
 
 | Field | Values |
 |---|---|

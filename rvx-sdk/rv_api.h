@@ -427,7 +427,7 @@ int (rv_gfx_paragraph)(int x, int y, int width, uint8_t font, rv_color color, co
 void (rv_gfx_bitmap)(int x, int y, const struct rv_bitmap *bitmap);
 /* A BMap the extension made or holds itself. */
 void (rv_gfx_bmap)(int x, int y, const void *bmap);
-/* The top `rows` of a BMap at (x, y); a coverage mask draws in `tint`. */
+/* The top `rows` of a BMap at (x, y), nothing for 0; a coverage mask draws in `tint`. */
 void (rv_gfx_bmap_rows)(int x, int y, const void *bmap, int rows, rv_color tint);
 /* rv_gfx_bmap_rows for a picture that fades, at `alpha`/255 of its opacity;
  * a coverage mask draws nothing. */
@@ -888,7 +888,8 @@ struct rv_indicator {
 struct rv_descriptor {
     uint32_t size; /* sizeof(struct rv_descriptor) when built */
     /* The size of each struct the descriptor leads to, as the module was
-     * built. The core copies a table whose size differs from its own. */
+     * built. Core 3.0 does not read them. A later core whose structs have grown
+     * can tell from them how to read this module's tables. */
     uint16_t setting_size, row_size, screen_size, entry_size, context_row_size;
     uint16_t indicator_size, pane_size, pane_extra_size, background_size, bitmap_size;
     const struct rv_hook *hooks;
@@ -1231,7 +1232,8 @@ int (rv_ui_tick_set)(rv_extension_handle self, uint32_t ms);
  * video, a question before a video or a lock screen is on top. Ask before
  * opening a tip or a message from a timer or an event. The answer is advice:
  * rv_ui_push still opens a screen, except over a lock screen. A screen over a
- * game ends the game. UI task. */
+ * game ends the game. Under a screen over a video the video plays on, and its
+ * picture comes back only when the listener opens the video again. UI task. */
 int (rv_ui_popup_should_wait)(void);
 /* Redraws the rows of screen `screen` whose text changed and asks a list's
  * `available` again, or that of a choice screen's setting. A choice screen
@@ -1445,9 +1447,10 @@ int (rv_language_set)(rv_extension_handle self, const char *tag);
 
 /* What a list or a row stands for: one item, or the songs of an album, an artist or
  * a list. `item` is set for one song, episode, audiobook or video. `count` and `get`
- * return an rv_result. `get` receives an initialised item and leaves its destruction
- * to the caller. An item whose `get` fails is left out. The core runs both with the
- * player locked. `owner` and `value` belong to who made the selection.
+ * return an rv_result. `get` receives an item the caller has initialised with
+ * MediaItem_InitFromRecord(item, NULL, 0) and leaves its destruction to the caller. An
+ * item whose `get` fails is left out. The core runs both with the player locked. `owner`
+ * and `value` belong to who made the selection.
  *
  * In ctx->selection the first `count` of an album or artist walks the library, so it
  * belongs in the row's action and not in its `available`. The songs of an album or
@@ -1577,7 +1580,8 @@ struct rv_menu_row {
  * Album and Browse Artist leave for the Main menu. RV_NOT_FOUND without a menu and for
  * a row it lacks.
  *
- * The rows are fixed when the menu is built, at most 24. The menu ends with the canvas,
+ * The rows are fixed when the menu is built, at most 24. Only the canvas that was on
+ * top in rv_media_menu_prepare can read and choose them. The menu ends with the canvas,
  * with the next rv_media_menu_prepare, and with rv_media_menu_open and
  * rv_media_row_select.
  *

@@ -64,7 +64,7 @@ kind = "icon"
 | `accessory` | `rv_accessory_` |
 | `pcm` | `rv_pcm_` |
 | `colors` | the colours and the selection bar of the pages extensions draw, `rv_ui_look_set` |
-| `manage-extensions` | `reprise_extension_logging_set`, `reprise_extension_smooth_motion_set`, `reprise_extension_startup_set` and `reprise_restart` |
+| `manage-extensions` | `reprise_extension_logging_set`, `reprise_extension_smooth_motion_set`, `reprise_extension_startup_set` and `reprise_restart`. The last two answer only the extension `extension-management` |
 | `raw-sites` | a `[[site]]` |
 | `files-write` | `writes` |
 | `background` | work that goes on while the screen is dark. The `minute` event comes in the dark with it, see [Events](events.md#in-the-dark). Repeating timers run in the dark in any case. Declare it for them too. The packer takes the author's word for it |
