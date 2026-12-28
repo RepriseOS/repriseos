@@ -76,7 +76,9 @@ static struct frame *stand_in(u32 screen)
         struct frame *f = rvx_frame_of(c);
         if (f && f->stock_screen == screen)
             return f;
-        if (!f && rvx_screen_id(c) == screen)
+        /* A pop goes on past a screen that is left out. */
+        if (!f && rvx_screen_id(c) == screen &&
+            !RV_FIELD(c, ScreenController_pass_through, uint8_t))
             return NULL;
     }
     return NULL;
@@ -228,8 +230,33 @@ static int replaces(u32 which, void *navigator, void *controller)
     return which != RV_STOCK_NOW_PLAYING || !plays_video();
 }
 
-/* (navigator, controller, flags) */
-static u32 on_push(void *navigator, void *controller, u32 flags, const void *next)
+/* Whether Apple opens its own `which` only to reach the screen of a request. */
+static int passes(u32 which)
+{
+    return replaced[which].owner && which != RV_STOCK_NOW_PLAYING &&
+           (*saved_transition() == Transition_Hidden ||
+            (which != RV_STOCK_SONGS && requested()));
+}
+
+/* Apple's hidden screen on top, until the next push. */
+static const void *hidden_top;
+
+/* The way back from the requested screen leaves Apple's hidden one out. Set before
+ * the push above it, the flag would keep it from passing the request on. The same goes for a dialog
+ * of an extension that opens before the request is done. */
+static void skip(const void *controller)
+{
+    void *c = rvx_top_controller();
+    if (c && rvx_frame_of(c) && requested())
+        return;
+    while (c && (c = RV_FIELD(c, ScreenController_below, void *)))
+        if (c == controller) {
+            RV_FIELD(c, ScreenController_pass_through, uint8_t) = 1;
+            return;
+        }
+}
+
+static u32 push(void *navigator, void *controller, u32 flags, const void *next)
 {
     u32 which = replaceable(rvx_screen_id(controller));
     if (which == RV_STOCK_NONE)
@@ -248,7 +275,20 @@ static u32 on_push(void *navigator, void *controller, u32 flags, const void *nex
                      controller, filled ? &rows : NULL) == RV_OK)
             return 0;
     }
+    if (passes(which))
+        hidden_top = controller;
     return rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
+}
+
+/* (navigator, controller, flags) */
+static u32 on_push(void *navigator, void *controller, u32 flags, const void *next)
+{
+    const void *top = rvx_top_controller(), *hidden = top == hidden_top ? top : NULL;
+    hidden_top = NULL;
+    u32 result = push(navigator, controller, flags, next);
+    if (hidden)
+        skip(hidden);
+    return result;
 }
 
 /* (navigator, screen, count): pops until `screen` is on top. Without the screen on

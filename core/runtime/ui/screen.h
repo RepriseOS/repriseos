@@ -280,6 +280,9 @@ struct frame *rvx_shown(void);
 u32 rvx_screen_id(void *controller);
 /* Binds the check of the row Apple's equalizer page previews (stock_rows.c). */
 void rvx_guard_previews(void);
+/* Binds the check of where a screen of Apple's goes back to. Extensions with rows of
+ * Apple's menus need it from the start, others before they open such a screen. */
+void rvx_guard_pops(void);
 
 /* The screen's height and the title bar's across its top, which a canvas's
  * drawing starts below. */

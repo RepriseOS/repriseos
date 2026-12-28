@@ -165,7 +165,9 @@ static int back_to_playlists(void)
     for (void *c = rvx_top_controller(); c;
          c = RV_FIELD(c, ScreenController_below, void *)) {
         const struct frame *f = rvx_frame_of(c);
-        if ((f ? f->stock_screen : rvx_screen_id(c)) != RES_MediaLists_Playlists_Screen)
+        if ((f ? f->stock_screen : rvx_screen_id(c)) !=
+                RES_MediaLists_Playlists_Screen ||
+            RV_FIELD(c, ScreenController_pass_through, uint8_t))
             continue;
         (*(PopUntil *)SITE_Navigator_PopUntilScreen_slot)(
             NATIVE_CALL(Navigator_Get)(), RES_MediaLists_Playlists_Screen, 0);

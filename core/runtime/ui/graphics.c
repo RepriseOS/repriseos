@@ -375,6 +375,9 @@ static void copy(int x, int y, const uint8_t *b, int n, int columns, u32 alpha)
         n = h;
     if (n <= 0 || w <= 0)
         return;
+    /* In text mode an RGB565 picture draws nothing. */
+    if (!is_mask(b))
+        osos_graphics_set_mode(gc, GraphicsDrawMode_Copy);
     u32 bitmap[Bitmap_bytes / 4], src[GraphicsContext_bytes / 4];
     ((bitmap_fn)ADDR_Bitmap_Construct)(bitmap);
     ((source_fn)ADDR_GraphicsContext_InitFromBitmapResource)(src, bitmap, b);

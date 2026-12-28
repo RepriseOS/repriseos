@@ -205,16 +205,26 @@ static u32 pop_to_screen(u32 screen, u32 push_history, u32 skip_history,
     return rvx_next(next, screen, push_history, skip_history, 0, 0, 0);
 }
 
-/* MenuItem_SetVisible_branch and NavigatorAction_PopToScreen_call. */
-static const struct rvx_hook hooks[] = {
-    {0x9c27e8b1, (u32)set_visible, INT16_MIN, RV_HOOK_MODE_FILTER, 0},
+/* NavigatorAction_PopToScreen_call and the lock screens' own call. */
+static const struct rvx_hook pop_hooks[] = {
     {0xc8e9acee, (u32)pop_to_screen, INT16_MIN, RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_LockConfirmation_HandleMenu_PopToScreen_call, (u32)pop_to_screen,
      INT16_MIN, RV_HOOK_MODE_FILTER, 0},
 };
 
+void rvx_guard_pops(void)
+{
+    static uint8_t bound[sizeof pop_hooks / sizeof *pop_hooks];
+    for (unsigned i = 0; i < sizeof bound; i++)
+        if (!bound[i])
+            bound[i] = rvx_bind_core(&pop_hooks[i]) == OK;
+}
+
 void rvx_stock_rows_bind(void)
 {
-    for (unsigned i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
-        rvx_bind_core(&hooks[i]);
+    static const struct rvx_hook visible = {0x9c27e8b1, (u32)set_visible, INT16_MIN,
+                                            RV_HOOK_MODE_FILTER,
+                                            0}; /* MenuItem_SetVisible_branch */
+    rvx_bind_core(&visible);
+    rvx_guard_pops();
 }

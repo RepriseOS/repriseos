@@ -134,6 +134,7 @@ int page_choose_stock(u32 item)
     void *top = rvx_top_controller();
     if (f && f->ctx.controller != top)
         f = NULL;
+    rvx_guard_pops();
     if (setting)
         rvx_guard_previews();
     if (f)
