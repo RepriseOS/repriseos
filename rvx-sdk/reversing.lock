@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/RepriseOS/reversing.git",
-  "commit": "f481148e59d12024810ee161d13a4911654b1721",
+  "commit": "37c801f13998e213a42a7ee9c36faed91d455cba",
   "files": {
     "symbols/osos-2.0.5.h": "osos-2.0.5.h",
     "symbols/osos-2.0.5.ld": "osos-2.0.5.ld",

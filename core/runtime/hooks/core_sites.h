@@ -41,3 +41,8 @@
 #define RV_CORE_SITE_FixedPool_Allocate_entry 0x9176bc7cu
 #define RV_CORE_SITE_FixedPool_Free_entry 0xf9d92f2du
 #define RV_CORE_SITE_FixedPool_Destroy_entry 0xdf6f8a79u
+#define RV_CORE_SITE_ScalableFont_BuildGlyphs_slot 0x66749700u
+#define RV_CORE_SITE_SbitFont_BuildGlyphs_slot 0xf604c0d1u
+#define RV_CORE_SITE_ScalableFont_GetGlyphSet_slot 0x77585db7u
+#define RV_CORE_SITE_SbitFont_GetGlyphSet_slot 0x383ca212u
+#define RV_CORE_SITE_Layout_PreloadGlyphs_entry 0xd82cc4d1u

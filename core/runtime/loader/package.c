@@ -661,6 +661,7 @@ RVX_BOOT static void load_extensions(void)
 RVX_BOOT static void boot(const void *preferences)
 {
     rvx_text_boot(preferences);
+    rvx_font_lock_bind();
     rvx_memory_bind();
     rvx_artwork_bind();
     rvx_disk_bind();
