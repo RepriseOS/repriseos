@@ -41,6 +41,11 @@ int rvx_file_ready(File *f)
     return 1;
 }
 
+void rvx_file_lose(File *f)
+{
+    (void)f;
+}
+
 static int posts, immediate, callbacks;
 static jmp_buf idle;
 

@@ -165,7 +165,7 @@ void rvx_theme_changed(void)
 {
 }
 
-static int posts;
+static int posts, yields;
 static jmp_buf idle;
 
 void *Semaphore_Create(void)
@@ -209,10 +209,13 @@ void Timer_SetPeriod(void *timer, u32 ms)
     (void)timer, (void)ms;
 }
 
+static void run_reader(void);
+
 void Scheduler_YieldOrDelay(u32 delay)
 {
-    (void)delay;
-    assert(0);
+    assert(delay == 1 && yields);
+    yields--;
+    run_reader();
 }
 
 static void run_reader(void)
@@ -319,6 +322,39 @@ int main(void)
     assert(rvx_file_read(p, f, out, 4, &got) == NOT_FOUND && opened == closed);
     fail_seek = 0;
     assert(rvx_file_read(p, f, out, 4, &got) == OK && out[0] == BASE);
+    rvx_file_close(p, f);
+    assert(opened == closed && !p->files && !p->live);
+
+    /* A computer takes the disk: a queued read finishes, its file closes and the
+     * callback still gets the bytes. The handle fails from then on. */
+    results = 0;
+    assert(rvx_asset_open(p, "a", &f) == OK);
+    assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK);
+    yields = 1;
+    rvx_finish_reads();
+    assert(!yields && !results && f->busy && opened == closed);
+    /* Again right before the volume goes. */
+    rvx_finish_reads();
+    deliver();
+    assert(results == 1 && last == OK && last_got == 4 && out[0] == BASE);
+    calls = 0;
+    assert(rvx_file_read(p, f, out, 4, &got) == NOT_FOUND && !got);
+    assert(rvx_file_seek(p, f, 0) == NOT_FOUND);
+    assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK);
+    run_reader();
+    deliver();
+    assert(results == 2 && last == NOT_FOUND && !last_got);
+    f->bounded = 0;
+    f->writable = 1;
+    assert(rvx_file_size(p, f, &bytes) == NOT_FOUND);
+    assert(rvx_file_write(p, f, out, 4) == NOT_FOUND);
+    rvx_file_close(p, f);
+    assert(!calls && !p->files && !p->live);
+    /* A file without a read stays open. */
+    assert(rvx_asset_open(p, "a", &f) == OK);
+    assert(rvx_file_read(p, f, out, 4, &got) == OK);
+    rvx_finish_reads();
+    assert(opened == closed + 1 && rvx_file_read(p, f, out, 4, &got) == OK);
     rvx_file_close(p, f);
     assert(opened == closed && !p->files && !p->live);
     free(p);

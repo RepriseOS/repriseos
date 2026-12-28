@@ -188,7 +188,7 @@ int rvx_volume_open(Pkg *p, const char *name, File **out)
 int rvx_file_ready(File *f)
 {
     if (!f->unopened)
-        return 1;
+        return f->handle != NULL;
     struct osos_path path;
     osos_path_init(&path, f->unopened);
     void *handle;
@@ -201,6 +201,13 @@ int rvx_file_ready(File *f)
     f->handle = handle;
     f->unopened = NULL;
     return 1;
+}
+
+void rvx_file_lose(File *f)
+{
+    if (f->handle)
+        osos_file_close(f->handle);
+    f->handle = NULL;
 }
 
 int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
@@ -236,7 +243,9 @@ int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
-    return !osos_file_write(f->handle, data, bytes, &n) && n == bytes ? OK : NOT_FOUND;
+    return f->handle && !osos_file_write(f->handle, data, bytes, &n) && n == bytes
+               ? OK
+               : NOT_FOUND;
 }
 
 int rvx_file_size(Pkg *p, File *f, u32 *bytes)
@@ -249,7 +258,7 @@ int rvx_file_size(Pkg *p, File *f, u32 *bytes)
         *bytes = f->size;
         return OK;
     }
-    return osos_file_size(f->handle, bytes) ? NOT_FOUND : OK;
+    return !f->handle || osos_file_size(f->handle, bytes) ? NOT_FOUND : OK;
 }
 
 int rvx_file_seek(Pkg *p, File *f, u32 offset)
@@ -258,7 +267,8 @@ int rvx_file_seek(Pkg *p, File *f, u32 offset)
         return BAD_ARGUMENT;
     if (f->busy)
         return CONFLICT;
-    if (f->handle && osos_file_seek(f->handle, (uint64_t)f->base + offset, 0))
+    if (f->handle ? osos_file_seek(f->handle, (uint64_t)f->base + offset, 0)
+                  : !f->memory && !f->unopened)
         return NOT_FOUND;
     f->pos = offset;
     return OK;
