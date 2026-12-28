@@ -23,26 +23,33 @@ static void filename(uint16_t key, char *name)
     }
 }
 
-static struct rvx_value *value(Pkg *p, uint16_t key)
+static struct rvx_value *find(Pkg *p, uint16_t key)
 {
-    if (!key || key == 0xffff)
-        return NULL;
     struct rvx_value *v = p->settings;
     while (v && v->key != key)
         v = v->next;
-    if (v)
-        return v;
+    return v;
+}
+
+static int open_record(Pkg *p, uint16_t key, File **f)
+{
     char name[15];
     filename(key, name);
-    File *f = NULL;
+    return rvx_file_open(p, name, 1, f) == OK;
+}
+
+/* Adds the record of `key` with the value in `f`, or an empty one without a
+ * file, and closes the file. */
+static struct rvx_value *add(Pkg *p, uint16_t key, File *f)
+{
     uint8_t header[2] = {0, 0};
     u32 got;
-    if (rvx_file_open(p, name, 1, &f) == OK &&
-        (rvx_file_read(p, f, header, sizeof header, &got) != OK ||
-         got != sizeof header))
+    if (f && (rvx_file_read(p, f, header, sizeof header, &got) != OK ||
+              got != sizeof header))
         header[0] = header[1] = 0;
     unsigned capacity = header[1] < sizeof(int32_t) ? sizeof(int32_t) : header[1];
-    v = osos_import_alloc(offsetof(struct rvx_value, data) + capacity);
+    struct rvx_value *v =
+        osos_import_alloc(offsetof(struct rvx_value, data) + capacity);
     if (v) {
         rvx_count_alloc(p, offsetof(struct rvx_value, data) + capacity);
         v->key = key;
@@ -59,9 +66,66 @@ static struct rvx_value *value(Pkg *p, uint16_t key)
     return v;
 }
 
+/* The record of `key`. After rvx_settings_load a key without one had no file
+ * at the start: the result is NULL then, or an empty record with `create`. */
+static struct rvx_value *value(Pkg *p, uint16_t key, int create)
+{
+    if (!key || key == 0xffff)
+        return NULL;
+    struct rvx_value *v = find(p, key);
+    if (v || (p->settings_loaded && !create))
+        return v;
+    File *f = NULL;
+    if (!p->settings_loaded)
+        open_record(p, key, &f);
+    return add(p, key, f);
+}
+
+/* The key a file in the settings folder is named after, 0 for another file. */
+static uint16_t record_key(const char *name, int folder)
+{
+    if (folder || !name)
+        return 0;
+    unsigned key = 0;
+    for (unsigned i = 0; i < 4; i++) {
+        unsigned c = (unsigned char)name[i];
+        if (c >= '0' && c <= '9')
+            c -= '0';
+        else if ((c | 32) >= 'a' && (c | 32) <= 'f')
+            c = (c | 32) - 'a' + 10;
+        else
+            return 0;
+        key = (key << 4) | c;
+    }
+    return name[4] || key == 0xffff ? 0 : (uint16_t)key;
+}
+
+static void load_record(const char *name, int folder, void *arg)
+{
+    Pkg *p = arg;
+    uint16_t key = record_key(name, folder);
+    File *f;
+    if (!key || find(p, key))
+        return;
+    if (!open_record(p, key, &f) || !add(p, key, f))
+        p->settings_loaded = 0;
+}
+
+/* Reads every stored setting at the start. A later read may run on the UI
+ * task, where opening a file, even a missing one, waits for a sleeping hard
+ * disk to spin up. A file that fails to open or finds no memory leaves the
+ * package reading its files on demand. */
+void rvx_settings_load(Pkg *p)
+{
+    if (p->settings_loaded)
+        return;
+    p->settings_loaded = 1;
+    rvx_folder_list(p, ".settings", load_record, p);
+}
+
 u32 rvx_read_setting(Pkg *p, uint16_t key, void *out, u32 cap)
 {
-    const struct rvx_value *v = value(p, key);
+    const struct rvx_value *v = value(p, key, 0);
     if (!v || !out)
         return 0;
     u32 n = cap < v->bytes ? cap : v->bytes;
@@ -74,7 +138,7 @@ static int store(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
 {
     if (!key || key == 0xffff || type < 1 || type > 4 || n > 255 || (n && !data))
         return BAD_ARGUMENT;
-    struct rvx_value *v = value(p, key);
+    struct rvx_value *v = value(p, key, 1);
     if (!v)
         return NO_MEMORY;
     if (n > v->capacity) {
@@ -148,7 +212,7 @@ int rvx_set_logging(Pkg *p, int on)
 /* A stored int or bool of four bytes, else the declared fallback. */
 int32_t rvx_get_int(Pkg *p, uint16_t key)
 {
-    const struct rvx_value *v = value(p, key);
+    const struct rvx_value *v = value(p, key, 0);
     int32_t n;
     if (v && (v->type == RV_SETTING_TYPE_INT || v->type == RV_SETTING_TYPE_BOOL) &&
         v->bytes == sizeof n) {
@@ -198,23 +262,12 @@ void cfw_rvx_flush(void)
     }
 }
 
+/* The reset deletes the file of every record. */
 static void reset_record(const char *name, int folder, void *arg)
 {
-    if (folder || !name)
-        return;
-    unsigned key = 0;
-    for (unsigned i = 0; i < 4; i++) {
-        unsigned c = (unsigned char)name[i];
-        if (c >= '0' && c <= '9')
-            c -= '0';
-        else if ((c | 32) >= 'a' && (c | 32) <= 'f')
-            c = (c | 32) - 'a' + 10;
-        else
-            return;
-        key = (key << 4) | c;
-    }
-    if (!name[4])
-        value(arg, key);
+    uint16_t key = record_key(name, folder);
+    if (key && !find(arg, key))
+        add(arg, key, NULL);
 }
 
 /* Reset All Settings empties every package's settings, started or not; menus

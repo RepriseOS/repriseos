@@ -807,6 +807,7 @@ static int start(Pkg *p)
         while (*s++) {
         }
     }
+    rvx_settings_load(p);
     rvx_preload_assets(p);
     if (rvx_load_module(p, 0) != OK)
         goto failed;
