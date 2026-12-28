@@ -33,8 +33,8 @@ PATCH_POINTER(SITE_Settings_Property_slot, ADDR_SettingsModel_GetProperty,
               cfw_settings_property);
 PATCH_CALL(SITE_Preferences_LoadFile_call, ADDR_Preferences_LoadFile, cfw_preferences_hook);
 PATCH_CALL(SITE_Preferences_FlushIfDirty_call, ADDR_Preferences_FlushIfDirty, cfw_settings_flush);
-PATCH_CALL(SITE_Sleep_Idle_call, ADDR_Power_EnterLightSleep, cfw_sleep_hook);
-PATCH_CALL(SITE_Sleep_Request_call, ADDR_Power_EnterLightSleep, cfw_sleep_hook);
+PATCH_CALL(SITE_Sleep_Idle_call, ADDR_Power_EnterLightSleep, cfw_sleep);
+PATCH_CALL(SITE_Sleep_Request_call, ADDR_Power_EnterLightSleep, cfw_sleep);
 PATCH_CALL(SITE_SettingsModel_ResetAllSettings_call, ADDR_SettingsModel_ResetAllSettings, cfw_settings_reset);
 PATCH_POINTER_PAIR(SITE_Settings_Action_slot, SITE_Settings_SecondaryAction_slot,
                    ADDR_Settings_HandleAction, cfw_settings_action);

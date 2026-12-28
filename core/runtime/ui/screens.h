@@ -5,8 +5,6 @@
 #include "push.h"
 #include "resident/patch.h"
 
-typedef void (*TimerOp)(void *);
-
 /* screens.c */
 /* The open screen of `controller`, NULL for one of Apple's. */
 struct frame *rvx_frame_of(void *controller);

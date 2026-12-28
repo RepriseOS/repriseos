@@ -85,6 +85,7 @@ struct rvx_host {
     void (*refresh_startup)(void);
     void (*library_steps)(int (*skip)(void *), void *arg);
     int (*crash_owner)(const struct panic_frame *, struct cfw_crash_owner *);
+    void (*sleep)(void), (*wake)(void);
 };
 /* The runtime's, the first thing in its image. */
 extern const struct rvx_host rvx_exports;

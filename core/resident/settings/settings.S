@@ -20,13 +20,4 @@ cfw_preferences_hook:
     bl cfw_settings_boot
     pop {r4, pc}
 
-/* Flush before the native sleep powers the disk down; preserve its argument. */
-.global cfw_sleep_hook
-.type cfw_sleep_hook,%function
-cfw_sleep_hook:
-    push {r0, lr}
-    bl cfw_settings_sleep
-    pop {r0, lr}
-    ldr r12, =ADDR_Power_EnterLightSleep
-    bx r12
 .ltorg
