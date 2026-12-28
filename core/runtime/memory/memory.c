@@ -328,7 +328,8 @@ int rvx_flash_disk(void)
     return flash_disk;
 }
 
-/* The boot has read the disk by now, so its IDENTIFY data is there. */
+/* The boot has read the disk by now, so an ATA drive's IDENTIFY data is there. The
+ * CE-ATA driver leaves it empty, which counts as a hard disk. */
 RVX_BOOT void rvx_memory_bind(void)
 {
     flash_disk = rvx_storage_is_flash((const uint16_t *)ADDR_ATA_Identify);
