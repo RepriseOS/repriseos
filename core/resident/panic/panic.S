@@ -22,6 +22,22 @@ cfw_abort_entry:
 .type cfw_panic_entry,%function
 cfw_panic_entry:
     /* Apple's vector wrapper supplies r0=register frame and r1=exception ID. */
+    /* A data abort goes to the library pager first while its window is mapped
+     * (runtime/libraries/pager). It answers 1 when the access can run again.
+     * The wrapper then restores the frame and returns. It restores the frame
+     * when the carry flag is set. The compare with 1 sets it. */
+    cmp r1, #PANIC_DATA_ABORT
+    bne panic_enter
+    ldr r2, =cfw_pager_abort
+    ldr r2, [r2]
+    cmp r2, #0
+    beq panic_enter
+    push {r0, r1, r4, lr}
+    blx r2
+    cmp r0, #1
+    pop {r0, r1, r4, lr}
+    bxeq lr
+panic_enter:
     mrs r2, cpsr
     orr r3, r2, #0xc0
     msr cpsr_c, r3
@@ -142,6 +158,9 @@ panic_halt:
 .section .bss.panic,"aw",%nobits
 .balign 8
 cfw_panic_entered:
+    .space 4
+.global cfw_pager_abort
+cfw_pager_abort:
     .space 4
 
 .global cfw_panic_frame

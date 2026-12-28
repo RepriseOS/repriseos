@@ -79,7 +79,7 @@ static void hint_write(const uint8_t *pool, uint8_t *full_from, uint8_t *owner,
     cfw_rvx_unlock(cpsr);
 }
 
-static void forget(const void *pool)
+void rvx_pool_forget(const void *pool)
 {
     uint32_t cpsr = cfw_rvx_lock();
     struct pool_hint *hint = hint_find(pool);
@@ -212,7 +212,7 @@ static PATCH_ARM void pool_free(uint8_t *pool, uint8_t *slot)
  * FixedPool_FreeChunk. */
 static void pool_destroy(uint8_t *pool, const void *next)
 {
-    forget(pool);
+    rvx_pool_forget(pool);
     rvx_next(next, (u32)pool, 0, 0, 0, 0, 0);
 }
 

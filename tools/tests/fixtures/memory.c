@@ -60,5 +60,16 @@ int main(void)
     uint32_t fits[4] = {2, 1, 0, 1};
     rvx_showcase_clamp(fits, 12);
     assert(fits[0] == 2 && fits[1] == 1 && fits[2] == 0 && fits[3] == 1);
+
+    /* More than RVX_PAGER_TRACKS tracks on flash storage page. */
+    assert(!rvx_page_library(RVX_PAGER_TRACKS, 1));
+    assert(rvx_page_library(RVX_PAGER_TRACKS + 1, 1));
+    assert(!rvx_page_library(RVX_PAGER_TRACKS + 1, 0));
+
+    assert(rvx_page_span_fits(0, 4, 16, 64));
+    assert(!rvx_page_span_fits(1, 4, 16, 64));
+    assert(!rvx_page_span_fits(65, 0, 16, 64));
+    assert(!rvx_page_span_fits(0, 1, 0, 64));
+    assert(!rvx_page_span_fits(16, 0xffffffffu, 16, 64));
     return 0;
 }

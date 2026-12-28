@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# The contributors of each repository.
+# Written by tools/contributors.py from the public repositories.
 
 firmware = [
     "lgreitis",
@@ -30,23 +30,24 @@ extensions = [
     "paviro",
     "lgreitis",
     "kayboll",
+    "smspiegel",
     "5pz2sbz8zy-crypto",
     "DrRetroMod",
+    "JoshuaMunoz",
     "justyuya",
     "matteosandrin",
     "MeowIce",
     "Philomat3001",
-    "smspiegel",
     "zandercodes",
 ]
 
 homebrew = [
-    "lgreitis",
     "paviro",
+    "lgreitis",
 ]
 
 [maintainers]
 firmware = ["lgreitis", "paviro"]
 installer = ["lgreitis", "paviro"]
 extensions = ["paviro", "lgreitis"]
-homebrew = ["lgreitis", "paviro"]
+homebrew = ["paviro", "lgreitis"]

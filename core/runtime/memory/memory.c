@@ -82,6 +82,7 @@ static u32 block_cache_budget(u32 heap_total, u32 import_cost, u32 owner,
     (void)next;
     release_import_orders((uint8_t *)owner);
     release_empty_extensions((uint8_t *)owner);
+    rvx_paging_imported((uint8_t *)owner);
     import_cache_bytes = rvx_block_cache_size(heap_total, import_cost, rvx_flash_disk());
     return import_cache_bytes;
 }
@@ -327,7 +328,8 @@ int rvx_flash_disk(void)
     return flash_disk;
 }
 
-/* The boot has read the disk by now, so its IDENTIFY data is there. */
+/* The boot has read the disk by now, so an ATA drive's IDENTIFY data is there. The
+ * CE-ATA driver leaves it empty, which counts as a hard disk. */
 RVX_BOOT void rvx_memory_bind(void)
 {
     flash_disk = rvx_storage_is_flash((const uint16_t *)ADDR_ATA_Identify);
@@ -338,6 +340,7 @@ RVX_BOOT void rvx_memory_bind(void)
     rvx_queue_bind();
     rvx_browse_bind();
     rvx_import_bind();
+    rvx_paging_bind();
     bind_all(game_hooks, 2);
     rvx_bind_core(&game_end_hook);
     rvx_bind_core(&position_hook);

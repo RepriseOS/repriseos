@@ -476,6 +476,21 @@ void rvx_post_core(enum rvx_core_post place, void (*call)(void));
 /* Frees the idle libraries no started package imports from. After the boot
  * started the extensions. */
 void rvx_libraries_settle(void);
+/* The library pager's functions for the runtime (libraries/pager). */
+struct rvx_pager_calls {
+    /* A library starts to import; `on` when it pages. `artwork` is the music
+     * ArtworkDB or NULL. 1 when the pager runs. */
+    int (*begin)(int on, uint8_t *artwork);
+    /* The import built every list of `owner`, a MediaBrowser. */
+    void (*imported)(uint8_t *owner);
+    /* The music ArtworkDB is gone. */
+    void (*artwork_gone)(void);
+};
+/* The pager library, which loads for `load_it`; NULL when it is not loaded. */
+const struct rvx_pager_calls *rvx_pager_library(int load_it);
+/* Sets the handler that sees every data abort first, or NULL. It answers 1
+ * when the access can run again (resident/panic/panic.S). */
+void rvx_pager_abort(int (*handler)(uint32_t *frame));
 int rvx_read_exact(Pkg *, File *, void *, u32);
 void rvx_settings_load(Pkg *);
 int32_t rvx_get_int(Pkg *, uint16_t);

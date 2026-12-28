@@ -23,6 +23,18 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(dirty["version"], "0.0.0-dev+1234abcd-dirty")
         self.assertEqual(dirty["revision"], "1234abcd-dirty")
 
+    def test_preview_identity_keeps_the_semver_suffix(self):
+        for tag in ("preview/v0.6.0-beta.1", "preview/v0.6.0-rc.2+ci"):
+            self.assertEqual(self.resolve(tag, tag=tag)["version"], tag.split("/v")[1])
+            self.assertEqual(self.resolve(tag), self.resolve(tag, tag=tag))
+        for tag in (
+            "preview/v0.6.0",
+            "preview/v0.6.0+build-x",
+            "preview/v0.6.0-beta.01",
+        ):
+            with self.assertRaises(ValueError):
+                self.resolve(tag, tag=tag)
+
     def test_release_requires_an_unambiguous_clean_matching_tag(self):
         for tags, dirty, tag in [
             ("", "", "v0.1.0"),

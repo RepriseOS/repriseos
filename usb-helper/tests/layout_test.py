@@ -77,8 +77,7 @@ static int mapped_read(uint32_t lba, void *out) {
 static int read_error;
 static uint64_t accepted_start, accepted_end;
 static unsigned accepted_bytes;
-static int ata_read_sectors(uint32_t lba, unsigned count, void *out) {
-    (void)count;
+static int disk_read(uint32_t lba, void *out) {
     if (map_count) return mapped_read(lba, out);
     if (lba == 0) {
         memcpy(out, disk_mbr, 512);
@@ -95,6 +94,23 @@ static int ata_read_sectors(uint32_t lba, unsigned count, void *out) {
         memset(out, 0, 512);
     if (read_error == -902 && !(partition_reads & 1))
         ((uint8_t *)out)[100] ^= 1;
+    return 0;
+}
+/* Answers a repeated read like the driver's block cache. */
+static bool cached;
+static uint32_t cached_lba;
+static uint8_t cached_sector[512];
+void upload_drop_cached_block(void) { cached = false; }
+static int ata_read_sectors(uint32_t lba, unsigned count, void *out) {
+    (void)count;
+    if (!cached || cached_lba != lba) {
+        cached = false;
+        int rc = disk_read(lba, cached_sector);
+        if (rc) return rc;
+        cached = true;
+        cached_lba = lba;
+    }
+    memcpy(out, cached_sector, 512);
     return 0;
 }
 """
@@ -115,6 +131,7 @@ static void storage_get_info(int drive, struct storage_info *info) {
     info->num_sectors = ((uint64_t)record.sectors_high << 32) | record.sectors_low;
 }
 static int storage_read_sectors(uint32_t lba, unsigned count, void *out) {
+    upload_drop_cached_block();
     return ata_read_sectors(lba, count, out);
 }
 static int fat_mount(uint32_t start) { mounted_at = start; return mount_error; }
@@ -131,6 +148,7 @@ int read_validate(const uint8_t *mbr, const uint8_t *bpb, uint64_t capacity,
     boot_lba = (uint64_t)le32(mbr+454+slot*16) * scale;
     read_error = error;
     partition_reads = 0;
+    cached = false;
     read_layout();
     return file_layout_ok(&layout, capacity, &accepted_start, &accepted_end,
                           &accepted_bytes);
@@ -141,6 +159,7 @@ int read_map(const uint32_t *lbas, const uint8_t *sectors, unsigned count,
     map_fault = fault; fault_lba = faulty_lba; partition_reads = 0;
     record.sector_size = 512; record.sectors_low = capacity;
     record.sectors_high = capacity >> 32;
+    cached = false;
     read_layout();
     map_count = 0;
     return file_layout_ok(&layout, capacity, &accepted_start, &accepted_end,
@@ -168,6 +187,10 @@ int mount_map(const uint32_t *lbas, const uint8_t *sectors, unsigned count,
         if (mounted_at != accepted_start) return -1;
     }
     return ok;
+}
+void set_block(unsigned bytes) {
+    upload_probe.flags = bytes ? 1 : 0;
+    upload_probe.driver_phys_mult = bytes / 512;
 }
 unsigned reads(void) { return partition_reads; }
 unsigned attempts(void) { return upload_probe.count; }
@@ -405,6 +428,25 @@ unsigned rejected_partition(void) { return layout.failed_partition; }
                         self.assertEqual(self.lib.selected_start(), start)
                         self.assertEqual(self.lib.selected_end(), end)
                         self.assertEqual(self.lib.selected_bytes(), size)
+
+    def test_ce_ata_accepts_only_whole_blocks(self):
+        self.addCleanup(self.lib.set_block, 0)
+        for size in [512, 1024, 2048, 4096]:
+            for scale in [1, 2, 4, 8]:
+                with self.subTest(size=size, scale=scale):
+                    mbr, bpb = self.image(size)
+                    struct.pack_into("<I", bpb, 32, 2000000 * scale * 512 // size)
+                    self.lib.set_block(0)
+                    ata = self.discover(mbr, bpb, scale=scale)
+                    self.lib.set_block(512)
+                    self.assertEqual(self.discover(mbr, bpb, scale=scale), ata)
+                    self.lib.set_block(4096)
+                    whole = size == scale * 512 == 4096
+                    self.assertEqual(self.discover(mbr, bpb, scale=scale), whole)
+                    if not whole:
+                        self.assertEqual(self.lib.rejection(), 7)
+        self.assertFalse(self.discover_map(self.nested_image()))
+        self.assertEqual(self.lib.rejection(), 7)
 
     def test_mixed_units_reject_volume_overflow_and_partition_overlap(self):
         for scale, size in [(1, 4096), (8, 512)]:

@@ -36,6 +36,36 @@ rules a library of 50,000 such tracks plays on flash storage with 14.0 MB of hea
 free, and one of 70,000 such tracks with 3.6 MB free. These numbers come from the
 emulator with 64 MB of RAM.
 
+## Library pager
+
+A library of more than 65,524 tracks on flash storage keeps part of its data
+in `/Reprise/Cache/library.swap`: the title strings, the title entries, the
+large sorted orders and the ArtworkDB's thumbnail records. Their addresses lie
+in a 32 MiB window that Apple's memory map leaves empty. 32 pages of 4 KiB are
+in memory at a time. An access to another page loads it from the file
+(`core/runtime/libraries/pager/`). A smaller library and a hard disk load as
+before, and the pager's code stays on the disk.
+
+Apple's importer skips the sorted orders iTunes wrote for a list of more than
+65,524 tracks. A paging library reads them, so its lists open without a sort
+of the titles.
+
+In the emulator a library of 80,000 tracks with artwork for every track plays
+from Songs with 5.7 MB of heap free. 7.9 MB of its data are in the file.
+
+| Flash writes | When |
+| --- | --- |
+| 32 MiB of zeros | Once, when the file is made. It keeps its size |
+| The moved data, once | Each library import: a start, or the end of disk mode |
+| A changed page | When it leaves memory. Browsing and playback change none |
+
+The file is made only when 16 MiB of the disk stay free behind it. Without that
+room the library loads without the pager.
+
+The file closes before Apple flushes a volume, which happens before disk mode
+and before a restart. A page that fails to load ends on the error screen.
+After such a crash the next start loads the library without the pager, once.
+
 ## Boot code
 
 Functions marked `RVX_BOOT` (`core/runtime/internal.h`) run only while the
@@ -89,6 +119,9 @@ extension declares Now Playing indicators.
 `rv_log_flush`. It loads when the Logging switch of an extension is on: at
 boot, or when the switch turns on, which reads the disk.
 
+`pager` holds the library pager. It loads when a library that pages starts to
+import. Its pages and tables take 222 KB of heap more.
+
 `trial` holds the trial start of an interface. It loads at boot when an extension
 with the capability `interface` starts, and when Previous is held at boot after an
 interface ran.
@@ -105,6 +138,7 @@ interface ran.
 | `indicators` | none: the indicators an extension declares | 2,452 |
 | `log` | none: the extension log | 2,724 |
 | `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 9,156 |
+| `pager` | none: the library pager | 5,476 |
 | `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 22,104 |
 | `pcm` | `rv_pcm_*` | 1,708 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,868 |

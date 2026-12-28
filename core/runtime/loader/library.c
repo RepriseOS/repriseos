@@ -7,9 +7,10 @@
  * reads it again, except for medialist: a screen in place of a media list
  * needs it too. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
- * imports from. The indicators, events and log libraries need no importer: see
- * rvx_indicators_bind, rvx_events_add, rvx_log_library and rvx_trial_library. The log
- * library is the one a Logging switch reads after the boot. */
+ * imports from. The indicators, events, log, trial and pager libraries need no importer:
+ * see rvx_indicators_bind, rvx_events_add, rvx_log_library, rvx_trial_library and
+ * rvx_pager_library. The log library is the one a Logging switch reads after the
+ * boot. */
 
 #include "runtime/internal.h"
 #include "runtime/ui/pages.h"
@@ -211,5 +212,14 @@ const struct rvx_log_calls *rvx_log_library(int load_it)
 {
     const struct rvx_library *l =
         load_it ? load(RVX_LIBRARY_LOG) : rvx_library_at(RVX_LIBRARY_LOG);
+    return l ? l->calls : NULL;
+}
+
+/* The pager library has no importer: paging.c loads it when a library that
+ * pages starts to import, and its idle answers 0. */
+const struct rvx_pager_calls *rvx_pager_library(int load_it)
+{
+    const struct rvx_library *l =
+        load_it ? load(RVX_LIBRARY_PAGER) : rvx_library_at(RVX_LIBRARY_PAGER);
     return l ? l->calls : NULL;
 }

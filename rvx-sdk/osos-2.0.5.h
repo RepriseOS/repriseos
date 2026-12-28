@@ -32,12 +32,14 @@ int AIFFParser_GetInfo(void *parser, void *out_info);
 int AIFFParser_Open(void *parser, const char *path);
 int ATA_Close(void *drive);
 int ATA_FlushCache(int reopen);
+int ATA_GetPowerState(uint32_t *out_powered);
 int ATA_Init(void);
 int ATA_Open(uint32_t unit, void **out_drive);
 int ATA_ReadRegister(volatile const uint8_t *reg, uint32_t *out_value);
 int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 void ATA_ResetDrive(void);
 int ATA_SendCommand(void *drive, const void *task_file);
+uint32_t ATA_SetPower(int on);
 void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, int mode);
 int ATA_Standby(int reopen);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
@@ -412,6 +414,18 @@ void *BrowserValue_Destroy(void *value);
 void *BrowserValue_InitEmpty(void *value);
 int BufferedFile_GetPosition(void *file, uint64_t *position);
 uint32_t ButtonEvent_GetUIKeyCode(void *event);
+int CEATA_Close(void *drive);
+int CEATA_FlushCache(int reopen);
+int CEATA_GetPowerState(uint32_t *out_powered);
+int CEATA_Identify(void *drive, void *buffer);
+int CEATA_Init(void);
+int CEATA_Open(uint32_t unit, void **out_drive);
+int CEATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
+int CEATA_ResetDrive(void);
+int CEATA_SendCommand(void *drive, const void *task_file, uint32_t bytes);
+uint32_t CEATA_SetPower(int on);
+int CEATA_Standby(int reopen);
+int CEATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
 int CalendarDates_Contains(void *dates, const void *first_day, const void *day);
 void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip);
 void *CalendarDay_Construct(void *memory, const uint32_t *day, uint32_t week_start);
@@ -613,11 +627,16 @@ int Disk_FlushCache(int reopen);
 uint64_t Disk_GetCachedFreeBytes(void);
 uint64_t Disk_GetFreeBytes(void);
 int Disk_GetPowerState(uint32_t *out_powered);
+int Disk_GetSectorBytes(uint32_t *out_bytes);
+uint32_t Disk_GetStorageKind(void);
 uint64_t Disk_GetTotalBytes(void);
 int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 int Disk_Open(uint32_t unit, void **out_handle);
+int Disk_ReadBlocks(void *buffer, uint32_t block, uint32_t count);
 int Disk_SelectDriver(void);
+int Disk_SetPower(int on);
 int Disk_Standby(int reopen);
+int Disk_WriteBlocks(const void *buffer, uint32_t block, uint32_t count);
 void DisplayLayer_Disable(void *layer);
 void DisplayLayer_Enable(void *layer);
 void DisplayLayer_HoldSurface(void *layer);
@@ -2552,6 +2571,7 @@ uint32_t PreferencesService_GetBrightness(void *service);
 void PreferencesService_GetRadioRecord(void *out, void *service);
 int PreferencesService_GetResource(void *service, uint32_t type, uint32_t id, void **out);
 uint32_t PreferencesService_GetSortBy(void *service);
+int PreferencesService_GetTimeInTitle(void *service);
 int PreferencesService_IsMenuItemVisible(void *service, uint32_t preference);
 int PreferencesService_IsMusicMenuItemVisible(void *service, uint32_t preference);
 void PreferencesService_ReconcileTimeZone(void *service);
@@ -3013,10 +3033,12 @@ void *TextMenuRow_Initialize(void *row, int submenu);
 void *TextView_CreateFromDescriptor(void *owner, void *parent, void *event_target, const void *descriptor);
 void TextView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void TextView_DrawString(void *view, const char *text, void *argument);
+const char *TextView_GetModelText(void *view);
 void TextView_InitOptionsFromDescriptor(const void *descriptor, void *options, void *resources);
 void TextView_LoadText(void *view);
 void TextView_Refresh(void *view);
 void TextView_SizeToText(void *view);
+void TextView_UpdateCachedText(void *view);
 int Text_DrawLine(void *context, const char *text, int count, int width, uint32_t align, uint8_t unused, void *layout);
 int Text_FitWidth(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, int width, int *out_width, uint32_t unused);
 int Text_MeasureCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, uint32_t unused);
@@ -3044,6 +3066,15 @@ void Timer_PostExpiry(void *timer);
 void Timer_SetPeriod(void *timer, uint32_t milliseconds);
 void Timer_Start(void *timer);
 void Timer_Stop(void *timer);
+void *TitleClock_Construct(void *memory, void *view);
+int TitleClock_GetResource(void *clock, uint32_t type, uint32_t property, void **out);
+int TitleClock_HandleEvent(void *clock, void *event);
+int TitleClock_ObserveInput(void *clock, void *event);
+void TitleClock_RefreshTime(void *clock);
+void TitleClock_RestartTitleTimer(void *clock);
+int TitleClock_SetModel(void *clock, void *model);
+void TitleClock_ShowTime(void *clock);
+void TitleClock_ShowTitle(void *clock);
 void TopPlugTask_Run(void);
 void TrackData_AcquireStringCaches(void *track_data);
 int TrackData_BuildRecordIndex(void *track_data);
@@ -3256,6 +3287,7 @@ void View_SetBounds(void *view, const int32_t *rect, int invalidate);
 void View_SetEdgeConstraints(void *view, const int32_t *constraints, int relayout);
 void View_SetEnabled(void *view, int enabled);
 void View_SetHeight(void *view, int height);
+void View_SetModel(void *view, void *model);
 void View_SetShown(void *view, int shown);
 void View_SetWidth(void *view, int width);
 void View_UpdatePendingBounds(void *view);
@@ -3573,6 +3605,7 @@ extern void *const Bitmap_vtable[];
 extern void *BlockCache;
 extern uint8_t BrowserRegistry[];
 extern const uint8_t ButtonKeyCodes[5];
+extern void *const CEATA_DriverTable[13];
 extern void *CalendarService_Instance;
 extern int32_t CalendarZone_local_offset;
 extern uint32_t ClickerRoute;
@@ -3896,6 +3929,7 @@ extern const uint8_t TimeZoneOffsets[];
 extern uint8_t TimeZone_sorted[];
 extern uint8_t *TimeZone_sorted_records;
 extern const uint8_t TimeZones[];
+extern void *const TitleClock_vtable[];
 extern void *const TrackLoader_vtable[];
 extern const uint8_t UIKeyNames_Audio[];
 extern const uint8_t UIKeyNames_Button[];
@@ -3948,12 +3982,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AIFFParser_Open 0x080eb8d0
 #define ADDR_ATA_Close 0x083626d0
 #define ADDR_ATA_FlushCache 0x08362808
+#define ADDR_ATA_GetPowerState 0x08362a14
 #define ADDR_ATA_Init 0x08362c94
 #define ADDR_ATA_Open 0x08362d18
 #define ADDR_ATA_ReadRegister 0x080b07e4
 #define ADDR_ATA_ReadSectors 0x08362f1c
 #define ADDR_ATA_ResetDrive 0x08362a30
 #define ADDR_ATA_SendCommand 0x083628c0
+#define ADDR_ATA_SetPower 0x083632bc
 #define ADDR_ATA_SetupDma 0x0808748c
 #define ADDR_ATA_Standby 0x083637d8
 #define ADDR_ATA_WaitNotBusy 0x080ccd48
@@ -4356,6 +4392,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BufferedFile_GetPosition 0x08037f98
 #define ADDR_BuiltinFont_GetFont 0x08294840
 #define ADDR_ButtonEvent_GetUIKeyCode 0x0829b978
+#define ADDR_CEATA_Close 0x083606d4
+#define ADDR_CEATA_FlushCache 0x0836072c
+#define ADDR_CEATA_GetPowerState 0x08360820
+#define ADDR_CEATA_Identify 0x08360848
+#define ADDR_CEATA_Init 0x08360afc
+#define ADDR_CEATA_Open 0x08360c2c
+#define ADDR_CEATA_ReadSectors 0x08360d38
+#define ADDR_CEATA_ResetDrive 0x0836083c
+#define ADDR_CEATA_SendCommand 0x080d0d68
+#define ADDR_CEATA_SetPower 0x083610d8
+#define ADDR_CEATA_Standby 0x083612cc
+#define ADDR_CEATA_WriteSectors 0x083613c4
 #define ADDR_CalendarDates_Contains 0x08193dd0
 #define ADDR_CalendarDayCell_Draw 0x081bff58
 #define ADDR_CalendarDay_Construct 0x081ed1c8
@@ -4582,11 +4630,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Disk_GetCachedFreeBytes 0x0804b14c
 #define ADDR_Disk_GetFreeBytes 0x0804b124
 #define ADDR_Disk_GetPowerState 0x082b3630
+#define ADDR_Disk_GetSectorBytes 0x080dc244
+#define ADDR_Disk_GetStorageKind 0x082b31ec
 #define ADDR_Disk_GetTotalBytes 0x0804b108
 #define ADDR_Disk_InitAndOpen 0x082b36b0
 #define ADDR_Disk_Open 0x082b3708
+#define ADDR_Disk_ReadBlocks 0x082b3820
 #define ADDR_Disk_SelectDriver 0x080d9d40
+#define ADDR_Disk_SetPower 0x082b3754
 #define ADDR_Disk_Standby 0x082b3874
+#define ADDR_Disk_WriteBlocks 0x082b38e0
 #define ADDR_DisplayLayer_Commit 0x08114be4
 #define ADDR_DisplayLayer_Disable 0x08115c24
 #define ADDR_DisplayLayer_Enable 0x08115bd8
@@ -6743,6 +6796,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PreferencesService_GetRadioRecord 0x08167320
 #define ADDR_PreferencesService_GetResource 0x08165198
 #define ADDR_PreferencesService_GetSortBy 0x081684fc
+#define ADDR_PreferencesService_GetTimeInTitle 0x0816833c
 #define ADDR_PreferencesService_IsMenuItemVisible 0x08167e80
 #define ADDR_PreferencesService_IsMusicMenuItemVisible 0x0816804c
 #define ADDR_PreferencesService_ReconcileTimeZone 0x081673d0
@@ -7255,18 +7309,19 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TemplateView_ScrollParent 0x08123db4
 #define ADDR_TemplateView_SetShown 0x081dfae8
 #define ADDR_TextMenuRow_Initialize 0x0820f2c4
-#define ADDR_TextViewTimer_ObserveInput 0x0819cdd8
 #define ADDR_TextView_CreateFromDescriptor 0x0817b238
 #define ADDR_TextView_Draw 0x08288370
 #define ADDR_TextView_DrawString 0x082883f8
 #define ADDR_TextView_DrawTextLayout 0x082872f8
 #define ADDR_TextView_DrawTextWithColor 0x08287218
+#define ADDR_TextView_GetModelText 0x08287d54
 #define ADDR_TextView_InitOptionsFromDescriptor 0x08266ef0
 #define ADDR_TextView_LoadText 0x082881f8
 #define ADDR_TextView_PreloadDateFormatGlyphs 0x0819cf64
 #define ADDR_TextView_PreloadGlyphs 0x0817b3c0
 #define ADDR_TextView_Refresh 0x08288054
 #define ADDR_TextView_SizeToText 0x08287a64
+#define ADDR_TextView_UpdateCachedText 0x08287fdc
 #define ADDR_Text_DrawLine 0x08259b88
 #define ADDR_Text_FitWidth 0x0809cc74
 #define ADDR_Text_MeasureCharacters 0x080703b8
@@ -7297,6 +7352,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Timer_SetPeriod 0x0812195c
 #define ADDR_Timer_Start 0x08121268
 #define ADDR_Timer_Stop 0x081219d0
+#define ADDR_TitleClock_Construct 0x0819d01c
+#define ADDR_TitleClock_GetResource 0x0819ce88
+#define ADDR_TitleClock_HandleEvent 0x0819cf94
+#define ADDR_TitleClock_ObserveInput 0x0819cdd8
+#define ADDR_TitleClock_RefreshTime 0x0819d000
+#define ADDR_TitleClock_RestartTitleTimer 0x0819cf48
+#define ADDR_TitleClock_SetModel 0x0819cda8
+#define ADDR_TitleClock_ShowTime 0x0819cdb4
+#define ADDR_TitleClock_ShowTitle 0x0819ce5c
 #define ADDR_TopPlugTask_Run 0x0838a47c
 #define ADDR_TrackData_AcquireStringCaches 0x08051370
 #define ADDR_TrackData_BuildRecordIndex 0x08092b54
@@ -7541,6 +7605,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_SetEdgeConstraints 0x082641dc
 #define ADDR_View_SetEnabled 0x08265630
 #define ADDR_View_SetHeight 0x08264208
+#define ADDR_View_SetModel 0x08265914
 #define ADDR_View_SetShown 0x08265428
 #define ADDR_View_SetWidth 0x08264074
 #define ADDR_View_UpdatePendingBounds 0x08263f98
@@ -7867,6 +7932,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_BrowserRegistry 0x08a1a6dc
 #define ADDR_ButtonKeyCodes 0x089d2ec5
+#define ADDR_CEATA_DriverTable 0x089d3170
 #define ADDR_CalendarService_Instance 0x089d83fc
 #define ADDR_CalendarZone_local_offset 0x089d8438
 #define ADDR_ClickerRoute 0x089d2bdc
@@ -8190,6 +8256,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TimeZone_sorted 0x08a812c8
 #define ADDR_TimeZone_sorted_records 0x089d3aa4
 #define ADDR_TimeZones 0x083eb96c
+#define ADDR_TitleClock_vtable 0x08993124
 #define ADDR_TrackLoader_vtable 0x08998bb4
 #define ADDR_UIKeyNames_Audio 0x083e48b0
 #define ADDR_UIKeyNames_Button 0x083e46d0
@@ -8310,6 +8377,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_BlockCache_FloorTest_word 0x0805dddc
 #define SITE_BlockCache_ImportCost_word 0x0805ddd4
 #define SITE_BlockCache_ReserveNative_word 0x0805ddd8
+#define SITE_CEATA_DriverTable_ReadSectors_slot 0x089d317c
+#define SITE_CEATA_DriverTable_WriteSectors_slot 0x089d3180
 #define SITE_CalendarDayCell_BottomMarkerBlit_call 0x081c010c
 #define SITE_CalendarDayCell_DrawColor_call 0x081c0170
 #define SITE_CalendarDayCell_TopMarkerBlit_call 0x081c0064
@@ -8881,6 +8950,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Text_FitWidth_entry 0x0809cc74
 #define SITE_Text_MeasureCharacters_entry 0x080703b8
 #define SITE_TimeZone_IsDSTActive_GetOffsetMinutes_call 0x080f50b4
+#define SITE_TitleClock_GetResource_slot 0x08993188
 #define SITE_TrackCount_0803b2d8_word 0x0803b2d8
 #define SITE_TrackCount_0803bf9c_word 0x0803bf9c
 #define SITE_TrackCount_0803c9bc_word 0x0803c9bc
@@ -12029,6 +12099,9 @@ extern const uint8_t tt_driver_class[];
 #define TextView_wrapped_lines 0x1e0
 #define TextView_text_changed 0x1f0
 #define TextView_size_to_text_method 0x11c
+#define TextView_cached_text 0x10c
+#define TextView_cached_text_valid 0x1f1
+#define TextView_caches_text_method 0x120
 #define TextViewDescriptor_flags 0x5c
 #define TextViewDescriptor_source 0x64
 #define TextViewDescriptor_font 0x68
@@ -12063,6 +12136,16 @@ extern const uint8_t tt_driver_class[];
 #define TimeZoneOffset_key 0x2
 #define TimeZoneOffset_bytes 0x4
 #define TimerEventPayload_timer 0x8
+#define TitleClock_states 0x18
+#define TitleClock_view 0x5c
+#define TitleClock_model 0x60
+#define TitleClock_showing_time 0x64
+#define TitleClock_wheel_touch 0x68
+#define TitleClock_title_timer 0x6c
+#define TitleClock_refresh_timer 0x98
+#define TitleClock_time_text 0xc4
+#define TitleClock_bytes 0xd8
+#define TitleClock_vtable_bytes 0x78
 #define TrackData_record_count 0x24
 #define TrackData_records 0x28
 #define TrackData_records_tail 0x2c
@@ -12699,6 +12782,8 @@ extern const uint8_t tt_driver_class[];
 #define DiskModeState_Requested 0x2b
 #define DiskModeState_Waiting 0x2c
 #define DiskModeSyncArrow_FrameCount 0x12
+#define DiskStorageKind_ATA 0x2
+#define DiskStorageKind_CEATA 0x3
 #define DisplayFormat_ARGB8888 0x7
 #define DisplayFormat_RGB565 0x3
 #define DisplayFormat_YUV420 0x8
@@ -13366,6 +13451,7 @@ extern const uint8_t tt_driver_class[];
 #define PowerEvent_Sleep 0xf
 #define PowerEvent_SleepAgain 0x12
 #define PowerGate0_ATA 0x20
+#define PowerGate0_CEATA 0x200
 #define PowerGate0_DisplayPipe 0x2080
 #define PowerGate0_LCD 0x2
 #define PowerGate0_MediaEngine 0x10
@@ -13622,6 +13708,7 @@ extern const uint8_t tt_driver_class[];
 #define TextVerticalAlign_CenterAscent 0x4
 #define TextVerticalAlign_Top 0x5
 #define TextViewDescriptorFlags_Engraved 0x10
+#define TextViewDescriptorFlags_TitleClock 0x80
 #define TextViewDescriptorFlags_Wrapped 0x20
 #define TextViewFlags_VerticalBottom 0x4000000
 #define TextViewFlags_VerticalCenter 0x1000000

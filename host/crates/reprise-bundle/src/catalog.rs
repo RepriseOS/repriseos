@@ -113,7 +113,13 @@ impl Release {
     }
 
     pub fn eligible(&self) -> bool {
-        self.status == "available" && self.channel == "stable" && self.policy.withdrawn.is_none()
+        self.eligible_for(false)
+    }
+
+    fn eligible_for(&self, beta: bool) -> bool {
+        self.status == "available"
+            && (self.channel == "stable" || beta && self.channel == "beta")
+            && self.policy.withdrawn.is_none()
     }
 
     fn matches(&self, target: &Target) -> bool {
@@ -243,13 +249,16 @@ impl Catalog {
     }
 
     pub fn select(&self, target: Option<&Target>, installed: &BTreeSet<String>) -> Selection<'_> {
+        let beta = target
+            .and_then(|t| t.version.as_ref())
+            .is_some_and(|v| !v.pre.is_empty());
         let mut selected = Selection::new();
         // RVX libraries cannot import other extension libraries.
         for library in [true, false] {
             for entry in &self.extensions {
                 let candidate = entry.releases.iter().find(|r| {
                     r.library() == library
-                        && r.eligible()
+                        && r.eligible_for(beta)
                         && target.is_none_or(|t| r.matches(t))
                         && !installed.iter().any(|id| r.conflicts(id))
                         && r.requires
@@ -455,6 +464,26 @@ mod tests {
         doc["extensions"][1]["deprecated"] = json!("Gone.");
         let catalog = Catalog::parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
         assert_eq!(catalog.replacement("app"), None);
+    }
+
+    #[test]
+    fn prerelease_targets_also_resolve_beta_packages_and_libraries() {
+        let mut doc = document(1);
+        let mut beta = target();
+        beta.version = Some(Version::parse("0.6.0-beta.1").unwrap());
+        doc["extensions"][0]["releases"][4]["requires"] = json!(["lib"]);
+        doc["extensions"][1]["releases"][0]["channel"] = json!("beta");
+        let resolve = |doc: &Value, target: Option<&Target>| {
+            let catalog = Catalog::parse(&serde_json::to_vec(doc).unwrap()).unwrap();
+            catalog.select(target, &BTreeSet::new())["app"]
+                .version
+                .clone()
+        };
+        assert_eq!(resolve(&doc, Some(&beta)), "4.0.0");
+        assert_eq!(resolve(&doc, Some(&target())), "1.10.0");
+        assert_eq!(resolve(&doc, None), "5.0.0");
+        doc["extensions"][1]["releases"][0]["channel"] = json!("nightly");
+        assert_eq!(resolve(&doc, Some(&beta)), "1.10.0");
     }
 
     #[test]
