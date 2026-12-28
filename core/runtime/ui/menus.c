@@ -49,7 +49,7 @@ int rvx_menus_used(u32 menus)
     return (menu_mask & menus) != 0;
 }
 
-void rvx_bind_menu_hooks(const struct menu_hook *hooks, u32 count)
+RVX_BOOT void rvx_bind_menu_hooks(const struct menu_hook *hooks, u32 count)
 {
     for (u32 i = 0; i < count; i++)
         if (rvx_menus_used(hooks[i].menus))
@@ -76,7 +76,7 @@ void rvx_menus_relabel(void)
         set_label(i->pkg, i->entry, i->item);
 }
 
-static void install(Pkg *p, const struct menu_entry *e, u32 id)
+RVX_BOOT static void install(Pkg *p, const struct menu_entry *e, u32 id)
 {
     struct installed *i = osos_import_alloc(sizeof *i);
     if (!i)
@@ -195,7 +195,7 @@ static u32 host_anchor(const struct core_screen *s, const struct screen *d, u32 
  * and its main module declares the list screen and the row: after the row
  * with the id named, or the last. Without, the row stays in its stock menu.
  * Extensions start at boot and stay, so this is decided once. */
-static void attach(struct installed *i)
+RVX_BOOT static void attach(struct installed *i)
 {
     const struct menu_entry *e = i->entry;
     Pkg *h = rvx_packages;
@@ -421,7 +421,7 @@ static u32 photos_index(void *model, const void *next)
     return (u32)(index < 2 + rows ? 1 : index - rows);
 }
 
-static const struct menu_hook actions[] = {
+RVX_BOOT_DATA static const struct menu_hook actions[] = {
     MENU_HOOK(SETTINGS, RV_SITE_Settings_Action_slot, action),
     MENU_HOOK(MAIN, RV_SITE_Main_Action_slot, action),
     MENU_HOOK(MUSIC, RV_SITE_Music_Action_slot, action),
@@ -449,7 +449,7 @@ static const struct menu_hook actions[] = {
     MENU_HOOK(VIDEO_PLAYLIST, RV_SITE_NestedVideoPlaylists_Action_slot, action),
 };
 
-void rvx_install_menus(void)
+RVX_BOOT void rvx_install_menus(void)
 {
     if (!rvx_bank)
         return;

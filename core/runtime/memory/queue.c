@@ -96,7 +96,7 @@ static void destroy_list(uint32_t list, uint32_t flags, const void *next)
 
 /* The copy's end and the list teardown come first: a batch is only started where it
  * also ends. */
-static const struct rvx_hook queue_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook queue_hooks[] = {
     {RV_CORE_SITE_MediaBrowser_CopyMatchingEntries_ReleaseStringCaches_branch,
      (u32)copy_done, 0, RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_MediaList_Destroy_entry, (u32)destroy_list, 0, RV_HOOK_MODE_FILTER,
@@ -113,7 +113,7 @@ static const struct rvx_hook queue_hooks[] = {
      (u32)create_playback_list, 0, RV_HOOK_MODE_FILTER, 0},
 };
 
-void rvx_queue_bind(void)
+RVX_BOOT void rvx_queue_bind(void)
 {
     for (uint32_t i = 0; i < 5; i++)
         if (rvx_bind_core(&queue_hooks[i]) != OK)

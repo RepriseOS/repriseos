@@ -23,9 +23,9 @@ static u32 continue_name(char *dst, u32 capacity, u32 entries, u32 slots, const 
 
 /* After the extensions start: Folder Sync up to 0.1.11 patches the same call
  * with the same fix, and the bind then fails on the changed word. */
-void rvx_fat_names_bind(void)
+RVX_BOOT void rvx_fat_names_bind(void)
 {
-    static const struct rvx_hook hook = {RV_CORE_SITE_Fat_LongNameContinue_call,
+    RVX_BOOT_DATA static const struct rvx_hook hook = {RV_CORE_SITE_Fat_LongNameContinue_call,
                                          (u32)continue_name, 0, RV_HOOK_MODE_FILTER, 0};
     rvx_bind_core(&hook);
 }

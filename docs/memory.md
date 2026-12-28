@@ -36,6 +36,24 @@ rules a library of 50,000 such tracks plays on flash storage with 14.0 MB of hea
 free, and one of 70,000 such tracks with 3.6 MB free. These numbers come from the
 emulator with 64 MB of RAM.
 
+## Boot code
+
+Functions marked `RVX_BOOT` (`core/runtime/internal.h`) run only while the
+extensions start. The linker places them behind the rest of the runtime.
+`cfw_rvx_boot` gives their memory back to the heap at its end. The build fails
+when any other function refers to them, or an overlay or a library does.
+
+## What an extension keeps
+
+The runtime keeps one heap block for each installed extension besides its loaded
+modules (`core/runtime/loader/inspect.c`). It holds the module catalog, the texts
+of the manifest and the raw hook sites. Extensions with the same author, licence,
+repository, version or notice share that text.
+
+A hook site gets its chain at the first bind (`core/runtime/hooks/hooks.c`). The
+chain stays until the restart. Chains and bindings share blocks, so many of them
+cost one heap header.
+
 ## Core overlays
 
 The screens of Settings > RepriseOS Info are a core overlay. An overlay is a
@@ -45,7 +63,7 @@ module in the asset trailer of `reprise.bin`, built from the files of
 is open (`core/runtime/loader/overlay.c`). The build links it against the runtime
 and writes two lists of word offsets. One adds the overlay's address, the other
 the runtime's. The Info row and its pane stay in the runtime. The overlay
-keeps 5,792 bytes of the runtime off the heap while Info is closed.
+keeps 9,268 bytes of the runtime off the heap while Info is closed.
 
 ## Core libraries
 
@@ -71,7 +89,7 @@ boot, or when the switch turns on, which reads the disk.
 | `accessory` | `rv_accessory_*` | 11,328 |
 | `alarms` | `rv_alarm_*` | 1,848 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
-| `log` | none: the extension log | 2,732 |
+| `log` | none: the extension log | 2,724 |
 | `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |

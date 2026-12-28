@@ -6,6 +6,7 @@
 #include "resident/patch.h"
 #include "rv_debug.h"
 #include "runtime/runtime.h"
+#include "runtime/host.h"
 
 /* A block an extension holds: linked both ways on its owner's list, so a free
  * unlinks it without a walk, 16 bytes so the data stays 8-byte aligned. */
@@ -44,11 +45,16 @@ void rvx_count_free(Pkg *p, u32 bytes)
     cfw_rvx_unlock(irq);
 }
 
-/* The runtime image's block, 7 bytes over its size for gate.c to align it,
- * and the heap of the runtime's own screens. */
+extern const uint8_t __rvx_boot_start[];
+
+u32 rvx_kept_bytes(void)
+{
+    return __rvx_boot_start - (const uint8_t *)&rvx_exports;
+}
+
 u32 rvx_core_bytes(void)
 {
-    return heap_cost(rvx_trailer.memory + 7) + core_bytes;
+    return heap_cost(rvx_kept_bytes()) + core_bytes;
 }
 
 void *rvx_alloc(Pkg *p, u32 bytes)
@@ -298,7 +304,7 @@ static const void *const post_vtable[EventRecipient_event_method / 4 + 1] = {
 
 /* Binds the timer to the calling task's event queue: on the UI task, at boot,
  * where the extensions' own timers start too. */
-void rvx_posts_bind(void)
+RVX_BOOT void rvx_posts_bind(void)
 {
     poster.vtable = post_vtable;
     ((TimerInit)ADDR_UI_InitializeEventTimer)(&poster, post_timer, POST_MS, NULL);
@@ -346,7 +352,7 @@ void rvx_drop_posts(Pkg *p, const struct rvx_module *m)
     cfw_rvx_unlock(irq);
 }
 
-void rvx_cleanup(Pkg *p)
+RVX_BOOT void rvx_cleanup(Pkg *p)
 {
     rvx_stop_timers(p, NULL);
     rvx_drop_posts(p, NULL);

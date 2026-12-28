@@ -12,6 +12,18 @@ typedef void (*ListFn)(const char *, int, void *);
 /* A firmware function by its ADDR_ constant, with the prototype's type. */
 #define NATIVE_CALL(name) ((__typeof__(&name))ADDR_##name)
 
+/* Code and constants only the boot uses. They lie at the end of the runtime's
+ * image, and cfw_rvx_boot frees them when it returns. Nothing else may refer to
+ * them, which the build checks. A hook the core binds may be one: a binding
+ * without an extension only tests its pointer. */
+#ifdef __arm__
+#define RVX_BOOT __attribute__((noinline, section(".rvx.boot.text")))
+#define RVX_BOOT_DATA __attribute__((section(".rvx.boot.rodata")))
+#else
+#define RVX_BOOT
+#define RVX_BOOT_DATA
+#endif
+
 struct rvx_hook {
     u32 site, value;
     int16_t priority;
@@ -84,11 +96,26 @@ enum {
 #define RVX_MANIFEST_LIBRARY (1u << 2)
 #define RVX_CATEGORY_OLD_LIBRARY 5
 
-struct rvx_manifest {
+/* The manifest at the start of a package file. Its texts and ids are offsets
+ * of the string table behind the site and module records. */
+struct rvx_file_manifest {
     u32 magic, version, minimum_api, flags, modules, sites, strings;
     uint16_t text[8], content, libraries, category;
     uint16_t content_count;
     uint16_t library_count, optional_count; /* the optional ids come last */
+};
+
+/* The manifest of an installed package. `content` and `libraries` are offsets
+ * of p->strings, as is a module record's first_screen. A text two packages
+ * share is in memory once. text[0], the id, is "", as p->id has it, and
+ * text[2], the English description, once the package's text pool is loaded
+ * and nothing holds the manifest's.
+ * No text is NULL. */
+struct rvx_manifest {
+    const char *text[8];
+    u32 minimum_api;
+    uint16_t category, content, libraries;
+    uint8_t flags, modules, sites, content_count, library_count, optional_count;
 };
 
 struct module_record {
@@ -101,15 +128,18 @@ struct module_record {
 struct rvx_module {
     uint8_t *image;
     const struct rvx_descriptor *desc;
-    u32 size, text, export_count, image_bytes;
+    u32 size, text;
+    uint16_t export_count;
+    uint8_t loading, pending_unload;
 
     struct rvx_export {
         u32 name, offset;
-    } *exports;
-
-    int loading, pending_unload;
+    } *exports; /* behind the image, in its block */
 };
 
+/* A package that passed the inspection is one heap block: this and the path,
+ * then the modules, the manifest, the sites, the records, the catalog and the
+ * strings. */
 struct rvx_package {
     Pkg *next;
     struct rvx_manifest *manifest;
@@ -140,6 +170,7 @@ struct rvx_package {
     uint8_t logging;
     uint8_t disabled, boot_disabled;
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
+    uint8_t described; /* reprise_extension gave out the manifest's description */
     uint16_t core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
@@ -166,10 +197,31 @@ enum rvx_failure {
 Pkg *rvx_extension_at(u32 index);
 extern Pkg *rvx_packages, *rvx_rejected;
 
+/* RVX format 1 and RVMF version 5. */
+struct rvx_header {
+    uint32_t magic, format, sdk_api, firmware, manifest_bytes, entries, hash;
+};
+
+/* The module at the start of its catalog entry: the bytes of the image's parts,
+ * the counts of the tables behind them and the entry function. */
+struct module_header {
+    u32 text, data, bss, relocs, entry, imports, exports;
+};
+
+enum { MAX_MANIFEST = 1024, MAX_IMAGE = 2 * 1024 * 1024 };
+
+/* Fills rvx_packages and rvx_rejected from the extension folders (inspect.c). */
+void rvx_find_packages(void);
+/* Once the packages that start have their text pools: gives back the English
+ * descriptions of the manifests. */
+void rvx_trim_packages(void);
+
 /* Counts an Apple heap block of `bytes` to `p`, or to the core for NULL. */
 void rvx_count_alloc(Pkg *p, u32 bytes);
 void rvx_count_free(Pkg *p, u32 bytes);
-/* The runtime image and the heap of its own screens. */
+/* The runtime image without what only the boot uses. */
+u32 rvx_kept_bytes(void);
+/* That and the heap of the runtime's own screens. */
 u32 rvx_core_bytes(void);
 
 int rvx_bind(Pkg *, const struct rvx_hook *);
@@ -197,6 +249,8 @@ void cfw_rvx_write(uintptr_t, u32);
 /* 1 for a flash adapter, 0 for a hard disk or when `identify` (the 256 words of
  * ATA IDENTIFY) is empty. */
 int rvx_storage_is_flash(const uint16_t *identify);
+/* That answer for the iPod's disk, taken at boot. */
+int rvx_flash_disk(void);
 /* The disk finished a transfer within the last second, is still held or counting
  * down to standby, and disk mode is off. */
 int rvx_disk_running(void);
@@ -298,10 +352,12 @@ int rvx_open_stored(Pkg *, const struct entry *, File **);
 int rvx_open_module(Pkg *, u32 i, File **);
 /* The package files the boot holds in memory (loader/boot_files.c). read: the
  * whole file, `bytes` long, from its start, checked against the hash of what
- * follows `header`. take: the start of the file in memory when it has the
- * entry, until the release. bytes: the heap the files take now. */
+ * follows `header`. moved: the package's record has a new place. take: the start
+ * of the file in memory when it has the entry, until the release. bytes: the heap
+ * the files take now. */
 void rvx_boot_files_begin(void);
 void rvx_boot_files_end(void);
+void rvx_boot_moved(const Pkg *from, const Pkg *to);
 int rvx_boot_read(Pkg *, void *file, u32 bytes, u32 header, u32 hash);
 u32 rvx_boot_files_bytes(void);
 const uint8_t *rvx_boot_take(const Pkg *, const struct entry *);
@@ -423,9 +479,8 @@ void rvx_stop_timers(Pkg *, const struct rvx_module *);
 void rvx_posts_bind(void);
 void rvx_drop_posts(Pkg *, const struct rvx_module *);
 
-
 _Static_assert(sizeof(struct rvx_descriptor) == 56 &&
-                   sizeof(struct rvx_manifest) == 56 && sizeof(struct entry) == 20,
+                   sizeof(struct rvx_file_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
 void rvx_install_menus(void);

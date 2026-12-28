@@ -65,10 +65,10 @@ static u32 hold_selected(void *s, int hold, const void *next)
     return result;
 }
 
-static const struct rvx_hook hold_hook = {RV_SITE_AlarmsService_HoldSelectedAlarm_slot,
-                                          (u32)hold_selected, 0, 0, 0};
+RVX_BOOT_DATA static const struct rvx_hook hold_hook = {
+    RV_SITE_AlarmsService_HoldSelectedAlarm_slot, (u32)hold_selected, 0, 0, 0};
 
-void rvx_alarms_bind(void)
+RVX_BOOT void rvx_alarms_bind(void)
 {
     rvx_bind_core(&hold_hook);
 }

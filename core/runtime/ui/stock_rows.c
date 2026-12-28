@@ -49,7 +49,7 @@ int rvx_stock_shown(u32 item)
 
 /* Hides Apple's row `item` in place for the list `d` of `p`. Apple's lists
  * are not built at boot, so nothing is notified. */
-static int claim(const Pkg *p, const struct screen *d, u32 item)
+RVX_BOOT static int claim(const Pkg *p, const struct screen *d, u32 item)
 {
     uint8_t *row = (uint8_t *)core_lists_settings_row(item);
     u32 i = item - RES_SettingsMenu_About_Item;
@@ -62,7 +62,7 @@ static int claim(const Pkg *p, const struct screen *d, u32 item)
     return 1;
 }
 
-u32 rvx_stock_rows_claim(const Pkg *p, const struct rvx_descriptor *d)
+RVX_BOOT u32 rvx_stock_rows_claim(const Pkg *p, const struct rvx_descriptor *d)
 {
     u32 n = 0;
     for (u32 j = 0; j < d->screen_count; j++) {
@@ -135,12 +135,12 @@ static u32 set_visible(u32 item, u32 visible, const void *next)
 }
 
 /* MenuItem_SetVisible_branch and NavigatorAction_PopToScreen_call. */
-static const struct rvx_hook hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook hooks[] = {
     {0x9c27e8b1, (u32)set_visible, -32768, 0, 0},
     {0xc8e9acee, (u32)rvx_pop_to_screen, -32768, 0, 0},
 };
 
-void rvx_stock_rows_bind(void)
+RVX_BOOT void rvx_stock_rows_bind(void)
 {
     for (unsigned i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
         rvx_bind_core(&hooks[i]);

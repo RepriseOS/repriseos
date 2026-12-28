@@ -295,6 +295,15 @@ static inline void *osos_import_alloc(uint32_t bytes)
     return ((fn)ADDR_Heap_AllocateZeroed)(bytes);
 }
 
+/* Gives back what lies behind the first `bytes` of an allocation. The rest
+ * stays where it is. */
+static inline void osos_import_shrink(void *allocation, uint32_t bytes)
+{
+    typedef void *(*fn)(void *, uint32_t, int, uint8_t, void *, int, int);
+    /* The tag Heap_AllocateZeroed gives every block. */
+    ((fn)ADDR_Heap_AllocateBlock)(*(void **)ADDR_MainHeap, bytes, 0, 4, allocation, 0, 1);
+}
+
 static inline void osos_import_free(void *allocation)
 {
     typedef void (*fn)(void *);

@@ -73,15 +73,6 @@ static void copy_text(char *out, const char *in, u32 capacity)
     out[i] = 0;
 }
 
-/* The manifest string at `offset`, NULL when it runs past the string table. */
-static const char *manifest_text(const Pkg *p, u32 offset)
-{
-    for (u32 i = offset; i < p->manifest->strings; i++)
-        if (!p->strings[i])
-            return p->strings + offset;
-    return NULL;
-}
-
 int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
 {
     Pkg *p = owner_of(f->exception_lr);
@@ -99,9 +90,8 @@ int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
     out->size = p->bytes;
     out->content = p->hash;
     copy_text(out->id, p->id, sizeof out->id);
-    copy_text(out->name, manifest_text(p, p->manifest->text[1]), sizeof out->name);
-    copy_text(out->repository, manifest_text(p, p->manifest->text[6]),
-              sizeof out->repository);
+    copy_text(out->name, p->manifest->text[1], sizeof out->name);
+    copy_text(out->repository, p->manifest->text[6], sizeof out->repository);
     const char *file = p->path;
     for (const char *c = p->path; *c; c++)
         if (*c == '/')
@@ -110,7 +100,7 @@ int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
     return 1;
 }
 
-void rvx_quarantine(void)
+RVX_BOOT void rvx_quarantine(void)
 {
     struct cfw_crash_mark marks[CFW_CRASH_MARKS];
     unsigned count = cfw_store_get(CFW_STORE_CRASHED, marks, sizeof marks) / sizeof *marks;

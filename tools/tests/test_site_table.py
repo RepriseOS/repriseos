@@ -3,11 +3,16 @@
 
 import re
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from recipe import rvx_sites  # noqa: E402
+
 TABLE = ROOT / "core/runtime/hooks/site_table.inc"
 SITES = ROOT / "rvx-sdk/rv_sites.h"
 ROW = re.compile(r"\{RV_SITE_(\w+),\s*([^,]+),")
@@ -77,6 +82,21 @@ class SiteTableTests(unittest.TestCase):
     def test_rv_sites_lists_exactly_the_table(self):
         public = re.findall(r"#define RV_SITE_(\w+) ", SITES.read_text())
         self.assertEqual(sorted(public), sorted(name for name, _ in self.names))
+
+    def test_the_generated_rows_give_every_field_back(self):
+        hooks = TABLE.parent
+        header, lines = rvx_sites.tables(hooks)
+        callings = re.findall(r"\{(\d+), (0x[0-9a-f]+)\}", header)
+        packed = [
+            [field.strip() for field in line[5:-1].split(",")]
+            for line in lines.splitlines()
+        ]
+        rows = rvx_sites.rows(TABLE) + rvx_sites.rows(hooks / "site_table_core.inc")
+        self.assertEqual(len(packed), len(rows))
+        for (*fields, calling), (*expected, argc, copy) in zip(packed, rows):
+            self.assertEqual(fields, expected)
+            pair = [int(value, 0) for value in callings[int(calling)]]
+            self.assertEqual(pair, [int(argc, 0), int(copy, 0)])
 
 
 if __name__ == "__main__":

@@ -249,13 +249,10 @@ const struct rvx_log_calls *rvx_log_library(int load)
 static Pkg *make(void)
 {
     static struct rvx_manifest manifest;
-    static const char strings[] = "1.2.3";
     Pkg *p = calloc(1, sizeof *p + 1);
     strcpy(p->id, "test");
-    manifest.strings = sizeof strings;
-    manifest.text[3] = 0;
+    manifest.text[3] = "1.2.3";
     p->manifest = &manifest;
-    p->strings = strings;
     rvx_log_refresh(p);
     return p;
 }
