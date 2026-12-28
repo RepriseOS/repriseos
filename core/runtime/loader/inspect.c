@@ -101,8 +101,8 @@ RVX_BOOT static int strings_valid(const struct draft *d, unsigned off, unsigned 
  * none of the runtime's own folders under /Reprise. */
 RVX_BOOT static int content_valid(const struct draft *d, unsigned off, unsigned count)
 {
-    static const char *const own[] = {"Extensions", "Data",    "Settings",
-                                      "Firmware",   "Crashes", "Logs"};
+    static const char *const own[] = {"Extensions", "Data", "Settings", "Firmware",
+                                      "Crashes",    "Logs", "Cache"};
     while (count--) {
         const char *folder = d->strings + off;
         unsigned n = 0;

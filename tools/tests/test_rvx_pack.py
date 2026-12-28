@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 
+import re
 import sys
 import tempfile
 import unittest
@@ -8,7 +9,8 @@ from unittest.mock import patch
 
 import tomllib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "rvx-sdk"))
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "rvx-sdk"))
 import manifest
 import rvx
 import translations
@@ -81,6 +83,15 @@ class PackTests(unittest.TestCase):
         payload = rvx.MODULE.pack(len(image), 0, 0, 0, 0, 0, 0) + image
         self.assertEqual(rvx.stale_literals(payload, Catalog), ["Apps", "Off"])
         self.assertEqual(rvx.stale_literals(payload, Catalog, ["Apps"]), ["Off"])
+
+    def test_refuses_the_folders_of_the_core(self):
+        source = (ROOT / "core/runtime/loader/inspect.c").read_text()
+        own = re.search(r"own\[\] = \{(.*?)\};", source, re.S)[1]
+        self.assertEqual(set(re.findall(r'"(\w+)"', own)), manifest.CONTENT_RESERVED)
+        self.assertIn("Cache", manifest.CONTENT_RESERVED)
+        for folder in manifest.CONTENT_RESERVED:
+            with self.subTest(folder=folder), self.assertRaises(ValueError):
+                manifest.content_folders({"content": folder})
 
     def test_text_count_must_match_the_pool(self):
         class Catalog:
