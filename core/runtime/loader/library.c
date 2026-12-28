@@ -15,6 +15,7 @@
 #include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "rv_events.h"
+#include "manifest_lists.h"
 #include "rvx_libraries.inc"
 
 static struct {
@@ -27,7 +28,8 @@ _Static_assert(RVX_LIBRARIES <= 16, "rvx_package.core_libraries has a bit per li
 
 const struct rvx_library *rvx_library_at(u32 index)
 {
-    return index < RVX_LIBRARIES ? (const struct rvx_library *)loaded[index].image : NULL;
+    return index < RVX_LIBRARIES ? (const struct rvx_library *)loaded[index].image
+                                 : NULL;
 }
 
 static void unload(u32 index)
@@ -125,6 +127,9 @@ void rvx_indicators_refresh(Pkg *p)
         ((const struct rvx_indicators_calls *)l->calls)->refresh(p);
 }
 
+_Static_assert((int)RVX_EVENT_COUNT == (int)RV_EVENT_COUNT,
+               "the loader knows every event");
+
 int rvx_events_add(Pkg *p, const struct rvx_module *m, uint32_t events, int background)
 {
     const struct rvx_library *l = load(RVX_LIBRARY_EVENTS);
@@ -169,6 +174,7 @@ const struct rvx_pages_calls *rvx_pages_library(void)
  * for a Logging switch that is on, and its idle answers 0. */
 const struct rvx_log_calls *rvx_log_library(int load_it)
 {
-    const struct rvx_library *l = load_it ? load(RVX_LIBRARY_LOG) : rvx_library_at(RVX_LIBRARY_LOG);
+    const struct rvx_library *l =
+        load_it ? load(RVX_LIBRARY_LOG) : rvx_library_at(RVX_LIBRARY_LOG);
     return l ? l->calls : NULL;
 }

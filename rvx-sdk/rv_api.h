@@ -1138,6 +1138,16 @@ int (rv_ui_close)(rv_extension_handle self, const char *screen);
 /* Whether the extension's screen `screen` is the one in use: open, on top and
  * not closing. Any of its screens for NULL. */
 int (rv_ui_screen_is_top)(rv_extension_handle self, const char *screen);
+/* The battery. Set `size` before the call. The first call starts the measurement, and
+ * the percentage settles within a minute. RV_EVENT_BATTERY tells of a change. UI task. */
+struct rv_battery {
+    uint32_t size;
+    int8_t percent;     /* 0 to 100 in steps of 1, -1 while the iPod has no reading */
+    uint8_t plugged_in; /* on external power */
+    uint8_t charging;   /* 0 on external power too, once the battery is full */
+    uint8_t reserved;
+};
+int (rv_battery_get)(struct rv_battery *out);
 /* 1 while the canvas in front asks for the main loop's fast rhythm: its tick_ms is
  * under 33, the Smooth Motion switch of its extension is on and the backlight is on.
  * For the extension that times the main loop. UI task. */

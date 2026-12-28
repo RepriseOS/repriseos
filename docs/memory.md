@@ -71,7 +71,8 @@ boot, or when the switch turns on, which reads the disk.
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,328 |
 | `alarms` | `rv_alarm_*` | 1,848 |
-| `events` | `rv_event_*`, and the events a manifest lists | 5,860 |
+| `battery` | `rv_battery_get`, and the `battery` event | 1,636 |
+| `events` | `rv_event_*`, and the events a manifest lists | 5,872 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,732 |
 | `medialist` | `rv_media_selection_model`, `rv_media_menu_open`, `rv_media_row_select` | 1,808 |

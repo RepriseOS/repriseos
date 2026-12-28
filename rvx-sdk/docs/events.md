@@ -43,10 +43,12 @@ An event means "this changed, read the state". It runs on the UI task. Changes t
 | `minute` | `RV_EVENT_MINUTE` | a minute began. `value` is the local minutes after midnight |
 | `power` | `RV_EVENT_POWER` | the charger was connected, removed or changed |
 | `alarm` | `RV_EVENT_ALARM` | an alarm went off |
+| `battery` | `RV_EVENT_BATTERY` | the battery percentage changed, or charging started or ended |
 
 - An event can come without a change. Compare with the last state where that matters.
 - `track-ended` comes before `song`, and `clock-set` before `minute`. Rely on no other order.
 - `minute` also comes after a wake, after the clock was set and when the backlight turns on after the dark.
+- `battery` starts with the first call of `rv_battery_get`. Call it once when the module loads.
 - One module of an extension can list `track-ended`.
 
 ## In the dark

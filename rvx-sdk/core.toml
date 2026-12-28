@@ -67,6 +67,7 @@ exports = [
     { name = "rv_ui_close", since = "3.0" },
     { name = "rv_ui_screen_is_top", since = "3.0" },
     { name = "rv_ui_smooth_motion_active", since = "3.0" },
+    { name = "rv_battery_get", since = "3.0" },
     { name = "rv_ui_popup_should_wait", since = "3.0" },
     # Drawn pages
     { name = "rv_ui_renderer_set", since = "3.0" },

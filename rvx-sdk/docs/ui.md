@@ -265,6 +265,8 @@ rv_gfx_title_bar(&(struct rv_title_bar){
 - The black bar shows the lock at its left edge when the title is centred, as Apple's does.
 - The core redraws the bar when one of its pictures changes. The draw callback runs again for the bar's rows.
 
+`rv_battery_get` gives the battery percentage and the charger for a bar you draw yourself. The event [`battery`](events.md) tells you when they change. `rv_player_get` gives the play state. The battery picture of the title bar has Apple's 22 steps.
+
 ## Timers
 
 `rv_timer_start(self, ms, repeat, callback, arg)`, called on the UI task, calls `callback(arg)` on the UI task after `ms`. With `repeat` it calls it every `ms` after that. It returns NULL when the heap is full.

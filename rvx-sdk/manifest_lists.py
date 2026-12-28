@@ -69,6 +69,7 @@ EVENTS = {
     "minute": 16,
     "power": 17,
     "alarm": 18,
+    "battery": 19,
 }
 # Bits of the header's flags, in the order of the lists.
 FLAGS = {

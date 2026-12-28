@@ -378,7 +378,12 @@ void rvx_event_feed(uint32_t event, uint32_t value);
 void rvx_woke(void);
 /* One call on the UI task for the core. Each caller has a place of its own (posts.c). A
  * call that already waits there runs once. Any task that may wait. */
-enum rvx_core_post { RVX_CORE_POST_EVENTS, RVX_CORE_POST_TITLE_BAR, RVX_CORE_POSTS };
+enum rvx_core_post {
+    RVX_CORE_POST_EVENTS,
+    RVX_CORE_POST_TITLE_BAR,
+    RVX_CORE_POST_BATTERY,
+    RVX_CORE_POSTS
+};
 void rvx_post_core(enum rvx_core_post place, void (*call)(void));
 /* Frees the idle libraries no started package imports from. After the boot
  * started the extensions. */

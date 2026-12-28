@@ -35,6 +35,7 @@ enum rv_event {
                       * unless the manifest has the capability background */
     RV_EVENT_POWER,  /* the charger */
     RV_EVENT_ALARM,
+    RV_EVENT_BATTERY, /* its level or the charger; needs a call of rv_battery_get before */
     RV_EVENT_COUNT,
 };
 
