@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include "../../../rvx-sdk/osos-2.0.5.h"
 
-#define CFW_PATCH_H
+#define REPRISE_PATCH_H
 #define PATCH_ARM
 #undef ADDR_Fat_LookupName
 #undef ADDR_Fat_ReleaseIterator
@@ -31,14 +31,14 @@ static unsigned full, seeded, released, locked;
 static uint32_t seeded_from;
 static int absent, change_during_search;
 
-uint32_t cfw_rvx_lock(void)
+uint32_t rvx_lock(void)
 {
     assert(!locked);
     locked = 1;
     return 0;
 }
 
-void cfw_rvx_unlock(uint32_t state)
+void rvx_unlock(uint32_t state)
 {
     assert(locked && state == 0);
     locked = 0;
@@ -65,7 +65,7 @@ static struct directory_ref *lookup_child(void *cursor, struct directory_ref *di
 
 static struct directory_ref *find_name(const char *name)
 {
-    return cfw_reprise_lookup(NULL, &parent, name, NULL, 0);
+    return reprise_lookup(NULL, &parent, name, NULL, 0);
 }
 
 static void release_child(struct directory_ref *ref)
@@ -120,12 +120,12 @@ static void check_roots(void)
     entry.long_sector = 900;
     child.sector = 901;
     assert(find_name("Music") == &child && roots[1].start == 900);
-    cfw_reprise_invalidate_volume(parent.volume);
+    reprise_invalidate_volume(parent.volume);
     for (unsigned i = 0; i < ROOT_COUNT; i++) {
         assert(!roots[i].volume);
         assert(find_name(names[i]) == &child);
     }
-    assert(cfw_reprise_reload_database(parent.volume) == 7);
+    assert(reprise_reload_database(parent.volume) == 7);
     for (unsigned i = 0; i < ROOT_COUNT; i++)
         assert(!roots[i].volume);
 }
@@ -153,10 +153,10 @@ int main(void)
     seeded_from = 0;
     find_name("Reprise");
     assert(seeded_from == 91 && released == 3 && roots[0].start == 401);
-    cfw_reprise_invalidate_volume(parent.volume);
+    reprise_invalidate_volume(parent.volume);
     assert(!roots[0].volume);
     find_name("Reprise");
-    assert(cfw_reprise_reload_database(parent.volume) == 7 && !roots[0].volume);
+    assert(reprise_reload_database(parent.volume) == 7 && !roots[0].volume);
 
     absent = 1;
     assert(!find_name("Reprise") && !roots[0].volume);

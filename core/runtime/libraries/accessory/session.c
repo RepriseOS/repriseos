@@ -106,9 +106,9 @@ void accessory_queue_event(struct rv_accessory *s, u32 event, u32 value)
 
 void accessory_post_event(struct rv_accessory *s, u32 event, u32 value)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     accessory_queue_event(s, event, value);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     accessory_wake(s);
 }
 
@@ -136,11 +136,11 @@ int accessory_claims(const struct rv_accessory *s, const uint8_t *payload, u32 b
 static void call(struct rv_accessory *s, void (*fn)(struct rv_accessory *, const void *),
                  const void *arg)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int open = s->open;
     if (open)
         s->calling = 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!open)
         return;
     fn(s, arg);
@@ -201,9 +201,9 @@ static int drain(struct rv_accessory *s)
 {
     for (;;) {
         deliver_events(s);
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         if (s->event_tail != s->event_head) {
-            cfw_rvx_unlock(irq);
+            rvx_unlock(irq);
             continue;
         }
         struct message *m = s->rx + s->rx_take;
@@ -211,12 +211,12 @@ static int drain(struct rv_accessory *s)
         int current = ready && s->active && m->connection == s->connection;
         if (ready)
             m->state = MESSAGE_DELIVERING;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (!ready)
             return 0;
         if (current)
             call(s, deliver_message, m);
-        irq = cfw_rvx_lock();
+        irq = rvx_lock();
         if (current)
             s->received++;
         else
@@ -226,7 +226,7 @@ static int drain(struct rv_accessory *s)
         int resume = s->paused && s->active;
         s->paused = 0;
         void *link = s->link;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (resume && link && s->transport->resume)
             s->transport->resume(link);
         if (!s->transport->resume)
@@ -236,18 +236,18 @@ static int drain(struct rv_accessory *s)
 
 static void send_one(struct rv_accessory *s)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct send *t = s->tx_count ? s->tx + s->tx_head : NULL;
     if (t)
         s->sending = 1;
     void *link = s->link;
     int live = t && s->open && s->active && link && t->connection == s->connection;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!t)
         return;
     struct sent d = {t->token,
                      live ? s->transport->transmit(s, link, t->data, t->bytes) : RV_NOT_BOUND};
-    irq = cfw_rvx_lock();
+    irq = rvx_lock();
     s->tx_head = (s->tx_head + 1) % TX_SLOTS;
     s->tx_count--;
     s->sending = 0;
@@ -256,7 +256,7 @@ static void send_one(struct rv_accessory *s)
     else
         s->failed++;
     int more = s->tx_count != 0;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     call(s, deliver_sent, &d);
     /* A send fails at once while the transport's own task has yet to stop the
      * link. The accessory task sleeps a tick, so an extension that sends again
@@ -450,14 +450,14 @@ static void rvx_accessory_close(Pkg *p, struct rv_accessory *s)
     const struct accessory_transport *t = s->transport;
     if (t->closing)
         t->closing(s);
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     s->open = 0;
     /* The send that runs stays; the others go. */
     s->tx_count = s->sending;
     int resume = s->paused && s->active;
     s->paused = 0;
     void *link = s->link;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     unbind(t, t->hook_count);
     /* Held input completes: on USB, the host's SET_REPORT ends. */
     if (resume && link && t->resume)
@@ -476,7 +476,7 @@ static int rvx_accessory_send(Pkg *p, struct rv_accessory *s, const void *data, 
         return BAD_ARGUMENT;
     if (!s->active)
         return NOT_BOUND;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct send *t = NULL;
     if (s->tx_count < TX_SLOTS) {
         t = s->tx + (s->tx_head + s->tx_count) % TX_SLOTS;
@@ -486,7 +486,7 @@ static int rvx_accessory_send(Pkg *p, struct rv_accessory *s, const void *data, 
         accessory_copy(t->data, data, bytes);
         s->tx_count++;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!t)
         return CONFLICT;
     accessory_wake(s);
@@ -531,7 +531,7 @@ static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
     accessory_zero(&status, sizeof status);
     status.struct_size = out->struct_size;
     if (owns(p, s)) {
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         status.active = s->active;
         status.received = s->received;
         status.dropped = s->dropped;
@@ -544,7 +544,7 @@ static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
         status.rate = s->rate;
         status.message_bytes = s->transport->message_bytes;
         status.send_bytes = TX_BYTES;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
     }
     accessory_copy(out, &status,
                    status.struct_size < sizeof status ? status.struct_size : sizeof status);

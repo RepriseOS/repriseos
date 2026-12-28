@@ -8,7 +8,7 @@
 /* The runtime's layout assertions assume 32-bit pointers. */
 #define _Static_assert(...)
 #include "../../../core/runtime/ui/screen.h"
-#include "../../../core/resident/cfw.h"
+#include "../../../core/resident/string_equal.h"
 #include "../../../core/apple/osos.h"
 #include "../../../core/runtime/services/directory.h"
 #include "../../../rvx-sdk/rv_api.h"
@@ -188,12 +188,12 @@ static void fake_GameSystem_GetDateTime(uint32_t fields[6])
 #undef NATIVE_CALL
 #define NATIVE_CALL(name) fake_##name
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     return 0;
 }
 
-void cfw_rvx_unlock(u32 state)
+void rvx_unlock(u32 state)
 {
     (void)state;
 }

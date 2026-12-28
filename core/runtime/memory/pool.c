@@ -48,11 +48,11 @@ static struct pool_hint *hint_find(const uint8_t *pool)
 static struct pool_hint hint_read(const uint8_t *pool)
 {
     struct pool_hint copy = {pool, 0, 0};
-    uint32_t cpsr = cfw_rvx_lock();
+    uint32_t cpsr = rvx_lock();
     struct pool_hint *hint = hint_find(pool);
     if (hint)
         copy = *hint;
-    cfw_rvx_unlock(cpsr);
+    rvx_unlock(cpsr);
     return copy;
 }
 
@@ -61,7 +61,7 @@ static struct pool_hint hint_read(const uint8_t *pool)
 static void hint_write(const uint8_t *pool, uint8_t *full_from, uint8_t *owner,
                        int freed, int create)
 {
-    uint32_t cpsr = cfw_rvx_lock();
+    uint32_t cpsr = rvx_lock();
     struct pool_hint *hint = hint_find(pool);
     if (!hint && create) {
         hint = &hints[hint_victim];
@@ -76,16 +76,16 @@ static void hint_write(const uint8_t *pool, uint8_t *full_from, uint8_t *owner,
     } else if (hint) {
         hint->full_from = full_from;
     }
-    cfw_rvx_unlock(cpsr);
+    rvx_unlock(cpsr);
 }
 
 void rvx_pool_forget(const void *pool)
 {
-    uint32_t cpsr = cfw_rvx_lock();
+    uint32_t cpsr = rvx_lock();
     struct pool_hint *hint = hint_find(pool);
     if (hint)
         hint->pool = 0;
-    cfw_rvx_unlock(cpsr);
+    rvx_unlock(cpsr);
 }
 
 static int chunk_holds(const uint8_t *chunk, const uint8_t *slot)
@@ -233,7 +233,7 @@ extern u32 rvx_pool_jumps[2][2];
 /* Binds a B from the function's entry to a resident jump that goes to an ARM handler. */
 RVX_BOOT static int jump_to(struct rvx_hook *hook, u32 *jump, u32 entry, u32 handler)
 {
-    cfw_rvx_write((u32)&jump[1], handler);
+    rvx_write((u32)&jump[1], handler);
     hook->value = 0xea000000 | ((((u32)jump - entry - 8) >> 2) & 0xffffff);
     return rvx_bind_core(hook);
 }

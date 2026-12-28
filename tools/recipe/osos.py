@@ -93,14 +93,14 @@ def build_recipe(
     used = require(symbols, "__payload_end") - require(symbols, "__payload_start")
     capacity = require(symbols, "__payload_limit") - require(symbols, "__payload_start")
     print(
-        f"CFW reservation: {used:,} / {capacity:,} bytes used; {capacity - used:,} free",
+        f"RepriseOS reservation: {used:,} / {capacity:,} bytes used; {capacity - used:,} free",
         flush=True,
     )
     display = "Development" if version.startswith("0.0.0-dev") else version
     defines = (
-        f'-DCFW_VERSION_TEXT="{display}"',
-        f'-DCFW_REVISION="{revision}"',
-        f"-DCFW_BUILD_ID=0x{revision[:8]}u",
+        f'-DREPRISE_VERSION_TEXT="{display}"',
+        f'-DREPRISE_REVISION="{revision}"',
+        f"-DREPRISE_BUILD_ID=0x{revision[:8]}u",
     )
     texts = rvx_texts.catalog(source)
     rvx_texts.write(directory, texts)

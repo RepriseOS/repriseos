@@ -50,4 +50,4 @@ def parse(data):
 
 
 def collect(directory, output, prefix):
-    return parse(read_section(directory, output, ".cfw.patch", prefix))
+    return parse(read_section(directory, output, ".reprise.patch", prefix))

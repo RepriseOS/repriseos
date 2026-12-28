@@ -9,7 +9,7 @@
  * while the function is open. */
 static void finish(struct endpoint *e, int result, u32 actual)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct rv_usb_transfer *t = e->head;
     void (*done)(struct rv_usb_transfer *) = NULL;
     if (t) {
@@ -22,7 +22,7 @@ static void finish(struct endpoint *e, int result, u32 actual)
         t->busy = 0;
     }
     e->slot = -1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!done)
         return;
     const struct rv_usb_function *fn = function_enter();
@@ -120,7 +120,7 @@ int rv_usb_submit(rv_extension_handle self, struct rv_usb_transfer *t)
         (out && ((t->bytes & (RV_USB_LINE - 1)) || t->bytes % e->max_packet)) ||
         t->bytes > RV_USB_TRANSFER_BYTES)
         return BAD_ARGUMENT;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int result = !usb_function.configured || !usb_function.work ? NOT_BOUND
                  : t->busy                                      ? CONFLICT
                                                                 : OK;
@@ -133,7 +133,7 @@ int rv_usb_submit(rv_extension_handle self, struct rv_usb_transfer *t)
             e->head = t;
         e->tail = t;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (result == OK)
         NATIVE_CALL(Semaphore_Post)(usb_function.work);
     return result;

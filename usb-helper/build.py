@@ -267,7 +267,12 @@ def write_image(out, symbols, blob, cold_offset):
         <= symbols.keys()
     ):
         raise ValueError("missing upload/write guard symbols")
-    if {"launch_onb", "cfw_run_file", "load_firmware", "flsh_write"} & symbols.keys():
+    if {
+        "launch_onb",
+        "reprise_run_file",
+        "load_firmware",
+        "flsh_write",
+    } & symbols.keys():
         raise ValueError("unexpected boot/flash operation linked")
     if not (
         MEMORY["HELPER_IRAM_START"]

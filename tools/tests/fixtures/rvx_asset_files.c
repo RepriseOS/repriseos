@@ -82,12 +82,12 @@ const unsigned char __payload_start[1], __payload_limit[1];
 const struct rvx_trailer_spec rvx_trailer;
 void (*volatile rvx_trace_probe)(u32 kind, u32 argument);
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     return 0;
 }
 
-void cfw_rvx_unlock(u32 s)
+void rvx_unlock(u32 s)
 {
     (void)s;
 }

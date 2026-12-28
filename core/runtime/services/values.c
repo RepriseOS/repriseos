@@ -219,7 +219,7 @@ void rvx_logging_save(void)
         uint8_t record[2 + sizeof(int32_t)];
         char name[15];
         File *f;
-        u32 s = cfw_rvx_lock();
+        u32 s = rvx_lock();
         struct rvx_value *v =
             p->logging_unsaved ? find(p, RV_SETTING_KEY_LOGGING) : NULL;
         int unsaved = v && v->dirty && v->bytes == sizeof(int32_t);
@@ -229,7 +229,7 @@ void rvx_logging_save(void)
                 record[i] = ((uint8_t *)v)[offsetof(struct rvx_value, type) + i];
             v->dirty = 0;
         }
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         if (!unsaved)
             continue;
         filename(RV_SETTING_KEY_LOGGING, name);
@@ -241,11 +241,11 @@ void rvx_logging_save(void)
         if (saved)
             continue;
         /* The next flush tries again. */
-        s = cfw_rvx_lock();
+        s = rvx_lock();
         v = find(p, RV_SETTING_KEY_LOGGING);
         if (v)
             v->dirty = 1;
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
     }
 }
 
@@ -279,7 +279,7 @@ int rvx_set_int(Pkg *p, uint16_t key, int32_t n)
     return rvx_write_setting(p, key, RV_SETTING_TYPE_INT, &n, sizeof n);
 }
 
-void cfw_rvx_flush(void)
+void rvx_flush(void)
 {
     rvx_finish_saves();
     rvx_alarms_flush();
@@ -313,7 +313,7 @@ static void reset_record(const char *name, int folder, void *arg)
 
 /* Reset All Settings empties every package's settings, started or not; menus
  * then show the rows and values the fallbacks give. */
-void cfw_rvx_reset(void)
+void rvx_reset(void)
 {
     rvx_reset_startup();
     for (Pkg *p = rvx_packages; p; p = p->next) {

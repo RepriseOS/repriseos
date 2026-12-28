@@ -38,33 +38,33 @@ int main(void)
     clock_gates = CLOCK_GATE_I2C0 | 0x80000000;
     i2c[4] = 1;
     i2c[3] = 0xfeed;
-    cfw_panic_backlight(result); /* controller stays busy */
+    reprise_panic_backlight(result); /* controller stays busy */
     assert(i2c[3] == 0xfeed);
     assert(clock_gates == 0x80000000);
     assert(result[0] == 3);
     i2c[4] = 0;
     clock_gates = 0;
     i2c[1] = I2C_STATUS_BUSY;
-    cfw_panic_backlight(result); /* an interrupted transaction is left alone */
+    reprise_panic_backlight(result); /* an interrupted transaction is left alone */
     assert(i2c[3] == 0xfeed && result[0] == 2);
-    assert(!cfw_panic_hold_locked() && i2c[3] == 0xfeed);
+    assert(!reprise_panic_hold_locked() && i2c[3] == 0xfeed);
     i2c[1] = 0;
     i2c[4] = 0;
-    cfw_panic_backlight(result); /* a pending STOP is consumed first */
+    reprise_panic_backlight(result); /* a pending STOP is consumed first */
     assert(result[0] == 1 && !(i2c[1] & I2C_STATUS_BUSY));
     i2c[8] = I2C_TRANSFER_DONE;
     clock_stopped = 1;
-    cfw_panic_backlight(result); /* frozen clock: bounded, then STOP */
+    reprise_panic_backlight(result); /* frozen clock: bounded, then STOP */
     assert(result[0] == (6 | 2 << 8) && !(i2c[1] & I2C_STATUS_BUSY));
     assert(i2c[3] == PMU_BACKLIGHT_ENABLE);
-    assert(!cfw_panic_hold_locked() && i2c[3] == PMU_GPIO_STATUS);
+    assert(!reprise_panic_hold_locked() && i2c[3] == PMU_GPIO_STATUS);
     clock_stopped = 0;
-    cfw_panic_backlight(result);
+    reprise_panic_backlight(result);
     assert(i2c[3] == PMU_BACKLIGHT_ON);
     gpio_status = 0xfd;
-    assert(cfw_panic_hold_locked());
+    assert(reprise_panic_hold_locked());
     gpio_status = 0x02;
-    assert(!cfw_panic_hold_locked());
+    assert(!reprise_panic_hold_locked());
     assert(!(i2c[1] & I2C_STATUS_BUSY));
     return 0;
 }

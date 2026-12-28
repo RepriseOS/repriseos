@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-or-later */
-#ifndef CFW_HFSPLUS_READER_H
-#define CFW_HFSPLUS_READER_H
+#ifndef REPRISE_HFSPLUS_READER_H
+#define REPRISE_HFSPLUS_READER_H
 
 #include <stdbool.h>
 #include <stddef.h>

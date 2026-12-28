@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Stand-ins for the Rockbox headers cfw-file-ipod6g.c includes. Staging goes to
+# Stand-ins for the Rockbox headers reprise-file-ipod6g.c includes. Staging goes to
 # a host buffer, FAT files are host files below the working directory, and the
 # disk is an image file read through storage_read_sectors.
 SHIM = r"""
@@ -25,15 +25,15 @@ SHIM = r"""
 #include <sys/stat.h>
 #include <setjmp.h>
 #include <assert.h>
-#define CFW_STAGE_START 0u
-#define CFW_COMPANION_START 0xc00000u
-#define CFW_STAGE_END 0x1000000u
-#define CFW_BOOTSTRAP_BYTES 0x1f800u
+#define REPRISE_STAGE_START 0u
+#define REPRISE_COMPANION_START 0xc00000u
+#define REPRISE_STAGE_END 0x1000000u
+#define REPRISE_BOOTSTRAP_BYTES 0x1f800u
 #define CACHEALIGN_ATTR
 #define HZ 100
 #define IF_MD(...)
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
-static unsigned char staging[CFW_STAGE_END], iram[CFW_BOOTSTRAP_BYTES];
+static unsigned char staging[REPRISE_STAGE_END], iram[REPRISE_BOOTSTRAP_BYTES];
 #define S5L8702_UNCACHED_ADDR(p) (staging + (uintptr_t)(p))
 #define IRAM0_ORIG iram
 static jmp_buf stopped;
@@ -69,7 +69,7 @@ static int storage_read_sectors(uint64_t start, int count, void *buf)
 
 MAIN = r"""
 /* argv: expected result, then "fat" or an image path and its sector size.
- * Results: "ok", "no volume" (cfw_run_file returned) or the stop message. */
+ * Results: "ok", "no volume" (reprise_run_file returned) or the stop message. */
 int main(int argc, char **argv)
 {
     assert(argc >= 3);
@@ -79,18 +79,18 @@ int main(int argc, char **argv)
         sector_size = atoi(argv[3]);
     }
     if (!setjmp(stopped)) {
-        cfw_run_file(hfs);
+        reprise_run_file(hfs);
         return strcmp(argv[1], "no volume") ? 2 : 0;
     }
     if (!handed_off)
         return strcmp(error, argv[1]) ? 3 : 0;
     FILE *f = fopen("expected", "rb");
     assert(f);
-    static unsigned char want[CFW_STAGE_END];
-    size_t firmware = fread(want, 1, CFW_COMPANION_START, f);
+    static unsigned char want[REPRISE_STAGE_END];
+    size_t firmware = fread(want, 1, REPRISE_COMPANION_START, f);
     assert(!memcmp(staging, want, firmware));
     fclose(f);
-    assert(!memcmp(iram, staging + CFW_COMPANION_START, CFW_BOOTSTRAP_BYTES));
+    assert(!memcmp(iram, staging + REPRISE_COMPANION_START, REPRISE_BOOTSTRAP_BYTES));
     return strcmp(argv[1], "ok") ? 4 : 0;
 }
 """
@@ -100,8 +100,8 @@ BLOCK = 4096
 
 
 def boot_source():
-    patch = (ROOT / "boot/rockbox/0001-cfw-file-boot.patch").read_text()
-    section = patch.split("+++ b/bootloader/cfw-file-ipod6g.c\n", 1)[1]
+    patch = (ROOT / "boot/rockbox/0001-reprise-file-boot.patch").read_text()
+    section = patch.split("+++ b/bootloader/reprise-file-ipod6g.c\n", 1)[1]
     section = section.split("diff --git", 1)[0]
     lines = [line[1:] for line in section.splitlines() if line.startswith("+")]
     return "\n".join(line for line in lines if not line.startswith('#include "'))

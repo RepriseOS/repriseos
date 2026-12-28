@@ -11,7 +11,7 @@
 static const char *version_text(const struct context *ctx)
 {
     (void)ctx;
-    return CFW_VERSION_TEXT " (" CFW_REVISION ")";
+    return REPRISE_VERSION_TEXT " (" REPRISE_REVISION ")";
 }
 
 static const struct bitmap icon = {"repriseos"};

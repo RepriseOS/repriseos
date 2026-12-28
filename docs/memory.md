@@ -92,7 +92,7 @@ After such a crash the next start loads the library without the pager, once.
 
 Functions marked `RVX_BOOT` (`core/runtime/internal.h`) run only while the
 extensions start. The linker places them behind the rest of the runtime.
-`cfw_rvx_boot` gives their memory back to the heap at its end. The build fails
+`rvx_boot` gives their memory back to the heap at its end. The build fails
 when any other function refers to them, or an overlay or a library does.
 
 ## What an extension keeps

@@ -61,7 +61,7 @@ def parse(data):
 
 
 def collect(directory, output, prefix):
-    return parse(read_section(directory, output, ".cfw.native", prefix))
+    return parse(read_section(directory, output, ".reprise.native", prefix))
 
 
 def thumb_bl(source, target):

@@ -37,14 +37,14 @@ def relocation_words(raw, mirror, base, memory_size):
 
 def check_boot_references(raw, moved, symbols, kept):
     """`moved` is the image with its boot part (RVX_BOOT, core/runtime/internal.h)
-    further on. In the part that stays only cfw_rvx_boot, which runs and frees the
+    further on. In the part that stays only rvx_boot, which runs and frees the
     boot part, may differ."""
     names = sorted(
         (address & ~1, name)
         for name, address in symbols.items()
         if address is not None and name[0] != "$"
     )
-    start = symbols["cfw_rvx_boot"] & ~1
+    start = symbols["rvx_boot"] & ~1
     end = min(address for address, _ in names if address > start)
     for offset in range(0, kept, 2):
         if raw[offset : offset + 2] != moved[offset : offset + 2] and not (
@@ -182,18 +182,18 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "__aeabi_idivmod",
         "__aeabi_uidiv",
         "__aeabi_uidivmod",
-        "cfw_store_get",
-        "cfw_records_load",
-        "cfw_records_save",
-        "cfw_restart_device",
-        "cfw_recovery_release",
-        "cfw_recovery_valid",
-        "cfw_hash",
+        "reprise_store_get",
+        "reprise_records_load",
+        "reprise_records_save",
+        "reprise_restart_device",
+        "reprise_recovery_release",
+        "reprise_recovery_valid",
+        "reprise_hash",
         "rvx_next",
-        "cfw_rvx_lock",
-        "cfw_rvx_unlock",
-        "cfw_rvx_sync",
-        "cfw_rvx_write",
+        "rvx_lock",
+        "rvx_unlock",
+        "rvx_sync",
+        "rvx_write",
     ]
     assembly = [".syntax unified", ".cpu arm926ej-s", ".arm", ".text", ".balign 4"]
     for name in functions:
@@ -226,9 +226,9 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "rvx_insert_slot",
         "rvx_chains",
         "rvx_trailer",
-        "cfw_rvx_running",
-        "cfw_sleep_count",
-        "cfw_pager_abort",
+        "rvx_running",
+        "reprise_sleep_count",
+        "reprise_pager_abort",
         "__payload_limit",
         "__payload_start",
     ]

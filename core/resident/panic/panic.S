@@ -8,19 +8,19 @@
 .arm
 .text
 
-.global cfw_abort_entry
-.type cfw_abort_entry,%function
-cfw_abort_entry:
+.global reprise_abort_entry
+.type reprise_abort_entry,%function
+reprise_abort_entry:
     /* Capture the abort caller before the C library changes its registers. */
     push {r0-r12, lr}
     mov r0, sp
     mov r1, #0x108
-    b cfw_panic_entry
-.size cfw_abort_entry, .-cfw_abort_entry
+    b reprise_panic_entry
+.size reprise_abort_entry, .-reprise_abort_entry
 
-.global cfw_panic_entry
-.type cfw_panic_entry,%function
-cfw_panic_entry:
+.global reprise_panic_entry
+.type reprise_panic_entry,%function
+reprise_panic_entry:
     /* Apple's vector wrapper supplies r0=register frame and r1=exception ID. */
     /* A data abort goes to the library pager first while its window is mapped
      * (runtime/libraries/pager). It answers 1 when the access can run again.
@@ -28,7 +28,7 @@ cfw_panic_entry:
      * when the carry flag is set. The compare with 1 sets it. */
     cmp r1, #PANIC_DATA_ABORT
     bne panic_enter
-    ldr r2, =cfw_pager_abort
+    ldr r2, =reprise_pager_abort
     ldr r2, [r2]
     cmp r2, #0
     beq panic_enter
@@ -41,14 +41,14 @@ panic_enter:
     mrs r2, cpsr
     orr r3, r2, #0xc0
     msr cpsr_c, r3
-    ldr r4, =cfw_panic_entered
+    ldr r4, =reprise_panic_entered
     ldr r3, [r4]
     cmp r3, #0
     bne panic_halt
     mov r3, #1
     str r3, [r4]
 
-    ldr r4, =cfw_panic_frame
+    ldr r4, =reprise_panic_frame
     mov r5, r1
     and r1, r1, #0xff
     str r1, [r4, #PANIC_TYPE]
@@ -143,31 +143,31 @@ panic_stack_copy:
 panic_render:
     /* Use the payload's stack in SVC mode, including for faults from FIQ. */
     msr cpsr_c, #0xd3
-    ldr sp, =cfw_panic_stack_top
-    ldr r0, =cfw_panic_frame
-    bl cfw_panic_screen
+    ldr sp, =reprise_panic_stack_top
+    ldr r0, =reprise_panic_frame
+    bl reprise_panic_screen
 panic_halt:
     ldr r0, =ADDR_WatchdogRegister_Control
     mov r1, #0
     str r1, [r0]
 2:
     b 2b
-.size cfw_panic_entry, .-cfw_panic_entry
+.size reprise_panic_entry, .-reprise_panic_entry
 .ltorg
 
 .section .bss.panic,"aw",%nobits
 .balign 8
-cfw_panic_entered:
+reprise_panic_entered:
     .space 4
-.global cfw_pager_abort
-cfw_pager_abort:
+.global reprise_pager_abort
+reprise_pager_abort:
     .space 4
 
-.global cfw_panic_frame
-cfw_panic_frame:
+.global reprise_panic_frame
+reprise_panic_frame:
     .space PANIC_FRAME_BYTES
 .balign 8
-cfw_panic_stack:
+reprise_panic_stack:
     /* The screen, the report capture and the owner lookup use under 1 KiB. */
     .space 3072
-cfw_panic_stack_top:
+reprise_panic_stack_top:

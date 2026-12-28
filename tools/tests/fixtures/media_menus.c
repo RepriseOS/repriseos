@@ -3,8 +3,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
-#define CFW_OSOS_H
-#define CFW_PATCH_H
+#define REPRISE_OSOS_H
+#define REPRISE_PATCH_H
 #define PATCH_ARM
 #include "../../../rvx-sdk/osos-2.0.5.h"
 
@@ -77,7 +77,7 @@ static void osos_context_menu_destroy(struct osos_context_menu *menu)
     menu_destroys++;
 }
 
-unsigned cfw_rvx_video_menu(void *menu, void *c, int row, const void *item, int tv)
+unsigned rvx_video_menu(void *menu, void *c, int row, const void *item, int tv)
 {
     assert(menu && c == &controller);
     rvx_calls++;
@@ -99,7 +99,7 @@ static void reset(void)
 
 int main(void)
 {
-    int (*menus[])(void *, int) = {cfw_movie_menu, cfw_tv_episode_menu};
+    int (*menus[])(void *, int) = {reprise_movie_menu, reprise_tv_episode_menu};
     for (int tv = 0; tv < 2; tv++) {
         /* Extension rows get Cancel after them. */
         reset();
@@ -120,11 +120,11 @@ int main(void)
     /* Invalid rows ask no extension. */
     reset();
     rvx_rows = 1;
-    assert(cfw_movie_menu(&controller, -1) == 1 && !rvx_calls && !menu_inits);
+    assert(reprise_movie_menu(&controller, -1) == 1 && !rvx_calls && !menu_inits);
     missing_model = 1;
-    assert(cfw_movie_menu(&controller, 1) == 1 && !rvx_calls);
+    assert(reprise_movie_menu(&controller, 1) == 1 && !rvx_calls);
     missing_model = 0;
     valid = 0;
-    assert(cfw_tv_episode_menu(&controller, 1) == 1 && !rvx_calls);
+    assert(reprise_tv_episode_menu(&controller, 1) == 1 && !rvx_calls);
     return 0;
 }

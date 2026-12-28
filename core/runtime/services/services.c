@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
 #include "runtime/ui/native/native_ui.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "resident/patch.h"
 #include "rv_debug.h"
@@ -31,19 +31,19 @@ static u32 heap_cost(u32 bytes)
 /* Masked: an extension may allocate and free on the USB task. */
 void rvx_count_alloc(Pkg *p, u32 bytes)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (!p)
         core_bytes += heap_cost(bytes);
     else if ((p->live += heap_cost(bytes)) > p->peak)
         p->peak = p->live;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 void rvx_count_free(Pkg *p, u32 bytes)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     *(p ? &p->live : &core_bytes) -= heap_cost(bytes);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 extern const uint8_t __rvx_boot_start[];
@@ -73,13 +73,13 @@ void *rvx_alloc(Pkg *p, u32 bytes)
     b->bytes = bytes;
     rvx_count_alloc(p, sizeof *b + bytes);
     /* Masked: an extension may allocate and free on the USB task. */
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     b->next = *heap;
     b->link = heap;
     if (b->next)
         b->next->link = &b->next;
     *heap = b;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return b + 1;
 }
 
@@ -88,12 +88,12 @@ void rvx_free(Pkg *p, void *data)
     struct rvx_block *b = data ? (struct rvx_block *)data - 1 : NULL;
     if (!b || b->owner != p || !b->link)
         return;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     *b->link = b->next;
     if (b->next)
         b->next->link = b->link;
     b->link = NULL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (p) {
         rvx_forget_colors(p, data, b->bytes);
         rvx_forget_provider(p, data, b->bytes);
@@ -104,7 +104,7 @@ void rvx_free(Pkg *p, void *data)
 }
 
 /* Calls for the UI task (rv_ui_post). The queue and `post_armed` change under
- * cfw_rvx_lock. The task that sets `post_armed` starts the timer, and the
+ * rvx_lock. The task that sets `post_armed` starts the timer, and the
  * flag stays set until the timer's event has run the calls, so one task at a
  * time is in Timer_Start, apart from a sleep (ui_timer.c): TimeManager_Arm
  * tests the timer's armed flag before it takes its lock. Timer_Start takes
@@ -128,7 +128,7 @@ static void post_event(struct rvx_ui_timer *timer)
     int more;
     for (;;) {
         struct post call = {0};
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         /* An unload inside a call may have dropped the rest. */
         if (!post_count)
             left = 0;
@@ -141,7 +141,7 @@ static void post_event(struct rvx_ui_timer *timer)
         } else {
             post_armed = more;
         }
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (!left)
             break;
         left--;
@@ -168,7 +168,7 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
     if (!p || !callback)
         return BAD_ARGUMENT;
     int result = OK, start = 0;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     u32 i = 0;
     while (i < post_count &&
            (posts[i].pkg != p || posts[i].callback != callback || posts[i].arg != arg))
@@ -179,7 +179,7 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
         posts[post_count++] = (struct post){p, callback, arg};
     if (result == OK && !post_armed)
         start = post_armed = 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (start)
         rvx_ui_timer_start(&post_timer, POST_MS);
     return result;
@@ -189,7 +189,7 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
  * them for NULL. */
 void rvx_drop_posts(Pkg *p, const struct rvx_module *m)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     u32 kept = 0;
     for (u32 i = 0; i < post_count; i++) {
         const struct post *c = posts + i;
@@ -200,7 +200,7 @@ void rvx_drop_posts(Pkg *p, const struct rvx_module *m)
         posts[kept++] = *c;
     }
     post_count = kept;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 RVX_BOOT void rvx_cleanup(Pkg *p)
@@ -336,7 +336,7 @@ void rv_ui_refresh(rv_extension_handle self, const char *s)
     Pkg *p = (Pkg *)self;
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p &&
-            (!s || (f->screen->id && cfw_string_equal(f->screen->id, s)))) {
+            (!s || (f->screen->id && reprise_string_equal(f->screen->id, s)))) {
             if (f->native)
                 core_lists_ask_available(f->native, f->screen, &f->ctx);
             rvx_native_refresh(f);
@@ -531,7 +531,7 @@ int rv_sleep_timer_set(int choice)
 
 void rv_setting_flush(void)
 {
-    cfw_rvx_flush();
+    rvx_flush();
 }
 
 void *rv_alloc(rv_extension_handle self, uint32_t bytes)
@@ -551,12 +551,12 @@ uint32_t rv_heap_free_bytes(void)
 
 uint32_t rv_irq_save(void)
 {
-    return cfw_rvx_lock();
+    return rvx_lock();
 }
 
 void rv_irq_restore(uint32_t state)
 {
-    cfw_rvx_unlock(state);
+    rvx_unlock(state);
 }
 
 int rv_module_load(rv_extension_handle self, uint32_t module)
@@ -748,7 +748,7 @@ int rv_media_library_step_stop(void)
  * matches for every first-party extension. Rejected packages are on their
  * own list and absent here. */
 static struct rv_debug_info debug = {
-    CFW_BUILD_ID,
+    REPRISE_BUILD_ID,
     &rvx_packages,
     offsetof(struct rvx_package, next),
     offsetof(struct rvx_package, owner),

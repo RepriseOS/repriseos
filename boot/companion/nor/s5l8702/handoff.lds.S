@@ -31,7 +31,7 @@ SECTIONS {
     ASSERT(SIZEOF(.ososheader) == OSOS_HEADER_BYTES, "OSOS header length changed")
 
     image_limit = NATIVE_HELPER_BASE;
-    .cfw.native 0 : { *(.cfw.native) }
+    .reprise.native 0 : { *(.reprise.native) }
 
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }
 }

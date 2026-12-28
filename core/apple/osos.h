@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#ifndef CFW_OSOS_H
-#define CFW_OSOS_H
+#ifndef REPRISE_OSOS_H
+#define REPRISE_OSOS_H
 
 #include "osos-2.0.5.h"
 

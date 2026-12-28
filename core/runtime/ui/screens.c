@@ -3,7 +3,7 @@
 
 #include "screens.h"
 #include "runtime/services/ui_timer.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 
 struct frame *rvx_top;
@@ -388,7 +388,7 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
     /* A screen waiting to close stays instead of opening a second copy. */
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p && f->pop_pending && !f->leaving &&
-            cfw_string_equal(f->screen->id, id)) {
+            reprise_string_equal(f->screen->id, id)) {
             f->pop_pending = 0;
             f->ctx.arg = arg;
             rvx_native_refresh(f);
@@ -399,7 +399,7 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
         if (!m->image && p->records[i].trigger == 1) {
             const char *s = p->strings + p->records[i].first_screen;
             for (unsigned j = 0; j < p->records[i].screens; j++) {
-                if (cfw_string_equal(s, id)) {
+                if (reprise_string_equal(s, id)) {
                     if (rvx_load_module(p, i) != OK)
                         return NOT_FOUND;
                     break;
@@ -412,7 +412,7 @@ static int open_id(Pkg *p, const char *id, void *arg, void *controller)
             continue;
         const struct screen *screens = m->desc->screens;
         for (u32 j = 0; j < m->desc->screen_count; j++)
-            if (cfw_string_equal(screens[j].id, id)) {
+            if (reprise_string_equal(screens[j].id, id)) {
                 struct frame *f = frame(p, arg);
                 if (!f)
                     return NO_MEMORY;
@@ -477,7 +477,8 @@ void rvx_pop(Pkg *p)
 int rvx_close(Pkg *p, const char *id)
 {
     for (struct frame *f = rvx_top; id && f; f = f->parent)
-        if (f->ctx.self == p && !f->leaving && cfw_string_equal(f->screen->id, id)) {
+        if (f->ctx.self == p && !f->leaving &&
+            reprise_string_equal(f->screen->id, id)) {
             rvx_pop_frame(f);
             return OK;
         }
@@ -490,7 +491,7 @@ void rvx_select(Pkg *p, const char *id, u32 row)
 {
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p && id && f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
-            cfw_string_equal(f->screen->id, id)) {
+            reprise_string_equal(f->screen->id, id)) {
             if (f->ctx.controller == rvx_top_controller()) {
                 rvx_highlight(f, row);
             } else {

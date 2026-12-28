@@ -154,7 +154,7 @@ static int setting_on(const struct installed *i)
 static int guest_of(const struct installed *i, const struct core_screen *s)
 {
     return i->host && i->host == s->owner &&
-           cfw_string_equal(s->name, i->host_screen->id);
+           reprise_string_equal(s->name, i->host_screen->id);
 }
 
 /* The events of a guest row on a layout of its host: chosen, and on the split
@@ -199,18 +199,18 @@ RVX_BOOT static void attach(struct installed *i)
 {
     const struct menu_entry *e = i->entry;
     Pkg *h = rvx_packages;
-    while (h && (h->state != 2 || !cfw_string_equal(h->id, e->host)))
+    while (h && (h->state != 2 || !reprise_string_equal(h->id, e->host)))
         h = h->next;
     const struct rvx_descriptor *d = h ? h->modules[0].desc : NULL;
     for (u32 n = 0; d && n < d->screen_count; n++) {
         const struct screen *s = (const struct screen *)d->screens + n;
         if (s->kind != RV_SCREEN_KIND_LIST || !s->id || !s->list.count ||
-            !cfw_string_equal(s->id, e->host_screen))
+            !reprise_string_equal(s->id, e->host_screen))
             continue;
         u32 count = s->list.count, index = e->host_after ? count : count - 1;
         for (u32 k = 0; e->host_after && k < count && index == count; k++)
             if (s->list.rows[k].id &&
-                cfw_string_equal(s->list.rows[k].id, e->host_after))
+                reprise_string_equal(s->list.rows[k].id, e->host_after))
                 index = k;
         if (index < count) {
             i->host = h;
@@ -225,7 +225,7 @@ int rvx_entries_valid(const Pkg *p, const struct menu_entry *e, u32 count)
 {
     for (u32 n = 0; n < count; n++, e++)
         if (e->menus_high ||
-            (e->host ? !e->host_screen || cfw_string_equal(e->host, p->id) ||
+            (e->host ? !e->host_screen || reprise_string_equal(e->host, p->id) ||
                            (e->menus & (e->menus - 1))
                      : e->host_screen || e->host_after || !e->menus ||
                            ((e->menus & MENU_PHOTOS) && e->after &&
@@ -338,7 +338,7 @@ void rvx_theme_changed(void)
     osos_ui_invalidate();
 }
 
-int cfw_rvx_property(u32 type, u32 property, uintptr_t *out)
+int rvx_property(u32 type, u32 property, uintptr_t *out)
 {
     for (struct installed *i = rvx_installed; property >= 0x72500000 && i;
          i = i->next) {
@@ -371,7 +371,7 @@ static u32 action(void *controller, const char *action, u32 arg, const void *nex
 {
     if (action && action[0] == 'P' && action[1] == 'R')
         for (struct installed *i = rvx_installed; i; i = i->next)
-            if (cfw_string_equal(i->action + 3, action + 2)) {
+            if (reprise_string_equal(i->action + 3, action + 2)) {
                 if (arg != ActionSupportQuery)
                     core_panes_show(i->item, controller);
                 return 1;
@@ -386,7 +386,7 @@ int rvx_menu_action(void *controller, const char *action, u32 arg, int stock)
     if (!action || action[0] != 'R' || action[1] != 'V' || action[2] != 'X')
         return 0;
     for (struct installed *i = rvx_installed; i; i = i->next)
-        if (cfw_string_equal(i->action, action)) {
+        if (reprise_string_equal(i->action, action)) {
             if (arg != ActionSupportQuery) {
                 struct context ctx = {i->pkg, controller, NULL, NULL, -1, NULL};
                 if (stock && i->entry->menus & MENU_CONTEXT)
@@ -479,7 +479,7 @@ RVX_BOOT void rvx_install_menus(void)
     rvx_context_menus_bind();
 }
 
-void cfw_rvx_register_ui(void *bank)
+void rvx_register_ui(void *bank)
 {
     rvx_bank = bank;
     rvx_register_controller();
@@ -518,8 +518,8 @@ static void host_rows(void *list, u32 table, u32 item, u32 metadata)
     }
 }
 
-void cfw_rvx_menu_row(void *list, u32 table, u32 item, const void *row, u32 bytes,
-                      u32 metadata)
+void rvx_append_menu_row(void *list, u32 table, u32 item, const void *row, u32 bytes,
+                         u32 metadata)
 {
     if (!rvx_installed || bytes != ROW_BYTES)
         return;
@@ -614,7 +614,7 @@ static void unbound_long_press(void *map, u32 layout)
     read_events(map, event, w.at);
 }
 
-void cfw_rvx_menu_events(void *map, u32 screen, u32 layout)
+void rvx_menu_events(void *map, u32 screen, u32 layout)
 {
     static const u32 screens[] = {
         RES_MainMenus_Main_Screen, RES_MainMenus_Music_Screen,

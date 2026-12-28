@@ -13,18 +13,18 @@
 #include "../../../core/resident/panic/recovery.h"
 #include "../../../core/resident/settings/store.h"
 
-u32 cfw_rvx_running;
+u32 rvx_running;
 Pkg *rvx_packages;
 static void *current_task;
 #undef ADDR_Kernel_current_task
 #define ADDR_Kernel_current_task ((uintptr_t)&current_task)
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     return 0;
 }
 
-void cfw_rvx_unlock(u32 s)
+void rvx_unlock(u32 s)
 {
     (void)s;
 }
@@ -37,19 +37,19 @@ u32 rvx_hash(const char *s)
     return h;
 }
 
-static struct cfw_crash_mark stored_marks[CFW_CRASH_MARKS];
+static struct reprise_crash_mark stored_marks[REPRISE_CRASH_MARKS];
 static uint32_t stored_bytes;
 static uint32_t released, releases;
 
-uint32_t cfw_store_get(uint32_t key, void *data, uint32_t capacity)
+uint32_t reprise_store_get(uint32_t key, void *data, uint32_t capacity)
 {
-    assert(key == CFW_STORE_CRASHED);
+    assert(key == REPRISE_STORE_CRASHED);
     uint32_t size = stored_bytes < capacity ? stored_bytes : capacity;
     memcpy(data, stored_marks, size);
     return size;
 }
 
-void cfw_recovery_release(uint32_t hash)
+void reprise_recovery_release(uint32_t hash)
 {
     released = hash;
     releases++;
@@ -96,7 +96,7 @@ int main(void)
     a->next = b;
     rvx_packages = a;
     struct panic_frame f = {0};
-    struct cfw_crash_owner out;
+    struct reprise_crash_owner out;
 
     /* The core: addresses in no image. */
     f.exception_lr = 0x08000000;
@@ -145,17 +145,17 @@ int main(void)
     /* Another task leaves the held marker alone, also once the holder left
      * first. */
     u32 other = rvx_enter(a);
-    assert(cfw_rvx_running == rvx_hash("beta"));
+    assert(rvx_running == rvx_hash("beta"));
     current_task = &ui;
     u32 nested = rvx_enter(a);
-    assert(nested == rvx_hash("beta") && cfw_rvx_running == rvx_hash("alpha"));
+    assert(nested == rvx_hash("beta") && rvx_running == rvx_hash("alpha"));
     rvx_leave(nested);
-    assert(cfw_rvx_running == rvx_hash("beta"));
+    assert(rvx_running == rvx_hash("beta"));
     rvx_leave(outer);
-    assert(!cfw_rvx_running);
+    assert(!rvx_running);
     current_task = &usb;
     rvx_leave(other);
-    assert(!cfw_rvx_running);
+    assert(!rvx_running);
     /* A marker that names no package. */
     Pkg gamma = {.owner = rvx_hash("gamma")};
     outer = rvx_enter(&gamma);

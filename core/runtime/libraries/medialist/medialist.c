@@ -12,7 +12,7 @@
 #include "runtime/ui/screens.h"
 #include "osos.h"
 #include "resident/patch.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
 
@@ -157,7 +157,7 @@ static int chosen(struct frame *f, void *event)
     /* The canvas counts the notification; its layout binds nothing to it. */
     osos_controller_handle_event(f->ctx.controller, event);
     /* Apple's handler reads the row from the list on screen. */
-    if (cfw_string_equal(row, "HandleAddToOTG"))
+    if (reprise_string_equal(row, "HandleAddToOTG"))
         ((void (*)(void *,
                    int32_t))l->stock[MediaListController_add_to_on_the_go_method / 4])(
             l->controller, rvx_media_list.row);

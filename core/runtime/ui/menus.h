@@ -3,7 +3,7 @@
 #include "runtime/ui/native/native_ui.h"
 #include "runtime/runtime.h"
 #include "osos.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "rv_sites.h"
 
 /* The menu entries of started extensions, shared by menus.c, context_menus.c,

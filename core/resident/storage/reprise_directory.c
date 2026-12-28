@@ -29,8 +29,8 @@ static const char *const root_names[] = {
 #define ROOT_COUNT (sizeof root_names / sizeof root_names[0])
 static struct position roots[ROOT_COUNT];
 static uint32_t generation, changes_in_progress;
-extern uint32_t cfw_rvx_lock(void);
-extern void cfw_rvx_unlock(uint32_t);
+extern uint32_t rvx_lock(void);
+extern void rvx_unlock(uint32_t);
 
 _Static_assert(offsetof(struct fat_entry, long_slots) == 64,
                "FAT LFN descriptor offset");
@@ -68,10 +68,10 @@ static int is_directory(const struct directory_ref *ref)
 
 /* The native matcher builds a fresh reference, including its long-name slots.
  * Each cached name fits in one LFN slot, possibly in the preceding sector. */
-PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
-                                                   struct directory_ref *parent,
-                                                   const char *name, void *work,
-                                                   unsigned mode)
+PATCH_ARM struct directory_ref *reprise_lookup(void *cursor,
+                                               struct directory_ref *parent,
+                                               const char *name, void *work,
+                                               unsigned mode)
 {
     lookup_fn lookup = (lookup_fn)ADDR_Fat_LookupName;
     struct position *slot = NULL;
@@ -80,19 +80,19 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
     if (!slot)
         return lookup(cursor, parent, name, work, mode, UINT32_MAX);
 
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     struct position saved = *slot;
     uint32_t epoch = generation;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 
     if (saved.start && saved.volume == parent->volume) {
         struct directory_ref *ref = lookup(NULL, parent, name, work, mode, saved.start);
-        irq = cfw_rvx_lock();
+        irq = rvx_lock();
         int valid = epoch == generation && is_directory(ref) &&
                     ref->sector == saved.sector && ref->slot == saved.slot;
         if (!valid && epoch == generation)
             slot->volume = NULL;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (valid)
             return ref;
         if (ref)
@@ -102,10 +102,10 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
     struct directory_ref *ref = lookup(NULL, parent, name, work, mode, UINT32_MAX);
     if (is_directory(ref) && ref->entry->long_slots <= 1) {
         uint32_t start = ref->entry->long_slots ? ref->entry->long_sector : ref->sector;
-        irq = cfw_rvx_lock();
+        irq = rvx_lock();
         if (epoch == generation && !changes_in_progress && start)
             *slot = (struct position){parent->volume, start, ref->sector, ref->slot};
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
     }
     return ref;
 }
@@ -114,30 +114,30 @@ PATCH_ARM struct directory_ref *cfw_reprise_lookup(void *cursor,
  * sector. */
 static void begin_change(void)
 {
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     for (unsigned i = 0; i < ROOT_COUNT; i++)
         roots[i].volume = NULL;
     generation++;
     changes_in_progress++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 static void end_change(void)
 {
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     changes_in_progress--;
     generation++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
-PATCH_ARM void cfw_reprise_invalidate_volume(void *volume)
+PATCH_ARM void reprise_invalidate_volume(void *volume)
 {
     begin_change();
     ((void (*)(void *))ADDR_Fat_InvalidateDriveBuffers)(volume);
     end_change();
 }
 
-int cfw_reprise_reload_database(void *database)
+int reprise_reload_database(void *database)
 {
     begin_change();
     int result = ((int (*)(void *))ADDR_Library_LoadDatabases)(database);

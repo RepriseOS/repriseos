@@ -54,7 +54,7 @@ static uint32_t exception_kind;
 
 /* Apple's raise helper calls this in place of its uncaught-exception reporter,
  * which prints the exception and aborts. */
-PATCH_ARM void cfw_panic_uncaught(int kind, const char *what)
+PATCH_ARM void reprise_panic_uncaught(int kind, const char *what)
 {
     exception_kind = (uint32_t)kind + 1;
     ((void (*)(int, const char *))ADDR_Runtime_ReportUncaughtException)(kind, what);
@@ -399,14 +399,14 @@ static void render_line(const struct panic_frame *frame)
     for (unsigned x = 0; x < WIDTH; x++)
         pixels[x] = BACKGROUND;
 
-    if (cfw_recovery_valid() && CFW_CRASH_RECORD->report_id) {
+    if (reprise_recovery_valid() && REPRISE_CRASH_RECORD->report_id) {
         text(12, 16, 2, "WE RAN INTO AN ERROR");
         sad_ipod();
-        if (CFW_CRASH_RECORD->owner.hash) {
+        if (REPRISE_CRASH_RECORD->owner.hash) {
             char name[40];
             unsigned i = 0;
-            for (; i < sizeof name - 1 && CFW_CRASH_RECORD->owner.name[i]; i++)
-                name[i] = CFW_CRASH_RECORD->owner.name[i];
+            for (; i < sizeof name - 1 && REPRISE_CRASH_RECORD->owner.name[i]; i++)
+                name[i] = REPRISE_CRASH_RECORD->owner.name[i];
             name[i] = 0;
             text(12, 52, 1, name[0] ? name : "EXTENSION ERROR");
             text(12, 76, 1, "CENTER WILL RESTART WITHOUT");
@@ -417,13 +417,13 @@ static void render_line(const struct panic_frame *frame)
             text(12, 90, 1, "AT START TO SKIP EXTENSIONS.");
         }
         char path[32];
-        cfw_recovery_path(path, CFW_CRASH_RECORD->report_id);
+        reprise_recovery_path(path, REPRISE_CRASH_RECORD->report_id);
         text(12, 116, 1, "REPORT WILL BE SAVED AFTER RESTART:");
         text(12, 130, 1, path);
         text(12, 158, 1, "OPEN AN ISSUE AND ATTACH THE REPORT:");
         unsigned length = 0;
-        while (length < sizeof CFW_CRASH_RECORD->owner.repository &&
-               CFW_CRASH_RECORD->owner.repository[length])
+        while (length < sizeof REPRISE_CRASH_RECORD->owner.repository &&
+               REPRISE_CRASH_RECORD->owner.repository[length])
             length++;
         if (length > 88) {
             text(12, 172, 1, "SEE THE REPORT FOR THE LINK.");
@@ -434,7 +434,7 @@ static void render_line(const struct panic_frame *frame)
                 char line[41];
                 unsigned i = 0;
                 for (; i < 40 && 8 + half * 40 + i < length; i++)
-                    line[i] = CFW_CRASH_RECORD->owner.repository[8 + half * 40 + i];
+                    line[i] = REPRISE_CRASH_RECORD->owner.repository[8 + half * 40 + i];
                 line[i] = 0;
                 text(12, 172 + half * 14, 1, line);
             }
@@ -503,21 +503,21 @@ static void render_line(const struct panic_frame *frame)
     field(166, 224, 1, "SP", frame->sp);
 }
 
-void cfw_panic_screen(struct panic_frame *frame)
+void reprise_panic_screen(struct panic_frame *frame)
 {
     REG32(ADDR_WatchdogRegister_Control) = 0;
     static struct panic_trace trace;
     complete_frame(frame, &trace);
     /* The record is committed before the runtime's lookup runs. A fault in the
-     * lookup re-enters cfw_panic_entry, which halts with the screen dark, and
+     * lookup re-enters reprise_panic_entry, which halts with the screen dark, and
      * the Menu and Center reset out of it loses the record. */
-    cfw_recovery_capture(frame, &trace, NULL);
-    struct cfw_crash_owner owner;
-    if (cfw_rvx_crash_owner(frame, &owner))
-        cfw_recovery_capture(frame, &trace, &owner);
+    reprise_recovery_capture(frame, &trace, NULL);
+    struct reprise_crash_owner owner;
+    if (rvx_gate_crash_owner(frame, &owner))
+        reprise_recovery_capture(frame, &trace, &owner);
     uint32_t backlight[4];
-    cfw_panic_backlight(backlight);
-    cfw_recovery_backlight(backlight);
+    reprise_panic_backlight(backlight);
+    reprise_recovery_backlight(backlight);
     show_pixels(frame);
-    cfw_recovery_wait();
+    reprise_recovery_wait();
 }

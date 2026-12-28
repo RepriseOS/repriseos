@@ -117,11 +117,13 @@ def build_rockbox(config, out, rockbox):
     env["PATH"] = str(Path(prefix).parent) + os.pathsep + env.get("PATH", "")
     env["VERSION"] = target["rockbox_version"]
     makefile = directory / "Makefile"
+    flags = f' -DIPOD_REPRISE_FILE_BOOT -I"{ROOT / "boot"}"'
     configuration = {
         "source": str(rockbox.resolve()),
         "loader_include": str(ROOT / "boot"),
         "prefix": prefix,
         "version": target["rockbox_version"],
+        "flags": flags,
     }
     stamp = directory / "configuration.json"
     if not stamp.is_file() or json.loads(stamp.read_text()) != configuration:
@@ -141,7 +143,6 @@ def build_rockbox(config, out, rockbox):
             for line in text.splitlines()
             if line.startswith("export EXTRA_DEFINES=")
         )
-        flags = f' -DIPOD_CFW_FILE_BOOT -I"{ROOT / "boot"}"'
         makefile.write_text(text.replace(line, line + flags, 1))
     stamp.write_text(json.dumps(configuration, sort_keys=True) + "\n")
     (directory / "build.log").write_text(run(["make", f"-j{jobs}"], directory, env))
@@ -179,7 +180,7 @@ def build_rockbox(config, out, rockbox):
                 packager / "mks5lboot",
                 "--mkdfu-inst",
                 out / "bootloader-ipod6g.ipod",
-                out / "install-rockbox-cfw.dfu",
+                out / "install-rockbox-reprise.dfu",
             ],
             out,
         )
@@ -188,7 +189,7 @@ def build_rockbox(config, out, rockbox):
                 packager / "mks5lboot",
                 "--mkdfu-uninst",
                 "ipod6g",
-                out / "uninstall-rockbox-cfw.dfu",
+                out / "uninstall-rockbox-reprise.dfu",
             ],
             out,
         )
