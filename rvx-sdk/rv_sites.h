@@ -359,3 +359,16 @@
 #define RV_SITE_BitmapShowcaseView_CreateStep_entry 0xb69ec7de /* API 2.60 */
 #define RV_SITE_RGB565_ToYuv420_entry 0xab094043 /* API 2.60 */
 #define RV_SITE_BGRA8888_ToYuv420_entry 0xdd6733d4 /* API 2.60 */
+/* The UI loop: the wait for its timer, and the timer's start after the wait. */
+#define RV_SITE_UI_RunMessageLoop_WaitTick_call 0x2f5cb8f0 /* API 2.61 */
+#define RV_SITE_UI_RunMessageLoop_StartTimer_call 0x18244323 /* API 2.61 */
+/* A message on its way to an event queue. TimeManager_Run and a few others send
+ * past it. The hook gets wait_for_node behind `next`. */
+#define RV_SITE_EventManager_ForwardMessage_entry 0x673a2b0c /* API 2.61 */
+/* An event for the power controller. The UI loop runs one in a pass. */
+#define RV_SITE_PowerController_PostEvent_entry 0x122ac5dc /* API 2.61 */
+/* A layer with a new picture. */
+#define RV_SITE_GraniteLayerManager_Update_Commit_call 0x50f752d6 /* API 2.61 */
+/* The two views that count the passes of the UI loop. */
+#define RV_SITE_BitmapShowcaseView_BeforeFrame_slot 0x41f65c52 /* API 2.61 */
+#define RV_SITE_DaisyView_BeforeFrame_slot 0x52eaf900 /* API 2.61 */
