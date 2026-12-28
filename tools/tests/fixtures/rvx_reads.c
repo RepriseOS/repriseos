@@ -35,6 +35,12 @@ void cfw_rvx_unlock(u32 s)
     (void)s;
 }
 
+int rvx_file_ready(File *f)
+{
+    (void)f;
+    return 1;
+}
+
 static int posts, immediate, callbacks;
 static jmp_buf idle;
 

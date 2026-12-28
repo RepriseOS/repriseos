@@ -34,6 +34,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_log",
                 "rvx_reads",
                 "rvx_ui_timer",
+                "rvx_asset_files",
                 "rvx_fat_names",
                 "rvx_fat_info",
                 "rvx_library_step",
