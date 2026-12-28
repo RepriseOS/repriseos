@@ -31,6 +31,8 @@ bool file_layout_ok(struct disk_layout *layout, uint64_t total, uint64_t *start,
         scale = layout->partition_scale;
         if (scale != 1 && scale != 2 && scale != 4 && scale != 8)
             return reject(layout, LAYOUT_BOOT_SECTOR_LOCATION, i + 1);
+        if (layout->block && (*bytes % layout->block || scale * 512 % layout->block))
+            return reject(layout, LAYOUT_SECTOR_SIZE, i + 1);
         *start = (uint64_t)le32(p + 8) * scale;
         *end = *start + (uint64_t)le32(p + 12) * scale;
         uint32_t reserved = v[14] | ((uint32_t)v[15] << 8);

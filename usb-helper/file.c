@@ -583,12 +583,18 @@ static int remove_hfs_extension(void)
 /* The disk holds an HFS+ volume, behind an Apple Partition Map at the start of
    the disk or after the hidden firmware partition. Returns false, without
    touching the result, when there is none. */
-bool upload_prepare_hfs(uint64_t sectors)
+bool upload_prepare_hfs(uint64_t sectors, unsigned block)
 {
     uint64_t free_bytes;
     int rc = hfs_upload_mount(sectors, &data_start, &data_end, &free_bytes);
     if (rc == HFS_UPLOAD_NOT_FOUND)
         return false;
+    /* A CE-ATA drive writes whole blocks, which must stay inside the volume.
+     * The bootloader reads HFS+ from blocks of 512 and 4096 bytes only. */
+    if (!rc && block &&
+        ((block != 512 && block != 4096) || data_start % (block / 512) ||
+         data_end % (block / 512)))
+        rc = -333;
     if (!load_config())
         return true;
     if (rc) {
