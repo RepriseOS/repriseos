@@ -139,6 +139,7 @@ struct rvx_package {
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
     uint8_t disabled, boot_disabled;
+    uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
     uint16_t core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
@@ -369,6 +370,7 @@ void rvx_libraries_forget(Pkg *, const struct rvx_module *);
  * started the extensions. */
 void rvx_libraries_settle(void);
 int rvx_read_exact(Pkg *, File *, void *, u32);
+void rvx_settings_load(Pkg *);
 int32_t rvx_get_int(Pkg *, uint16_t);
 int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);

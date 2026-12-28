@@ -12,6 +12,8 @@ Settings are declared in the descriptor. The core stores them under the extensio
 
 `rv_setting_read` and `rv_setting_write` apply no fallback.
 
+The core reads the stored settings when the extension starts. Reading a setting later needs no disk.
+
 ## Labels
 
 | Macro | Declares |
