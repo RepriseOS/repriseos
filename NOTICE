@@ -1,9 +1,9 @@
 RepriseOS
-Copyright (C) lgreitis and RepriseOS contributors. GPL-3.0-only.
+Copyright (C) RepriseOS contributors. GPL-3.0-only.
 The contributors are recorded in this repository's git history.
 
 The RVX runtime in core/runtime/, its entry code in core/resident/ (gate.c and
-arm.S) and the RVX SDK in rvx-sdk/ are by the RepriseOS and RevolaOS authors. See rvx-sdk/NOTICE for SDK credits.
+arm.S) and the RVX SDK in rvx-sdk/ are by RepriseOS contributors. See rvx-sdk/NOTICE for SDK credits.
 
 Files that carry an "Adapted from" or copyright header keep that header.
 

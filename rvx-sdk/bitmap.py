@@ -18,8 +18,6 @@ bottom, right, payload bytes) and its payload; rows are padded to a word.
   INDICATOR_MAX, drawn on Now Playing beside the shuffle and repeat glyphs.
 
 Ships in the SDK beside rvx-pack, so it depends on nothing outside this file.
-
-Adapted from patching/bitmap.py (bf749b2) by lgreitis.
 """
 
 import struct

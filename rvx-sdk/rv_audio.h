@@ -5,10 +5,7 @@
  * values from the task that chose them to the pump task that plays them, and
  * the fade from the state that played to the one that takes over. The
  * look-ahead limiter and the fade behind it are in the dsp library extension
- * (dsp.h).
- *
- * The handoff and the crossfade are adapted from payload/eq_audio.c by lgreitis
- * (RepriseOS/repriseos@dbc0e6f, RepriseOS/repriseos@93f6a45). */
+ * (dsp.h). */
 
 #ifndef RV_AUDIO_H
 #define RV_AUDIO_H

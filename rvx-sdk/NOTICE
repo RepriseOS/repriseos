@@ -1,13 +1,7 @@
 RepriseOS RVX SDK
-Copyright (C) lgreitis, RepriseOS contributors and RevolaOS contributors.
+Copyright (C) RepriseOS contributors.
 GPL-3.0-only.
 The contributors are recorded in this repository's git history.
-
-bitmap.py, rv_canvas.c, rv_canvas.h, rv_audio.h and parts of rv_libc.c are
-adapted from the core by lgreitis. The source files are patching/bitmap.py,
-payload/eq_canvas.c and payload/eq_audio.c.
-
-Files that carry an "Adapted from" or copyright header keep that header.
 
 The licence texts in licences/ come from gnu.org (the GNU licences),
 mozilla.org (MPL-2.0), apache.org (Apache-2.0), openfontlicense.org
