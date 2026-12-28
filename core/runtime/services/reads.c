@@ -129,7 +129,7 @@ static PATCH_ARM u32 read_event(void *self, const uint8_t *event)
         if (r) {
             done = *r;
             r->state = READ_FREE;
-            r->file->busy = 0;
+            r->file->busy = FILE_IDLE;
             r->file->pos += r->got;
         }
         cfw_rvx_unlock(s);
@@ -180,12 +180,13 @@ int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, vo
         return NO_MEMORY;
     struct read *r = NULL;
     u32 s = cfw_rvx_lock();
-    for (struct read *it = reads; it < reads + READS && !r; it++)
+    /* Another task's call may have taken the file since the check above. */
+    for (struct read *it = reads; it < reads + READS && !r && !f->busy; it++)
         if (it->state == READ_FREE)
             r = it;
     if (r) {
         *r = (struct read){p, f, out, bytes, 0, ++read_seq, OK, done, arg, READ_QUEUED};
-        f->busy = 1;
+        f->busy = FILE_READING;
     }
     cfw_rvx_unlock(s);
     if (!r)
@@ -236,7 +237,7 @@ void rvx_drop_reads(Pkg *p, const File *f, const struct rvx_module *m)
             if (r->state == READ_DONE)
                 r->file->pos += r->got;
             r->state = READ_FREE;
-            r->file->busy = 0;
+            r->file->busy = FILE_IDLE;
         }
         cfw_rvx_unlock(s);
         if (!running)
