@@ -76,6 +76,20 @@ jobs:
           ref: main
           path: .extensions
           persist-credentials: false
+      # Homebrew holds an eApp, built with the SDK revision the extensions pin.
+      - name: Read the extensions' eApp SDK revision
+        id: eapp-sdk
+        run: |
+          if [[ -f .extensions/eapp-sdk.lock ]]; then
+            echo "revision=$(cat .extensions/eapp-sdk.lock)" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.eapp-sdk.outputs.revision != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RepriseOS/eapp-sdk
+          ref: ${{ steps.eapp-sdk.outputs.revision }}
+          path: .eapp-sdk
+          persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: manz/x17
@@ -95,6 +109,7 @@ jobs:
         working-directory: .extensions
         env:
           SDK: ${{ github.workspace }}/rvx-sdk
+          EAPP_SDK: ${{ github.workspace }}/.eapp-sdk
         run: |
           python "$SDK/names.py" --header "$SDK/osos-2.0.5.h" --warn extensions themes tools
           make -j8
