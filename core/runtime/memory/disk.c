@@ -67,12 +67,17 @@ static int ata_drive_closed(void)
     return !handle || !*(volatile u32 *)(handle + ATADrive_open);
 }
 
+/* A transfer has ended since the drive last powered up. */
+static volatile uint8_t transferred;
+
 /* Disk_InitAndOpen: (init_a, init_b), 0 on success. Each attempt resets the drive
  * in ATA_Init before ATA_Open. Attempts repeat while the drive stays closed:
  * ATA_Open refuses a drive that is open. */
 static u32 init_and_open(u32 init_a, u32 init_b, const void *next)
 {
     u32 result = 0;
+    /* The drive spins up now. The next transfer ends once it runs. */
+    transferred = 0;
     for (u32 attempt = 0; attempt < sizeof attempt_ms / sizeof attempt_ms[0];
          attempt++) {
         wake_limit_ms = attempt_ms[attempt];
@@ -97,11 +102,43 @@ static int managed(void)
  * even when a slow transfer spans several UI ticks. */
 static volatile u32 idle_ticks;
 
+/* The end of the last transfer. */
+enum { RUNNING_US = 1000 * 1000 };
+static volatile u32 transferred_at;
+/* No client had the disk when the last transfer began or ended. */
+static volatile uint8_t unmanaged;
+
+/* The ATA clock stays on while the drive goes to standby. The disk manager orders
+ * standby when its last hold ends. After a transfer without a client that order
+ * waits for the countdown. A pending client is no hold. */
+int rvx_disk_running(void)
+{
+    uint32_t powered = 0;
+    void *app = *(void **)ADDR_App;
+    if (!transferred)
+        return 0;
+    if (NATIVE_CALL(Clock_GetMicroseconds)() - transferred_at >= RUNNING_US) {
+        transferred = 0;
+        return 0;
+    }
+    if (!app || RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle ||
+        (!((const volatile u32 *)ADDR_DiskHoldTask_status)[1] &&
+         !(unmanaged && idle_ticks)))
+        return 0;
+    NATIVE_CALL(Disk_GetPowerState)(&powered);
+    return powered != 0;
+}
+
 static u32 transfer(u32 drive, u32 lba, u32 count, u32 buffer, const void *next)
 {
+    int began = managed();
     idle_ticks = 0;
     u32 result = rvx_next(next, drive, lba, count, buffer, 0, 0);
-    if (!managed())
+    transferred_at = NATIVE_CALL(Clock_GetMicroseconds)();
+    transferred = 1;
+    int ended = managed();
+    unmanaged = !began && !ended;
+    if (!ended)
         idle_ticks = 2;
     return result;
 }
@@ -112,6 +149,7 @@ static u32 process_message(u32 wait, u32 quit, const void *next)
 {
     u32 result = rvx_next(next, wait, quit, 0, 0, 0, 0);
     rvx_trim_bitmaps(0);
+    rvx_cache_tick();
     rvx_canvas_drawn();
     if (idle_ticks)
         rvx_retire_later();

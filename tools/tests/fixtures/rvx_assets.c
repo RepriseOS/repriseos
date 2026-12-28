@@ -40,10 +40,10 @@ int main(void)
     icon->pkg = &a;
     icon->data[e.stored - 1] = 42;
     cache->used = 2 * step;
-    assert(bitmap_find(cache, NULL, 7) == core);
-    assert(bitmap_find(cache, &a, 7)->data[12] == 42);
-    assert(!bitmap_find(cache, &a, 8));
-    assert(!bitmap_find(cache, &b, 7));
+    assert(bitmap_find(cache, NULL, 7, 0) == core);
+    assert(bitmap_find(cache, &a, 7, 0)->data[12] == 42);
+    assert(!bitmap_find(cache, &a, 8, 0));
+    assert(!bitmap_find(cache, &b, 7, 0));
     free(cache);
     return 0;
 }
