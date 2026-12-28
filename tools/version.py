@@ -20,6 +20,17 @@ def valid_version(value):
     )
 
 
+def tag_version(tag):
+    # Older installers look at every published vSemVer, even GitHub prereleases.
+    name = tag.removeprefix("preview/")
+    version = name.removeprefix("v")
+    if version == name or not valid_version(version):
+        return None
+    if name != tag and "-" not in version.partition("+")[0]:
+        return None
+    return version
+
+
 def identity(root, tag=None):
     def git(*args):
         return subprocess.check_output(
@@ -30,17 +41,19 @@ def identity(root, tag=None):
     dirty = bool(git("status", "--porcelain", "--untracked-files=normal"))
     tags = git("tag", "--points-at", "HEAD").splitlines()
     if tag is not None:
-        if not tag.startswith("v") or not valid_version(tag[1:]):
-            raise ValueError("Release tags must be v followed by SemVer")
+        if not tag_version(tag):
+            raise ValueError(
+                "Expected vSemVer or preview/vSemVer with a prerelease suffix"
+            )
         if dirty or tag not in tags:
             raise ValueError("A release requires a clean checkout at the requested tag")
     elif not dirty:
-        releases = [t for t in tags if t.startswith("v") and valid_version(t[1:])]
+        releases = [t for t in tags if tag_version(t)]
         if len(releases) > 1:
             raise ValueError("Multiple release tags at HEAD; select one with --tag")
         tag = next(iter(releases), None)
     revision += "-dirty" if dirty else ""
     return {
-        "version": tag[1:] if tag else "0.0.0-dev+" + revision,
+        "version": tag_version(tag) if tag else "0.0.0-dev+" + revision,
         "revision": revision,
     }

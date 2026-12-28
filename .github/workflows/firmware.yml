@@ -5,7 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v*', 'preview/v*']
   workflow_dispatch:
 
 permissions:
@@ -124,6 +124,10 @@ jobs:
         run: |
           release_args=()
           if [[ "$REF_TYPE" == tag ]]; then
+            if [[ "${REF_NAME%%+*}" == v*-* ]]; then
+              echo "::error::Use preview/v for prereleases to protect older installers"
+              exit 1
+            fi
             release_args+=(--tag "$REF_NAME")
           fi
           python tools/release.py "${release_args[@]}"
@@ -159,7 +163,7 @@ jobs:
           if-no-files-found: error
 
   draft-release:
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    if: github.ref_type == 'tag' && github.event_name == 'push'
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -190,17 +194,18 @@ jobs:
           printf '%s' "$PUBLIC_KEY" > "$key_file"
           unset SIGNING_SEED
           chmod +x build/releases/reprise
+          version="${RELEASE_TAG#preview/}"
           python3 tools/release_assets.py --directory build/releases --out build/release-assets \
             --reprise build/releases/reprise --seed "$seed_file" --key "$key_file" \
-            --version "${RELEASE_TAG#v}"
+            --version "${version#v}"
       - name: Create draft
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           release_args=()
-          if [[ "$RELEASE_TAG" == *-* ]]; then
+          if [[ "$RELEASE_TAG" == preview/* ]]; then
             release_args+=(--prerelease)
           fi
           gh release create "$RELEASE_TAG" build/release-assets/* --verify-tag --draft \
-            --title "RepriseOS $RELEASE_TAG" --generate-notes "${release_args[@]}"
+            --title "RepriseOS ${RELEASE_TAG#preview/}" --generate-notes "${release_args[@]}"
