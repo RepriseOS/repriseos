@@ -1150,7 +1150,8 @@ int (rv_asset_read)(rv_extension_handle self, const char *name, uint32_t offset,
  * streaming through it without reopening the extension's file on every
  * read as rv_asset_read does. RV_BAD_ARGUMENT for a compressed asset or one
  * whose preload is not never (rv_asset_load, rv_asset_read), RV_NOT_FOUND
- * when it is missing or unreadable. */
+ * when it is missing. The call reads no disk. The first read opens the
+ * extension's file, and returns RV_NOT_FOUND when that fails. */
 int (rv_asset_open)(rv_extension_handle self, const char *name, struct rv_file **file);
 /* Before the core decodes a bitmap asset for a Settings pane or a canvas
  * it asks `provider` (rv_theme.h; any function may be NULL, and a

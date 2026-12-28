@@ -17,6 +17,9 @@ enum {
     READ_CHUNK = 32 * 1024,
 };
 
+/* Apple's status for a missing file. */
+enum { FILE_NOT_FOUND = -43 };
+
 enum { READ_FREE, READ_QUEUED, READ_RUNNING, READ_DONE };
 
 /* state changes under cfw_rvx_lock: the worker takes QUEUED to RUNNING to DONE,
@@ -55,8 +58,8 @@ static PATCH_ARM int reader_main(int argc, char **argv)
         /* In chunks: Apple's volume lock holds for each call, and the UI's own
          * file calls wait for it. */
         u32 got = 0;
-        int e = 0;
-        while (got < r->bytes) {
+        int e = !r->bytes || rvx_file_ready(r->file) ? 0 : FILE_NOT_FOUND;
+        while (!e && got < r->bytes) {
             u32 n = r->bytes - got < READ_CHUNK ? r->bytes - got : READ_CHUNK, part = 0;
             e = osos_file_read(r->file->handle, (uint8_t *)r->out + got, n, &part);
             got += part;
