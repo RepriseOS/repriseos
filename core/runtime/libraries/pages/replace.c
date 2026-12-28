@@ -18,16 +18,20 @@
  * open that failed. */
 enum { WAIT_MS = 250, RETRY_MS = 2000 };
 
-static const u32 screens[RV_STOCK_REPLACEABLE] = {
-    [RV_STOCK_MAIN_MENU] = RES_MainMenus_Main_Screen,
-    [RV_STOCK_MUSIC] = RES_MainMenus_Music_Screen,
-    [RV_STOCK_NOW_PLAYING] = RES_NowPlaying_Screen,
-    [RV_STOCK_PLAYLISTS] = RES_MediaLists_Playlists_Screen,
-    [RV_STOCK_ARTISTS] = RES_MediaLists_Artists_Screen,
-    [RV_STOCK_ALBUMS] = RES_MediaLists_Albums_Screen,
-    [RV_STOCK_SONGS] = RES_MediaLists_Songs_Screen,
-    [RV_STOCK_GENRES] = RES_MediaLists_Genres_Screen,
-    [RV_STOCK_COMPOSERS] = RES_MediaLists_Composers_Screen,
+static const struct {
+    u32 screen, list; /* enum rv_media_list */
+} screens[RV_STOCK_REPLACEABLE] = {
+    [RV_STOCK_MAIN_MENU] = {RES_MainMenus_Main_Screen, 0},
+    [RV_STOCK_MUSIC] = {RES_MainMenus_Music_Screen, 0},
+    [RV_STOCK_NOW_PLAYING] = {RES_NowPlaying_Screen, 0},
+    [RV_STOCK_PLAYLISTS] = {RES_MediaLists_Playlists_Screen, RV_MEDIA_LIST_PLAYLISTS},
+    [RV_STOCK_ARTISTS] = {RES_MediaLists_Artists_Screen, RV_MEDIA_LIST_ARTISTS},
+    [RV_STOCK_ALBUMS] = {RES_MediaLists_Albums_Screen, RV_MEDIA_LIST_ALBUMS},
+    [RV_STOCK_SONGS] = {RES_MediaLists_Songs_Screen, RV_MEDIA_LIST_SONGS},
+    [RV_STOCK_GENRES] = {RES_MediaLists_Genres_Screen, RV_MEDIA_LIST_GENRES},
+    [RV_STOCK_COMPOSERS] = {RES_MediaLists_Composers_Screen, RV_MEDIA_LIST_COMPOSERS},
+    [RV_STOCK_PLAYLIST_CONTENTS] = {RES_MediaLists_NestedPlaylists_Screen,
+                                    RV_MEDIA_LIST_PLAYLIST_CONTENTS},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -44,7 +48,7 @@ static uint8_t bound;
 static u32 replaceable(u32 screen)
 {
     for (u32 i = RV_STOCK_NONE + 1; i < RV_STOCK_REPLACEABLE; i++)
-        if (screens[i] == screen)
+        if (screens[i].screen == screen)
             return i;
     return RV_STOCK_NONE;
 }
@@ -89,7 +93,7 @@ static int open_own(u32 which, void *below, void *controller,
     uint8_t opening = rvx_stand_in.opening;
     rvx_origin = &origin;
     rvx_stand_in = (struct rvx_stand_in){
-        controller, controller ? rvx_screen_id(controller) : screens[which], 1};
+        controller, controller ? rvx_screen_id(controller) : screens[which].screen, 1};
     /* Else Apple's jump to the playing song opens a second one over it. */
     if (which == RV_STOCK_NOW_PLAYING)
         NATIVE_CALL(NowPlayingModel_BlockIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
@@ -238,13 +242,8 @@ static u32 on_push(void *navigator, void *controller, u32 flags, const void *nex
     if (replaces(which, navigator, controller)) {
         struct rv_media_selection rows;
         const struct rvx_media_list_calls *media = rvx_media_list_library();
-        void *model = (uint8_t *)controller + MediaListController_model;
-        u32 list = which == RV_STOCK_SONGS    ? RV_MEDIA_LIST_SONGS
-                   : which == RV_STOCK_ALBUMS ? RV_MEDIA_LIST_ALBUMS
-                                              : RV_MEDIA_LIST_NONE;
-        int filled = list && media && *(void **)model;
-        if (filled)
-            media->select(list, model, &rows);
+        u32 list = screens[which].list;
+        int filled = list && media && media->replaced(list, controller, &rows);
         if (open_own(which, RV_FIELD(navigator, Navigator_top_controller, void *),
                      controller, filled ? &rows : NULL) == RV_OK)
             return 0;
@@ -361,8 +360,7 @@ int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_replaceable 
         return RV_NOT_FOUND;
     if (which == RV_STOCK_MAIN_MENU && (!found || found->kind != RV_SCREEN_KIND_CANVAS))
         return RV_BAD_ARGUMENT;
-    if ((which == RV_STOCK_SONGS || which == RV_STOCK_ALBUMS) &&
-        !rvx_media_list_need(p))
+    if (screens[which].list && !rvx_media_list_need(p))
         return RV_NO_MEMORY;
     int result = bind();
     if (result != RV_OK)

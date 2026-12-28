@@ -301,6 +301,7 @@ int rvx_present(struct frame *f, void *parent)
         dialog = status = progress = 0;
     int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
                  f->screen->kind != RV_SCREEN_KIND_STOCK;
+    int over_copy = 0;
     rvx_input_reset();
     void *c = NULL;
     if (native || f->screen->kind == RV_SCREEN_KIND_STOCK) {
@@ -370,7 +371,15 @@ int rvx_present(struct frame *f, void *parent)
             c = osos_create_screen_controller(osos_controller_registry(), screen,
                                               opens_on, transition);
             if (c) {
-                f->push_wait = PUSH_OPENED | PUSH_LAYOUT_CHANGED;
+                /* Over a copy of itself no layout changes, and nothing is drawn. The
+                 * two share a view. */
+                over_copy = opens_on == layout && f->parent &&
+                            f->parent->ctx.controller == parent &&
+                            f->parent->screen == f->screen;
+                if (over_copy)
+                    f->view = f->parent->view;
+                f->push_wait =
+                    over_copy ? PUSH_OPENED : PUSH_OPENED | PUSH_LAYOUT_CHANGED;
                 f->reveal_layout = opens_on != layout ? layout : 0;
             }
         }
@@ -422,6 +431,8 @@ int rvx_present(struct frame *f, void *parent)
         rvx_page_of(f)->opened(&f->ctx);
     if (f->page && f->opened && rvx_frame_of(c) == f)
         rvx_pages_library()->event(f, RVX_PAGE_OPENED);
+    if (over_copy && rvx_frame_of(c) == f)
+        rvx_canvas_redraw(f);
     if (track_push && rvx_frame_of(c) == f)
         rvx_advance_push(f, c, PUSH_OPENED);
     return OK;

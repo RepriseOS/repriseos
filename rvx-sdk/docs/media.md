@@ -47,14 +47,57 @@ static void play_next(const struct rv_context *ctx)
 
 ## Rows of a media list on a canvas
 
-A canvas that draws songs, albums or podcast episodes itself can give a row the behaviour it has in Apple's list.
+A canvas that draws one of Apple's lists gets the texts of its rows and can give a row the behaviour it has there.
 
 | Call | |
 |---|---|
+| `rv_media_list_get(selection, &info)` | which list it is, its title and the number of rows |
+| `rv_media_row(selection, index, &row)` | the two lines of a row, its songs, its cover's id and its kind |
 | `rv_media_menu_open(self, selection, index, title)` | opens the context menu Apple's list shows while Select is held, with the rows other extensions add. `title` shows in the title bar |
-| `rv_media_row_select(self, selection, index)` | does what Select does: a song or an episode plays and Now Playing opens, an album opens its songs |
+| `rv_media_row_select(self, selection, index)` | does what Select does: a song or an episode plays and Now Playing opens, any other row opens its list. Save Playlist and Clear Playlist return to Playlists |
 
-`selection` comes from `rv_media_selection_model`, and `index` is the row. Its `list` is `RV_MEDIA_LIST_SONGS`, `RV_MEDIA_LIST_ALBUMS` or `RV_MEDIA_LIST_PODCAST_EPISODES`. `model` is a `LibraryModelRef`, such as `(uint8_t *)ctx->list + MediaListController_model` in a context menu action. For songs its browser has the album selected.
+`selection` is the `ctx->selection` of a screen [in place of one of Apple's lists](interface.md#replacing-apples-screens). `index` counts every row Apple shows from 0, with All Songs, Genius and Save Playlist.
+
+```c
+static struct { char title[64], subtitle[64]; } kept[ROWS];
+static uint32_t count;
+
+static void read_rows(const struct rv_context *ctx)
+{
+    struct rv_media_list_info info = {.size = sizeof info};
+    if (rv_media_list_get(ctx->selection, &info) != RV_OK)
+        return; /* another list is open: keep the rows */
+    count = info.count;
+    for (uint32_t i = 0; i < ROWS && top + i < count; i++) {
+        struct rv_media_row row = {.size = sizeof row};
+        if (rv_media_row(ctx->selection, top + i, &row) != RV_OK)
+            continue;
+        rv_format(kept[i].title, sizeof kept[i].title, "%s", row.title);
+        rv_format(kept[i].subtitle, sizeof kept[i].subtitle, "%s", row.subtitle);
+    }
+}
+
+static void draw(const struct rv_context *ctx, int width, int height)
+{
+    read_rows(ctx);
+    for (uint32_t i = 0; i < ROWS && top + i < count; i++)
+        draw_row(i, kept[i].title, kept[i].subtitle, top + i == selected);
+}
+```
+
+| `row.kind` | |
+|---|---|
+| `RV_MEDIA_ROW_KIND_ITEM` | a song or an episode |
+| `RV_MEDIA_ROW_KIND_GROUP` | an album, artist, genre or composer |
+| `RV_MEDIA_ROW_KIND_PLAYLIST`, `_FOLDER` | a playlist, a folder of playlists |
+| `RV_MEDIA_ROW_KIND_ALL` | All Songs, All Albums, All Artists |
+| `RV_MEDIA_ROW_KIND_GENIUS` | Genius at the top of Playlists |
+| `RV_MEDIA_ROW_KIND_ACTION` | Save Playlist and Clear Playlist in On-The-Go |
+
+- Copy or draw a row's texts before you ask for the next row.
+- A canvas that slides out draws once more on an empty background. The calls return `RV_CONFLICT` when the next screen has read its list. Draw the rows you kept.
+
+A canvas of its own gets a selection from `rv_media_selection_model`. Its `list` is `RV_MEDIA_LIST_SONGS`, `RV_MEDIA_LIST_ALBUMS` or `RV_MEDIA_LIST_PODCAST_EPISODES`. `model` is a `LibraryModelRef`, such as `(uint8_t *)ctx->list + MediaListController_model` in a context menu action. For songs its browser has the album selected.
 
 ```c
 static int input(const struct rv_context *ctx, const struct rv_input *in)
@@ -75,14 +118,14 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
 - Menu returns to the canvas from the context menu and from what Select opened.
 - Browse Album and Browse Artist leave for the main menu, and the canvas closes.
 - After `rv_media_row_select` on an album, the model's browser has that album selected.
-- An album's row is not checked: pass one the model has.
+- An album's row of `rv_media_selection_model` is not checked: pass one the model has.
 - `ctx->controller` of an extension's row is Apple's list, which is not on screen. `rv_ui_push` opens above the canvas.
 
 | Returns | When |
 |---|---|
 | `RV_OK` | done |
-| `RV_UNSUPPORTED` | the selection is not from `rv_media_selection_model` |
-| `RV_BAD_ARGUMENT` | no canvas of the extension is on top, or the model lacks the song or episode |
+| `RV_UNSUPPORTED` | the selection is neither from `rv_media_selection_model` nor of a screen in place of a list |
+| `RV_BAD_ARGUMENT` | no canvas of the extension is on top, or the list lacks the row |
 | `RV_NO_MEMORY` | Apple's list cannot be created |
 | `RV_NOT_FOUND` | Apple opened no menu for the row |
 

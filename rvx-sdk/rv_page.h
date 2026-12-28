@@ -119,20 +119,24 @@ enum rv_stock_replaceable {
     RV_STOCK_MAIN_MENU,
     RV_STOCK_MUSIC,       /* the Music menu */
     RV_STOCK_NOW_PLAYING, /* not for a video, which plays on Apple's screen */
-    RV_STOCK_PLAYLISTS,   /* the list of playlists. One playlist opens on Apple's screen */
+    RV_STOCK_PLAYLISTS,   /* the list of playlists */
     RV_STOCK_ARTISTS,     /* all artists, or those of a genre. Music Videos keeps Apple's */
     RV_STOCK_ALBUMS,      /* all albums, those of an artist or a composer, and Compilations */
     RV_STOCK_SONGS,       /* all songs, or those of an album or an artist */
     RV_STOCK_GENRES,
     RV_STOCK_COMPOSERS,
+    RV_STOCK_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists. A saved Genius
+                                 * playlist keeps Apple's */
     RV_STOCK_REPLACEABLE, /* their number, not a screen */
 };
 
 /* Opens the extension's `screen` wherever one of Apple's would open: from a menu,
  * after a song starts and from another extension. NULL gives the screen back. The
- * screen gets no `arg`. For SONGS and ALBUMS its ctx->selection stands for the rows of
- * the list, for rv_media_row_select and rv_media_menu_open. Of ALBUMS its `count` and
- * `get` return RV_UNSUPPORTED. It is NULL for a list without a library.
+ * screen gets no `arg`. In place of a list its ctx->selection stands for the rows, for
+ * rv_media_list_get, rv_media_row, rv_media_row_select and rv_media_menu_open. It is
+ * NULL for a list without a library. Its `count` and `get` answer for songs and for the
+ * songs of a playlist, without the rows Save Playlist and Clear Playlist. For the other
+ * lists they return RV_UNSUPPORTED.
  *
  * Apple's screen opens when the extension's cannot: without memory, when its
  * module does not load, while the music library loads and over a lock screen.

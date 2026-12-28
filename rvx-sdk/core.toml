@@ -111,6 +111,8 @@ exports = [
     { name = "rv_media_library_step_set", since = "3.0" },
     { name = "rv_media_library_step_stop", since = "3.0" },
     { name = "rv_media_selection_model", since = "3.0" },
+    { name = "rv_media_list_get", since = "3.0" },
+    { name = "rv_media_row", since = "3.0" },
     { name = "rv_media_menu_open", since = "3.0" },
     { name = "rv_media_row_select", since = "3.0" },
     # Player and queue

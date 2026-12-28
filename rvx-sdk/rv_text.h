@@ -94,5 +94,7 @@ typedef uint16_t rv_text_id;
 #define RV_TEXT_STOCK_apps (RV_TEXT_STOCK_BIT | 32) /* "Apps" */
 /* a package kind: the installed games */
 #define RV_TEXT_STOCK_games (RV_TEXT_STOCK_BIT | 33) /* "Games" */
+/* a button: removes all songs of a playlist */
+#define RV_TEXT_STOCK_clear (RV_TEXT_STOCK_BIT | 34) /* "Clear" */
 
 #endif

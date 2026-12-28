@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Rows of Apple's media lists for a canvas (rv_media_menu_open and
+/* What a row of Apple's media lists does, for a canvas (rv_media_menu_open and
  * rv_media_row_select). A call creates the controller of Apple's list for the
  * canvas's model and never pushes it.
  * Its own methods then open the row's context menu or do what Select does.
@@ -11,11 +11,8 @@
 
 #include "runtime/ui/pages.h"
 #include "runtime/ui/screens.h"
-#include "osos.h"
 #include "resident/patch.h"
-#include "resident/cfw.h"
-#include "osos-2.0.5.h"
-#include "rv_api.h"
+#include "medialist.h"
 
 enum {
     PREFIX = CxxVtable_prefix_bytes / 4,
@@ -39,9 +36,10 @@ struct list {
 static struct list *lists; /* the last call's is the first */
 
 /* The screen and the layout Apple's own menus open each list on, and where its
- * controller keeps the definition. `items`: the rows are media items.
+ * controller keeps the definition. The layout is 0 for a list that only opens in
+ * place of Apple's, which gives its own. `items`: the rows are media items.
  * `selection`: the builder of the context menu reads the row from the
- * selection instead of its argument. */
+ * selection too, as the list on screen counts it. */
 static const struct {
     u32 screen, layout;
     uint16_t definition;
@@ -57,6 +55,23 @@ static const struct {
         {RES_MediaLists_PodcastEpisodes_Screen,
          RES_MediaLists_PodcastEpisodes_Plain_Layout,
          PodcastEpisodesScreenController_screen_definition, 1, 0},
+    [RV_MEDIA_LIST_ARTISTS] = {RES_MediaLists_Artists_Screen, 0,
+                               ArtistsScreenController_screen_definition, 0, 0},
+    [RV_MEDIA_LIST_GENRES] = {RES_MediaLists_Genres_Screen, 0,
+                              GenresScreenController_screen_definition, 0, 0},
+    [RV_MEDIA_LIST_COMPOSERS] = {RES_MediaLists_Composers_Screen, 0,
+                                 ComposersScreenController_screen_definition, 0, 0},
+    [RV_MEDIA_LIST_PLAYLISTS] = {RES_MediaLists_Playlists_Screen, 0,
+                                 PlaylistsScreenController_screen_definition, 0, 0},
+    [RV_MEDIA_LIST_PLAYLIST_CONTENTS] =
+        {RES_MediaLists_NestedPlaylists_Screen, 0,
+         NestedPlaylistsScreenController_screen_definition, 0, 1},
+};
+
+/* A controller keeps the id of its layout behind the definition. */
+enum {
+    LAYOUT = NestedPlaylistsScreenController_layout -
+    NestedPlaylistsScreenController_screen_definition
 };
 
 /* The name of a "controller.*" or "contextualMenu.*" event, NULL for others.
@@ -168,12 +183,21 @@ static int chosen(struct frame *f, void *event)
     return 1;
 }
 
+/* Songs and episodes are media items, and so are the rows of a playlist. */
+static int items(u32 list)
+{
+    return kinds[list].items || list == RV_MEDIA_LIST_PLAYLIST_CONTENTS;
+}
+
 static int model_get(const struct rv_media_selection *selection, uint32_t index,
                      struct MediaItem *out)
 {
-    void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)selection->owner);
-    if (selection->value == RV_MEDIA_LIST_ALBUMS)
+    if (!items(list_kind(selection)))
         return RV_UNSUPPORTED;
+    int result = list_controller(selection) ? rows_ready(selection) : RV_OK;
+    if (result != RV_OK)
+        return result;
+    void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)selection->owner);
     if (!model || index > INT32_MAX)
         return RV_NOT_FOUND;
     osos_song_model_get_item(model, (int)index, (struct osos_media_item *)out);
@@ -182,43 +206,64 @@ static int model_get(const struct rv_media_selection *selection, uint32_t index,
 
 static int model_count(const struct rv_media_selection *selection, uint32_t *count)
 {
-    void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)selection->owner);
-    if (selection->value == RV_MEDIA_LIST_ALBUMS)
+    if (!items(list_kind(selection)))
         return RV_UNSUPPORTED;
+    int result = list_controller(selection) ? rows_ready(selection) : RV_OK;
+    if (result != RV_OK)
+        return result;
+    void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)selection->owner);
     void *browser = model ? RV_FIELD(model, LibraryBrowser_browser, void *) : NULL;
     *count = browser ? NATIVE_CALL(MediaBrowser_CountSongs)(browser) : 0;
     return RV_OK;
 }
 
-static void select(u32 list, const void *model, struct rv_media_selection *out)
+int list_valid(const struct rv_media_selection *selection)
+{
+    return selection && selection->size >= sizeof *selection &&
+           selection->get == model_get;
+}
+
+static void fill(u32 value, const void *model, struct rv_media_selection *out)
 {
     *out = (struct rv_media_selection){.size = sizeof *out,
                                        .owner = model,
-                                       .value = list,
+                                       .value = value,
                                        .count = model_count,
                                        .get = model_get};
+}
+
+static int replaced(u32 list, void *controller, struct rv_media_selection *out)
+{
+    uint8_t *model = (uint8_t *)controller + MediaListController_model;
+    if (!*(void **)model)
+        return 0;
+    rows_opened(list, controller);
+    fill(list | LIST_STOCK, model, out);
+    return 1;
 }
 
 int rv_media_selection_model(rv_extension_handle self, enum rv_media_list list,
                              const void *model, struct rv_media_selection *out)
 {
     if (!self || !model || !out || list == RV_MEDIA_LIST_NONE ||
-        (u32)list >= sizeof kinds / sizeof kinds[0])
+        (u32)list >= sizeof kinds / sizeof kinds[0] || !kinds[list].layout)
         return RV_BAD_ARGUMENT;
-    select(list, model, out);
+    fill(list, model, out);
     return RV_OK;
 }
 
-/* Apple's list of the selection, over the caller's canvas. */
+/* Apple's list of the selection, over the caller's canvas, for the row `index` of
+ * rv_media_row. */
 static int create(rv_extension_handle self, const struct rv_media_selection *selection,
                   uint32_t index, struct list **out)
 {
     if (!selection || selection->size < sizeof *selection)
         return RV_BAD_ARGUMENT;
-    if (selection->get != model_get)
+    if (!list_valid(selection))
         return RV_UNSUPPORTED;
-    u32 kind = selection->value;
+    u32 kind = list_kind(selection), layout = kinds[kind].layout;
     const void *ref = selection->owner;
+    const uint8_t *own = list_controller(selection);
     int32_t row = (int32_t)index;
     struct frame *f = rvx_shown();
     if (!f || rvx_drawer(f) != (Pkg *)self ||
@@ -228,7 +273,12 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     void *model = NATIVE_CALL(LibraryModelRef_Get)((void *)ref);
     if (!model)
         return RV_BAD_ARGUMENT;
-    if (kinds[kind].items) {
+    if (own) {
+        if (rows_prepare(selection) != RV_OK || index >= rows_count(selection))
+            return RV_BAD_ARGUMENT;
+        row -= rows_leading(selection);
+        layout = RV_FIELD(own, kinds[kind].definition + LAYOUT, u32);
+    } else if (kinds[kind].items) {
         struct osos_media_item item;
         osos_media_item_init(&item);
         osos_song_model_get_item(model, row, &item);
@@ -237,7 +287,7 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     }
     struct list *l = osos_import_alloc(sizeof *l);
     void *c = l ? osos_create_screen_controller(osos_controller_registry(),
-                                                kinds[kind].screen, kinds[kind].layout,
+                                                kinds[kind].screen, layout,
                                                 Transition_ForegroundPush)
                 : NULL;
     if (!c) {
@@ -247,6 +297,20 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     }
     NATIVE_CALL(LibraryModelRef_Assign)((uint8_t *)c + MediaListController_model,
                                         (void *)ref);
+    if (own) {
+        RV_FIELD(c, MediaListController_category, uint8_t) =
+            RV_FIELD(own, MediaListController_category, uint8_t);
+        RV_FIELD(c, MediaListController_list_option, uint8_t) =
+            RV_FIELD(own, MediaListController_list_option, uint8_t);
+        RV_FIELD(c, MediaListController_genius_row, uint8_t) =
+            RV_FIELD(own, MediaListController_genius_row, uint8_t);
+        if (kind == RV_MEDIA_LIST_PLAYLIST_CONTENTS)
+            NATIVE_CALL(MediaListView_Init)
+        ((uint8_t *)c + NestedPlaylistsController_list_view,
+         RV_FIELD(own + NestedPlaylistsController_list_view, MediaListView_list,
+                  struct MediaList *),
+         0);
+    }
     /* The list of a canvas below stays: a screen its menu opened holds it as
      * ctx->list. */
     for (struct list *old = lists; old; old = old->next)
@@ -266,7 +330,7 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     lists = l;
     /* The events of a layout otherwise load as its screen opens. */
     void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
-        (uint8_t *)c + kinds[kind].definition, kinds[kind].layout);
+        (uint8_t *)c + kinds[kind].definition, layout);
     if (prepared) {
         void *events = ((void *(*)(void *))ADDR_UI_GetLayoutEventTable)(prepared);
         NATIVE_CALL(Controller_AssignEventMap)(c, events);
@@ -282,6 +346,7 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
 /* SelectionModel_GetCurrentIndex answers with the row once: the menu's builder
  * asks first, and what it opens then gets the selection's own row. */
 static uintptr_t *index_slot, index_method;
+static int32_t index_given;
 
 static void restore_index(void)
 {
@@ -294,7 +359,16 @@ static PATCH_ARM int32_t given_index(void *selection)
 {
     (void)selection;
     restore_index();
-    return rvx_media_list.row;
+    return index_given;
+}
+
+static void give_index(int32_t index)
+{
+    index_given = index;
+    index_slot = RV_FIELD(NATIVE_CALL(UI_GetSelectionModel)(), 0, uintptr_t *) +
+                 SelectionModel_current_index_method / 4;
+    index_method = *index_slot;
+    *index_slot = (uintptr_t)given_index;
 }
 
 typedef int (*RowMethod)(void *, int32_t, int);
@@ -315,12 +389,8 @@ int rv_media_menu_open(rv_extension_handle self,
     NATIVE_CALL(MediaListSelection_SetTitle)(
         NATIVE_CALL(MediaListSelection_GetInstance)(), string);
     NATIVE_CALL(NativeString_Destroy)(string);
-    if (kinds[selection->value].selection) {
-        index_slot = RV_FIELD(NATIVE_CALL(UI_GetSelectionModel)(), 0, uintptr_t *) +
-                     SelectionModel_current_index_method / 4;
-        index_method = *index_slot;
-        *index_slot = (uintptr_t)given_index;
-    }
+    if (kinds[list_kind(selection)].selection)
+        give_index((int32_t)index);
     rvx_media_list.opening = 1;
     u32 slides = rvx_slide_begin(1);
     ((RowMethod)l->stock[MediaListController_show_context_menu_method / 4])(
@@ -332,6 +402,72 @@ int rv_media_menu_open(rv_extension_handle self,
     return l->frame->covered ? RV_OK : RV_NOT_FOUND;
 }
 
+static void dispatch(struct list *l, const char *action)
+{
+    NATIVE_CALL(NestedPlaylists_DispatchAction)(l->controller, action, 0);
+}
+
+/* Returns to Apple's Playlists or the screen in its place, as after Save and Clear
+ * there. 0 when none is below. */
+static int back_to_playlists(void)
+{
+    typedef void (*PopUntil)(void *, u32, u32);
+    for (void *c = rvx_top_controller(); c;
+         c = RV_FIELD(c, ScreenController_below, void *)) {
+        const struct frame *f = rvx_frame_of(c);
+        if ((f ? f->stock_screen : rvx_screen_id(c)) != RES_MediaLists_Playlists_Screen)
+            continue;
+        (*(PopUntil *)SITE_Navigator_PopUntilScreen_slot)(
+            NATIVE_CALL(Navigator_Get)(), RES_MediaLists_Playlists_Screen, 0);
+        return 1;
+    }
+    return 0;
+}
+
+/* Apple asks on another layout of its list, which a canvas does not have. */
+static const char *clear_question(const struct context *ctx)
+{
+    (void)ctx;
+    return rows_action_title(ROWS_CLEAR);
+}
+
+static int clear_chosen(const struct context *ctx, u32 index)
+{
+    (void)ctx;
+    struct list *l = lists;
+    while (l && l->controller != rvx_media_list.controller)
+        l = l->next;
+    if (index || !l)
+        return 1;
+    /* Apple's handler reads the button here: 1 is Cancel. */
+    give_index(0);
+    dispatch(l, "HandleClearOTGPlaylist");
+    restore_index();
+    return !back_to_playlists();
+}
+
+static const uint16_t clear_buttons[] = {CORE_TEXT(clear), CORE_TEXT(cancel)};
+static const struct screen clear_dialog = {
+    .id = "core.clear",
+    .title_text = clear_question,
+    .kind = RV_SCREEN_KIND_DIALOG,
+    .dialog = {.message_text = clear_question,
+               .buttons = clear_buttons,
+               .count = 2,
+               .initial = 1,
+               .chosen = clear_chosen},
+};
+
+/* The items of these rows bind the same. */
+static int act(struct list *l, enum rows_action action)
+{
+    if (action == ROWS_CLEAR)
+        return rvx_open_core(&clear_dialog, NULL, l->frame->ctx.controller, 0);
+    dispatch(l, "HandleSaveOTGPlaylist");
+    back_to_playlists();
+    return RV_OK;
+}
+
 int rv_media_row_select(rv_extension_handle self,
                         const struct rv_media_selection *selection, uint32_t index)
 {
@@ -339,10 +475,18 @@ int rv_media_row_select(rv_extension_handle self,
     int result = create(self, selection, index, &l);
     if (result != RV_OK)
         return result;
-    /* An album's songs open at their first row, not at the row Songs saved. */
-    if (selection->value == RV_MEDIA_LIST_ALBUMS)
-        NATIVE_CALL(UI_SetScreenState)(NATIVE_CALL(UI_GetLayoutManager)(),
-                                       RES_MediaLists_Songs_Screen, 0, 0, 0, 0);
+    enum rows_action action =
+        list_controller(selection) ? rows_action(selection, index) : ROWS_ACTION_NONE;
+    if (action)
+        return act(l, action);
+    /* What a group opens starts at its first row, not at the row that list saved. */
+    static const u32 next[] = {
+        RES_MediaLists_Songs_Screen, RES_MediaLists_Albums_Screen,
+        RES_MediaLists_Artists_Screen, RES_MediaLists_NestedPlaylists_Screen};
+    if (!kinds[list_kind(selection)].items)
+        for (unsigned i = 0; i < sizeof next / sizeof *next; i++)
+            NATIVE_CALL(UI_SetScreenState)(NATIVE_CALL(UI_GetLayoutManager)(), next[i],
+                                           0, 0, 0, 0);
     ((RowMethod)l->stock[MediaListController_select_row_method / 4])(
         l->controller, rvx_media_list.row, 1);
     return RV_OK;
@@ -353,7 +497,7 @@ static int idle(void)
     return !lists;
 }
 
-static const struct rvx_media_list_calls calls = {chosen, tick, select};
+static const struct rvx_media_list_calls calls = {chosen, tick, replaced};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
     RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, idle, &calls};

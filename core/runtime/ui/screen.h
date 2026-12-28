@@ -255,8 +255,9 @@ struct rvx_media_list_calls {
     int (*chosen)(struct frame *, void *event);
     /* One grace tick; returns whether a list still waits for one. */
     int (*tick)(void);
-    /* The rows of a list (enum rv_media_list) over the LibraryModelRef `model`. */
-    void (*select)(u32 list, const void *model, struct rv_media_selection *out);
+    /* The rows of Apple's `controller`, a list (enum rv_media_list) that a screen
+     * opens in place of. 0 for a list without a library. */
+    int (*replaced)(u32 list, void *controller, struct rv_media_selection *out);
 };
 const struct rvx_media_list_calls *rvx_media_list_library(void);
 /* Loads it for `p`, whose modules need not import from it. */

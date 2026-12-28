@@ -1372,19 +1372,65 @@ struct rv_media_selection {
                struct MediaItem *out);
 };
 
-/* The lists rv_media_selection_model makes a selection of. */
+/* Apple's media lists. */
 enum rv_media_list {
     RV_MEDIA_LIST_NONE,
     RV_MEDIA_LIST_SONGS,
     RV_MEDIA_LIST_ALBUMS,
     RV_MEDIA_LIST_PODCAST_EPISODES,
+    RV_MEDIA_LIST_ARTISTS,
+    RV_MEDIA_LIST_GENRES,
+    RV_MEDIA_LIST_COMPOSERS,
+    RV_MEDIA_LIST_PLAYLISTS,
+    RV_MEDIA_LIST_PLAYLIST_CONTENTS, /* the songs of a playlist, or the lists in a folder */
 };
 /* The rows of an Apple list as a selection. `model` is the LibraryModelRef of the
  * rows, as an Apple list holds it at MediaListController_model. The selection
- * borrows it. RV_BAD_ARGUMENT for an unknown list. The rows of ALBUMS are no media
- * items: its `count` and `get` return RV_UNSUPPORTED. */
+ * borrows it. For SONGS, ALBUMS and PODCAST_EPISODES; RV_BAD_ARGUMENT for any other
+ * list. The rows of ALBUMS are no media items: its `count` and `get` return
+ * RV_UNSUPPORTED. */
 int (rv_media_selection_model)(rv_extension_handle self, enum rv_media_list list,
                                const void *model, struct rv_media_selection *out);
+
+/* What such a list shows, for a canvas that draws it. `selection` is the ctx->selection
+ * of a screen in place of one of Apple's lists (rv_stock_screen_replace), or from
+ * rv_media_selection_model. */
+struct rv_media_list_info {
+    uint32_t size;
+    uint32_t count;    /* rows, with All, Genius and the actions */
+    const char *title; /* as Apple's title bar: "Albums", the artist, the playlist. "" for a
+                        * selection of rv_media_selection_model */
+    uint8_t list;      /* enum rv_media_list */
+    uint8_t reserved[3];
+};
+enum rv_media_row_kind {
+    RV_MEDIA_ROW_KIND_ITEM,  /* a song or an episode */
+    RV_MEDIA_ROW_KIND_GROUP, /* an album, artist, genre or composer */
+    RV_MEDIA_ROW_KIND_PLAYLIST,
+    RV_MEDIA_ROW_KIND_FOLDER, /* a folder of playlists */
+    RV_MEDIA_ROW_KIND_ALL,    /* All Songs, All Albums, All Artists */
+    RV_MEDIA_ROW_KIND_GENIUS, /* Genius at the top of Playlists */
+    RV_MEDIA_ROW_KIND_ACTION, /* such as Clear Playlist in On-The-Go */
+};
+struct rv_media_row {
+    uint32_t size;
+    const char *title;
+    const char *subtitle; /* Apple's second line, "" for none */
+    uint32_t songs;       /* of an album, playlist or folder, 0 for any other row */
+    uint32_t artwork;     /* the id of the cover, 0 for none */
+    uint8_t kind;         /* enum rv_media_row_kind */
+    uint8_t reserved[3];
+};
+/* `index` is the row as Apple shows it, from 0. Set `size` before the call. The texts
+ * stay until the next of these calls or until the callback returns; those of a row end
+ * after 159 bytes. RV_CONFLICT while another list holds Apple's rows, as once a screen
+ * opened over the canvas. A canvas that slides out draws once more then, on an empty
+ * background: draw the texts it kept. RV_NOT_FOUND for a row the list lacks.
+ * RV_BAD_ARGUMENT for any other selection. UI task. */
+int (rv_media_list_get)(const struct rv_media_selection *selection,
+                        struct rv_media_list_info *info);
+int (rv_media_row)(const struct rv_media_selection *selection, uint32_t index,
+                   struct rv_media_row *row);
 /* For a canvas that draws the rows of such a selection. `index` is the row.
  * rv_media_menu_open opens the context menu Apple's list shows for the row while
  * Select is held, with the rows of extensions, over the canvas. `title` (UTF-8,
@@ -1392,9 +1438,10 @@ int (rv_media_selection_model)(rv_extension_handle self, enum rv_media_list list
  * opens no screen returns to the canvas. Browse Album and Browse Artist leave for
  * the main menu and close it.
  * rv_media_row_select does what Select does on the row in Apple's list: a song or
- * an episode plays with the rows after it and Now Playing opens, an album opens its
- * songs. Menu there returns to the canvas. Selecting an album leaves it selected on
- * the model's browser.
+ * an episode plays with the rows after it and Now Playing opens, any other row opens its
+ * list. Save Playlist saves and returns to Playlists. Clear Playlist asks first. Menu
+ * there returns to the canvas. Selecting an album leaves it selected on the model's
+ * browser.
  * RV_UNSUPPORTED for any other selection. RV_BAD_ARGUMENT when no canvas of the
  * extension is on top and for a row the model lacks; for an album pass a row it has.
  * RV_NO_MEMORY when the list cannot be created; RV_NOT_FOUND when Apple opened no

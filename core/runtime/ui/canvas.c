@@ -218,6 +218,17 @@ static PATCH_ARM void cover_leaves(void *view, u32 kind)
     NATIVE_CALL(GLAlbumArtView_LeaveOwnLayer)(view, kind);
 }
 
+/* A screen over a copy of itself has the same layout: Apple shows the picture that
+ * is there and draws nothing as it goes. */
+static void redraw_copy(struct frame *f)
+{
+    for (const struct frame *c = rvx_closing; c; c = c->parent)
+        if (c->screen == f->screen) {
+            rvx_canvas_redraw(f);
+            return;
+        }
+}
+
 /* A covered canvas whose controller is active again shows again. */
 static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
 {
@@ -236,6 +247,7 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
         f->screen->canvas.uncovered(&f->ctx);
     if (rvx_frame_of(controller) != f || f->leaving || f->covered)
         return result;
+    redraw_copy(f);
     if (f->push_wait == PUSH_RESUME) {
         ticking = f;
         rvx_ui_timer_start(&tick_timer, 1);

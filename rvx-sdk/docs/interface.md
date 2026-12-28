@@ -107,7 +107,8 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 | `RV_STOCK_MAIN_MENU` | the Main menu. It takes a canvas of the main module |
 | `RV_STOCK_MUSIC` | the Music menu |
 | `RV_STOCK_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
-| `RV_STOCK_PLAYLISTS` | the list of playlists. One playlist or folder opens on Apple's screen |
+| `RV_STOCK_PLAYLISTS` | the list of playlists |
+| `RV_STOCK_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it, and a saved Genius playlist Apple's list |
 | `RV_STOCK_ARTISTS` | all artists, or those of a genre. The artists of Music Videos open on Apple's screen |
 | `RV_STOCK_GENRES`, `RV_STOCK_COMPOSERS` | the list of that name |
 | `RV_STOCK_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
@@ -115,7 +116,9 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 
 - Call it from `setting_changed`. The core calls that after the load, so your Main menu shows from the start.
 - Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
-- `ctx->selection` of a screen for `RV_STOCK_SONGS` or `RV_STOCK_ALBUMS` is the rows of the list. [`rv_media_row_select`](media.md) plays or opens one of them. The selection of Albums has no `count` and `get`: they return `RV_UNSUPPORTED`.
+- `ctx->selection` of a screen in place of a list is the rows of that list. [`rv_media_list_get` and `rv_media_row`](media.md#rows-of-a-media-list-on-a-canvas) give their texts, and `rv_media_row_select` does what Select does.
+- `count` and `get` of that selection answer for `RV_STOCK_SONGS` and for the songs of a playlist. Their index leaves out Save Playlist and Clear Playlist. Other lists return `RV_UNSUPPORTED`.
+- One canvas can stand in for several lists. `info.list` says which one it shows. A screen over a copy of itself opens and closes without a slide.
 - Apple's screen opens when yours cannot: without memory, while the music library loads and over a lock screen.
 - Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music menu and list below what they show. Menu leads back through them.
 - One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.
