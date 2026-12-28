@@ -46,6 +46,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_screen_input",
                 "rvx_page_input",
                 "rvx_apple_pages",
+                "rvx_contact_page",
                 "stock_replace",
                 "media_lists",
                 "rvx_calendar",

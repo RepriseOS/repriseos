@@ -33,7 +33,7 @@ static void draw(const struct rv_context *ctx, int width, int height)
 | `rv_ui_renderer_set` | starts or stops drawing the kinds of screen named in `kinds` |
 | `rv_page_row` | a row, paragraph, button or slider position |
 | `rv_page_text` | the title, caption, message, detail or the text of an empty list |
-| `rv_page_bitmap` | the icon of a status page, or the picture of the highlighted row |
+| `rv_page_bitmap` | the icon of a status page, the photo of a contact, or the picture of the highlighted row |
 
 One extension at a time is the interface. A second one gets `RV_ALREADY_BOUND`.
 
@@ -107,7 +107,6 @@ These stay Apple's screens:
 - the language list of the first start
 - the lock screens and the combination of the volume limit
 - sliders, the month of a calendar, clocks and notes
-- the page of a contact, an event and a To Do
 
 ### Pages of text
 
@@ -119,12 +118,19 @@ A page of text has the kind `RV_SCREEN_KIND_TEXT` and one of these ids in `scree
 | `"legal"` | Legal |
 | `"help"` | how to use To Dos, On-The-Go, Notes and Genius, and why Genius is not available |
 | `"empty"` | No Music, No Videos and the like |
+| `"contact"` | a contact |
+| `"event"` | an event of a calendar |
+| `"todo"` | a To Do |
 
 - `label` is a paragraph, or the name of a value. `value` is then that value. It can have several lines.
 - `heading` is 1 for a heading.
 - `section` is 1 for the first paragraph of a group. Leave a gap above it. The first paragraph of the page has 0.
 - About has all its groups: the used and free space, the size of each kind of data, the number of items, and the serial number, model and version.
 - To show About as cards, draw the rows of one group at a time. Next, Previous and Select do nothing on About, so your `input` can turn the cards. Set `scroll` to 0 for a new card.
+
+Next and Previous show the next or previous contact, event or To Do on the same page. The page then has new rows and `scroll` is 0. Measure the text again when `scroll` is 0. On the first and the last contact the page stays as it is.
+
+A contact shows its name, its job title and the fields Apple shows. `rv_page_bitmap` gives its photo, NULL without one. The page has no field for the company. [`rv_contact_field`](contacts.md) with `RV_CONTACT_COMPANY` gives it.
 
 `rv_disk_usage_get` gives the same sizes as numbers, for a bar. Call it in `opened`: the first call can read the disk.
 

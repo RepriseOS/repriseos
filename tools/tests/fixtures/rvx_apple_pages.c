@@ -48,6 +48,7 @@ static const char *host_ResourceService_GetString(void *s, u32 property);
 static void *host_ResourceService_GetIndexedResource(void *s, u32 type, u32 property,
                                                      u32 row);
 static void *host_SettingsModel_GetInstance(void);
+static void *host_ContactsModel_Get(void);
 static const char *host_SettingsModel_FormatBytes(void *model, uint64_t bytes);
 static void *host_BitSet_AddUtf8(void *set, const char *text);
 static void *host_UI_GetSelectionModel(void);
@@ -299,6 +300,13 @@ static u32 activated(void *controller, u32 entering)
             (void *(*)(void *, u32))osos_method(bar, Object_interface_method);
         assert(!interface(bar, Interface_Model));
         RV_FIELD(interface(bar, Interface_OptionBar), OptionBarView_selected, u32) = 1;
+    } else if (marks_with == Interface_TextView) {
+        uintptr_t *slot = *(uintptr_t **)host_UI_GetSelectionModel();
+        void *text = ((void *(*)(void *, void *,
+                                 u32))slot[SelectionModel_find_view_below_method / 4])(
+            &model, NULL, 1);
+        assert(((void *(*)(void *, u32))osos_method(text, Object_interface_method))(
+            text, Interface_TextView));
     }
     return 1;
 }
@@ -665,6 +673,11 @@ static void *host_SettingsModel_GetInstance(void)
     return &services[0];
 }
 
+static void *host_ContactsModel_Get(void)
+{
+    return NULL;
+}
+
 static const char *host_SettingsModel_FormatBytes(void *m, uint64_t bytes)
 {
     static char text[16];
@@ -808,6 +821,27 @@ static void test_text(void)
     page_apple_uncovered(&page);
     page_apple_text.closed(&page.ctx);
     apple_methods[ScreenController_activate_method / 4] = (uintptr_t)activated;
+
+    /* The one of an event does. Next changes the event: the texts are read again, from
+     * the top. */
+    screen(RES_Calendar_Event_Screen, FIRST);
+    assert(page_apple_screen(&apple) == &page_apple_text);
+    assert(!strcmp(page_text_id(&apple), "event") && !page_text_joined(&apple));
+    returned = 0;
+    marks_with = Interface_TextView;
+    page_apple_text.opened(&page.ctx);
+    assert(returned == ShowReason_Push);
+    marks_with = 0;
+    page_text_read(&page);
+    taken = "button.next.up";
+    drawn.page.scroll = 40;
+    page_text_free(&page);
+    assert(page_apple_button(&page, &next) && !drawn.texts && drawn.page.scroll == 40);
+    next.kind = RV_INPUT_KIND_RELEASE;
+    assert(page_apple_button(&page, &next));
+    assert(drawn.texts && !drawn.page.scroll);
+    taken = NULL;
+    page_apple_text.closed(&page.ctx);
     page_text_free(&page);
     assert(!drawn.texts && !page_text_count(&page));
 }

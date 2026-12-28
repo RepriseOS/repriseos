@@ -55,3 +55,8 @@ int page_list_plays(struct frame *f, int now);
 int page_question_fits(void *controller);
 /* text.c */
 int page_text_fits(void *controller);
+/* Whether the controller becomes active behind the page. */
+int page_text_runs(void *controller);
+/* The place of the contact this screen shows, NONE for another screen. Next stays on the
+ * last one. */
+u32 page_text_contact(void *controller);

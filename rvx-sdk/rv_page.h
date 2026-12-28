@@ -37,7 +37,8 @@ struct rv_page {
     const char *extension; /* the id of the extension the page belongs to, "reprise"
                               for one of RepriseOS, "apple" for one of Apple's */
     const char *screen;    /* the screen's id, NULL for one made from a setting. "list",
-                              "question", "about", "legal", "help" or "empty" for one of
+                              "question", "about", "legal", "help", "empty",
+                              "contact", "event" or "todo" for one of
                               Apple's */
     uint16_t setting;      /* the setting's key on a choice, multi-choice or slider
                               page, else 0 */
@@ -116,8 +117,9 @@ int (rv_page_row)(const struct rv_page *page, uint32_t index, struct rv_page_row
 /* A text of the page, "" for none. It stays valid as a row's texts do. */
 const char *(rv_page_text)(const struct rv_page *page, enum rv_page_text text);
 /* The picture that belongs to the page now, for rv_gfx_bmap: the icon of a
- * status page, or the one the preview pane shows for the highlighted row. NULL
- * for none. Valid until the callback returns: ask again in every draw. */
+ * status page, the photo of a contact, or the one the preview pane shows for the
+ * highlighted row. NULL for none. Valid until the callback returns: ask again in
+ * every draw. */
 const void *(rv_page_bitmap)(const struct rv_page *page);
 
 /* What fills the iPod's disk, in bytes, as the bar of Settings > About shows it. */

@@ -261,8 +261,11 @@ static PATCH_ARM uintptr_t given_focused(void *selection)
 
 static PATCH_ARM void *view_interface(void *object, u32 interface)
 {
-    return interface == Interface_OptionBar || interface == Interface_List ? object
-                                                                           : NULL;
+    /* Next and Previous scroll a text back that is scrolled. This one never is. */
+    return interface == Interface_OptionBar || interface == Interface_List ||
+                   interface == Interface_TextView
+               ? object
+               : NULL;
 }
 
 static PATCH_ARM void mark_row(void *list, u32 row)
@@ -382,11 +385,11 @@ static int run_activation(void *controller, const void *argument)
 }
 
 /* Apple's controller takes its model as it becomes active. With the flag it shows
- * no layout. A screen of text has no model and stays as it is: the class of the Genius
+ * no layout. A screen of text without a model stays as it is: the class of the Genius
  * ones would go on to the screen a menu asked for. */
 static void activate(void *c, unsigned method, u32 for_good)
 {
-    if (page_text_fits(c))
+    if (page_text_fits(c) && !page_text_runs(c))
         return;
     const struct activation a = {method, for_good};
     uint16_t *saved = rvx_saved_transition();
@@ -555,6 +558,7 @@ int page_apple_button(struct frame *f, const struct input *in)
         return 0;
     *taken &= (uint8_t)~bit;
     apple_load_layout(c, apple_layout(c));
+    u32 contact = page_text_contact(c);
     int row = in->button == RV_BUTTON_PLAY && f->page == &page_apple_list;
     int bound = row && page_list_plays(f, release);
     if (!bound && page_event_bound(c, name)) {
@@ -566,6 +570,12 @@ int page_apple_button(struct frame *f, const struct input *in)
         *taken |= bit;
     if (rvx_frame_of(controller) != f)
         return 1;
+    if (bound && !press && f->page == &page_apple_text &&
+        (contact == NONE || page_text_contact(c) != contact)) {
+        f->drawn->page.scroll = 0;
+        f->drawn->page.scroll_max = 0; /* until the next draw measures the text */
+        page_text_read(f);
+    }
     if (bound && !press)
         page_redraw(f);
     if (bound && !press && !release)

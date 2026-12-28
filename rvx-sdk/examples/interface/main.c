@@ -143,13 +143,25 @@ static int draw_paragraph(const struct rv_page_row *row, int y)
     return below;
 }
 
+/* The lines a text takes, a guess from its length. */
+static int text_lines(const char *text)
+{
+    enum { LINE_CHARACTERS = 45 };
+
+    int lines = 1, characters = 0;
+    for (; *text; text++)
+        if (*text == '\n' || ++characters > LINE_CHARACTERS) {
+            lines++;
+            characters = 0;
+        }
+    return lines;
+}
+
 /* Legal has 67 long paragraphs, too many to measure at once. Only those on the screen are
  * drawn, and the height of one that never was is a guess from its length. */
 static int paragraph_height(const struct rv_page_row *row)
 {
-    enum { LINE_CHARACTERS = 45 };
-
-    int lines = (int)(strlen(row->label) / LINE_CHARACTERS) + 1;
+    int lines = text_lines(row->label) + (*row->value ? text_lines(row->value) : 0);
     return lines * (rv_gfx_line_height(RV_FONT_TEXT) + 3) +
            (row->section ? SECTION : 0) + GAP;
 }
@@ -161,6 +173,12 @@ static void draw_text(struct rv_page *page)
     if (view && (!page->scroll || view->count != page->count)) {
         view->count = page->count;
         memset(view->high, 0, sizeof view->high); /* the text can be another one */
+    }
+    const uint8_t *photo = rv_page_bitmap(page); /* of a contact */
+    if (photo) {
+        const int32_t *bounds = (const int32_t *)(photo + BMap_bounds);
+        rv_gfx_bmap(EDGE, y, photo);
+        y += bounds[2] - bounds[0] + GAP; /* bottom, top */
     }
     for (uint32_t i = 0; i < page->count; i++) {
         struct rv_page_row row = {.size = sizeof row};

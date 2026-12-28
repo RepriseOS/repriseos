@@ -205,6 +205,8 @@ const void *rv_page_bitmap(const struct rv_page *page)
     struct frame *f = readable(page);
     if (!f)
         return NULL;
+    if (f->page == &page_apple_text)
+        return page_text_picture(f);
     Pkg *owner;
     const struct pane *pane = pane_of(f, &owner);
     u32 outer = rvx_enter(owner);

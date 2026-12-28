@@ -127,6 +127,8 @@ const char *page_text_id(void *controller);
 /* Whether the page has all layouts of the screen. The buttons that turn them then do
  * nothing. */
 int page_text_joined(void *controller);
+/* The picture that belongs to the text, NULL for none. */
+const void *page_text_picture(const struct frame *f);
 u32 page_text_count(const struct frame *f);
 void page_text_row(struct frame *f, u32 index, struct rv_page_row *out);
 /* Reads the paragraphs of the layout its controller is on. */
