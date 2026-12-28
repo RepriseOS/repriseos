@@ -218,18 +218,60 @@ static void row(int y, int width, const char *label, const char *value, int sele
         text(width - ROW_TEXT_LEFT - measure(0, value), baseline, 0, detail, value);
 }
 
+/* The context's clip is the region the firmware repaints, in surface
+ * coordinates: the view's, moved by the origin. Back in canvas coordinates
+ * and cut to the canvas; empty when the two do not meet. */
+static const struct rect *clip(void)
+{
+    static struct rect part;
+    const int32_t *c = (const int32_t *)gc + GraphicsContext_clip_top / 4;
+    int dx = ((const int32_t *)gc)[GraphicsContext_origin_x / 4] + left,
+        dy = ((const int32_t *)gc)[GraphicsContext_origin_y / 4] + top;
+    int y0 = c[0] - dy, x0 = c[1] - dx, y1 = c[2] - dy, x1 = c[3] - dx;
+    if (x0 < 0)
+        x0 = 0;
+    if (y0 < 0)
+        y0 = 0;
+    if (x1 > area.w)
+        x1 = area.w;
+    if (y1 > area.h)
+        y1 = area.h;
+    part = (struct rect){(int16_t)x0, (int16_t)y0, (int16_t)(x1 > x0 ? x1 - x0 : 0),
+                         (int16_t)(y1 > y0 ? y1 - y0 : 0)};
+    return &part;
+}
+
+/* A line of a paragraph. One outside the clip is not drawn: a long text is mostly
+ * outside. */
+static void line_text(int x, int y, int step, uint8_t i, u32 c, const char *s)
+{
+    const struct rect *seen = clip();
+    if (y + step >= seen->y && y <= seen->y + seen->h)
+        text(x, y, i, c, s);
+}
+
 /* Lines break on spaces. A word wider than the line, or longer than the line
  * buffer, breaks after its last character that fits. */
 static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 lines)
 {
     char line[96];
     unsigned used = 0;
+    int wide = 0; /* of the words in `line` */
     int step = height(i) + PARAGRAPH_SPACING;
     if (!s)
         return y;
     while (*s && lines) {
+        if (*s == '\n') {
+            line[used] = 0;
+            line_text(x, y, step, i, c, line);
+            y += step;
+            lines--;
+            used = 0;
+            s++;
+            continue;
+        }
         const char *word = s;
-        while (*s && *s != ' ')
+        while (*s && *s != ' ' && *s != '\n')
             s++;
         for (;;) {
             unsigned keep = used;
@@ -239,13 +281,20 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
                 for (const char *p = word; p < s; p++)
                     line[used++] = *p;
                 line[used] = 0;
-                if (measure(i, line) <= w)
+                /* Only the new word is measured, and near the end the whole line,
+                 * which kerning can make another width. */
+                int with = (keep ? wide : 0) + measure(i, line + keep);
+                if (with > w - w / 4)
+                    with = measure(i, line);
+                if (with <= w) {
+                    wide = with;
                     break;
+                }
             }
             if (keep) {
                 /* The word starts the next line. */
                 line[keep] = 0;
-                text(x, y, i, c, line);
+                line_text(x, y, step, i, c, line);
                 y += step;
                 if (!--lines)
                     return y;
@@ -264,9 +313,9 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
             s = cut;
             used = 0;
         }
-        if (*s && *s != ' ') {
+        if (*s && *s != ' ' && *s != '\n') {
             /* The rest of a broken word starts the next line. */
-            text(x, y, i, c, line);
+            line_text(x, y, step, i, c, line);
             y += step;
             lines--;
             used = 0;
@@ -275,7 +324,7 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
             s++;
     }
     if (used && lines) {
-        text(x, y, i, c, line);
+        line_text(x, y, step, i, c, line);
         y += step;
     }
     return y;
@@ -472,28 +521,6 @@ void rvx_paint_background(int screen_y)
         bitmap(0, -screen_y, b->bitmap);
 }
 
-/* The context's clip is the region the firmware repaints, in surface
- * coordinates: the view's, moved by the origin. Back in canvas coordinates
- * and cut to the canvas; empty when the two do not meet. */
-static const struct rect *clip(void)
-{
-    static struct rect part;
-    const int32_t *c = (const int32_t *)gc + GraphicsContext_clip_top / 4;
-    int dx = ((const int32_t *)gc)[GraphicsContext_origin_x / 4] + left,
-        dy = ((const int32_t *)gc)[GraphicsContext_origin_y / 4] + top;
-    int y0 = c[0] - dy, x0 = c[1] - dx, y1 = c[2] - dy, x1 = c[3] - dx;
-    if (x0 < 0)
-        x0 = 0;
-    if (y0 < 0)
-        y0 = 0;
-    if (x1 > area.w)
-        x1 = area.w;
-    if (y1 > area.h)
-        y1 = area.h;
-    part = (struct rect){(int16_t)x0, (int16_t)y0, (int16_t)(x1 > x0 ? x1 - x0 : 0),
-                         (int16_t)(y1 > y0 ? y1 - y0 : 0)};
-    return &part;
-}
 _Static_assert(sizeof(struct rect) == sizeof(struct rv_rect) &&
                    sizeof(struct bitmap) == sizeof(struct rv_bitmap),
                "rv_gfx structs");

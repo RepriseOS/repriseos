@@ -212,7 +212,7 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | `rv_gfx_bar(&rect, radius)` | the selection bar across any rectangle, square for a `radius` of 0 |
 | `rv_gfx_text`, `rv_gfx_text_in` | text in a stock font, at a point or on one line in a rectangle |
 | `rv_gfx_measure`, `rv_gfx_line_height` | a text's width and a font's line height |
-| `rv_gfx_paragraph` | text wrapped at spaces; a word wider than the line breaks between characters; returns the y below the last line |
+| `rv_gfx_paragraph` | text wrapped at spaces; a word wider than the line breaks between characters, and `\n` starts a new line; returns the y below the last line |
 | `rv_gfx_row` | a list row, `RV_GFX_ROW_HEIGHT` tall |
 | `rv_gfx_bitmap` | a bitmap asset |
 | `rv_gfx_bmap` | a BMap the extension made or holds |

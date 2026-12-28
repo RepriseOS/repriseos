@@ -419,8 +419,8 @@ void (rv_gfx_text_in)(const struct rv_rect *rect, uint8_t font, rv_color color, 
 int (rv_gfx_measure)(uint8_t font, const char *utf8); /* width in pixels */
 int (rv_gfx_line_height)(uint8_t font);
 /* `utf8` wrapped at spaces to `width` from (x, y), at most `lines` lines;
- * a word wider than `width` breaks between characters. Returns the y below
- * the last line. */
+ * a word wider than `width` breaks between characters, and a line break starts
+ * a new line. Returns the y below the last line. */
 int (rv_gfx_paragraph)(int x, int y, int width, uint8_t font, rv_color color, const char *utf8,
                        uint32_t lines);
 /* A bitmap asset with its top left at (x, y); nothing when it is missing.

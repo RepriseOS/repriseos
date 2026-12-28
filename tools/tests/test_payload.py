@@ -50,6 +50,7 @@ class PayloadTests(unittest.TestCase):
                 "media_lists",
                 "rvx_canvas_tick",
                 "rvx_gfx_read",
+                "rvx_paragraph",
                 "rvx_asset_files",
                 "rvx_fat_names",
                 "rvx_fat_info",
