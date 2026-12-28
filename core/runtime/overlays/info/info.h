@@ -25,12 +25,14 @@ struct meta {
 };
 
 #define INFO_CART_ID 17 /* 16 hex digits */
+#define INFO_EAPP_ID 64
 
 struct package {
     Pkg *pkg;      /* an extension, or the extension that carries Classic */
-    char file[128]; /* a theme's file without .rvt, a game's or app's folder, or a
-                     * PodBox Arcade game's file */
+    char file[128]; /* a theme's file without .rvt, a game's or app's folder or
+                     * .eapp file, or a PodBox Arcade game's file */
     char cart[INFO_CART_ID]; /* the id of a PodBox Arcade game, else empty */
+    char eapp[INFO_EAPP_ID]; /* the id in an .eapp file, else empty */
     char name[48];
 };
 
@@ -55,6 +57,10 @@ int info_entry_text(void *file, const struct entry *e, char **out);
 /* The name, author and version in an open .pbg file, and its id; 0 for another
  * file. */
 int info_cart_meta(void *file, struct meta *m, char id[INFO_CART_ID]);
+
+/* Moves an open .eapp file to the start of the file `name` in it, with its
+ * size in `bytes`; 0 without one. */
+int info_eapp_find(void *file, const char *name, u32 *bytes);
 
 int info_meta_of(const struct package *package, struct meta *m);
 /* Whether `package` carries a licence text. */
