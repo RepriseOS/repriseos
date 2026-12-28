@@ -101,7 +101,7 @@ static void open_menu(struct frame *f)
     for (u32 i = 0; i < d->context_count && i < MENU_ROWS; i++)
         if (!d->context_rows[i].available || d->context_rows[i].available(&ctx))
             p->menu[n++] = (uint8_t)i;
-    p->menu_count = (uint8_t)n;
+    p->menu_count = (uint16_t)n;
     p->menu_selected = 0;
     page_redraw(f);
 }
@@ -114,6 +114,10 @@ static void act_menu(struct frame *f)
     page_redraw(f);
     if (chosen >= rows)
         return;
+    if (f->page == &page_apple_text) {
+        page_note_follow(f, chosen);
+        return;
+    }
     struct context ctx = menu_context(f);
     ctx.list = f->ctx.controller;
     const struct context *prior = rvx_origin;
@@ -171,7 +175,7 @@ static void turn(struct frame *f, int steps)
 {
     struct rvx_page *p = f->drawn;
     int moved;
-    if (f->page->kind == RV_SCREEN_KIND_TEXT) {
+    if (f->page->kind == RV_SCREEN_KIND_TEXT && !p->menu_count) {
         p->page.scroll =
             clamped(p->page.scroll + steps * SCROLL_STEP, p->page.scroll_max);
         page_redraw(f);
@@ -604,7 +608,8 @@ static void forget(Pkg *p, const struct rvx_module *m)
 
 static int idle(void)
 {
-    return !holder && !pages_open(NULL) && page_replace_idle() && rows_idle();
+    return !holder && !pages_open(NULL) && page_replace_idle() && rows_idle() &&
+           page_notes_idle();
 }
 
 static int role(const Pkg *p)

@@ -48,7 +48,7 @@ One extension at a time is the interface. A second one gets `RV_ALREADY_BOUND`.
 | Dialog | buttons | the highlighted button | |
 | Progress, status | 0 | | the bar; `maximum` 0 shows the detail |
 
-- `menu` is 1 while the screen's long-press menu is open. Draw the rows as a list then, whatever the kind.
+- `menu` is 1 while the screen's long-press menu or the links of a note are open. Draw the rows as a list then, whatever the kind.
 - A text page scrolls by `scroll` pixels. Set `scroll_max` in the draw callback to the text's height below the screen.
 - Measure only the paragraphs on the screen. Legal has 67 long ones. The example guesses the height of the others from their length.
 - The core redraws a progress page every 250 ms, for a spinner.
@@ -106,7 +106,8 @@ These stay Apple's screens:
 - the menu of a paused Voice Memos recording
 - the language list of the first start
 - the lock screens and the combination of the volume limit
-- sliders, the month of a calendar, clocks and notes
+- sliders, the month of a calendar and clocks
+- the pictures notes link to
 
 ### Pages of text
 
@@ -117,6 +118,7 @@ A page of text has the kind `RV_SCREEN_KIND_TEXT` and one of these ids in `scree
 | `"about"` | About, also with an accessory |
 | `"legal"` | Legal |
 | `"help"` | how to use To Dos, On-The-Go, Notes and Genius, and why Genius is not available |
+| `"note"` | a note of Extras > Notes |
 | `"empty"` | No Music, No Videos and the like |
 | `"contact"` | a contact |
 | `"event"` | an event of a calendar |
@@ -131,6 +133,15 @@ A page of text has the kind `RV_SCREEN_KIND_TEXT` and one of these ids in `scree
 Next and Previous show the next or previous contact, event or To Do on the same page. The page then has new rows and `scroll` is 0. Measure the text again when `scroll` is 0. On the first and the last contact the page stays as it is.
 
 A contact shows its name, its job title and the fields Apple shows. `rv_page_bitmap` gives its photo, NULL without one. The page has no field for the company. [`rv_contact_field`](contacts.md) with `RV_CONTACT_COMPANY` gives it.
+
+A note has its paragraphs as rows. A blank line ends a paragraph. A paragraph can have several lines.
+
+- `opens` is 1 for a paragraph with a link.
+- Select opens a menu with the links of the note. `menu` is 1 while it is open. The last row is Cancel. Select does nothing on a note without links.
+- A chosen link opens its note, folder, song, playlist or picture.
+- A link can lead to a place in a note. `selected` is then the paragraph with that place and `scroll` is -1. Set `scroll` in the draw callback to the pixels that bring the paragraph to the top.
+- The iPod reads the first 4 KB of a note.
+- A note opens on Apple's screen when there is no memory for its text.
 
 `rv_disk_usage_get` gives the same sizes as numbers, for a bar. Call it in `opened`: the first call can read the disk.
 

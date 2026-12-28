@@ -166,9 +166,23 @@ static int paragraph_height(const struct rv_page_row *row)
            (row->section ? SECTION : 0) + GAP;
 }
 
+/* The pixels above paragraph `selected`. Below the screen a paragraph only measures. */
+static int above_selected(const struct rv_page *page)
+{
+    int y = HEIGHT;
+    for (uint32_t i = 0; i < page->selected; i++) {
+        struct rv_page_row row = {.size = sizeof row};
+        if (rv_page_row(page, i, &row) == RV_OK)
+            y = draw_paragraph(&row, y + (row.section ? SECTION : 0)) + GAP;
+    }
+    return y - HEIGHT;
+}
+
 static void draw_text(struct rv_page *page)
 {
     struct view *view = page->data;
+    if (page->scroll < 0) /* a link led to the paragraph */
+        page->scroll = above_selected(page);
     int y = BAR + 8 - page->scroll;
     if (view && (!page->scroll || view->count != page->count)) {
         view->count = page->count;

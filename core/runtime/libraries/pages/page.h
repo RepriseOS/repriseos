@@ -24,11 +24,14 @@ struct rvx_page {
     uint8_t center; /* the page saw the press of Select */
     uint8_t begun;  /* the interface got `opened`, before any other of its events */
     uint8_t hidden; /* it got `covered` */
-    uint8_t menu[MENU_ROWS], menu_count;
+    uint8_t menu[MENU_ROWS]; /* the rows of the long-press menu */
+    uint16_t menu_count;     /* of it, or of the links of a note */
     u32 menu_selected, rows;
     uint8_t taken;   /* the buttons whose press Apple's controller takes, a bit each */
     u32 covered_row; /* of an Apple list, whose rows can change while it is covered */
     struct page_texts *texts; /* of an Apple page of text (text.c) */
+    struct page_note *note;   /* of one of Apple's notes (notes.c) */
+    uint8_t note_open;
     struct page_row entries[];
 };
 
@@ -85,7 +88,8 @@ int page_run_as(void *controller, int stand_in, int (*job)(void *, const void *)
 /* Whether Apple's controller itself does something on the event `name`. */
 int page_event_bound(void *controller, const char *name);
 
-/* Apple's lists, questions and pages of text (apple.c, lists.c, questions.c, text.c) */
+/* Apple's lists, questions and pages of text (apple.c, lists.c, questions.c, text.c,
+ * notes.c) */
 extern const struct screen page_apple_list, page_apple_question, page_apple_text;
 /* The page that shows Apple's `controller`, NULL for none. */
 const struct screen *page_apple_screen(void *controller);
@@ -134,6 +138,17 @@ void page_text_row(struct frame *f, u32 index, struct rv_page_row *out);
 /* Reads the paragraphs of the layout its controller is on. */
 void page_text_read(struct frame *f);
 void page_text_free(struct frame *f);
+
+/* notes.c */
+/* Opens the menu with the links of the note. */
+void page_note_menu(struct frame *f);
+const char *page_note_link(const struct frame *f, u32 index);
+void page_note_follow(struct frame *f, u32 chosen);
+/* Frees the copy no page took. */
+void page_note_drop(void);
+/* Whether the notes service has its own methods and no copy waits for a page. */
+int page_notes_idle(void);
+
 /* pages.c */
 /* The first draw has the characters of this text in the two fonts of rows. */
 void page_want(const char *text);

@@ -32,6 +32,8 @@ static const struct {
     {RES_Genius_Intro_Screen, "help", 0, 0, 0},
     {RES_GeniusMixes_Intro_Screen, "help", 0, 0, 0},
     {RES_Genius_Error_Screen, "help", 0, 0, 0},
+    {RES_Notes_Contents_Screen, "note", 0, 0, 0},
+    {RES_Notes_Contents_Screen_Alt, "note", 0, 0, 0},
     {RES_NoContent_Screen, "empty", 0, 0, 0},
     {RES_No_Photos_Screen, "empty", 0, 0, 0},
     {RES_AddressViewer_ContactDetails_Screen, "contact", 0, 0, 1},
@@ -335,6 +337,7 @@ const void *page_text_picture(const struct frame *f)
 void page_text_free(struct frame *f)
 {
     struct page_texts *t = f->drawn->texts;
+    page_note_free(f);
     f->drawn->texts = NULL;
     if (!t)
         return;
@@ -346,6 +349,8 @@ void page_text_free(struct frame *f)
 static void build_glyphs(struct frame *f)
 {
     struct rv_page_row row = {.size = sizeof row};
+    if (f->drawn->note)
+        page_want(page_note_title(f));
     for (u32 i = 0; i < page_text_count(f); i++) {
         page_text_row(f, i, &row);
         page_want(row.label);
@@ -368,6 +373,10 @@ static void views_of(const struct frame *f, struct views *all)
 void page_text_read(struct frame *f)
 {
     struct views all = {.view = NULL};
+    if (page_note_read(f)) {
+        build_glyphs(f);
+        return;
+    }
     page_text_free(f);
     if (!f->stock_controller)
         return;
@@ -393,12 +402,18 @@ void page_text_read(struct frame *f)
 
 u32 page_text_count(const struct frame *f)
 {
-    return f->drawn->texts ? f->drawn->texts->count : 0;
+    return f->drawn->note    ? page_note_count(f)
+           : f->drawn->texts ? f->drawn->texts->count
+                             : 0;
 }
 
 void page_text_row(struct frame *f, u32 index, struct rv_page_row *out)
 {
     const struct page_texts *t = f->drawn->texts;
+    if (f->drawn->note) {
+        page_note_row(f, index, out);
+        return;
+    }
     const struct text_row *row = t->rows + index;
     const char *text = row->label.service ? plain_text(&row->label)
                        : row->text        ? t->copies + row->text
@@ -409,9 +424,15 @@ void page_text_row(struct frame *f, u32 index, struct rv_page_row *out)
     out->section = row->section;
 }
 
+static const char *title(const struct context *ctx)
+{
+    const char *note = page_note_title(apple_frame(ctx));
+    return note ? note : apple_title(ctx);
+}
+
 const struct screen page_apple_text = {
     .id = "text",
-    .title_text = apple_title,
+    .title_text = title,
     .kind = RV_SCREEN_KIND_TEXT,
     .opened = apple_opened,
     .closed = apple_closed,

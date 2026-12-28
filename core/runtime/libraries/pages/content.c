@@ -246,8 +246,10 @@ static void declared_row(Pkg *p, const struct context *ctx, const struct row *r,
 static void menu_row(struct frame *f, u32 index, struct rv_page_row *out)
 {
     struct rvx_page *p = f->drawn;
+    int link = f->page == &page_apple_text && index < p->menu_count;
     out->label =
-        index < p->menu_count
+        link ? page_note_link(f, index)
+        : index < p->menu_count
             ? rvx_text(f->ctx.self, f->page->context_rows[p->menu[index]].row.label)
             : (const char *)osos_ui_string(RES_ContextMenu_Cancel_String);
 }

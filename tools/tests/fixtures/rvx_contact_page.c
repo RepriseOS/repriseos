@@ -207,6 +207,39 @@ void apple_closed(const struct context *ctx)
     (void)ctx;
 }
 
+int page_note_read(struct frame *f)
+{
+    (void)f;
+    return 0;
+}
+
+void page_note_free(struct frame *f)
+{
+    (void)f;
+}
+
+u32 page_note_count(const struct frame *f)
+{
+    (void)f;
+    return 0;
+}
+
+void page_note_row(const struct frame *f, u32 index, struct rv_page_row *out)
+{
+    (void)f, (void)index, (void)out;
+}
+
+const char *page_note_title(const struct frame *f)
+{
+    (void)f;
+    return NULL;
+}
+
+struct frame *apple_frame(const struct context *ctx)
+{
+    return (struct frame *)ctx;
+}
+
 void page_want(const char *text)
 {
     (void)text;

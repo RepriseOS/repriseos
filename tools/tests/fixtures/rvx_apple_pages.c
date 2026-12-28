@@ -81,6 +81,50 @@ static void host_UI_ClearLayoutEventTables(void *layout);
 #include "../../../core/runtime/libraries/pages/text.c"
 #undef NONE
 
+/* What the page of a note does is in rvx_note_pages.c. */
+static int note_fits = 1, note_menus;
+
+int page_note_ready(void *controller)
+{
+    assert(page_text_fits(controller));
+    return note_fits;
+}
+
+int page_note_read(struct frame *f)
+{
+    return f->drawn->note != NULL;
+}
+
+void page_note_free(struct frame *f)
+{
+    f->drawn->note = NULL;
+}
+
+u32 page_note_count(const struct frame *f)
+{
+    (void)f;
+    return 1;
+}
+
+void page_note_row(const struct frame *f, u32 index, struct rv_page_row *out)
+{
+    (void)f;
+    assert(!index);
+    out->label = "a note";
+    out->value = "";
+}
+
+const char *page_note_title(const struct frame *f)
+{
+    return f->drawn->note ? "its title" : NULL;
+}
+
+void page_note_menu(struct frame *f)
+{
+    (void)f;
+    note_menus++;
+}
+
 static void *host_UI_GetLayoutManager(void)
 {
     return NULL;
@@ -834,6 +878,36 @@ static void test_text(void)
     page_apple_text.closed(&page.ctx);
     page_text_free(&page);
     assert(!drawn.texts && !page_text_count(&page));
+
+    /* A note. The service gets a text view without a text and no row. */
+    static int some_note;
+    RV_FIELD(&apple, 0xb4 + ScreenDefinition_screen, u32) =
+        RES_Notes_Contents_Screen_Alt;
+    assert(page_apple_screen(&apple) == &page_apple_text);
+    assert(!strcmp(page_text_id(&apple), "note"));
+    note_fits = 0;
+    assert(!page_apple_screen(&apple));
+    drawn.note = (struct page_note *)&some_note;
+    *wanted = 0;
+    page_text_read(&page);
+    assert(page_text_count(&page) == 1 && !strcmp(row_at(0), "a note|"));
+    assert(!strcmp(wanted, "its titlea note"));
+    assert(!strcmp(page_apple_text.title_text(&page.ctx), "its title"));
+    *events = 0;
+    page_apple_select(&page);
+    assert(note_menus == 1 && !*events);
+    struct stand_in s;
+    page.page = &page_apple_text;
+    for (int note = 0; note < 2; note++) {
+        drawn.note_open = (uint8_t)note;
+        stand_in_begins(&s, &page);
+        uint8_t *view = view_interface(&s.view, Interface_TextView);
+        assert(view);
+        assert(note ? now->row == -1 : now->row == (int32_t)page.selected);
+        stand_in_ends(&s);
+    }
+    drawn.note_open = 0;
+    page_text_free(&page);
 }
 
 static void test_question(void)

@@ -265,6 +265,11 @@ const struct screen *page_apple_screen(void *controller)
     abort();
 }
 
+void page_note_drop(void)
+{
+    abort();
+}
+
 int rvx_open_core(const struct screen *s, void *arg, void *controller, int stock_look)
 {
     abort();

@@ -37,20 +37,23 @@ struct rv_page {
     const char *extension; /* the id of the extension the page belongs to, "reprise"
                               for one of RepriseOS, "apple" for one of Apple's */
     const char *screen;    /* the screen's id, NULL for one made from a setting. "list",
-                              "question", "about", "legal", "help", "empty",
-                              "contact", "event" or "todo" for one of
-                              Apple's */
+                              "question", "about", "legal", "help", "note",
+                              "empty", "contact", "event" or "todo" for one
+                              of Apple's */
     uint16_t setting;      /* the setting's key on a choice, multi-choice or slider
                               page, else 0 */
     uint8_t kind;          /* rv_screen_kind */
-    uint8_t menu;          /* 1 while the long-press menu is open: `count`, `selected`
-                              and the rows are the menu's */
+    uint8_t menu;          /* 1 while the long-press menu or the links of a note are
+                              open: `count`, `selected` and the rows are the menu's */
     uint32_t count;        /* rows, paragraphs, buttons or a slider's positions */
-    uint32_t selected;     /* the highlighted one, or the slider's position */
+    uint32_t selected;     /* the highlighted one, or the slider's position. On a note
+                              the paragraph a link led to */
     int32_t value;         /* a slider's position, or a bar's value */
     int32_t maximum;       /* the last position, or the bar's end, 0 for no bar. A bar
                               above RV_PAGE_BAR_MAX is scaled down with its value */
-    int32_t scroll;        /* a text page: the pixels it is scrolled by */
+    int32_t scroll;        /* a text page: the pixels it is scrolled by. -1 when a link
+                              of a note led to paragraph `selected`: the draw callback
+                              sets the pixels that bring it to the top */
     int32_t scroll_max;    /* set by the draw callback: the end of `scroll` */
     void *data;            /* the interface's own, NULL when the page opens */
 };
@@ -67,7 +70,7 @@ struct rv_page_row {
     uint8_t kind;          /* rv_row_kind on a list, else 0 */
     uint8_t opens;         /* 1 for RV_ROW_PUSH, for RV_DETAIL_BELOW_SUBMENU and for
                               one of Apple's rows without a value: the row leads to
-                              another screen */
+                              another screen. 1 for a paragraph of a note with a link */
     uint8_t checked;       /* 1 for the chosen row of a choice */
     uint8_t status;        /* rv_row_status */
     uint8_t detail;        /* rv_detail: where `value` goes */
@@ -105,6 +108,7 @@ enum rv_page_text {
  * - the wheel moves the highlight, the slider or the text
  * - Select acts, on its release, and closes a slider
  * - a held Select opens the screen's long-press menu on the same page
+ * - Select on a note opens a menu with its links on the same page
  * - Menu closes the menu or the page, and asks a progress page's `cancel`
  *
  * A screen opens in the stock look while the music library loads and without

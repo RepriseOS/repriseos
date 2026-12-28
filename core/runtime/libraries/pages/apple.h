@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* What the files for Apple's screens share (apple.c, lists.c, questions.c, text.c). */
+/* What the files for Apple's screens share (apple.c, lists.c, questions.c, text.c,
+ * notes.c). */
 
 #pragma once
 #include "page.h"
@@ -60,3 +61,16 @@ int page_text_runs(void *controller);
 /* The place of the contact this screen shows, NONE for another screen. Next stays on the
  * last one. */
 u32 page_text_contact(void *controller);
+
+/* notes.c */
+/* Whether a page can show what this screen of text shows, which only a note can fail. The
+ * page that opens next takes the copy of the note. */
+int page_note_ready(void *controller);
+/* Reads the current note. 0 for a screen of any other text. */
+int page_note_read(struct frame *f);
+void page_note_free(struct frame *f);
+/* The page has a note. */
+u32 page_note_count(const struct frame *f);
+void page_note_row(const struct frame *f, u32 index, struct rv_page_row *out);
+/* NULL for a page without a note. */
+const char *page_note_title(const struct frame *f);

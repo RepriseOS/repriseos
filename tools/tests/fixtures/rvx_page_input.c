@@ -60,6 +60,9 @@ void page_apple_select(struct frame *f) { (void)f; }
 const char *page_text_id(void *c) { (void)c; return "about"; }
 void page_text_read(struct frame *f) { (void)f; }
 void page_text_free(struct frame *f) { (void)f; }
+static u32 followed;
+void page_note_follow(struct frame *f, u32 chosen) { (void)f, followed = chosen + 1; }
+int page_notes_idle(void) { return 1; }
 int page_bind_hooks(void) { return 1; }
 void page_replace_forget(const Pkg *p) { (void)p; }
 void page_stand_in_closed(const struct frame *f) { (void)f; }
@@ -161,6 +164,7 @@ int main(void)
     static const struct screen status = {.id = "status",
                                          .kind = RV_SCREEN_KIND_STATUS,
                                          .status = {.input = status_input}};
+    static const struct screen note = {.id = "text", .kind = RV_SCREEN_KIND_TEXT};
     const struct input lift = {.kind = RV_INPUT_KIND_WHEEL};
     const struct input creep = {.kind = RV_INPUT_KIND_WHEEL, .motion = 2, .touched = 1};
     const struct input step = {
@@ -202,6 +206,34 @@ int main(void)
     assert(send(&f, step) && seen == 1 && page_seen == 1);
     assert(page_last.delta == 1 && !page_last.motion && !page_last.touched);
     assert(last.motion == 5 && last.touched);
+    free_page(&f);
+
+    /* The links of a note are a menu on its page: the wheel moves in it and the text stays.
+     * Cancel is below the last one. */
+    const struct input press = {.kind = RV_INPUT_KIND_PRESS, .button = RV_BUTTON_CENTER},
+                       release = {.kind = RV_INPUT_KIND_RELEASE,
+                                  .button = RV_BUTTON_CENTER};
+    f = (struct frame){0};
+    open_page(&f, &list);
+    f.page = &note;
+    f.drawn->page.scroll_max = 100;
+    f.drawn->menu_count = 300;
+    f.drawn->menu_selected = 298;
+    send(&f, step);
+    assert(f.drawn->menu_selected == 299 && !f.drawn->page.scroll && clicks == 1);
+    f.page = &page_apple_text;
+    send(&f, press);
+    send(&f, release);
+    assert(followed == 300 && !f.drawn->menu_count);
+    f.drawn->menu_count = 2;
+    f.drawn->menu_selected = 2;
+    followed = 0;
+    send(&f, press);
+    send(&f, release);
+    assert(!followed && !f.drawn->menu_count);
+    f.page = &note;
+    send(&f, step);
+    assert(f.drawn->page.scroll == SCROLL_STEP);
     free_page(&f);
 
     /* Any other transition of the page canvas slides. */

@@ -211,6 +211,7 @@ struct stand_in {
 
     u32 marked;
     uint8_t in_pop; /* began while a pop ran */
+    uint8_t note;   /* the notes service reads the text a view has: none here */
     struct stand_in *outer;
 };
 
@@ -323,11 +324,13 @@ static void stand_in_begins(struct stand_in *s, struct frame *f)
         [Object_interface_method / 4] = (uintptr_t)view_interface,
         [ListInterface_select_method / 4] = (uintptr_t)mark_row,
     };
-    *s = (struct stand_in){.row = (int32_t)f->selected,
+    /* The notes service takes a row for one of the list of notes. */
+    *s = (struct stand_in){.row = f->drawn->note_open ? -1 : (int32_t)f->selected,
                            .inner = page_list_inner(f),
                            .view.methods = methods,
                            .marked = NONE,
                            .in_pop = popping(),
+                           .note = f->drawn->note_open,
                            .outer = now};
     RV_FIELD(&s->view, OptionBarView_selected, u32) = NONE;
     answer_with(s);
@@ -455,7 +458,7 @@ void apple_opened(const struct context *ctx)
     u32 marked = show(f, 1);
     select_row(f, marked != NONE                ? marked
                   : f->page == &page_apple_list ? page_list_initial(ctx)
-                                                : 0);
+                                                : f->selected);
 }
 
 void apple_closed(const struct context *ctx)
@@ -527,7 +530,9 @@ static int run_select(struct frame *f, void *unused)
 
 void page_apple_select(struct frame *f)
 {
-    if (f->stock_controller && !page_text_joined(f->stock_controller))
+    if (f->drawn->note)
+        page_note_menu(f);
+    else if (f->stock_controller && !page_text_joined(f->stock_controller))
         apple_answer(f, run_select, NULL);
 }
 
@@ -623,7 +628,8 @@ const struct screen *page_apple_screen(void *controller)
         return NULL;
     u32 screen = rvx_screen_id(controller);
     if (page_text_fits(controller))
-        return page_draws_text() ? &page_apple_text : NULL;
+        return page_draws_text() && page_note_ready(controller) ? &page_apple_text
+                                                                : NULL;
     /* Locks and the film player hold questions among other layouts. */
     if (page_question_fits(controller))
         return screen == RES_NowPlaying_Screen_Video_TVOut ? NULL

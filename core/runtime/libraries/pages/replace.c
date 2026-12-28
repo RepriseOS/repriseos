@@ -332,6 +332,7 @@ static int open_list(void *navigator, void *controller)
     rvx_stand_in = (struct rvx_stand_in){controller, rvx_screen_id(controller), 1};
     keep_properties();
     int result = rvx_open_core(page, NULL, below, 0);
+    page_note_drop();
     rvx_stand_in = (struct rvx_stand_in){NULL, 0, opening};
     rvx_origin = outer;
     return result == RV_OK;
