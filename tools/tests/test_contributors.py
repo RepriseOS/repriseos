@@ -117,46 +117,29 @@ class RosterTests(unittest.TestCase):
         )
         self.assertEqual(tomllib.loads(contributors.roster_text(ordered)), ordered)
 
-    def test_push_maintain_and_admin_users_are_maintainers(self):
-        pages = [
-            [
-                {
-                    "login": "Admin",
-                    "type": "User",
-                    "permissions": {"push": False, "admin": True, "maintain": False},
-                },
-                {
-                    "login": "Reader",
-                    "type": "User",
-                    "permissions": {"push": False, "admin": False, "maintain": False},
-                },
-            ],
-            [
-                {
-                    "login": "Maintainer",
-                    "type": "User",
-                    "permissions": {"push": False, "admin": False, "maintain": True},
-                },
-                {
-                    "login": "A-Bot",
-                    "type": "Bot",
-                    "permissions": {"push": True, "admin": True, "maintain": True},
-                },
-            ],
+    def test_effective_access_once_per_contributor(self):
+        records = [
+            {"permission": "admin"},
+            {"permission": "write", "role_name": "maintain"},
+            {"permission": "none"},
+            {"permission": "read"},
+            {"permission": "write"},
         ]
-        with patch.object(contributors, "api", return_value=pages) as api:
-            names = contributors.repository_maintainers("RepriseOS/repriseos")
-        self.assertEqual(names, ["Admin", "Maintainer"])
-        self.assertIn("--paginate", api.call_args.args)
+        names = ["Writer", "reader", "Maintainer", "Admin", "ADMIN", "other"]
+        with patch.object(contributors, "api", side_effect=records) as api:
+            roles = contributors.repository_maintainers("org/repo", names)
+        self.assertEqual(roles, {"admin", "maintainer", "writer"})
+        self.assertEqual(api.call_count, 5)
+        api.assert_any_call("repos/org/repo/collaborators/admin/permission")
 
     def test_incomplete_permission_data_is_an_error(self):
-        for response in ([[]], [[{"login": "Admin", "type": "User"}]]):
+        for response in ([], {}, {"permission": "unknown"}):
             with (
                 self.subTest(response=response),
                 patch.object(contributors, "api", return_value=response),
-                self.assertRaisesRegex(ValueError, "incomplete collaborator"),
+                self.assertRaisesRegex(ValueError, "incomplete permission"),
             ):
-                contributors.repository_maintainers("RepriseOS/repriseos")
+                contributors.repository_maintainers("org/repo", ["Admin"])
 
     def test_a_failed_read_writes_nothing(self):
         with tempfile.TemporaryDirectory() as folder:
