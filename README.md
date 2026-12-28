@@ -91,6 +91,9 @@ See [Building](docs/build.md).
   Check out [Chikuma](https://chikuma.ringum.net/), his clean-room
   reimplementation of the original iPod Classic firmware.
 
+The contributor lists on the Notice pages come from the commit history. A
+workflow updates them after each merge.
+
 ## Support
 
 ♥ [Support on Ko-fi](https://ko-fi.com/lgreitis). Help fund my questionable iPod purchases.
