@@ -9,7 +9,7 @@
 | `version`, `author`, `license` | shown on the extension's page; `license` is `GPL-3.0-only`, see [Credits](#credits) |
 | `repository` | an `https://` URL of at most 167 characters where listeners report problems; the crash screen shows it when the extension crashes |
 | `api` | the oldest core API major.minor the extension runs on, see [Versions](modules.md#versions) |
-| `category` | where Settings > Extensions lists it: `effects`, `media`, `codecs`, `system` or `other`; not for a library |
+| `category` | where Settings > Extensions lists it: `effects`, `media`, `codecs`, `display`, `system` or `other`; not for a library |
 | `library` | optional: `true` for a library, which other extensions call and Settings > Extensions lists under Libraries; see [Libraries](modules.md#libraries) |
 | `stability` | optional: `alpha`, `beta` or `stable`, the author's word |
 | `note` | optional: one line under the version, such as "Ported from Rockbox" |

@@ -17,7 +17,7 @@ manifest.toml:
     api = "3.0"                  # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
-                                 # codecs, system or other; Extensions lists a
+                                 # codecs, display, system or other; Extensions lists a
                                  # category it does not know under Other. Not for a library
     library = true               # optional: functions other extensions call, listed under
                                  # Libraries: one module, no sites or content, nothing
@@ -120,7 +120,14 @@ STABILITY = {"alpha": 1, "beta": 2, "stable": 3}  # flags bits 0-1
 LIBRARY = 1 << 2  # flags bit 2: RVX_MANIFEST_LIBRARY
 # enum reprise_extension_category. Values are never reused: 5 stays free. A
 # library has category 0.
-CATEGORIES = {"effects": 1, "media": 2, "codecs": 6, "system": 3, "other": 4}
+CATEGORIES = {
+    "effects": 1,
+    "media": 2,
+    "codecs": 6,
+    "display": 7,
+    "system": 3,
+    "other": 4,
+}
 # Magic, version, api, flags, module and site counts and string bytes; the offsets
 # of the seven texts, the note, the first content folder and the first library id;
 # the category; the folder count; the library count and how many of those, last in

@@ -42,6 +42,7 @@ enum reprise_extension_category {
     REPRISE_EXTENSION_CATEGORY_SYSTEM = 3,
     REPRISE_EXTENSION_CATEGORY_OTHER = 4,
     REPRISE_EXTENSION_CATEGORY_CODECS = 6,
+    REPRISE_EXTENSION_CATEGORY_DISPLAY = 7,
 };
 
 /* What the manifest describes. A library is shared code that other

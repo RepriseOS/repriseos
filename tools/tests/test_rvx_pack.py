@@ -128,8 +128,9 @@ class CategoryTests(unittest.TestCase):
             del document[key]
         return manifest.HEADER.unpack_from(manifest.compile_manifest(document))
 
-    def test_codecs_is_six(self):
+    def test_codecs_is_six_and_display_seven(self):
         self.assertEqual(self.header(category="codecs")[-4], 6)
+        self.assertEqual(self.header(category="display")[-4], 7)
 
     def test_library_has_the_flag_and_no_category(self):
         header = self.header(
