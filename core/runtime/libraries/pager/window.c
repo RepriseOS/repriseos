@@ -63,12 +63,12 @@
 /* The swap file leaves this much of the disk free when it grows. */
 #define DISK_MARGIN_BYTES 0x1000000u
 
-/* Titles get the most room. Their length is the size that differs most
- * between two libraries of one track count. */
+/* The titles take one of the first two areas and the orders the other. The
+ * length of the titles is the size that differs most between two libraries of
+ * one track count. */
 const struct area pager_areas[AREAS] = {
-    [AREA_TITLES] = {0, 3072},
-    [AREA_ENTRIES] = {3072, 1024},
-    [AREA_ORDERS] = {4096, 2048},
+    [AREA_FIRST] = {0, 3072},
+    [AREA_SECOND] = {3072, 3072},
     [AREA_THUMBS] = {6144, 2048},
 };
 _Static_assert(6144 + 2048 == PAGES, "the areas fill the window");
@@ -425,17 +425,19 @@ static void evict(struct pager *g, uint32_t f, int keep)
     g->written_pages += run;
 }
 
-/* 1 when the heap keeps RVX_GROW_HEAP_MARGIN beside `count` more banks. */
-static int banks_fit(uint32_t count)
+/* 1 when the heap keeps RVX_GROW_HEAP_MARGIN beside `count` more banks and
+ * `bytes`. */
+static int banks_fit(uint32_t count, uint32_t bytes)
 {
     return RV_FIELD(*(void **)ADDR_MainHeap, MainHeap_free_bytes, uint32_t) >=
-           count * BANK_BYTES + RVX_GROW_HEAP_MARGIN;
+           count * BANK_BYTES + bytes + RVX_GROW_HEAP_MARGIN;
 }
 
-int pager_sort_fits(uint32_t pages)
+int pager_sort_fits(uint32_t pages, uint32_t bytes)
 {
-    uint32_t count = (pages + BANK_FRAMES - 1) / BANK_FRAMES;
-    return count <= BANKS && banks_fit(count);
+    /* One more: another task may load pages of its own during the sort. */
+    uint32_t count = (pages + BANK_FRAMES - 1) / BANK_FRAMES + 1;
+    return count <= BANKS && banks_fit(count, bytes);
 }
 
 /* One more bank of frames, for a sort. */
@@ -444,7 +446,7 @@ static int add_bank(struct pager *g)
     uint32_t bank = (g->frame_count - FRAMES) / BANK_FRAMES;
     if (!g->sorts || g->no_room || bank == BANKS)
         return 0;
-    if (banks_fit(1))
+    if (banks_fit(1, 0))
         g->banks[bank] = NATIVE_CALL(Heap_Allocate)(BANK_BYTES);
     if (!g->banks[bank]) {
         g->no_room = 1;
@@ -488,44 +490,87 @@ void pager_sort_end(void)
     pager_unlock();
 }
 
-/* The next frame in turn, empty. A sort takes a new bank before a page has to
- * leave. */
-static uint32_t take_frame(struct pager *g)
+static int file_read(struct pager *g, uint32_t page, uint8_t *data, uint32_t bytes)
+{
+    uint32_t got = 0;
+    void *file = file_at(g, page);
+    return file && !osos_file_read(file, data, bytes, &got) && got == bytes;
+}
+
+/* The frame next in turn. A sort takes a new bank before a page has to leave. */
+static uint32_t next_frame(struct pager *g)
 {
     if (g->owner[g->hand] >= 0) {
         uint32_t next = g->frame_count;
         if (add_bank(g))
             g->hand = next;
     }
-    uint32_t f = g->hand;
-    g->hand = (g->hand + 1) % g->frame_count;
-    evict(g, f, 1);
-    return f;
+    return g->hand;
+}
+
+/* 1 when `page` is in the file and outside memory. */
+static int loadable(const struct pager *g, uint32_t page)
+{
+    return page < PAGES && g->map[page] < 0 && in_file(g, page);
+}
+
+/* The pages to read with `page` into the frames from f on: their count and the
+ * first one. A long read takes about as long as a page. A sort fills the empty
+ * frames with pages around `page`. Else a page beside one in memory is part of
+ * a walk over the file, and AHEAD_PAGES pages in its direction come along. */
+static uint32_t pick_run(const struct pager *g, uint32_t page, uint32_t f,
+                         uint32_t *first)
+{
+    uint32_t room = 1, count = 1;
+    int up = 1, down = 1;
+    if (g->sorts) {
+        while (g->owner[f] < 0 && room < BANK_FRAMES && follows(g, f + room) &&
+               g->owner[f + room] < 0)
+            room++;
+    } else {
+        up = page > 0 && g->map[page - 1] >= 0;
+        down = !up && page + 1 < PAGES && g->map[page + 1] >= 0;
+        while (room < AHEAD_PAGES && follows(g, f + room))
+            room++;
+    }
+    while (up && count < room && loadable(g, page + count))
+        count++;
+    while (down && count < room && page > 0 && loadable(g, page - 1)) {
+        page--;
+        count++;
+    }
+    *first = page;
+    return count;
 }
 
 static void load(struct pager *g, uint32_t page)
 {
-    uint32_t f = take_frame(g);
-    uint8_t *frame = frame_at(g, f);
-    if (in_file(g, page)) {
+    uint32_t f = next_frame(g), first = page, count = 1;
+    int stored = in_file(g, page);
+    if (stored)
+        count = pick_run(g, page, f, &first);
+    for (uint32_t i = 0; i < count; i++)
+        evict(g, f + i, 1);
+    if (!stored) {
+        NATIVE_CALL(Memory_Zero)(frame_at(g, f), PAGE);
+        g->zero_fills++;
+    } else {
         /* Pages go to the file whole, so a short read is an error. */
-        uint32_t got = 0;
-        void *file = file_at(g, page);
-        if (!file || osos_file_read(file, frame, PAGE, &got) || got != PAGE)
-            die();
-        g->sums[f] = hash(frame);
-        if (g->sums[f] != g->checksums[page])
+        if (!file_read(g, first, frame_at(g, f), count * PAGE))
             die();
         g->reads++;
-    } else {
-        NATIVE_CALL(Memory_Zero)(frame, PAGE);
-        g->sums[f] = hash(frame);
-        g->zero_fills++;
     }
-    map(g, page, frame);
-    g->owner[f] = (int16_t)page;
-    g->map[page] = (int16_t)f;
-    g->fills++;
+    for (uint32_t i = 0; i < count; i++) {
+        uint8_t *frame = frame_at(g, f + i);
+        g->sums[f + i] = hash(frame);
+        if (stored && g->sums[f + i] != g->checksums[first + i])
+            die();
+        map(g, first + i, frame);
+        g->owner[f + i] = (int16_t)(first + i);
+        g->map[first + i] = (int16_t)(f + i);
+    }
+    g->hand = (f + count) % g->frame_count;
+    g->fills += count;
 }
 
 /* From pager_resume with interrupts off: stores the faulting code's CPSR and
@@ -637,6 +682,24 @@ int pager_store(uint32_t first, const uint8_t *data, uint32_t bytes)
     for (uint32_t i = 0; i < pages; i++)
         set_in_file(g, first + i, 1);
     g->stored_pages += pages;
+    return 1;
+}
+
+int pager_store_changed(uint32_t first, const uint8_t *data, uint32_t bytes,
+                        uint8_t *scratch)
+{
+    struct pager *g = pager;
+    uint32_t pages = (bytes + PAGE - 1) / PAGE;
+    if (!file_read(g, first, scratch, pages * PAGE))
+        return 0;
+    for (uint32_t i = 0; i < pages * PAGE; i++)
+        if (scratch[i] != (i < bytes ? data[i] : 0))
+            return pager_store(first, data, bytes);
+    pager_drop(first, first + pages);
+    for (uint32_t i = 0; i < pages; i++) {
+        g->checksums[first + i] = hash(scratch + i * PAGE);
+        set_in_file(g, first + i, 1);
+    }
     return 1;
 }
 

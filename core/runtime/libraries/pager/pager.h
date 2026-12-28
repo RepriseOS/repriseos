@@ -14,10 +14,14 @@
 /* A sort of an order takes up to BANKS heap blocks of BANK_FRAMES more. */
 #define BANK_FRAMES 64u
 #define BANKS 24u
+/* The pages of one read while the pages in use follow each other. */
+#define AHEAD_PAGES 8u
 #define MAX_FRAMES (FRAMES + BANKS * BANK_FRAMES)
 
-/* What the window holds, each in a fixed range of its pages. */
-enum { AREA_TITLES, AREA_ENTRIES, AREA_ORDERS, AREA_THUMBS, AREAS };
+/* The ranges of the window's pages. The import writes the titles to one of the
+ * first two. Their copy in list order goes to the other. The orders go to the
+ * one without the titles. */
+enum { AREA_FIRST, AREA_SECOND, AREA_THUMBS, AREAS };
 
 struct area {
     uint16_t first, pages;
@@ -72,6 +76,10 @@ int pager_stop(void);
 /* Writes `bytes` of heap memory to the file as the pages from `first` on, the
  * last one padded with zeros; 1 when they are there. */
 int pager_store(uint32_t first, const uint8_t *data, uint32_t bytes);
+/* As pager_store, and leaves the file alone when it has these bytes from an
+ * earlier start. `scratch` has room for `bytes`, rounded up to a page. */
+int pager_store_changed(uint32_t first, const uint8_t *data, uint32_t bytes,
+                        uint8_t *scratch);
 /* Pages first..end-1 read as zeros again. */
 void pager_drop(uint32_t first, uint32_t end);
 
@@ -88,8 +96,9 @@ static inline int pager_holds(const void *address)
 /* Around a sort of an order. The pager takes more frames from the heap as the
  * sort needs them. The end of the last sort gives them back. */
 void pager_sort_begin(void);
-/* 1 when the heap has room for `pages` pages at once in a sort. */
-int pager_sort_fits(uint32_t pages);
+/* 1 when the heap has room for `pages` pages at once in a sort that takes
+ * `bytes` itself. */
+int pager_sort_fits(uint32_t pages, uint32_t bytes);
 void pager_sort_end(void);
 
 /* The filter on FileVolume_DrainAndFlush. */

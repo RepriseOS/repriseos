@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* The gate of the library pager (libraries/pager). A library of more than
- * RVX_PAGER_TRACKS tracks on flash storage keeps its title strings, title
- * entries, large orders and thumbnail records in a file. Without the pager
- * such a library runs out of heap when it plays. A smaller library and a
+ * RVX_PAGER_TRACKS tracks on flash storage keeps its title strings,
+ * large orders and thumbnail records in a file. Without the pager such a
+ * library runs out of heap when it plays. A smaller library and a
  * hard disk load as before, and the pager's code stays on the disk.
  *
  * A start with Previous held pages too, like the other memory rules. After a

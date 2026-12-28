@@ -37,43 +37,48 @@ free. Larger libraries use the [library pager](#library-pager):
 
 | Tracks | Free heap on the main menu | Lowest free heap |
 | --- | --- | --- |
-| 70,000 | 14.7 MB | 8.9 MB |
-| 80,000 | 11.1 MB | 4.7 MB |
-| 90,000, estimated from the two above | 7.5 MB | 0.4 MB |
+| 70,000, estimated | 14.1 MB | 8.3 MB |
+| 80,000 | 10.5 MB | 4.0 MB |
 
 The lowest value comes from a test that plays all songs shuffled and opens Songs,
 Artists, Albums and Cover Flow. The estimated limit for such use is about 85,000
 tracks. These numbers come from the emulator with 64 MB of RAM and flash storage.
 The libraries have the sorted orders iTunes writes. Without them 80,000 tracks
-leave 3.4 MB at the lowest point.
+leave 2.8 MB at the lowest point.
 
 ## Library pager
 
-A library of more than 65,524 tracks on flash storage keeps part of its data
-in `/Reprise/Cache/library.swap`: the title strings, the title entries, the
-large sorted orders and the ArtworkDB's thumbnail records. Their addresses lie
-in a 32 MiB window that Apple's memory map leaves empty. 32 pages of 4 KiB are
-in memory at a time, more during a sort. An access to another page loads it
-from the file (`core/runtime/libraries/pager/`). A smaller library and a hard
-disk load as before, and the pager's code stays on the disk.
+A library of more than 65,524 tracks on flash storage keeps part of its data in
+`/Reprise/Cache/library.swap`: the title strings, the large sorted orders and
+the ArtworkDB's thumbnail records. Their addresses lie in a 32 MiB window that
+Apple's memory map leaves empty. 32 pages of 4 KiB are in memory at a time,
+more during a sort. An access to another page loads it from the file
+(`core/runtime/libraries/pager/`). A smaller library and a hard disk load as
+before, and the pager's code stays on the disk.
 
 Apple's importer skips the sorted orders iTunes wrote for a list of more than
 65,524 tracks. A paging library reads them, so its lists open without a sort
 of the titles.
 
+A page takes about 20 ms to load on an iPod. The titles therefore lie in the
+file in the order of the Songs list: the rows of one screen share a page. The
+import copies them to that order when all titles fit in the heap at once. A
+list that scrolls loads eight pages in one read, and a sort up to 64.
+
 A sort reads the titles in random order. For that time the pager takes up to
-6.4 MB more heap for pages and leaves 1 MiB free. A library without a stored
-title order sorts its titles at the end of the import when all of them fit in
-that room. Otherwise the first list that needs the order sorts them, which can
-take very long.
+6.4 MB more heap for pages and stops while 1 MiB is free. A library without a
+stored title order sorts its titles at the end of the import when all of them
+fit in that room. Otherwise the first list that needs the order sorts them,
+which can take very long.
 
 In the emulator a library of 80,000 tracks with artwork for every track plays
-from Songs with 5.7 MB of heap free. 7.9 MB of its data are in the file.
+from Songs with 5.5 MB of heap free. 7.5 MB of its data are in the file.
 
 | Flash writes | When |
 | --- | --- |
 | 32 MiB of zeros | Once, when the file is made. It keeps its size |
 | The moved data, once | Each library import: a start, or the end of disk mode |
+| The titles in list order | An import after a change to the titles. The same titles write nothing |
 | A changed page | When it leaves memory. Browsing and playback change none |
 
 The file is made only when 16 MiB of the disk stay free behind it. Without that
@@ -141,7 +146,7 @@ import. Its pages and tables take 230 KB of heap more.
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,724 |
 | `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
-| `pager` | none: the library pager | 6,168 |
+| `pager` | none: the library pager | 7,500 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
