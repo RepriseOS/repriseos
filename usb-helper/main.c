@@ -15,10 +15,12 @@
 #include "clocking-s5l8702.h"
 #include "pmu-target.h"
 #include "string.h"
+#include "errno.h"
 #include "record.h"
 #include "return_blob.h"
 #include "upload.h"
 #include "layout.h"
+#include "resources.h"
 #include "ipod_nested.h"
 
 extern void bss_init(void);
@@ -278,6 +280,45 @@ static void save_diagnostics(void)
     }
 }
 
+/* Reads twice, and keeps the sectors for the diagnostics while there is room.
+ * Wrong data from a failing drive then counts as a failed read. */
+static int read_resource_sector(uint32_t lba, uint8_t *out)
+{
+    static uint8_t repeat[512] __attribute__((aligned(32)));
+    int rc;
+    if (upload_probe.count < LAYOUT_ATTEMPTS) {
+        rc = read_probe_sector(0, 1, lba, out);
+        if (!rc && lba)
+            upload_attempts[upload_probe.count - 1].result = PROBE_PARTITION_HEADER;
+        return rc;
+    }
+    rc = ata_read_sectors(IF_MD(0, ) lba, 1, out);
+    if (!rc)
+        rc = ata_read_sectors(IF_MD(0, ) lba, 1, repeat);
+    return rc ? rc : memcmp(out, repeat, 512) ? -201 : 0;
+}
+
+/* An installation without Apple's resource image crashes at every start. Only
+ * the inspection before an install checks. Removal has to work on such a disk
+ * too. */
+static void check_resources(uint64_t sectors)
+{
+    static uint8_t sector[512] __attribute__((aligned(32)));
+    if (upload_config.overwrite != UPLOAD_INSPECT || UPLOAD_RESULT->state != 4 ||
+        UPLOAD_RESULT->rc)
+        return;
+    enum resources_state state = resources_find(read_resource_sector, sectors, sector);
+    if (state == RESOURCES_FOUND)
+        return;
+    layout.failed_partition = 0;
+    layout.error = state == RESOURCES_MISSING ? LAYOUT_RESOURCES_MISSING :
+                                                LAYOUT_RESOURCES_UNREADABLE;
+    if (state == RESOURCES_MISSING) {
+        errno = 0;
+        upload_fail(-356);
+    }
+}
+
 static void return_to_dfu(void) __attribute__((noreturn));
 
 static void return_to_dfu(void)
@@ -344,6 +385,7 @@ void main(void)
             upload_prepare(start, end, bytes);
         else if (!upload_prepare_hfs(sectors))
             upload_fail(layout.error == LAYOUT_APPLE_PARTITION_MAP ? -323 : -301);
+        check_resources(sectors);
         save_diagnostics();
         RECORD->storage_rc = upload_usb();
         RECORD->phase = 4;

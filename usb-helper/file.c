@@ -153,7 +153,7 @@ static bool extension_path(const char *path)
 
 static bool storage_mode(void)
 {
-    return current.overwrite == 2 || current.overwrite == 3 ||
+    return current.overwrite == UPLOAD_INSPECT || current.overwrite == 3 ||
            (current.overwrite == UPLOAD_REMOVE_EXTENSION && extension_path(current.path));
 }
 
@@ -605,7 +605,7 @@ bool upload_prepare_hfs(uint64_t sectors)
     STORAGE_RESULT->sector_bytes = 512;
     STORAGE_RESULT->free_bytes = free_bytes;
     STORAGE_RESULT->existing_files = 0;
-    if (current.overwrite == 2) {
+    if (current.overwrite == UPLOAD_INSPECT) {
         int companion = hfs_upload_exists("/Reprise/Firmware/loader.bin");
         int osos = hfs_upload_exists("/Reprise/Firmware/reprise.bin");
         rc = companion < 0 ? companion : osos < 0 ? osos : 0;
@@ -667,7 +667,7 @@ void upload_prepare(uint64_t start, uint64_t end, unsigned bytes)
     sector_t free_kib;
     /* Removal must work on a full disk. */
     if (!fat_size(IF_MV(0, ) NULL, &free_kib) ||
-        (current.overwrite == 2 &&
+        (current.overwrite == UPLOAD_INSPECT &&
          (uint64_t)free_kib * 1024 <
              (uint64_t)current.size + fat_get_cluster_size(IF_MV(0)))) {
         upload_fail(-322);
@@ -678,7 +678,7 @@ void upload_prepare(uint64_t start, uint64_t end, unsigned bytes)
     STORAGE_RESULT->free_bytes = (uint64_t)free_kib * 1024;
     STORAGE_RESULT->sector_bytes = bytes;
     STORAGE_RESULT->existing_files = 0;
-    if (current.overwrite == 2) {
+    if (current.overwrite == UPLOAD_INSPECT) {
         int rc = inventory_extensions(false);
         if (rc) {
             upload_fail(rc);

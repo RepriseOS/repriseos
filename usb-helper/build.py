@@ -124,6 +124,8 @@ def build_return(out, prefix):
         "sha256.c",
         "sha256.h",
         "layout.c",
+        "resources.c",
+        "resources.h",
         "memory.h",
         "return.lds.S",
     ):
@@ -196,7 +198,7 @@ def prepare_source(out, rockbox):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
     (source / "bootloader/SOURCES").write_text(
-        "common.c\nformat.c\nsnprintf.c\nipod-s5l87xx.c\nupload-file.c\nsha256.c\nlayout.c\nhfs-upload.c\nreader.c\n"
+        "common.c\nformat.c\nsnprintf.c\nipod-s5l87xx.c\nupload-file.c\nsha256.c\nlayout.c\nresources.c\nhfs-upload.c\nreader.c\n"
     )
     for src, dst in [
         ("main.c", "ipod-s5l87xx.c"),
@@ -207,6 +209,8 @@ def prepare_source(out, rockbox):
         ("record.h", "record.h"),
         ("layout.h", "layout.h"),
         ("layout.c", "layout.c"),
+        ("resources.c", "resources.c"),
+        ("resources.h", "resources.h"),
         ("memory.h", "memory.h"),
         ("return_blob.h", "return_blob.h"),
     ]:

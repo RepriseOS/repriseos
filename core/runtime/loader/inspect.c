@@ -25,9 +25,12 @@ RVX_BOOT static int order(const char *a, const char *b)
 RVX_BOOT static void collect(Pkg **list, const char *folder, const char *name)
 {
     unsigned len = 0, prefix = 0;
+    /* A Mac leaves files that start with "._" beside the ones it copies. */
+    if (!name || (name[0] == '.' && name[1] == '_'))
+        return;
     while (folder[prefix])
         prefix++;
-    while (name && name[len]) {
+    while (name[len]) {
         if (name[len] == '/' || name[len] == '\\' || name[len] == ':' ||
             prefix + 1 + len + 1 >= sizeof(((struct osos_path *)0)->text))
             return;
