@@ -456,10 +456,12 @@ static u32 site_color(u32 id, u32 c, void *view)
 enum { STAND_IN_WORDS = (BitmapView_color + 4) / 4 };
 typedef void (*zero_fn)(void *, int32_t);
 
-static u32 stock_text(u32 c)
+/* The colour of a stock text view with the id `id`; 0 for any other label. */
+static u32 stock_text(u32 c, u32 id)
 {
     u32 view[STAND_IN_WORDS];
     ((zero_fn)ADDR_Memory_Zero)(view, sizeof view);
+    RV_FIELD(view, View_id, u32) = id;
     return site_color(RV_SITE_TextView_DrawColor_call, c, view);
 }
 
@@ -499,7 +501,7 @@ static void about_top(int y, int width, const char *left_text, const char *right
             rows(box_x, box_y, glyph, ABOUT_TOP_BOX, stock_tint(0xffffffff));
     }
     struct rect frame = {ABOUT_TOP_LABEL_INSET, y, ABOUT_TOP_LABEL_WIDTH, ABOUT_TOP_BAND_HEIGHT};
-    u32 ink = stock_text(0xffffffff);
+    u32 ink = stock_text(0xffffffff, 0);
     text_in(&frame, TITLE, ink, left_text, RV_ALIGN_CENTER);
     frame.x = width - ABOUT_TOP_LABEL_INSET - ABOUT_TOP_LABEL_WIDTH;
     text_in(&frame, TITLE, ink, right_text, RV_ALIGN_CENTER);
@@ -562,7 +564,12 @@ rv_color rv_gfx_mix(rv_color from, rv_color to, uint8_t weight)
 
 rv_color rv_gfx_stock_text(rv_color c)
 {
-    return stock_text(c);
+    return stock_text(c, 0);
+}
+
+rv_color rvx_stock_view_text(rv_color c, u32 view)
+{
+    return stock_text(c, view);
 }
 
 rv_color rv_gfx_stock_tint(rv_color c)

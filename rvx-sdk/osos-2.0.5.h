@@ -30,11 +30,14 @@ int AIFFParser_Close(void *parser);
 void *AIFFParser_Construct(void *parser);
 int AIFFParser_GetInfo(void *parser, void *out_info);
 int AIFFParser_Open(void *parser, const char *path);
+int ATA_Close(void *drive);
+int ATA_FlushCache(int reopen);
 int ATA_Init(void);
 int ATA_Open(uint32_t unit, void **out_drive);
 int ATA_ReadRegister(volatile const uint8_t *reg, uint32_t *out_value);
 int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 void ATA_ResetDrive(void);
+int ATA_SendCommand(void *drive, const void *task_file);
 void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, int mode);
 int ATA_Standby(int reopen);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
@@ -467,11 +470,14 @@ struct DirectoryIterator *DirectoryIterator_Init(struct DirectoryIterator *itera
 int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath *path, uint8_t *is_directory);
 int Directory_CreateWithParents(const char *path, uint32_t volume);
 int DiskClient_Yield(void *client);
+int DiskDeviceMedia_FlushCache(void *media);
+int DiskDevice_FlushCache(void *device);
 void *DiskDevice_Get(uint32_t unit);
 int DiskDevice_PowerDown(void *device);
 int DiskDevice_PowerUp(void *device);
 int DiskDevice_ReadSectors(void *device, uint32_t lba, void *buffer, int count);
 int DiskDevice_WriteSectors(void *device, uint32_t lba, const void *buffer, int count, uint32_t flags);
+void DiskMedia_ExecuteCommand(void *media);
 void *DiskModeController_Construct(void *memory, const char *name);
 void *DiskModeController_CreateNamed(const char *name);
 void *DiskModeController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
@@ -498,12 +504,14 @@ void *DiskReader_Get(void);
 void DiskReader_SetRunning(void *self, int running);
 void DiskReader_Start(void *reader);
 void DiskReader_Stop(void *reader);
+int Disk_FlushCache(int reopen);
 uint64_t Disk_GetCachedFreeBytes(void);
 uint64_t Disk_GetFreeBytes(void);
 int Disk_GetPowerState(uint32_t *out_powered);
 uint64_t Disk_GetTotalBytes(void);
 int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 int Disk_Open(uint32_t unit, void **out_handle);
+int Disk_SelectDriver(void);
 int Disk_Standby(int reopen);
 void DisplayLayer_Disable(void *layer);
 void DisplayLayer_Enable(void *layer);
@@ -3502,11 +3510,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AIFFParser_Construct 0x080eb9f8
 #define ADDR_AIFFParser_GetInfo 0x080eb148
 #define ADDR_AIFFParser_Open 0x080eb8d0
+#define ADDR_ATA_Close 0x083626d0
+#define ADDR_ATA_FlushCache 0x08362808
 #define ADDR_ATA_Init 0x08362c94
 #define ADDR_ATA_Open 0x08362d18
 #define ADDR_ATA_ReadRegister 0x080b07e4
 #define ADDR_ATA_ReadSectors 0x08362f1c
 #define ADDR_ATA_ResetDrive 0x08362a30
+#define ADDR_ATA_SendCommand 0x083628c0
 #define ADDR_ATA_SetupDma 0x0808748c
 #define ADDR_ATA_Standby 0x083637d8
 #define ADDR_ATA_WaitNotBusy 0x080ccd48
@@ -3981,12 +3992,15 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Directory_CreateWithParents 0x08090840
 #define ADDR_DiskClient_OnGranted 0x081d8248
 #define ADDR_DiskClient_Yield 0x081d8258
+#define ADDR_DiskDeviceMedia_FlushCache 0x0826fec4
+#define ADDR_DiskDevice_FlushCache 0x081433bc
 #define ADDR_DiskDevice_Get 0x081e7a7c
 #define ADDR_DiskDevice_PowerDown 0x081432ec
 #define ADDR_DiskDevice_PowerUp 0x08143548
 #define ADDR_DiskDevice_ReadSectors 0x08143710
 #define ADDR_DiskDevice_WriteSectors 0x08143820
 #define ADDR_DiskHoldTask_Run 0x08389b1c
+#define ADDR_DiskMedia_ExecuteCommand 0x08279fac
 #define ADDR_DiskModeController_Activate 0x0814e58c
 #define ADDR_DiskModeController_Construct 0x0814e894
 #define ADDR_DiskModeController_CreateNamed 0x0814e570
@@ -4022,12 +4036,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskReader_SetRunning 0x08251364
 #define ADDR_DiskReader_Start 0x081489a4
 #define ADDR_DiskReader_Stop 0x08148980
+#define ADDR_Disk_FlushCache 0x082b3524
 #define ADDR_Disk_GetCachedFreeBytes 0x0804b14c
 #define ADDR_Disk_GetFreeBytes 0x0804b124
 #define ADDR_Disk_GetPowerState 0x082b3630
 #define ADDR_Disk_GetTotalBytes 0x0804b108
 #define ADDR_Disk_InitAndOpen 0x082b36b0
 #define ADDR_Disk_Open 0x082b3708
+#define ADDR_Disk_SelectDriver 0x080d9d40
 #define ADDR_Disk_Standby 0x082b3874
 #define ADDR_DisplayLayer_Commit 0x08114be4
 #define ADDR_DisplayLayer_Disable 0x08115c24
@@ -7755,6 +7771,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_MenuItem_SetVisible_branch 0x0827e3a8
 #define SITE_MenuRowBitmapView_Blit_call 0x081913b8
 #define SITE_MenuRowBitmapView_TileBlit_call 0x0819136c
+#define SITE_Model_Notify_entry 0x08268cf8
 #define SITE_Movies_Action_slot 0x089a3a94
 #define SITE_Movies_SecondaryContextMenu_slot 0x089a7b14
 #define SITE_Movies_ShowContextMenu_slot 0x089a3ac8
@@ -7959,6 +7976,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_TextView_DrawTextLayout_call 0x082884a8
 #define SITE_TextView_DrawTextWithColor_call 0x08288514
 #define SITE_TextView_Draw_slot 0x089af0f0
+#define SITE_TextView_EngravedColor_call 0x0828844c
 #define SITE_Text_DrawLine_entry 0x08259b88
 #define SITE_Text_FitWidth_entry 0x0809cc74
 #define SITE_Text_MeasureCharacters_entry 0x080703b8
@@ -10773,6 +10791,7 @@ extern const uint8_t tt_driver_class[];
 #define TextView_wrapped_lines 0x1e0
 #define TextView_text_changed 0x1f0
 #define TextView_size_to_text_method 0x11c
+#define TextViewDescriptor_flags 0x5c
 #define TextViewDescriptor_source 0x64
 #define TextViewDescriptor_font 0x68
 #define TextViewDescriptor_color 0x70
@@ -12071,6 +12090,7 @@ extern const uint8_t tt_driver_class[];
 #define TextTruncation_End 0x4
 #define TextTruncation_None 0x0
 #define TextTruncation_Start 0x1
+#define TextViewDescriptorFlags_Engraved 0x10
 #define TimeZoneOffset_Count 0x20
 #define TimeZoneRegion_Africa 0x1
 #define TimeZoneRegion_Asia 0x2
@@ -13295,6 +13315,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_StatusBarWhite_Text_Color 0x0dad00ce
 #define RES_StatusBar_Template 0x0dad020c
 #define RES_StatusBar_Title_Text 0x0dad020e
+#define RES_StatusBar_Title_Text_Color 0x0dad084c
 #define RES_Stopwatch_Caps_Image 0x0dad0cdb
 #define RES_Stopwatch_Clock_Image 0x0dad0cdc
 #define RES_Stopwatch_Menu_Screen 0x0dad0d49

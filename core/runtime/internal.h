@@ -376,9 +376,10 @@ int rvx_events_add(Pkg *, const struct rvx_module *, uint32_t events, int backgr
 void rvx_event_feed(uint32_t event, uint32_t value);
 /* After a sleep: the timers go on, then WAKE. */
 void rvx_woke(void);
-/* One call on the UI task for the core. It has a place of its own (posts.c): one
- * caller, which asks again only after `call` has started. */
-void rvx_post_core(void (*call)(void));
+/* One call on the UI task for the core. Each caller has a place of its own (posts.c). A
+ * call that already waits there runs once. Any task that may wait. */
+enum rvx_core_post { RVX_CORE_POST_EVENTS, RVX_CORE_POST_TITLE_BAR, RVX_CORE_POSTS };
+void rvx_post_core(enum rvx_core_post place, void (*call)(void));
 /* Frees the idle libraries no started package imports from. After the boot
  * started the extensions. */
 void rvx_libraries_settle(void);

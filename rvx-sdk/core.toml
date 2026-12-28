@@ -183,6 +183,7 @@ exports = [
     { name = "rv_gfx_bmap_tile", since = "3.0" },
     { name = "rv_gfx_row", since = "3.0" },
     { name = "rv_gfx_about_top", since = "3.0" },
+    { name = "rv_gfx_title_bar", since = "3.0" },
     { name = "rv_gfx_clip", since = "3.0" },
     { name = "rv_gfx_read", since = "3.0" },
 ]

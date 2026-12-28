@@ -83,6 +83,8 @@
      SITE_FixedPool_Destroy_entry, 0xe92d4010, ENTRY, 0, 1, 0x0},
     {RV_CORE_SITE_Volume_Apply_entry,
      SITE_Volume_Apply_entry, 0xe92d4070, ENTRY, 0, 3, 0x0},
+    {RV_CORE_SITE_Model_Notify_entry,
+     SITE_Model_Notify_entry, 0xe92d4070, ENTRY, 0, 3, 0x0},
     {RV_CORE_SITE_App_SetDiskModeState_entry,
      SITE_App_SetDiskModeState_entry, 0xe92d4070, ENTRY, 0, 2, 0x0},
     {RV_CORE_SITE_Backlight_SetState_entry,

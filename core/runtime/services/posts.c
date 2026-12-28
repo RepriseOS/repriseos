@@ -21,7 +21,7 @@ static struct post {
 } posts[POSTS];
 
 static u32 post_count;
-static void (*volatile core_call)(void);
+static void (*core_calls[RVX_CORE_POSTS])(void);
 static uint8_t post_armed;
 
 /* Runs the calls that waited when the event arrived, the oldest first, each
@@ -29,10 +29,14 @@ static uint8_t post_armed;
  * and that call runs on the next event. */
 static void post_event(struct rvx_ui_timer *timer)
 {
-    void (*core)(void) = core_call;
-    core_call = NULL;
-    if (core)
-        core();
+    for (u32 i = 0; i < RVX_CORE_POSTS; i++) {
+        u32 irq = cfw_rvx_lock();
+        void (*core)(void) = core_calls[i];
+        core_calls[i] = NULL;
+        cfw_rvx_unlock(irq);
+        if (core)
+            core();
+    }
     u32 left = post_count;
     int more;
     for (;;) {
@@ -41,7 +45,9 @@ static void post_event(struct rvx_ui_timer *timer)
         /* An unload inside a call may have dropped the rest. */
         if (!post_count)
             left = 0;
-        more = post_count || core_call;
+        more = post_count != 0;
+        for (u32 i = 0; i < RVX_CORE_POSTS; i++)
+            more |= core_calls[i] != NULL;
         if (left) {
             call = posts[0];
             post_count--;
@@ -94,10 +100,10 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
     return result;
 }
 
-void rvx_post_core(void (*call)(void))
+void rvx_post_core(enum rvx_core_post place, void (*call)(void))
 {
     u32 irq = cfw_rvx_lock();
-    core_call = call;
+    core_calls[place] = call;
     int start = !post_armed;
     post_armed = 1;
     cfw_rvx_unlock(irq);

@@ -45,6 +45,7 @@
 #define RV_CORE_SITE_FixedPool_Free_entry 0xf9d92f2du
 #define RV_CORE_SITE_FixedPool_Destroy_entry 0xdf6f8a79u
 #define RV_CORE_SITE_Volume_Apply_entry 0x48c172efu
+#define RV_CORE_SITE_Model_Notify_entry 0x3daa8ec9u
 #define RV_CORE_SITE_App_SetDiskModeState_entry 0x4486eb45u
 #define RV_CORE_SITE_Backlight_SetState_entry 0x6442d099u
 #define RV_CORE_SITE_HardwareEvent_Dispatch_entry 0xb710d905u

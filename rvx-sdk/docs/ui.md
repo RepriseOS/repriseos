@@ -181,8 +181,7 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | Call | Draws or returns |
 |---|---|
 | `rv_gfx_fill(&rect, color)` | a rectangle; an alpha below 0xff blends |
-| `rv_gfx_bar(&rect)` | the square selection bar across any rectangle |
-| `rv_gfx_selection(&rect)` | the selection bar with the corners lists have |
+| `rv_gfx_bar(&rect, radius)` | the selection bar across any rectangle, square for a `radius` of 0 |
 | `rv_gfx_text`, `rv_gfx_text_in` | text in a stock font, at a point or on one line in a rectangle |
 | `rv_gfx_measure`, `rv_gfx_line_height` | a text's width and a font's line height |
 | `rv_gfx_paragraph` | text wrapped at spaces; a word wider than the line breaks between characters; returns the y below the last line |
@@ -192,6 +191,7 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | `rv_gfx_bmap_rows`, `rv_gfx_bmap_rows_blend` | the top rows of a BMap, tinted or at an opacity |
 | `rv_gfx_bmap_tile` | a BMap repeated across a width |
 | `rv_gfx_about_top` | the top of Settings > About, at `RV_GFX_ABOUT_TOP_Y` where stock has it |
+| `rv_gfx_title_bar(&bar)` | Apple's title bar on a full-screen canvas, see [Title bar](#title-bar) |
 | `rv_gfx_clip()` | the part of the canvas this draw covers |
 | `rv_gfx_read(&rect, pixels)` | copies what the draw has painted in a rectangle, as RGB565 |
 | `rv_gfx_color(role)`, `rv_gfx_mix(from, to, weight)` | a colour role, and a mix between two colours |
@@ -200,9 +200,9 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 
 Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') and `RV_FONT_LARGE` (the preview pane's large caption). `rv_gfx_text_in` aligns by `RV_ALIGN_LEFT`, `RV_ALIGN_CENTER` or `RV_ALIGN_RIGHT`.
 
-One extension at a time may replace the colour roles for every canvas with `rv_ui_colors_set`, as a theme does. The `RV_COLOR_ROLE_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
+One extension at a time may replace the colour roles for every canvas with `rv_ui_look_set`, as a theme does. The `RV_COLOR_ROLE_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
 
-A theme can round the selection bar in lists. API 2.48 adds `rv_ui_selection_shape`, which returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values draws its bar with `rv_gfx_selection`. `rv_gfx_bar` and `rv_gfx_row` stay square. One extension at a time sets the shape with `rv_ui_set_selection_shape`. The call tells other pages about the shape. The extension changes Apple's lists itself.
+A theme can round the selection bar in lists. `rv_ui_selection_shape` returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values passes the radius to `rv_gfx_bar`. `rv_gfx_row` stays square. `rv_ui_look_set` sets the shape together with the colours. The call tells other pages about the shape. The extension changes Apple's lists itself.
 
 The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 
@@ -240,6 +240,30 @@ RV_SCREEN_CANVAS("dial", RV_TEXT(dial), draw, input,
 - `.canvas.covered` and `.canvas.uncovered` run inside the push or pop of the other screen. They must leave screens alone: no `rv_ui_push`, `rv_ui_pop` or `rv_ui_close` there.
 - Set `tick_ms` in whole milliseconds (1–65535, or 0 to disable ticks). This is a minimum interval. Drawing and other UI work can delay ticks. Use `elapsed_ms` to advance animations and invalidate only the area that changed.
 - Apple's main loop gives up to 30 ticks a second. For up to 60, set `tick_ms = 16` and list the capability `smooth-motion` in the manifest. The extension's page in Settings > Extensions then has a Smooth Motion switch, off at first. The fast rhythm runs while the canvas is in front, the switch is on and the backlight is on. It needs Firmware Fixes and uses more battery.
+
+### Title bar
+
+A full-screen canvas has no title bar. `rv_gfx_title_bar` draws one like Apple's at its top.
+
+```c
+rv_gfx_title_bar(&(struct rv_title_bar){
+    .size = sizeof(struct rv_title_bar),
+    .title = "Library",
+    .width = 160, /* 320 for the whole screen */
+    .align = RV_ALIGN_LEFT,
+    .style = RV_TITLE_BAR_LIGHT,
+    .play_state = 1,
+    .battery = 1,
+});
+```
+
+- `RV_TITLE_BAR_LIGHT` is the bar of Apple's menus. `RV_TITLE_BAR_DARK` is the black bar of Cover Flow. A theme changes both.
+- The bar is 20 pixels high. Apple's black one is 24 and slightly see-through. Call `rv_gfx_title_bar` after drawing what lies under it.
+- `start` and `end` give the bar a background of your own, from top to bottom. `text` colours the title. The style then picks the pictures for a light or a dark background.
+- `play_state` shows play or pause, and the lock while Hold is on. `battery` shows the battery.
+- A title that is too long ends in an ellipsis. A centred title moves aside when the pictures need the room.
+- The black bar shows the lock at its left edge when the title is centred, as Apple's does.
+- The core redraws the bar when one of its pictures changes. The draw callback runs again for the bar's rows.
 
 ## Timers
 

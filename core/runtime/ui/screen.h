@@ -228,6 +228,9 @@ extern struct rvx_stand_in {
 extern struct frame *rvx_closing;
 /* The canvas frame whose draw callback runs, NULL outside it. */
 extern struct frame *rvx_drawing;
+/* rv_gfx_stock_text for the stock text view with the id `view`: a theme gives some
+ * views a colour of their own. */
+rv_color rvx_stock_view_text(rv_color, u32 view);
 /* Redraws `rect` {top, left, bottom, right} of the root. From a draw callback
  * the rectangle waits for rvx_canvas_drawn. */
 void rvx_invalidate(const int32_t *rect);

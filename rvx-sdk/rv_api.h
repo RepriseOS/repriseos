@@ -419,6 +419,30 @@ void (rv_gfx_row)(int y, int width, const char *label, const char *value, int hi
  * background, the labels and a mask icon follow the theme. */
 void (rv_gfx_about_top)(int y, int width, const char *left, const char *right,
                         const struct rv_bitmap *icon);
+
+/* Apple's title bars: the light one of the menus and the black one of Cover
+ * Flow. The style also picks the pictures that go with a light or a dark bar. */
+enum rv_title_bar_style { RV_TITLE_BAR_LIGHT, RV_TITLE_BAR_DARK };
+
+/* Set `size` and leave the rest 0 for what the comments call 0. */
+struct rv_title_bar {
+    uint32_t size;
+    const char *title;   /* UTF-8, NULL for none. One too long ends in an ellipsis */
+    int16_t width;       /* 320, or 160 as on Apple's Main menu */
+    int8_t align;        /* RV_ALIGN_LEFT or RV_ALIGN_CENTER */
+    uint8_t style;       /* rv_title_bar_style */
+    rv_color start, end; /* your own opaque background, top to bottom. 0: Apple's */
+    rv_color text;       /* 0: Apple's */
+    uint8_t play_state;  /* 1: play or pause, and the lock while Hold is on */
+    uint8_t battery;     /* 1: the battery */
+    uint16_t reserved;
+};
+/* Apple's title bar at the top of a full-screen canvas, with its parts where Apple
+ * has them. A theme changes it as it changes Apple's. It is 20 pixels high. Apple's
+ * dark one is 24 and lets what is under it through, so call this after your own
+ * drawing. When the battery, the charger, the play state or Hold changes, the core
+ * redraws the bar's rows: draw runs again, and rv_gfx_clip gives those rows. */
+void (rv_gfx_title_bar)(const struct rv_title_bar *bar);
 /* The part of the canvas this draw covers, in canvas coordinates: the
  * whole canvas, or what rv_ui_invalidate asked for cut to it. Drawing
  * outside it is clipped away, so a canvas may skip it. */
@@ -1030,7 +1054,7 @@ int (rv_stock_time_zone)(int32_t row, struct rv_time_zone *zone);
  * extension unloads is freed after its unload callbacks, so nothing outside
  * it may point there by then. Any task, outside an interrupt and outside
  * rv_irq_save: the heap takes a blocking lock. A block that holds colour
- * roles (rv_ui_colors_set), an asset provider (rv_asset_provider_set) or
+ * roles (rv_ui_look_set), an asset provider (rv_asset_provider_set) or
  * the text of a reload offer (rv_media_library_reload_offer) is freed on the
  * UI task. */
 void *(rv_alloc)(rv_extension_handle self, uint32_t bytes);

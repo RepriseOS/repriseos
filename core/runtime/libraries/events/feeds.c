@@ -146,7 +146,7 @@ static u32 on_backlight(u32 state, const void *next)
     if (now != before) {
         backlight_moved = 1; /* the timer belongs to the UI task */
         events_feed(RV_EVENT_BACKLIGHT, now);
-        rvx_post_core(deliver);
+        rvx_post_core(RVX_CORE_POST_EVENTS, deliver);
     }
     return result;
 }
@@ -292,7 +292,7 @@ static void unlock(uint32_t state)
 
 static void post(void)
 {
-    rvx_post_core(deliver);
+    rvx_post_core(RVX_CORE_POST_EVENTS, deliver);
 }
 
 static void call(struct events_module *module, uint32_t event, uint32_t value)

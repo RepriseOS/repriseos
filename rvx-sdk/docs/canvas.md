@@ -18,7 +18,7 @@ Call `rv_canvas_begin(&canvas, width, height)` with the draw callback's `width` 
 | `RV_CANVAS_COLOR_ACCENT_WASH` | `RV_COLOR_ROLE_ACCENT_WASH` | the background tinted toward the accent: a selected cell or band |
 | `RV_CANVAS_COLOR_ZERO` | none | the zero line of a plot, halfway between the separator and dim |
 
-Every colour but the zero line is a colour role. A theme may set each of them. `rv_ui_colors_set` takes one colour for each of the 14 roles and derives none of them.
+Every colour but the zero line is a colour role. A theme may set each of them. `rv_ui_look_set` takes one colour for each of the 14 roles and derives none of them.
 
 ## Drawing
 
