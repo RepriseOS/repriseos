@@ -31,6 +31,8 @@
      0xeb053267, CALL, 0, 1, 0x0},
     {RV_CORE_SITE_App_HandleDiskModeRequest_call, SITE_App_HandleDiskModeRequest_call,
      0xeb000263, CALL, 0, 1, 0x0},
+    {RV_CORE_SITE_LockConfirmation_HandleMenu_PopToScreen_call,
+     SITE_LockConfirmation_HandleMenu_PopToScreen_call, 0xeb0552fe, CALL, 0, 3, 0x0},
     {RV_CORE_SITE_InterruptController_SetHandler_literal, SITE_InterruptController_SetHandler_literal,
      ADDR_InterruptController_SetHandler, WORD, 0, 0, 0x0},
     {RV_CORE_SITE_Fat_LongNameContinue_call, SITE_Fat_LongNameContinue_call, 0xebffcd3a, CALL,

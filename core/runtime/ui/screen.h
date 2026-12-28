@@ -232,8 +232,9 @@ void rvx_retire_later(void);
 /* Whether an open or closing frame shows a screen of the module. */
 int rvx_module_open(const Pkg *, u32 module);
 extern void *rvx_bank;
-/* NavigatorAction_PopToScreen filter: a pop to the Settings menu ends on the
- * newest open list holding a moved Settings row. */
+/* Filter of the pops to a menu (rvx_pops_bind): a pop to the Settings menu ends
+ * on the newest open list holding a moved Settings row, and a pop to a Settings
+ * or Extras menu that is not open on the Main menu. */
 u32 rvx_pop_to_screen(u32 screen, u32 push_history, u32 skip_history, const void *next);
 void rvx_register_controller(void);
 struct frame *rvx_shown(void);

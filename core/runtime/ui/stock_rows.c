@@ -2,6 +2,7 @@
 /* Apple's Settings rows that the list screens of extensions show (RV_ROW_STOCK). */
 
 #include "menus.h"
+#include "runtime/hooks/core_sites.h"
 
 void rvx_set_row(uint8_t *row, u32 item, uint8_t visible, int notify)
 {
@@ -134,14 +135,24 @@ static u32 set_visible(u32 item, u32 visible, const void *next)
     return 1;
 }
 
-/* MenuItem_SetVisible_branch and NavigatorAction_PopToScreen_call. */
-RVX_BOOT_DATA static const struct rvx_hook hooks[] = {
-    {0x9c27e8b1, (u32)set_visible, -32768, 0, 0},
+/* MenuItem_SetVisible_branch. */
+RVX_BOOT_DATA static const struct rvx_hook visible = {0x9c27e8b1, (u32)set_visible,
+                                                      -32768, 0, 0};
+
+/* NavigatorAction_PopToScreen_call and the lock screens' own call. */
+RVX_BOOT_DATA static const struct rvx_hook pops[] = {
     {0xc8e9acee, (u32)rvx_pop_to_screen, -32768, 0, 0},
+    {RV_CORE_SITE_LockConfirmation_HandleMenu_PopToScreen_call, (u32)rvx_pop_to_screen,
+     -32768, 0, 0},
 };
 
 RVX_BOOT void rvx_stock_rows_bind(void)
 {
-    for (unsigned i = 0; i < sizeof hooks / sizeof hooks[0]; i++)
-        rvx_bind_core(&hooks[i]);
+    rvx_bind_core(&visible);
+}
+
+RVX_BOOT void rvx_pops_bind(void)
+{
+    for (unsigned i = 0; i < sizeof pops / sizeof pops[0]; i++)
+        rvx_bind_core(&pops[i]);
 }
