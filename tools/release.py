@@ -121,7 +121,7 @@ def archive_sdk(output, revision):
 
 def archive_sources(output, tag, rockbox, dependencies):
     for repo, revision, name in (
-        (ROOT, tag, "osos-lab"),
+        (ROOT, tag, "repriseos"),
         (rockbox, dependencies["rockbox"]["commit"], "rockbox"),
     ):
         run(

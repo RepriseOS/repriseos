@@ -61,7 +61,7 @@ def collect(directory, output, reprise, seed, key, version):
             if not (assets / name).exists():
                 shutil.copyfile(package / name, assets / name)
         for name in (
-            "osos-lab-source.tar.gz",
+            "repriseos-source.tar.gz",
             "rockbox-source.tar.gz",
             f"{sdk_name()}.tar.gz",
         ):
