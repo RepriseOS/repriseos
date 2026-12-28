@@ -2,7 +2,7 @@
 #pragma once
 /* One vector per named site and core site, and 16 for raw sites (hooks.c).
  * A vector takes 12 resident bytes. */
-#define RVX_HOOK_SLOTS 409
+#define RVX_HOOK_SLOTS 427
 
 #ifndef __ASSEMBLER__
 #include "resident/panic/recovery.h"

@@ -282,7 +282,8 @@ int rvx_present(struct frame *f, void *parent)
     int status = f->screen->kind == RV_SCREEN_KIND_STATUS;
     int progress = status || f->screen->kind == RV_SCREEN_KIND_PROGRESS;
     if ((dialog && !rvx_dialog_valid(f->screen)) ||
-        (progress && !f->screen->progress.message && !f->screen->progress.message_text)) {
+        (progress && !f->screen->progress.message &&
+         !f->screen->progress.message_text)) {
         osos_import_free(f);
         return BAD_ARGUMENT;
     }

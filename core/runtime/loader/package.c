@@ -80,7 +80,7 @@ static void release(Pkg *p, struct rvx_module *m)
 /* Opens module `i` in the package file. A computer can replace the file while
  * the extension runs: the offsets in memory then no longer fit it, and its
  * modules do not belong to the running main module. */
-static int open_module(Pkg *p, u32 i, File **file)
+int rvx_open_module(Pkg *p, u32 i, File **file)
 {
     const struct entry *e = p->catalog + i;
     struct rvx_header h;
@@ -130,10 +130,12 @@ int rvx_load_module(Pkg *p, u32 i)
     rvx_trace(RV_TRACE_KIND_LOAD_BEGIN, p->owner);
     File *file;
     int ok = 0;
-    if (open_module(p, i, &file)) {
+    /* A file in the cache holds it, and a drop would then free nothing. */
+    rvx_trim_bitmaps(p->catalog[i].size);
+    if (rvx_open_module(p, i, &file)) {
         struct module_header header;
         ok = rvx_read_exact(p, file, &header, sizeof header) &&
-             rvx_link_module(p, i, &header, file);
+             rvx_link_module(p, i, &header, &file);
         rvx_file_close(p, file);
     }
     if (ok)
@@ -378,7 +380,8 @@ void cfw_rvx_boot(const void *preferences)
     rvx_posts_bind();
     /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
      * held at start boots without extensions. */
-    if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous))
+    if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) &
+          WheelButton_Previous))
         load_extensions();
     rvx_fat_names_bind();
     rvx_install_menus();

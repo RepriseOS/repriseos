@@ -148,8 +148,9 @@ static int valid_background(const struct rvx_module *m, const struct background 
            b->kind == RV_BACKGROUND_KIND_ABOUT;
 }
 
-int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File *file)
+int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **source)
 {
+    File *file = *source;
     struct rvx_module *m = p->modules + index;
     u32 bytes = p->catalog[index].size - sizeof *h;
     if ((h->text | h->data | h->bss) & 3 || h->text < 4 || h->text > MAX_IMAGE ||
@@ -210,6 +211,8 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File *file
     for (u32 i = 0; i < h->exports; i++)
         if (m->exports[i].offset >= m->size)
             return 0;
+    rvx_file_close(p, file);
+    *source = NULL;
     cfw_rvx_sync(m->image, m->image + code);
     typedef const struct rvx_descriptor *(*entry_fn)(Pkg *);
     m->loading = RVX_RUNNING_CODE;

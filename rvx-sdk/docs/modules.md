@@ -42,6 +42,8 @@ A started extension's main module stays loaded until the iPod restarts. When a s
 
 `preload = "always"` loads a module with `main` and keeps it resident. An `optional` (default) or `never` module loads on its trigger. Reopening an unloaded screen runs its module entry again with fresh static storage. Keep state that must survive closing the screen in `main` or in an extension setting.
 
+On a hard disk the core keeps the file bytes of `optional` screen modules of at most 32 KB in memory, so opening the screen leaves the disk asleep. A core library is read from the disk when the first module that needs it loads. The copies go when less than 1 MB of heap is free. They return once there is room and the disk is running.
+
 ## Services
 
 Each module's symbols are private. A module exposes functions by pointing its descriptor's `service` at a table. `rv_module_service(self, module)` returns that pointer, or NULL while the module is unloaded. Module 0 is `main`. A manual module can fetch `main`'s table in its entry. The table stays valid while the extension is loaded. `rv_module_unload` keeps no count. One module should own each load and unload pair.

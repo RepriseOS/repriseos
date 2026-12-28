@@ -104,7 +104,7 @@ u32 rvx_screen_id(void *controller)
 
 /* Apple ends a game when a screen covers it and sets the selected index to -1. Back
  * on the game's screen it starts list entry -1 and faults. The game's screen
- * closes before another one opens; the games list is below it. */
+ * closes before another one opens. The list the game was started from is below it. */
 int rvx_leave_game(void)
 {
     void *top = rvx_top_controller();

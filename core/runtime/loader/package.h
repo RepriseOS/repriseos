@@ -35,9 +35,11 @@ int rvx_is_runtime_library(u32 hash);
 /* Whether the manifest's library at `index` is optional: its imports stay 0
  * when it is missing, not running or lacks the function. */
 int rvx_optional(const Pkg *p, unsigned index);
+
 /* What `loading` holds while a module loads, before and after its first call. */
 enum { RVX_READING = 1, RVX_RUNNING_CODE };
 
-/* Reads module `index` from `file`, links it and calls its entry. 0 when it
- * cannot run; the caller releases what it left. */
-int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File *file);
+/* Reads module `index` from *source, links it and calls its entry. 0 when it
+ * cannot run; the caller releases what it left. Closes *source once all is read,
+ * before the module's first call. */
+int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **source);

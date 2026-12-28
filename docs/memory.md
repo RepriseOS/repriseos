@@ -55,8 +55,8 @@ is a module in the asset trailer like an overlay, built from the files of
 `rvx-sdk/core.toml` those files define. The runtime reads it while the first
 extension that imports one of them loads (`core/runtime/loader/library.c`). It
 stays until the restart, unless no extension that imports from it started. The
-read happens at boot or behind the read of the importing module, so a hard disk
-never spins up for it. Two libraries can also load later: `log`, described
+read happens at boot or behind the read of the importing module. A hard disk that
+sleeps starts for it when that module comes from the module cache. Two libraries can also load later: `log`, described
 below, and `medialist`, when an extension puts its screen in place of Songs or
 Albums. An extension sees no difference.
 

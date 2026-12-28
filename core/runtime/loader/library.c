@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Core libraries: see struct rvx_library. A library is read from reprise.bin
- * while a module that imports from it loads, which is a time the disk already
- * turns: at boot, or behind the read of the module's own file. Nothing later
+ * while a module that imports from it loads: at boot, or behind the read of the
+ * module's own file. A sleeping disk starts for it when the module comes from
+ * the cache (cache.c). Nothing later
  * reads it again, except for medialist: a screen in place of Songs or Albums
  * needs it too. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
