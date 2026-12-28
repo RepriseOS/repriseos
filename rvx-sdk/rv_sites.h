@@ -348,3 +348,11 @@
 #define RV_SITE_AudioMixer_MixOutputBuffer_entry 0xa1bc940b /* API 2.57 */
 #define RV_SITE_GameLoader_ReadVerifyAndDecryptExecutable_call 0xc12d596b /* API 2.58 */
 #define RV_SITE_GameManifest_ReadWithOptionalSignature_entry 0xb424890c /* API 2.58 */
+#define RV_SITE_UI_TransitionToLayout_FinishRunningAnimations_call 0xf93b3bef /* API 2.59 */
+#define RV_SITE_UI_AnimateSharedInstance_HoldLinkedWindow_call 0x6415a5cb /* API 2.59 */
+#define RV_SITE_UI_AnimateSharedInstance_HoldWindow_call 0x397c0828 /* API 2.59 */
+#define RV_SITE_AnimationEndAction_Run_DeleteWindow_call 0xfeab2b19 /* API 2.59 */
+#define RV_SITE_Window_InvalidateRect_entry 0xe59b677a /* API 2.59 */
+#define RV_SITE_View_InvalidateRect_entry 0xadadcb5d /* API 2.59 */
+#define RV_SITE_View_RequestLayout_InvalidateRect_call 0x54752327 /* API 2.59 */
+#define RV_SITE_CompositeView_HandleChildLayoutRequest_InvalidateBounds_call 0x9a71186b /* API 2.59 */
