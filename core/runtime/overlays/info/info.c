@@ -15,6 +15,7 @@
  *   and license, each matching its CRC-32;
  * - a game or app: the Manifest.plist of /Reprise/Games/<id>/ or
  *   /Reprise/Apps/<id>/ and its files NOTICE and COPYING;
+ * - a game or app in one .eapp file: the same three files in it (eapp.c);
  * - a PodBox Arcade game: the .pbg file in /Reprise/Games/ or /Reprise/Apps/,
  *   and the same three files where the installer keeps them (packages.c).
  * A list is read when it opens and a text when its page opens. Each stays

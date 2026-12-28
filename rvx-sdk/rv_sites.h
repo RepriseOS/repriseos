@@ -370,3 +370,13 @@
 /* The two views that count the passes of the UI loop. */
 #define RV_SITE_BitmapShowcaseView_BeforeFrame_slot 0x41f65c52
 #define RV_SITE_DaisyView_BeforeFrame_slot 0x52eaf900
+#define RV_SITE_GameFileService_PerformOpen_Open_call 0x6f5b01f4
+#define RV_SITE_GameFileService_PerformOpen_StoreSize_call 0xd71482e6
+#define RV_SITE_GameFileService_PerformSeek_Seek_call 0xf016156c
+#define RV_SITE_GameFileService_PerformList_BuildList_call 0x41058022
+#define RV_SITE_MediaFile_Open_Open_call 0x718e7b08
+#define RV_SITE_MediaFile_Seek_Seek_call 0xdbc892c0
+#define RV_SITE_MediaFile_GetSize_GetSize_call 0x14f1de96
+#define RV_SITE_MediaFile_GetPosition_GetPosition_call 0x450f230a
+#define RV_SITE_TrackData_CreateFileRecord_GetStat_call 0x7d6f8e70
+#define RV_SITE_GameArtworkProvider_GetImageLocation_entry 0x11739408
