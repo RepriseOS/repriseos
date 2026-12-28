@@ -400,3 +400,7 @@
 /* The wheel of Cover Flow: (accumulator, motion, speed) with speed 0. The wheel event is
  * the added value, see rv_hook_added. The result is the number of albums to move. */
 #define RV_SITE_CoverFlowController_HandleWheel_ConsumeMotion_call 0x77ee9152 /* API 2.64 */
+/* A wheel step gives a cover its new place: (cover, start_ms, delta). */
+#define RV_SITE_CoverFlowList_Scroll_Retarget_call 0x8416e42a /* API 2.65 */
+/* A cover joins the row: (cover, neighbour, places). */
+#define RV_SITE_CoverFlowCover_InitializeBeside_entry 0x1f272b17 /* API 2.65 */
