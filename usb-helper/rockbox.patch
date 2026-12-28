@@ -55,14 +55,36 @@
      if(usb_no_host) {
 --- a/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c
 +++ b/firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c
-@@ -910,8 +910,17 @@
-
+@@ -789,17 +789,8 @@ static void ata_power_down(void)
+ static int ata_rw_chunk_internal(uint64_t sector, uint32_t cnt, void* buffer, bool write)
+ {
+     if (ceata) {
+-        /* Despite the fact that CE-ATA specifies a minimum logical
+-           sector size of 4096 bytes, the actual transfer commands
+-           must be specified in units of 512 bytes. So scale the
+-           sector count up and the LBA down.
+-
+-           On CE-ATA devies, the partition table and filesytem is
+-           formatted with 4K logical sectors, so this will be safe.
+-        */
+-        cnt <<= (identify_info[106] - 9);
+-        sector <<= (identify_info[106] - 9);
+-
++        /* CE-ATA commands count in 512 bytes. The drive takes whole blocks
++         * of phys_sector_mult sectors only. */
+         memset(ceata_taskfile, 0, 16);
+         ceata_taskfile[0x2] = cnt >> 8;
+         ceata_taskfile[0x3] = sector >> 24;
+@@ -910,8 +901,19 @@ static int ata_rw_chunk(uint64_t sector, uint32_t cnt, void* buffer, bool write)
+ 
  static int ata_transfer_sectors(uint64_t sector, int count, void* buffer, int write)
  {
 -    if (!ata_powered)
 -        ata_power_up();
 +    extern int upload_write_allowed(uint64_t, int);
 +    extern void upload_ata_error(uint64_t, int);
++    if (write)
++        sector_cache.inuse = false; /* may differ from the disk after this */
 +    if (write && !upload_write_allowed(sector, count)) return -1;
 +
 +    if (!ata_powered) {
@@ -75,7 +97,20 @@
      if (sector + count > total_sectors)
          RET_ERR(0);
      ata_set_active();
-@@ -945,8 +954,10 @@
+@@ -935,19 +937,22 @@ static int ata_transfer_sectors(uint64_t sector, int count, void* buffer, int wr
+         {
+             void* buf = buffer;
+             uint64_t sect;
+-            for (sect = sector; sect < sector + cnt; sect++)
++            const uint32_t step = ceata ? phys_sector_mult : 1;
++            for (sect = sector; sect < sector + cnt; sect += step)
+             {
+                 rc = -1;
+                 int tries = ata_retries;
+                 while (tries-- && rc)
+                 {
+-                    rc = ata_rw_chunk(sect, 1, buf, write);
++                    rc = ata_rw_chunk(sect, step, buf, write);
                      if (rc && ata_error_srst)
                          ata_reset();
                  }
@@ -83,15 +118,49 @@
 +                if (rc) {
 +                    upload_ata_error(sect, rc);
                      break;
+-                buf += log_sector_size;
 +                }
-                 buf += log_sector_size;
++                buf += log_sector_size * step;
              }
          }
-@@ -1246,3 +1257,9 @@
+         PASS_RC(rc, 1, 1);
+@@ -1162,7 +1167,13 @@ int ata_init(void)
+ 
+     /* Logical sector size */
+     if (ceata)
+-        log_sector_size = 1 << identify_info[106];
++    {
++        /* Word 106 is the power of two of the block size. The helper works
++         * in sectors of 512 bytes on every drive. */
++        if (identify_info[106] < 9 || identify_info[106] > 12)
++            RET_ERR(1);
++        log_sector_size = 512;
++    }
+     else if ((identify_info[106] & 0xd000) == 0x5000) /* B14, B12 */
+         log_sector_size = (identify_info[117] | (identify_info[118] << 16)) * 2;
+     else
+@@ -1180,6 +1191,8 @@ int ata_init(void)
+     rc = ata_get_phys_sector_mult();
+     if (IS_ERR(rc))
+         return rc;
++    if (ceata)
++        phys_sector_mult = 1 << (identify_info[106] - 9);
+ #endif
+ 
+     return 0;
+@@ -1243,6 +1256,17 @@ static int ata_num_drives(int first_drive)
+ }
+ #endif
+ 
 +void upload_ata_state(uint32_t *flags, uint32_t *pio_time)
 +{
 +    *flags = ceata | (ata_dma << 1) | (ata_lba48 << 2);
 +    *pio_time = ceata ? 0 : ATA_PIO_TIME;
++}
++
++void upload_drop_cached_block(void)
++{
++    sector_cache.inuse = false;
 +}
 +
  unsigned short* ata_get_identify(void)

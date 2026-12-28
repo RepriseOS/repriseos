@@ -10,6 +10,7 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helper_test import INVENTORY_PRINT, MOCK, inventory_files, inventory_rows
 
@@ -149,7 +150,8 @@ int main(int argc, char **argv)
     }
     memcpy(&upload_config, &c, sizeof(c));
     memset(test_result.nonce, 7, 16);
-    if (!upload_prepare_hfs(sectors)) {
+    const char *block = getenv("HFS_TEST_BLOCK");
+    if (!upload_prepare_hfs(sectors, block ? atoi(block) : 0)) {
         puts("none");
         return 0;
     }
@@ -300,6 +302,26 @@ def classic_disk(volume):
     start = base + (1 + map_blocks) * BLOCK
     disk[start : start + len(volume)] = volume
     return disk
+
+
+def small_unit_disk(volume):
+    """A partition map in units of 512 bytes. The volume starts inside a
+    4 KiB block."""
+    start = 65
+    blocks = start + len(volume) // 512
+    disk = bytearray(start * 512)
+    disk[:8] = b"ER" + struct.pack(">HI", 512, blocks)
+    for i, (first, count, kind) in enumerate(
+        [
+            (1, start - 1, b"Apple_partition_map"),
+            (start, len(volume) // 512, b"Apple_HFS"),
+        ],
+        1,
+    ):
+        disk[i * 512 : i * 512 + 2] = b"PM"
+        struct.pack_into(">III", disk, i * 512 + 4, 2, first, count)
+        disk[i * 512 + 48 : i * 512 + 48 + len(kind)] = kind
+    return bytes(disk) + bytes(volume)
 
 
 def set_attribute(disk, path):
@@ -1082,6 +1104,29 @@ extern struct storage_result test_storage;
                 self.assertEqual(target.read_bytes(), data)
                 ids.add(target.stat().st_ino)
             self.assertEqual(len(ids), 4)
+
+    def test_ce_ata_takes_only_volumes_of_whole_blocks(self):
+        files = [("/Reprise/a.bin", b"a")]
+        start = self.base.index(b"H+\x00\x04") - 1024
+        self.assertEqual(start % 4096, 0)
+        # The partition map of a restored image can use units of 512 bytes.
+        shifted = small_unit_disk(self.base[start:])
+        for disk, block, accepted in [
+            (self.base, 512, True),
+            (self.base, 1024, False),
+            (self.base, 4096, True),
+            (shifted, 0, True),
+            (shifted, 512, True),
+            (shifted, 4096, False),
+        ]:
+            with self.subTest(shifted=disk is shifted, block=block):
+                self.disk.write_bytes(disk)
+                with mock.patch.dict(os.environ, HFS_TEST_BLOCK=str(block)):
+                    result = self.helper("install", files)
+                self.assertEqual(result[0].startswith("rc=0"), accepted, result)
+                if not accepted:
+                    self.assertTrue(result[0].startswith("rc=-333"), result)
+                    self.assertEqual(self.disk.read_bytes(), disk)
 
     def test_disk_without_hfs_is_left_to_the_fat_checks(self):
         self.disk.write_bytes(bytes(len(self.base)))

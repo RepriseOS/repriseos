@@ -167,6 +167,7 @@ static struct { uint32_t overwrite; } upload_config;
 static struct { uint32_t state; int32_t rc; } result;
 static int fault;
 static unsigned reads;
+void upload_drop_cached_block(void) {}
 static int ata_read_sectors(uint32_t lba, unsigned count, void *out) {
     (void)count;
     memset(out, 0, 512);

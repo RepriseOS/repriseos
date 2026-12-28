@@ -8,6 +8,9 @@ struct disk_layout {
     int32_t rc[5];
     uint32_t mask, lba[4], partition_scale;
     uint32_t error, failed_partition;
+    /* CE-ATA block size in bytes, 0 for ATA. The bootloader addresses such a
+     * drive in blocks, so partitions and FAT sectors must be whole blocks. */
+    uint32_t block;
     uint8_t sectors[5][512] __attribute__((aligned(32)));
 };
 
