@@ -70,7 +70,7 @@ The interface's `input` sees every event first and returns 1 for the ones it use
 
 A status screen's own `input` runs before the interface's.
 
-`wheel_motion`, `menu_long_press` and `RV_TRANSITION_INSTANT` of your page canvas apply to the pages it draws. A status screen's own `input` does not get the events these add. A progress page keeps a held Menu.
+`wheel_motion`, `menu_long_press`, `fixed_top`, `fixed_bottom`, `.transition_over` and the transitions `RV_TRANSITION_INSTANT`, `RV_TRANSITION_COVER` and `RV_TRANSITION_RISE` of your page canvas apply to the pages it draws. `.transition_over` gets the page as `ctx->arg`. The page has no rows yet. With the `fixed_top` of your own screens your bar stays still when a page opens. A status screen's own `input` does not get the events these add. A progress page keeps a held Menu.
 
 `rv_ui_tick_set` changes the tick of the page in front. The next page starts with the `tick_ms` of your page canvas.
 
@@ -123,7 +123,7 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 - Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
 - `ctx->selection` of a screen in place of a list is the rows of that list. [`rv_media_list_get` and `rv_media_row`](media.md#rows-of-a-media-list-on-a-canvas) give their texts, and `rv_media_row_select` does what Select does.
 - `count` and `get` of that selection answer for `RV_STOCK_SONGS` and for the songs of a playlist. Their index leaves out Save Playlist and Clear Playlist. Other lists return `RV_UNSUPPORTED`.
-- One canvas can stand in for several lists. `info.list` says which one it shows. A screen over a copy of itself opens and closes without a slide.
+- One canvas can stand in for several lists. `info.list` says which one it shows.
 - Apple's screen opens when yours cannot: without memory, while the music library loads and over a lock screen.
 - Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music menu and list below what they show. Menu leads back through them.
 - One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.

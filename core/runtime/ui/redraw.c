@@ -23,8 +23,8 @@ static void invalidate_tree(uint8_t *view, uint32_t depth)
             invalidate_tree(children[i], depth + 1);
 }
 
-/* Canvas `f` as {top, left, bottom, right} in the root's space, a full-screen
- * one with the strip above its view, or 0 before its first draw. */
+/* Canvas `f` as {top, left, bottom, right} in the root's space, or 0 before its
+ * first draw. Its view has the title bar's rows too. */
 static int canvas_rect(const struct frame *f, int32_t *rect)
 {
     if (!f->view)
@@ -32,8 +32,8 @@ static int canvas_rect(const struct frame *f, int32_t *rect)
     const int32_t *view = (const int32_t *)((const uint8_t *)f->view + View_bounds);
     for (unsigned i = 0; i < 4; i++)
         rect[i] = view[i];
-    if (f->screen->canvas.full_screen)
-        rect[0] -= RVX_TITLE_BAR;
+    if (!f->screen->canvas.full_screen)
+        rect[0] += RVX_TITLE_BAR;
     return 1;
 }
 

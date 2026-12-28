@@ -103,3 +103,5 @@
      SITE_Navigator_PopUntilScreen_slot, ADDR_Navigator_PopUntilScreen, VTABLE, 0, 3, 0x0},
     {RV_CORE_SITE_UI_RunMessageLoop_SetPeriod_call,
      SITE_UI_RunMessageLoop_SetPeriod_call, 0xebfa63a2, CALL, 0, 2, 0x0},
+    {RV_CORE_SITE_UI_RunMessageLoop_CommitLcd_call, SITE_UI_RunMessageLoop_CommitLcd_call,
+     0xebfd1779, CALL, 0, 1, 0x0},

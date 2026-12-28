@@ -71,6 +71,15 @@ u32 rvx_screen_deactivate(void *c, u32 leaving) { (void)c, (void)leaving; return
 u32 rvx_screen_destroy(void *c, u32 mode) { (void)c, (void)mode; return 0; }
 int rvx_screen_event(void *c, void *e) { (void)c, (void)e; return 0; }
 void *rvx_top_controller(void) { return shown; }
+struct canvases rvx_canvases;
+void rvx_canvas_show_layout(void *c, u32 l, int entering, int pushes, u32 reason)
+{
+    (void)c, (void)l, (void)entering, (void)pushes, (void)reason;
+}
+int core_canvas_slot(uint32_t layout) { (void)layout; return -1; }
+void rvx_moves_bind(void) {}
+uint32_t core_canvas_template(int slot) { (void)slot; return 0; }
+uint32_t core_canvas_built(int slot) { (void)slot; return 0; }
 
 static int ticks, set_in_tick = -1;
 static uint32_t elapsed_ms;

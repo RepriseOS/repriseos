@@ -27,6 +27,28 @@ int rvx_present(struct frame *f, void *parent);
 /* Opens screen `id` of `p`, a core overlay's for NULL. */
 int rvx_open(Pkg *p, const char *id, void *arg, void *controller);
 
+/* moves.c */
+/* The canvas each of the two templates shows, and the template on screen. Two
+ * canvases never share one while both are on screen. The third template draws the
+ * rows at the top and the bottom: they stay still while the two move. The rows are 0
+ * except from a move between two canvases until the canvas gives way to another
+ * screen. */
+extern struct canvases {
+    struct frame *in[2];
+    uint8_t shown, fixed_top, fixed_bottom;
+} rvx_canvases;
+/* The canvas slides under or over another screen than a canvas next: the rows
+ * that stay still are its own again. */
+void rvx_canvas_leaves(void);
+void rvx_moves_bind(void);
+/* `f` is freed. */
+void rvx_canvas_forget(const struct frame *f);
+/* Whether layout `layout` shows canvas `f`. */
+int rvx_canvas_shows(const struct frame *f, u32 layout);
+/* The canvas controllers' method that shows a layout. */
+PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering,
+                                      int pushes, u32 reason);
+
 /* canvas.c */
 /* Ticks canvas `f`, when it has a tick, counting from this moment. */
 void rvx_canvas_start_tick(struct frame *f);

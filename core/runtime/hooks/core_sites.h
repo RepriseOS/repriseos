@@ -55,3 +55,4 @@
 #define RV_CORE_SITE_Navigator_Push_slot 0xd1868fd4u
 #define RV_CORE_SITE_Navigator_PopUntilScreen_slot 0x31a3f163u
 #define RV_CORE_SITE_UI_RunMessageLoop_SetPeriod_call 0x312142d9u
+#define RV_CORE_SITE_UI_RunMessageLoop_CommitLcd_call 0x23b68c32u

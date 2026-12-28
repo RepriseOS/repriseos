@@ -83,6 +83,53 @@ static int clone_bare(uint32_t from, uint32_t to, uint32_t list, int background,
     return 1;
 }
 
+/* Adds the template of the fixed rows to `layout`, which shows `body`: a copy of
+ * its instance with view bindings of its own at `bindings`. `source` is the
+ * view's source. */
+static int add_fixed(uint32_t layout, uint32_t body, uint32_t bindings, uint32_t source,
+                     uint8_t *scratch)
+{
+    uint32_t bytes, ssin_bytes, frame_bytes, count = 0, bound = 0;
+    uint32_t fixed = core_template(CORE_TEMPLATE_CANVAS_FIXED);
+    struct core_block block, instance;
+    const void *slyt = stock(Resource_SLyt, layout, &bytes);
+    if (!fixed || !slyt || core_blocks_count(slyt) != 1 || !core_block_at(slyt, 0, &block))
+        return 0;
+    uint32_t list = core_word_at(block.data, 0);
+    const void *ssin = stock(Resource_SSin, list, &ssin_bytes);
+    if (!ssin || ssin_bytes + 64 > CORE_CLONE_SCRATCH_BYTES)
+        return 0;
+    struct core_writer w = {scratch, 4};
+    for (uint32_t n = 0; core_block_at(ssin, n, &instance); n++) {
+        int copies = 1 + (core_word_at(instance.data, SsinInstance_template) == body);
+        for (int i = 0; i < copies; i++, count++) {
+            uint32_t words[] = {SsinInstance_view_bindings, bindings, SsinInstance_template,
+                                fixed};
+            uint32_t begin = core_write_block_begin(&w, instance.kind);
+            core_write_copy(&w, instance.data, instance.bytes, words, i ? 2 : 0);
+            core_write_block_end(&w, begin);
+            if (i)
+                bound = core_word_at(instance.data, SsinInstance_view_bindings);
+        }
+    }
+    core_write_word_at(&w, 0, count);
+    set(Resource_SSin, list, scratch, w.at);
+    w.at = 0;
+    core_write_word(&w, 1);
+    uint32_t view = core_write_block_begin(&w, fixed + 1);
+    core_write_word(&w, 1);
+    uint32_t option = core_write_block_begin(&w, Resource_SORC);
+    core_write_word(&w, source);
+    core_write_block_end(&w, option);
+    core_write_block_end(&w, view);
+    set(Resource_VCvs, bindings, scratch, w.at);
+    const void *frame = stock(Resource_VCrv, bound, &frame_bytes);
+    if (frame)
+        set(Resource_VCrv, bindings, frame, frame_bytes);
+    core_clone_set_style(layout, fixed, InstanceStyle_InPlace, InstanceStyle_InPlace);
+    return count > 1;
+}
+
 /* The menus a screen opens over pick how they leave by its layout's kind:
  * sets layout `layout` of screen `screen` to `kind`. The bank's SLst copy is
  * changed in place: a controller created afterwards reads it there. */
@@ -98,7 +145,7 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
 }
 
 /* Ids of a slider or canvas: id screen, +1 layout, +2 title, +3.. layout clones,
- * +8 the bar's or canvas view's source, +9 the value text's or strip's, +10 the
+ * +8 the bar's or canvas view's source, +9 the value text's or the fixed rows', +10 the
  * layout a screen that reveals itself opens on and +11 its instance list, or a
  * full-screen canvas's. Both are the Brightness layout over a plain resource
  * screen controller. screens.c replaces a slider's event slot, canvas.c a
@@ -117,8 +164,12 @@ static void set_kind(uint32_t screen, uint32_t layout, uint32_t kind)
  *   stays still in layer 2, below layer 0, while it enters and leaves.
  *
  * A full-screen canvas has one layout, the Brightness layout without the
- * status bar. It keeps the template's strip, where canvas.c draws the
- * canvas's top rows. When it reveals itself it stays on that layout. */
+ * status bar. When it reveals itself it stays on that layout.
+ *
+ * A canvas has its full layout twice, over the two canvas templates. A canvas
+ * over a canvas takes the layout whose template is not on screen (moves.c), so
+ * the two move. Both layouts share the template of the fixed rows and Apple's
+ * status bar, which stay still. */
 static int clone_brightness(struct core_screen *s, uint32_t template,
                             const struct view_sources *views, const void *events,
                             uint32_t event_bytes)
@@ -146,6 +197,27 @@ static int clone_brightness(struct core_screen *s, uint32_t template,
     int reveals = d->transition == RV_TRANSITION_REVEAL && !full;
     struct core_layout_entry bare = {RES_Settings_Brightness_Screen_Default,
                                      s->id + CORE_REVEAL_LAYOUT};
+    struct core_layout_entry more[2] = {
+        {RES_Settings_Brightness_Screen_Default, s->id + CORE_CANVAS_SECOND}, bare};
+    int canvas = d->kind == RV_SCREEN_KIND_CANVAS;
+    uint32_t second = canvas ? core_canvas_template(1) : 0;
+    if (built && canvas) {
+        struct view_sources sources = {second + 1, views->source, 1};
+        uint32_t clones = more[0].clone + 1;
+        c.layout = more[0].clone;
+        c.to = second;
+        c.extra = &sources;
+        built = second &&
+                core_clone_layout(&c, &clones, scratch, CORE_CLONE_SCRATCH_BYTES) &&
+                clones <= s->id + CORE_CANVAS_SECOND_LIST &&
+                add_fixed(s->id + 1, template, s->id + CORE_CANVAS_FIXED,
+                          views->source + 1, scratch) &&
+                add_fixed(more[0].clone, second, s->id + CORE_CANVAS_FIXED,
+                          views->source + 1, scratch) &&
+                (!full || clone_bare(more[0].clone, more[0].clone,
+                                     s->id + CORE_CANVAS_SECOND_LIST, 0, scratch));
+        set(Resource_SEVT, more[0].clone, events, event_bytes);
+    }
     if (built && full) {
         built = clone_bare(s->id + 1, s->id + 1, bare.clone + 1, 0, scratch);
     } else if (built && reveals) {
@@ -159,8 +231,8 @@ static int clone_brightness(struct core_screen *s, uint32_t template,
         set(Resource_SEVT, s->id + 1, events, event_bytes);
         built = core_clone_screen(
             s->id, s->id + 1, RES_Settings_Legal_Screen, RES_Settings_Brightness_Screen,
-            RES_Settings_Brightness_Screen, &bare, (uint32_t)reveals, &none, 4, scratch,
-            CORE_CLONE_SCRATCH_BYTES);
+            RES_Settings_Brightness_Screen, canvas ? more : &bare,
+            (uint32_t)(canvas + reveals), &none, 4, scratch, CORE_CLONE_SCRATCH_BYTES);
     }
     if (built && reveals)
         set_kind(s->id, bare.clone, LayoutKind_CoverFlow);
@@ -168,18 +240,24 @@ static int clone_brightness(struct core_screen *s, uint32_t template,
     return built;
 }
 
-void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu)
+static void reveal_layout(uint32_t screen, uint32_t layout, uint32_t template, int over_menu)
 {
-    set_kind(screen, screen + 1,
-             over_menu ? LayoutKind_CoverFlow : LayoutKind_FullScreen);
+    set_kind(screen, layout, over_menu ? LayoutKind_CoverFlow : LayoutKind_FullScreen);
     int16_t still = over_menu ? InstanceStyle_StillLayer2 : -1;
-    core_clone_set_style(screen + 1, template, still, still);
+    core_clone_set_style(layout, template, still, still);
     /* Cover Flow's bar has no style for Cover Flow's kind and takes its kind-0 one. */
-    core_clone_set_style(screen + 1, RES_StatusBar_Template,
+    core_clone_set_style(layout, RES_StatusBar_Template,
                          over_menu ? core_templates_enter_style(
                                          RES_NowPlaying_StatusBarWhite_Template, 0)
                                    : -1,
                          -1);
+}
+
+void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu)
+{
+    reveal_layout(screen, screen + 1, template, over_menu);
+    if (template != core_template(CORE_TEMPLATE_SLIDER))
+        reveal_layout(screen, screen + CORE_CANVAS_SECOND, core_canvas_template(1), over_menu);
 }
 
 /* The stock layout's events: Select pops, as on the Brightness page. */
@@ -199,8 +277,8 @@ int core_clone_slider(struct core_screen *s)
 
 /* A canvas's screen: the Brightness layout with the canvas template in the
  * bar's place, Menu popping and held Menu going to the main menu; the canvas
- * controller class (canvas.c) sees every other key first. The template's two
- * views bind to the screen's own sources (canvas.c). */
+ * controller class (canvas.c) sees every other key first. The template's view
+ * and that of the fixed rows bind to the screen's own sources. */
 int core_clone_canvas(struct core_screen *s)
 {
     uint32_t template = core_template(CORE_TEMPLATE_CANVAS);
@@ -212,7 +290,7 @@ int core_clone_canvas(struct core_screen *s)
     struct core_writer w = {events, 0};
     core_clone_layout_events(&w);
     uint32_t rows = CORE_SCREEN_ROWS(s);
-    struct view_sources views = {template + 1, rows, 2};
+    struct view_sources views = {template + 1, rows, 1};
     core_set_source(rows, rows, 1);
     core_set_source(rows + 1, rows + 1, 1);
     int built = clone_brightness(s, template, &views, events, w.at);

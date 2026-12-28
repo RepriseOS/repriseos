@@ -113,8 +113,9 @@ struct screen {
             void (*draw)(const struct context *, int, int);
             int (*input)(const struct context *, const struct input *);
             const struct background *background;
-            uint8_t full_screen, wheel_motion, menu_long_press, reserved;
-            uint16_t tick_ms, reserved2;
+            uint8_t full_screen, wheel_motion, menu_long_press, fixed_top;
+            uint16_t tick_ms;
+            uint8_t fixed_bottom, reserved;
             void (*covered)(const struct context *), (*uncovered)(const struct context *);
             void (*tick)(const struct context *, u32);
         } canvas;
@@ -170,6 +171,7 @@ struct screen {
     void (*settled)(const struct context *);
     const struct context_row *context_rows;
     u32 context_count;
+    int (*transition_over)(const struct context *, const char *below);
 };
 
 struct rvx_page;
@@ -207,6 +209,7 @@ struct frame {
     uint8_t released;       /* `released` ran: the frame answers nothing more */
     uint8_t settled;        /* a canvas whose open transition ended */
     uint8_t covered;        /* a canvas another screen covers */
+    uint8_t move;           /* a canvas's rv_transition, chosen at its push */
     uint16_t tick_ms;       /* a canvas's, until rv_ui_tick_set */
     uint8_t stock_look;     /* never a drawn page */
     uint8_t stock_above;    /* a screen that opened Apple's screen above it: */
@@ -288,7 +291,7 @@ void rvx_guard_pops(void);
 
 /* The screen's height and the title bar's across its top, which a canvas's
  * drawing starts below. */
-enum { RVX_SCREEN_HEIGHT = 240, RVX_TITLE_BAR = 20 };
+enum { RVX_SCREEN_WIDTH = 320, RVX_SCREEN_HEIGHT = 240, RVX_TITLE_BAR = 20 };
 /* Makes `context`, bound to the canvas view, the one the rv_gfx_ exports draw
  * into, with `bounds` {top, left, bottom, right} as the canvas origin;
  * rvx_end_draw leaves them drawing nothing. */

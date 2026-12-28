@@ -53,6 +53,13 @@ _Static_assert(sizeof(struct input) == sizeof(struct rv_input) &&
                    offsetof(struct screen, canvas.menu_long_press) ==
                        offsetof(struct rv_screen, canvas.menu_long_press),
                "RVX input ABI");
+_Static_assert(offsetof(struct screen, canvas.fixed_top) ==
+                       offsetof(struct rv_screen, canvas.fixed_top) &&
+                   offsetof(struct screen, canvas.fixed_bottom) ==
+                       offsetof(struct rv_screen, canvas.fixed_bottom) &&
+                   offsetof(struct screen, transition_over) ==
+                       offsetof(struct rv_screen, transition_over),
+               "RVX canvas transition ABI");
 _Static_assert(offsetof(struct screen, settled) == offsetof(struct rv_screen, settled),
                "RVX screen callbacks ABI");
 _Static_assert(offsetof(struct screen, progress.cancel) ==
@@ -231,6 +238,12 @@ _Static_assert(RES_SettingsMenu_ResetSettings_Item - RES_SettingsMenu_About_Item
 /* The id offset of the layout a slider or canvas that reveals itself opens on,
  * without the status bar; its instance list follows. */
 #define CORE_REVEAL_LAYOUT 10
+/* A canvas's view bindings of the fixed rows' template, its second layout with 5
+ * ids for clones, and that layout's instance list on a full-screen canvas. */
+#define CORE_CANVAS_FIXED 12
+#define CORE_CANVAS_SECOND 13
+#define CORE_CANVAS_SECOND_LIST 19
+#define CORE_CANVAS_IDS 20
 /* First row item id (list), paragraph source id (text), bar source id (slider),
  * canvas view source id (canvas) or message source id (dialog). */
 #define CORE_SCREEN_ROWS(s) ((s)->id + 8)
@@ -267,6 +280,8 @@ enum core_template {
     CORE_TEMPLATE_SLIDER,
     CORE_TEMPLATE_EMPTY,
     CORE_TEMPLATE_CANVAS,
+    CORE_TEMPLATE_CANVAS_SECOND, /* the same for the second layout */
+    CORE_TEMPLATE_CANVAS_FIXED,  /* the rows that stay still over both */
     CORE_TEMPLATES
 };
 
@@ -466,6 +481,16 @@ void core_clone_set_style(uint32_t layout, uint32_t template, int16_t enter,
  * it has Cover Flow's kind and styles. Over any other screen it opens as
  * RV_TRANSITION_SLIDE. */
 void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu);
+/* Which of the two canvas templates layout `layout` shows, 0 or 1, -1 for none. */
+int core_canvas_slot(uint32_t layout);
+/* The canvas template of slot 0 or 1. */
+uint32_t core_canvas_template(int slot);
+uint32_t core_canvas_built(int slot); /* 0 before the first canvas */
+/* Exchanges the enter and leave style of `template` in `layout` with `styles`. */
+void core_clone_swap_styles(uint32_t layout, uint32_t template, int16_t styles[2]);
+/* Hides the full-screen background under the canvases or shows it again. It
+ * covers the layers behind the window. */
+void core_templates_hide_background(int hidden);
 /* 1 when layout `layout` shows a pane of the Main, Music or Videos menu
  * without covers. */
 int core_templates_coverless(uint32_t layout);

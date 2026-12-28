@@ -58,8 +58,10 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.layout` | `RV_LAYOUT_FULL` or `RV_LAYOUT_SPLIT` for a list kind; `RV_LAYOUT_AUTO` follows the screen it opens from |
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `rv_ui_refresh`; a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
 | `.transition` | how a slider or canvas opens; see the table below |
+| `.transition_over` | for a canvas: picks the transition at each push, see [A canvas over a canvas](#a-canvas-over-a-canvas) |
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_ROLE_BACKGROUND` |
-| `.canvas.full_screen` | 1 for a canvas with no title bar. It fills the screen, 320 x 240. It opens as Extras > Games opens a game: the whole screen slides. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.released` runs up to 2 s after it closes. |
+| `.canvas.full_screen` | 1 for a canvas with no title bar. It fills the screen, 320 x 240. Over a screen of Apple's or one with a title bar the whole screen slides, as Extras > Games opens a game. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.released` runs up to 2 s after it closes. |
+| `.canvas.fixed_top`, `.canvas.fixed_bottom` | rows of a full-screen canvas that stay still while it opens over another one or closes, see [A canvas over a canvas](#a-canvas-over-a-canvas) |
 | `.canvas.wheel_motion` | 1 for a canvas that follows the finger: `input` gets every wheel event, see [Wheel motion](#wheel-motion) |
 | `.canvas.menu_long_press` | 1 sends a held Menu to `input` as a long press, see [Held Menu](#held-menu) |
 | `.canvas.covered`, `.canvas.uncovered` | for a canvas: `covered` runs when another screen, the extension's or Apple's, comes over it. `uncovered` runs when the canvas shows again after that screen closed. Each runs once per change, and only before `.closed`. |
@@ -77,7 +79,30 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `RV_TRANSITION_SLIDE` | as Settings > About |
 | `RV_TRANSITION_FROM_PANE` | from a split list, as Extras > Stopwatch; from anywhere else as `RV_TRANSITION_SLIDE`; closes as Settings > About |
 | `RV_TRANSITION_REVEAL` | over the Main, Music and Videos menus, as Music > Cover Flow; over any other screen as `RV_TRANSITION_SLIDE` |
+| `RV_TRANSITION_COVER` | over a canvas of the same kind: from the right, the screen below stays still; else as `RV_TRANSITION_SLIDE` |
+| `RV_TRANSITION_RISE` | over a canvas of the same kind: from the bottom, the screen below stays still; else as `RV_TRANSITION_SLIDE` |
 | `RV_TRANSITION_INSTANT` | at once, and closes at once. A screen that opens over it uses its own transition. Apple's screens slide |
+
+Two canvases are of the same kind when both have a title bar or both are full-screen.
+
+### A canvas over a canvas
+
+The content slides and the title bar stays still. Its title changes when the slide starts. Menu plays the move in reverse.
+
+A full-screen canvas draws its own bar. `.canvas.fixed_top` gives the bar's height and `.canvas.fixed_bottom` that of a bar at the bottom. An edge stays still when both canvases give the same number. Else its rows move with their screen. Between a full-screen canvas and one with Apple's title bar the whole screen slides.
+
+`.transition_over(ctx, below)` returns the transition for this push. `below` is the id of your screen under the new one, NULL for any other screen and for a page. `RV_TRANSITION_REVEAL` is an answer only for a screen whose `.transition` it is. Return `RV_TRANSITION_INSTANT` there when your setting turns motion off:
+
+```c
+static enum rv_transition moves(const struct rv_context *ctx, const char *below)
+{
+    if (!rv_setting_int_get(ctx->self, MOTION))
+        return RV_TRANSITION_INSTANT;
+    return below && !strcmp(below, "player") ? RV_TRANSITION_COVER : RV_TRANSITION_SLIDE;
+}
+```
+
+A canvas can open over itself. Give each copy its own `arg`: two copies are on screen during the move.
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes. It returns `const char *`: the text of an id comes from `rv_text(self, id)`.
 
@@ -209,7 +234,7 @@ A theme can round the selection bar in lists. `rv_ui_selection_shape` returns th
 
 The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 
-The core paints a canvas's background over the whole screen before each draw. The draw callback gets the area below the title bar, with y = 0 at its top. On a full-screen canvas it gets the whole screen. The callback may then run twice for one redraw, once for the top 20 rows and once for the rest. `rv_gfx_clip()` gives the part each call covers.
+The core paints a canvas's background over the whole screen before each draw. The draw callback gets the area below the title bar, with y = 0 at its top. On a full-screen canvas it gets the whole screen. The callback may run up to three times for one redraw. `rv_gfx_clip()` gives the part each call covers.
 
 - The background is a colour role, the background of Settings > About as the theme draws it, or a bitmap asset on `RV_COLOR_ROLE_BACKGROUND`.
 - A bitmap background has its top left at the screen's. A full-screen bitmap is 320 x 240.

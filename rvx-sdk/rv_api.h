@@ -275,7 +275,9 @@ enum rv_layout {
 
 /* How a slider or canvas screen opens. */
 enum rv_transition {
-    RV_TRANSITION_SLIDE,     /* slides in from the right, as Settings > About */
+    RV_TRANSITION_SLIDE,     /* slides in from the right, as Settings > About. Over another
+                             canvas the content slides and the title bar stays still. A
+                             full-screen canvas has `fixed_top` for that */
     RV_TRANSITION_FROM_PANE, /* opened from a split list, it starts where the preview pane is
                              and slides into place, as Extras > Stopwatch; from anywhere
                              else as RV_TRANSITION_SLIDE. The whole screen moves, so this
@@ -288,6 +290,11 @@ enum rv_transition {
                              other screen it opens as RV_TRANSITION_SLIDE */
     RV_TRANSITION_INSTANT,   /* opens and closes at once, nothing slides. A screen that opens
                              over it uses its own transition */
+    RV_TRANSITION_COVER,     /* comes from the right over the screen below, which stays still */
+    RV_TRANSITION_RISE,      /* comes up from the bottom over the screen below, which stays
+                             still. RV_TRANSITION_COVER and RV_TRANSITION_RISE are for two
+                             canvases with a title bar or two full-screen ones. Any other
+                             pair opens as RV_TRANSITION_SLIDE */
 };
 
 /* A bitmap asset of the extension by name, from a PNG in manifest.toml:
@@ -606,11 +613,11 @@ struct rv_screen {
             void (*draw)(const struct rv_context *ctx, int width, int height);
             int (*input)(const struct rv_context *ctx, const struct rv_input *input);
             const struct rv_background *background; /* NULL: RV_COLOR_ROLE_BACKGROUND */
-            /* 1: the canvas fills the screen, 320 x 240 with no title bar. It
-             * opens as Extras > Games opens a game: the whole screen slides.
-             * With RV_TRANSITION_REVEAL it opens as Cover Flow does and no
-             * title bar drops in. draw may run twice for one redraw, for the
-             * top 20 rows and for the rest; rv_gfx_clip gives the part. */
+            /* 1: the canvas fills the screen, 320 x 240 with no title bar.
+             * Over a screen that is not such a canvas the whole screen slides, as
+             * Extras > Games opens a game. With RV_TRANSITION_REVEAL it opens as
+             * Cover Flow does and no title bar drops in. draw may run up to
+             * three times for one redraw; rv_gfx_clip gives the part. */
             uint8_t full_screen;
             /* 1: input gets every wheel event, also one that is no whole step.
              * `delta` is then 0, and `motion` and `touched` tell what happened.
@@ -621,12 +628,18 @@ struct rv_screen {
              * follows. Menu held for another second goes to the Main menu from
              * every canvas. A drawn progress page (rv_page.h) keeps a held Menu. */
             uint8_t menu_long_press;
-            uint8_t reserved;
+            /* Rows at the top of a full-screen canvas that stay still while it
+             * opens over another full-screen canvas or closes, 0 for none: a
+             * title bar. An edge stays still when both canvases give the same
+             * number. Else its rows move with their screen. The rows show the new
+             * screen from the first frame on. */
+            uint8_t fixed_top;
             /* Minimum interval in whole milliseconds, 0 to disable ticks. Apple's
              * main loop gives up to 30 ticks a second. 16 ms, the capability
              * `smooth-motion`, its switch and Dynamic Frame Rate give up to 60. */
             uint16_t tick_ms;
-            uint16_t reserved2;
+            uint8_t fixed_bottom; /* the same at the bottom: a player bar */
+            uint8_t reserved;
             /* covered runs when another screen, the extension's or Apple's,
              * comes over the canvas; uncovered when the canvas shows again
              * after that screen closed. Each runs once per change, and only
@@ -743,6 +756,14 @@ struct rv_screen {
      * at most 16, before the system's Cancel row. */
     const struct rv_context_row *context;
     uint32_t context_count;
+    /* Canvas screens: how this one opens now, in place of `transition`. Asked
+     * once per push. `below` is the id of the extension's own screen under it,
+     * NULL when that is another screen or a page. The pop is the push in reverse.
+     * RV_TRANSITION_REVEAL is an answer only for a screen whose `transition` it is.
+     * A canvas that draws pages (rv_page.h) answers for each page, with the page as
+     * ctx->arg. The page has no rows yet. May be NULL. */
+    enum rv_transition (*transition_over)(const struct rv_context *ctx,
+                                          const char *below);
 };
 
 /* The menus an entry can add a row to, as bits of its `menus` (RV_MENU_BIT):

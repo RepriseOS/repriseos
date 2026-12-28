@@ -61,8 +61,9 @@ static void screen_released(struct frame *f)
  *   the status bar. Over other screens it slides in as Settings > About
  *   does: their panes would show and hide in place. A Main row's own copy of
  *   a pane counts as another screen.
- * - Over another full screen or Cover Flow's kind the two share the
- *   template, which then would not move, so the whole screen slides.
+ * - Over another canvas moves.c moves the two. The styles of the layouts are
+ *   those for other screens.
+ * - Over another full screen or Cover Flow's kind the whole screen slides.
  * - A full-screen canvas has no status bar. The whole screen slides, as
  *   Extras > Games opens a game, unless it reveals itself. */
 static int slide_in(struct frame *f, u32 screen, u32 *layout,
@@ -71,26 +72,34 @@ static int slide_in(struct frame *f, u32 screen, u32 *layout,
     int full =
         f->screen->kind == RV_SCREEN_KIND_CANVAS && f->screen->canvas.full_screen;
     u32 t = core_template(template);
-    uint8_t transition = f->screen->transition;
+    uint8_t transition = f->move;
     u32 shown = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32);
-    int reveal = transition == RV_TRANSITION_REVEAL &&
+    int slot = template == CORE_TEMPLATE_CANVAS ? core_canvas_slot(shown) : -1;
+    const struct frame *under = slot >= 0 ? rvx_canvases.in[slot] : NULL;
+    int reveal = transition == RV_TRANSITION_REVEAL && slot < 0 &&
                  (from == LayoutKind_Menu ||
                   (from == LayoutKind_SplitList && core_templates_coverless(shown)));
-    if (transition == RV_TRANSITION_REVEAL)
-        core_clone_reveal(screen, t, reveal);
-    else
-        core_clone_set_style(screen + 1, t,
-                             transition == RV_TRANSITION_FROM_PANE &&
-                                     from == LayoutKind_SplitList
-                                 ? core_templates_enter_style(RES_Stopwatch_Template,
-                                                              LayoutKind_SplitList)
-                                 : -1,
-                             -1);
+    /* The layouts keep what an earlier opening set. A copy of this screen that is
+     * on screen still leaves by it. */
+    if (!under || !under->native || under->native->id != screen) {
+        if (f->screen->transition == RV_TRANSITION_REVEAL)
+            core_clone_reveal(screen, t, reveal);
+        if (!reveal)
+            core_clone_set_style(screen + 1, t,
+                                 transition == RV_TRANSITION_FROM_PANE && slot < 0 &&
+                                         from == LayoutKind_SplitList
+                                     ? core_templates_enter_style(RES_Stopwatch_Template,
+                                                                  LayoutKind_SplitList)
+                                     : -1,
+                                 -1);
+    }
     if (transition == RV_TRANSITION_INSTANT) {
         /* The slide of rvx_slide_begin would win over it. */
         rvx_slide_end(1);
         return Transition_Instant;
     }
+    if (slot >= 0)
+        return Transition_ScreenPush;
     if ((full && !reveal) || from == LayoutKind_FullScreen ||
         from == LayoutKind_CoverFlow)
         return Transition_ScreenPush;
@@ -140,6 +149,16 @@ void rvx_advance_push(struct frame *f, void *controller, enum push_milestone mil
         rvx_canvas_start_tick(f);
 }
 
+/* Whether layout `layout` is one of `f`'s. */
+static int shows(const struct frame *f, u32 layout)
+{
+    if (f->screen->kind == RV_SCREEN_KIND_CANVAS)
+        return rvx_canvas_shows(f, layout);
+    return f->native && layout - f->native->id < core_clone_ids(f->screen);
+}
+
+/* A push first ends the animations that still run, and the layout before it then
+ * reports a change too. */
 static void push_ended(struct frame *f, void *controller, void *e)
 {
     if (!(f->push_wait & PUSH_LAYOUT_CHANGED) ||
@@ -147,9 +166,9 @@ static void push_ended(struct frame *f, void *controller, void *e)
         return;
     void *notification = RV_FIELD(e, Event_notification, void *);
     if (notification &&
-        RV_FIELD(notification, Notification_code, u32) == Notification_LayoutChanged) {
+        RV_FIELD(notification, Notification_code, u32) == Notification_LayoutChanged &&
+        shows(f, RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32)))
         rvx_advance_push(f, controller, PUSH_LAYOUT_CHANGED);
-    }
 }
 
 /* The layout a list screen opens in from `controller`'s screen: what it
@@ -247,6 +266,7 @@ static void release_older(const struct frame *next)
 
 static void discard(struct frame *f)
 {
+    rvx_canvas_forget(f);
     rvx_clear_bitmaps(f);
     if (f->page)
         rvx_pages_library()->free(f);
@@ -264,6 +284,25 @@ static void unwrap(struct frame *f)
     f->native = NULL;
     f->room = 0;
     f->stock_look = 1;
+}
+
+/* How canvas `f` opens over `parent`'s screen: what its interface answers now, or
+ * what it declares. `f` is on top of the frames already. */
+static void choose_move(struct frame *f, void *parent)
+{
+    const struct frame *below = f->parent;
+    if (below && below->ctx.controller != parent)
+        below = NULL;
+    f->move = f->screen->transition;
+    if (!f->screen->transition_over)
+        return;
+    int own = below && below->ctx.self == rvx_drawer(f) && !below->page;
+    int move = f->screen->transition_over(&f->ctx, own ? below->screen->id : NULL);
+    /* Only a screen that declares RV_TRANSITION_REVEAL has the layout for it. */
+    if (move < 0 || move > RV_TRANSITION_RISE ||
+        (move == RV_TRANSITION_REVEAL && f->screen->transition != move))
+        move = RV_TRANSITION_SLIDE;
+    f->move = (uint8_t)move;
 }
 
 int rvx_present(struct frame *f, void *parent)
@@ -308,7 +347,6 @@ int rvx_present(struct frame *f, void *parent)
         f->tick_ms = f->screen->canvas.tick_ms;
     int native = f->screen->kind != RV_SCREEN_KIND_CANVAS &&
                  f->screen->kind != RV_SCREEN_KIND_STOCK;
-    int over_copy = 0;
     rvx_input_reset();
     void *c = NULL;
     if (native || f->screen->kind == RV_SCREEN_KIND_STOCK) {
@@ -331,6 +369,7 @@ int rvx_present(struct frame *f, void *parent)
                              : f->split ? Transition_Standard
                                         : Transition_ScreenPush;
             u32 opens_on = layout;
+            f->move = f->screen->transition;
             if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
                 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_SLIDER, from);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
@@ -374,19 +413,12 @@ int rvx_present(struct frame *f, void *parent)
             if (f->page)
                 rvx_pages_library()->take_layout(f);
             u32 opens_on = layout;
+            choose_move(f, parent);
             u32 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_CANVAS, from);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
                                               opens_on, transition);
             if (c) {
-                /* Over a copy of itself no layout changes, and nothing is drawn. The
-                 * two share a view. */
-                over_copy = opens_on == layout && f->parent &&
-                            f->parent->ctx.controller == parent &&
-                            f->parent->screen == f->screen;
-                if (over_copy)
-                    f->view = f->parent->view;
-                f->push_wait =
-                    over_copy ? PUSH_OPENED : PUSH_OPENED | PUSH_LAYOUT_CHANGED;
+                f->push_wait = PUSH_OPENED | PUSH_LAYOUT_CHANGED;
                 f->reveal_layout = opens_on != layout ? layout : 0;
             }
         }
@@ -438,8 +470,6 @@ int rvx_present(struct frame *f, void *parent)
         rvx_page_of(f)->opened(&f->ctx);
     if (f->page && f->opened && rvx_frame_of(c) == f)
         rvx_pages_library()->event(f, RVX_PAGE_OPENED);
-    if (over_copy && rvx_frame_of(c) == f)
-        rvx_canvas_redraw(f);
     if (track_push && rvx_frame_of(c) == f)
         rvx_advance_push(f, c, PUSH_OPENED);
     return OK;
@@ -814,6 +844,8 @@ PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving)
     if (f && leaving)
         f->push_wait = 0;
     u32 result = stock(controller, leaving);
+    if (f && f->screen->kind == RV_SCREEN_KIND_CANVAS && !f->covered)
+        rvx_canvas_leaves();
     if (f && leaving)
         f->leaving = 1;
     /* Without `leaving` another screen came over this one. */

@@ -311,6 +311,17 @@ static void uncovered(const struct context *ctx)
     call(f, p->skin->canvas.uncovered);
 }
 
+/* The page is not started: it has no rows and no controller. */
+static int transition_over(const struct context *ctx, const char *below)
+{
+    struct frame *f = frame_of(ctx);
+    struct context own = {.self = f->drawer, .arg = &f->drawn->page, .row = -1};
+    u32 outer = rvx_enter(f->drawer);
+    int move = f->drawn->skin->transition_over(&own, below);
+    rvx_leave(outer);
+    return move;
+}
+
 static void tick(const struct context *ctx, u32 elapsed)
 {
     struct frame *f = frame_of(ctx);
@@ -364,15 +375,18 @@ static void wrap(struct frame *f)
     p->rows = rows; /* the room, until `start` reads them */
     p->canvas = (struct screen){.id = layout_name(skin->canvas.full_screen),
                                 .kind = RV_SCREEN_KIND_CANVAS,
-                                .transition = skin->transition == RV_TRANSITION_INSTANT
-                                                  ? RV_TRANSITION_INSTANT
+                                .transition = skin->transition > RV_TRANSITION_REVEAL
+                                                  ? skin->transition
                                                   : RV_TRANSITION_SLIDE,
+                                .transition_over = skin->transition_over ? transition_over : NULL,
                                 .canvas = {.draw = draw,
                                            .input = input,
                                            .background = skin->canvas.background,
                                            .full_screen = skin->canvas.full_screen,
                                            .wheel_motion = skin->canvas.wheel_motion,
                                            .menu_long_press = skin->canvas.menu_long_press,
+                                           .fixed_top = skin->canvas.fixed_top,
+                                           .fixed_bottom = skin->canvas.fixed_bottom,
                                            .tick_ms = skin->canvas.tick_ms,
                                            .covered = covered,
                                            .uncovered = uncovered,

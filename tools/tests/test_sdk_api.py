@@ -148,7 +148,11 @@ class SdkApiTests(unittest.TestCase):
 
     def test_menu_rows_name_their_items(self):
         header = set(
-            re.findall(r"^#define (RES_\w+_Item) ", text("rvx-sdk/osos-2.0.5.h"), re.M)
+            re.findall(
+                r"^#define (RES_\w+_Item) ",
+                text("rvx-sdk/osos-2.0.5.h") + text("core/apple/native/pending_names.h"),
+                re.M,
+            )
         )
         rows = re.findall(r"^#define (RV_\w+) (.*)$", text("rvx-sdk/rv_menus.h"), re.M)
         self.assertTrue(rows)
