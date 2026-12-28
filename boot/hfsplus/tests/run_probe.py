@@ -1,4 +1,4 @@
-"""From osos-lab, run python3.11 boot/hfsplus/tests/run_probe.py DISK.img."""
+"""From the repository root, run python3.11 boot/hfsplus/tests/run_probe.py DISK.img."""
 
 import argparse
 import struct
