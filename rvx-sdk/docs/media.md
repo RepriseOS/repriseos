@@ -91,13 +91,17 @@ static void draw(const struct rv_context *ctx, int width, int height)
 
 | `row.kind` | |
 |---|---|
-| `RV_MEDIA_ROW_KIND_ITEM` | a song or an episode |
-| `RV_MEDIA_ROW_KIND_GROUP` | an album, artist, genre or composer |
+| `RV_MEDIA_ROW_KIND_ITEM` | a song, episode, audiobook, movie or video |
+| `RV_MEDIA_ROW_KIND_GROUP` | an album, artist, genre, composer, podcast, iTunes U collection, TV show or season |
 | `RV_MEDIA_ROW_KIND_PLAYLIST`, `_FOLDER` | a playlist, a folder of playlists |
 | `RV_MEDIA_ROW_KIND_ALL` | All Songs, All Albums, All Artists |
 | `RV_MEDIA_ROW_KIND_GENIUS` | Genius at the top of Playlists |
-| `RV_MEDIA_ROW_KIND_ACTION` | Save Playlist and Clear Playlist in On-The-Go |
+| `RV_MEDIA_ROW_KIND_ACTION` | Save Playlist and Clear Playlist in On-The-Go, Resume above the chapters of an audiobook |
+| `RV_MEDIA_ROW_KIND_CHAPTER` | a chapter of an audiobook |
 
+- `row.items` is the number of songs, episodes or videos in a row that opens a list. It is 0 where Apple keeps no number.
+- `row.unplayed` is 1 for an episode that was not played, and for a podcast or iTunes U collection with one.
+- `row.video` is 1 for a video, and for a podcast or iTunes U collection with one.
 - Copy or draw a row's texts before you ask for the next row.
 - A canvas that slides out draws once more on an empty background. The calls return `RV_CONFLICT` when the next screen has read its list. Draw the rows you kept.
 

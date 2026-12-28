@@ -1480,6 +1480,21 @@ enum rv_media_list {
     RV_MEDIA_LIST_COMPOSERS,
     RV_MEDIA_LIST_PLAYLISTS,
     RV_MEDIA_LIST_PLAYLIST_CONTENTS, /* the songs of a playlist, or the lists in a folder */
+    RV_MEDIA_LIST_PODCASTS,
+    RV_MEDIA_LIST_ITUNES_U, /* the collections */
+    RV_MEDIA_LIST_ITUNES_U_EPISODES,
+    RV_MEDIA_LIST_AUDIOBOOKS,
+    RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS, /* the rows are chapters. The selection itself stands
+                                       * for the audiobook: selection->item */
+    RV_MEDIA_LIST_MOVIES,
+    RV_MEDIA_LIST_TV_SHOWS,
+    RV_MEDIA_LIST_TV_SEASONS,
+    RV_MEDIA_LIST_TV_EPISODES,
+    RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS,
+    RV_MEDIA_LIST_MUSIC_VIDEOS, /* those of an artist, or all */
+    RV_MEDIA_LIST_VIDEO_PLAYLISTS,
+    RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS, /* the items of a playlist, or the lists in a
+                                            * folder */
 };
 /* The rows of an Apple list as a selection. `model` is the LibraryModelRef of the
  * rows, as an Apple list holds it at MediaListController_model. The selection
@@ -1501,22 +1516,31 @@ struct rv_media_list_info {
     uint8_t reserved[3];
 };
 enum rv_media_row_kind {
-    RV_MEDIA_ROW_KIND_ITEM,  /* a song or an episode */
-    RV_MEDIA_ROW_KIND_GROUP, /* an album, artist, genre or composer */
+    RV_MEDIA_ROW_KIND_ITEM,  /* a song, episode, audiobook, movie or video */
+    RV_MEDIA_ROW_KIND_GROUP, /* an album, artist, genre, composer, podcast, iTunes U
+                              * collection, TV show or season */
     RV_MEDIA_ROW_KIND_PLAYLIST,
     RV_MEDIA_ROW_KIND_FOLDER, /* a folder of playlists */
     RV_MEDIA_ROW_KIND_ALL,    /* All Songs, All Albums, All Artists */
     RV_MEDIA_ROW_KIND_GENIUS, /* Genius at the top of Playlists */
-    RV_MEDIA_ROW_KIND_ACTION, /* such as Clear Playlist in On-The-Go */
+    RV_MEDIA_ROW_KIND_ACTION, /* such as Clear Playlist in On-The-Go, or Resume above the
+                               * chapters of an audiobook */
+    RV_MEDIA_ROW_KIND_CHAPTER,
 };
 struct rv_media_row {
     uint32_t size;
     const char *title;
     const char *subtitle; /* Apple's second line, "" for none */
-    uint32_t songs;       /* of an album, playlist or folder, 0 for any other row */
+    uint32_t items;       /* how many songs, episodes or videos an album, playlist, folder,
+                           * podcast, collection, show or season has. 0 when the row has no
+                           * count, as for an artist. For a show Apple's subtitle can count
+                           * seasons */
     uint32_t artwork;     /* the id of the cover, 0 for none */
     uint8_t kind;         /* enum rv_media_row_kind */
-    uint8_t reserved[3];
+    uint8_t unplayed;     /* 1 for an episode of a podcast or of iTunes U not played yet, and
+                           * for a podcast or collection that has one */
+    uint8_t video;        /* 1 for a video, and for a podcast or collection that has one */
+    uint8_t reserved;
 };
 /* `index` is the row as Apple shows it, from 0. Set `size` before the call. The texts
  * stay until the next of these calls or until the callback returns; those of a row end
@@ -1534,11 +1558,12 @@ int (rv_media_row)(const struct rv_media_selection *selection, uint32_t index,
  * copied) is what the title bar shows, such as the album's name. An action that
  * opens no screen returns to the canvas. Browse Album and Browse Artist leave for
  * the main menu and close it.
- * rv_media_row_select does what Select does on the row in Apple's list: a song or
- * an episode plays with the rows after it and Now Playing opens, any other row opens its
- * list. Save Playlist saves and returns to Playlists. Clear Playlist asks first. Menu
- * there returns to the canvas. Selecting an album leaves it selected on the model's
- * browser.
+ * rv_media_row_select does what Select does on the row in Apple's list: a song, an
+ * episode or a video plays with the rows after it and Now Playing opens. An audiobook
+ * plays, or opens its chapters when it has two or more. A chapter plays the audiobook
+ * from there. Resume goes on where it stopped. Any other row opens its list. Save
+ * Playlist saves and returns to Playlists. Clear Playlist asks first. Menu there returns
+ * to the canvas. Selecting an album leaves it selected on the model's browser.
  * RV_UNSUPPORTED for any other selection. RV_BAD_ARGUMENT when no canvas of the
  * extension is on top and for a row the model lacks; for an album pass a row it has.
  * RV_NO_MEMORY when the list cannot be created; RV_NOT_FOUND when Apple opened no

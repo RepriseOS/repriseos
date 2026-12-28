@@ -23,8 +23,18 @@ static int run(void *controller, const char *name, u32 context)
 
 static void run_waiting(void *controller);
 
-static uint8_t emitted; /* the row's handler asked for its screen */
+static uint8_t emitted; /* the row's handler asked for a screen with items */
 static char *waiting;   /* the event it asked with, while a controller runs */
+
+/* Such as EmptyiTunesUSelected, which opens nothing. */
+static int says_empty(const char *name)
+{
+    static const char empty[] = "Empty";
+    for (u32 i = 0; empty[i]; i++)
+        if (name[i] != empty[i])
+            return 0;
+    return 1;
+}
 
 /* A handler answers with a second event, `controller.<name>`. Apple queues it and
  * drops it when another screen is on top, so it runs here once the handler is done. */
@@ -37,7 +47,7 @@ static PATCH_ARM int emit(void *controller, const char *const *name)
     for (; prefix[n]; n++)
         waiting[n] = prefix[n];
     rvx_copy_text(waiting + n, NAME_BYTES - n, *name);
-    emitted = 1;
+    emitted = !says_empty(*name);
     return 1;
 }
 
@@ -168,13 +178,14 @@ void *page_main_menu(void)
 static int needs_items(u32 item)
 {
     static const u32 items[] = {
-        RES_MainMenu_CoverFlow_Item,    RES_MainMenu_Artists_Item,
-        RES_MainMenu_Songs_Item,        RES_MainMenu_Albums_Item,
-        RES_MainMenu_Genres_Item,       RES_MainMenu_Composers_Item,
-        RES_MainMenu_Compilations_Item, RES_MainMenu_Audiobooks_Item,
-        RES_MainMenu_Podcasts_Item,     RES_MainMenu_Movies_Item,
-        RES_MainMenu_TVShows_Item,      RES_MainMenu_Rentals_Item,
-        RES_MainMenu_MusicVideos_Item,
+        RES_MainMenu_CoverFlow_Item,      RES_MainMenu_Artists_Item,
+        RES_MainMenu_Songs_Item,          RES_MainMenu_Albums_Item,
+        RES_MainMenu_Genres_Item,         RES_MainMenu_Composers_Item,
+        RES_MainMenu_Compilations_Item,   RES_MainMenu_Audiobooks_Item,
+        RES_MainMenu_Podcasts_Item,       RES_MainMenu_Movies_Item,
+        RES_MainMenu_TVShows_Item,        RES_MainMenu_Rentals_Item,
+        RES_MainMenu_MusicVideos_Item,    RES_MainMenu_iTunesU_Item,
+        RES_MainMenu_VideoPlaylists_Item,
     };
     for (u32 i = 0; i < sizeof items / sizeof *items; i++)
         if (items[i] == item)

@@ -32,6 +32,27 @@ static const struct {
     [RV_STOCK_COMPOSERS] = {RES_MediaLists_Composers_Screen, RV_MEDIA_LIST_COMPOSERS},
     [RV_STOCK_PLAYLIST_CONTENTS] = {RES_MediaLists_NestedPlaylists_Screen,
                                     RV_MEDIA_LIST_PLAYLIST_CONTENTS},
+    [RV_STOCK_PODCASTS] = {RES_MediaLists_Podcasts_Screen, RV_MEDIA_LIST_PODCASTS},
+    [RV_STOCK_PODCAST_EPISODES] = {RES_MediaLists_PodcastEpisodes_Screen,
+                                   RV_MEDIA_LIST_PODCAST_EPISODES},
+    [RV_STOCK_ITUNES_U] = {RES_MediaLists_iTunesU_Screen, RV_MEDIA_LIST_ITUNES_U},
+    [RV_STOCK_ITUNES_U_EPISODES] = {RES_MediaLists_iTunesUEpisodes_Screen,
+                                    RV_MEDIA_LIST_ITUNES_U_EPISODES},
+    [RV_STOCK_AUDIOBOOKS] = {RES_MediaLists_Audiobooks_Screen,
+                             RV_MEDIA_LIST_AUDIOBOOKS},
+    [RV_STOCK_AUDIOBOOK_CHAPTERS] = {RES_MediaLists_AudiobookChapters_Screen,
+                                     RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
+    [RV_STOCK_MOVIES] = {RES_MediaLists_Movies_Screen, RV_MEDIA_LIST_MOVIES},
+    [RV_STOCK_TV_SHOWS] = {RES_MediaLists_TVShows_Screen, RV_MEDIA_LIST_TV_SHOWS},
+    [RV_STOCK_TV_SEASONS] = {RES_MediaLists_TVSeasons_Screen, RV_MEDIA_LIST_TV_SEASONS},
+    [RV_STOCK_TV_EPISODES] = {RES_MediaLists_TVEpisodes_Screen,
+                              RV_MEDIA_LIST_TV_EPISODES},
+    /* On the screens of Artists and Songs (shown_by). */
+    [RV_STOCK_MUSIC_VIDEOS] = {0, RV_MEDIA_LIST_MUSIC_VIDEOS},
+    [RV_STOCK_VIDEO_PLAYLISTS] = {RES_MediaLists_VideoPlaylists_Screen,
+                                  RV_MEDIA_LIST_VIDEO_PLAYLISTS},
+    [RV_STOCK_VIDEO_PLAYLIST_CONTENTS] = {RES_MediaLists_MixedVideoTracks_Screen,
+                                          RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -45,13 +66,36 @@ static uint8_t bound;
 static int bind(void);
 
 /* The enum rv_stock_replaceable of one of Apple's screens, RV_STOCK_NONE for any
- * other. */
+ * other and for a controller without a screen. */
 static u32 replaceable(u32 screen)
 {
     for (u32 i = RV_STOCK_NONE + 1; i < RV_STOCK_REPLACEABLE; i++)
-        if (screens[i].screen == screen)
+        if (screen && screens[i].screen == screen)
             return i;
     return RV_STOCK_NONE;
+}
+
+/* Music Videos opens the screens of Artists and Songs on a browser of its own. */
+static int lists_music_videos(void *controller)
+{
+    void *model = NATIVE_CALL(LibraryModelRef_Get)((uint8_t *)controller +
+                                                   MediaListController_model);
+    void *browser = model ? RV_FIELD(model, LibraryBrowser_browser, void *) : NULL;
+    return browser &&
+           RV_FIELD(browser, MediaBrowser_include_kinds, u32) == MediaKind_MusicVideo;
+}
+
+/* The enum rv_stock_replaceable of a screen Apple opens, and its enum rv_media_list. */
+static u32 shown_by(void *controller, u32 *list)
+{
+    u32 which = replaceable(rvx_screen_id(controller));
+    *list = screens[which].list;
+    if ((which != RV_STOCK_ARTISTS && which != RV_STOCK_SONGS) ||
+        !lists_music_videos(controller))
+        return which;
+    *list = which == RV_STOCK_ARTISTS ? RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS
+                                      : RV_MEDIA_LIST_MUSIC_VIDEOS;
+    return RV_STOCK_MUSIC_VIDEOS;
 }
 
 static struct frame *main_frame(void)
@@ -105,6 +149,9 @@ static int open_own(u32 which, void *below, void *controller,
 
 void page_stand_in_closed(const struct frame *f)
 {
+    const struct rvx_media_list_calls *media = rvx_media_list_library();
+    if (media && f->stock_controller)
+        media->closed(f->stock_controller);
     if (f->stock_screen == RES_NowPlaying_Screen && !stand_in(RES_NowPlaying_Screen))
         NATIVE_CALL(NowPlayingModel_AllowIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
 }
@@ -186,21 +233,11 @@ static int plays_video(void)
     osos_media_item_init(&item);
     osos_player_current_item(player, &item);
     int video = osos_media_item_valid(&item) &&
-                RV_FIELD(item.record, MediaRecord_media_kind, u32) &
-                    (MediaKind_Movie | MediaKind_MusicVideo | MediaKind_TVShow |
-                     MediaKind_Rental);
+                (NATIVE_CALL(MediaItem_HasKind8062)((struct MediaItem *)&item) ||
+                 RV_FIELD(item.record, MediaRecord_flags_8f, uint8_t) &
+                     MediaRecordFlags8F_Video);
     NATIVE_CALL(MediaItem_Destroy)((struct MediaItem *)&item);
     return video;
-}
-
-/* Music Videos opens the Artists screen on a browser of its own. */
-static int lists_music_videos(void *controller)
-{
-    void *model = NATIVE_CALL(LibraryModelRef_Get)((uint8_t *)controller +
-                                                   MediaListController_model);
-    void *browser = model ? RV_FIELD(model, LibraryBrowser_browser, void *) : NULL;
-    return browser &&
-           RV_FIELD(browser, MediaBrowser_include_kinds, u32) == MediaKind_MusicVideo;
 }
 
 static int replaces(u32 which, void *navigator, void *controller)
@@ -217,8 +254,6 @@ static int replaces(u32 which, void *navigator, void *controller)
     /* Music passes the request on. The list it is for takes it and opens the rest. */
     if (which != RV_STOCK_NOW_PLAYING && which != RV_STOCK_SONGS && requested())
         return 0;
-    if (which == RV_STOCK_ARTISTS)
-        return !lists_music_videos(controller);
     return which != RV_STOCK_NOW_PLAYING || !plays_video();
 }
 
@@ -289,7 +324,7 @@ static int open_list(void *navigator, void *controller)
 
 static u32 push(void *navigator, void *controller, u32 flags, const void *next)
 {
-    u32 which = replaceable(rvx_screen_id(controller));
+    u32 list, which = shown_by(controller, &list);
     if (which == RV_STOCK_NONE && open_list(navigator, controller))
         return 0;
     if (which == RV_STOCK_NONE)
@@ -302,11 +337,14 @@ static u32 push(void *navigator, void *controller, u32 flags, const void *next)
     if (replaces(which, navigator, controller)) {
         struct rv_media_selection rows;
         const struct rvx_media_list_calls *media = rvx_media_list_library();
-        u32 list = screens[which].list;
         int filled = list && media && media->replaced(list, controller, &rows);
-        if (open_own(which, RV_FIELD(navigator, Navigator_top_controller, void *),
+        /* Apple's screen opens for a list without its rows. */
+        if ((filled || !list) &&
+            open_own(which, RV_FIELD(navigator, Navigator_top_controller, void *),
                      controller, filled ? &rows : NULL) == RV_OK)
             return 0;
+        if (filled)
+            media->closed(controller);
     }
     if (passes(which))
         hidden_top = controller;

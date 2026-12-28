@@ -176,26 +176,42 @@ enum rv_stock_replaceable {
     RV_STOCK_MUSIC,       /* the Music menu */
     RV_STOCK_NOW_PLAYING, /* not for a video, which plays on Apple's screen */
     RV_STOCK_PLAYLISTS,   /* the list of playlists */
-    RV_STOCK_ARTISTS,     /* all artists, or those of a genre. Music Videos keeps Apple's */
+    RV_STOCK_ARTISTS,     /* all artists, or those of a genre */
     RV_STOCK_ALBUMS,      /* all albums, those of an artist or a composer, and Compilations */
     RV_STOCK_SONGS,       /* all songs, or those of an album or an artist */
     RV_STOCK_GENRES,
     RV_STOCK_COMPOSERS,
     RV_STOCK_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists. A saved Genius
                                  * playlist keeps Apple's */
+    RV_STOCK_PODCASTS,
+    RV_STOCK_PODCAST_EPISODES,
+    RV_STOCK_ITUNES_U, /* the collections of iTunes U */
+    RV_STOCK_ITUNES_U_EPISODES,
+    RV_STOCK_AUDIOBOOKS,
+    RV_STOCK_AUDIOBOOK_CHAPTERS, /* of an audiobook that has two or more. Any other plays
+                                  * when it is chosen */
+    RV_STOCK_MOVIES,
+    RV_STOCK_TV_SHOWS,
+    RV_STOCK_TV_SEASONS, /* of a show that has two or more. Any other opens its episodes */
+    RV_STOCK_TV_EPISODES,
+    RV_STOCK_MUSIC_VIDEOS, /* its artists, and the videos of an artist. `list` of
+                            * rv_media_list_info tells them apart */
+    RV_STOCK_VIDEO_PLAYLISTS,
+    RV_STOCK_VIDEO_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists */
     RV_STOCK_REPLACEABLE, /* their number, not a screen */
 };
 
 /* Opens the extension's `screen` wherever one of Apple's would open: from a menu,
  * after a song starts and from another extension. NULL gives the screen back. The
  * screen gets no `arg`. In place of a list its ctx->selection stands for the rows, for
- * rv_media_list_get, rv_media_row, rv_media_row_select and rv_media_menu_open. It is
- * NULL for a list without a library. Its `count` and `get` answer for songs and for the
- * songs of a playlist, without the rows Save Playlist and Clear Playlist. For the other
- * lists they return RV_UNSUPPORTED.
+ * rv_media_list_get, rv_media_row, rv_media_row_select and rv_media_menu_open. Its
+ * `count` and `get` answer for songs, episodes, audiobooks, movies, videos and the items
+ * of a playlist, without the rows Save Playlist and Clear Playlist. For the chapters they
+ * give the audiobook. For the other lists they return RV_UNSUPPORTED.
  *
  * Apple's screen opens when the extension's cannot: without memory, when its
- * module does not load, while the music library loads and over a lock screen.
+ * module does not load, while the music library loads, for a list without a library
+ * and over a lock screen.
  * Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music
  * menu and list below what they show. A screen that is open stays as it is.
  *

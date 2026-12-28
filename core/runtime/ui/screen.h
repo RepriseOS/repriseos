@@ -267,6 +267,8 @@ struct rvx_media_list_calls {
     int (*replaced)(u32 list, void *controller, struct rv_media_selection *out);
     /* Whether `controller` is the list of an open canvas. */
     int (*holds)(const void *controller);
+    /* The screen in place of the list `controller` closed or never opened. */
+    void (*closed)(const void *controller);
 };
 const struct rvx_media_list_calls *rvx_media_list_library(void);
 /* Loads it for `p`, whose modules need not import from it. */

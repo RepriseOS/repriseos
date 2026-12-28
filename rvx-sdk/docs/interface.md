@@ -100,7 +100,7 @@ rv_ui_renderer_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
 
 These stay Apple's screens:
 
-- lists of songs, albums, podcasts, videos and other media. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces some of them
+- lists of songs, albums, podcasts, videos and other media. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces most of them. Rentals stays Apple's
 - the cities of Clocks, Search and the menu of a held Select
 - the menu of a paused Voice Memos recording
 - the language list of the first start
@@ -124,7 +124,7 @@ rv_stock_screen_open(self, RV_SETTINGS_SHUFFLE); /* steps the setting */
 - `RV_MUSIC_`, `RV_EXTRAS_` and `RV_VIDEOS_` name the rows of those menus. `RV_PHOTOS_SETTINGS` opens the settings of Photos.
 - `RV_MAIN_SETTINGS` opens Apple's Settings menu.
 - `RV_MAIN_NOW_PLAYING` opens Now Playing. The call returns `RV_NOT_FOUND` while nothing plays.
-- Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks, Podcasts, Movies, TV Shows, Rentals and Music Videos return `RV_NOT_FOUND` when the library has none.
+- Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks, Podcasts, Movies, TV Shows, Rentals, Music Videos, Video Playlists and iTunes U return `RV_NOT_FOUND` when the library has none.
 - Apple's rows in a list (`RV_ROW_STOCK`) come with Apple's title and value. Select does this for them.
 
 ## Apple's menus on a canvas
@@ -175,17 +175,27 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 | `RV_STOCK_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
 | `RV_STOCK_PLAYLISTS` | the list of playlists |
 | `RV_STOCK_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it, and a saved Genius playlist Apple's list |
-| `RV_STOCK_ARTISTS` | all artists, or those of a genre. The artists of Music Videos open on Apple's screen |
+| `RV_STOCK_ARTISTS` | all artists, or those of a genre |
 | `RV_STOCK_GENRES`, `RV_STOCK_COMPOSERS` | the list of that name |
 | `RV_STOCK_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
 | `RV_STOCK_SONGS` | all songs, or those of an album or an artist |
+| `RV_STOCK_PODCASTS`, `RV_STOCK_PODCAST_EPISODES` | the podcasts, the episodes of one |
+| `RV_STOCK_ITUNES_U`, `RV_STOCK_ITUNES_U_EPISODES` | the collections of iTunes U, the episodes of one |
+| `RV_STOCK_AUDIOBOOKS` | the audiobooks |
+| `RV_STOCK_AUDIOBOOK_CHAPTERS` | the chapters of an audiobook that has two or more. Any other plays when it is chosen |
+| `RV_STOCK_MOVIES` | the movies |
+| `RV_STOCK_TV_SHOWS`, `RV_STOCK_TV_EPISODES` | the TV shows, the episodes of a show or a season |
+| `RV_STOCK_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
+| `RV_STOCK_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |
+| `RV_STOCK_VIDEO_PLAYLISTS` | the video playlists |
+| `RV_STOCK_VIDEO_PLAYLIST_CONTENTS` | one video playlist, or a folder of them |
 
 - Call it from `setting_changed`. The core calls that after the load, so your Main menu shows from the start.
 - Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
 - `ctx->selection` of a screen in place of a list is the rows of that list. [`rv_media_list_get` and `rv_media_row`](media.md#rows-of-a-media-list-on-a-canvas) give their texts, and `rv_media_row_select` does what Select does.
-- `count` and `get` of that selection answer for `RV_STOCK_SONGS` and for the songs of a playlist. Their index leaves out Save Playlist and Clear Playlist. Other lists return `RV_UNSUPPORTED`.
+- `count` and `get` of that selection answer for songs, episodes, audiobooks, movies, videos and the items of a playlist. Their index leaves out Save Playlist and Clear Playlist. For the chapters they give the audiobook, as `selection->item` does. Other lists return `RV_UNSUPPORTED`.
 - One canvas can stand in for several lists. `info.list` says which one it shows.
-- Apple's screen opens when yours cannot: without memory, while the music library loads and over a lock screen.
+- Apple's screen opens when yours cannot: without memory, while the music library loads, for a list without a library and over a lock screen.
 - Browse Album, Browse Artist, Browse Compilation and Start Genius go back to the Main menu and open their screen from there. Menu returns to your Main menu. It leaves out the Music menu and the lists you replace.
 - The first draw can come before `opened`. Data you allocate in `opened` is missing then.
 - `ctx->selection` is still set in `released`.

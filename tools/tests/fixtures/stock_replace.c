@@ -1,0 +1,513 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* An extension's screen in place of one of Apple's: which screen is which, and when
+ * Apple's own opens. */
+#include <assert.h>
+#include <stdlib.h>
+#include <string.h>
+/* The firmware's addresses fit 32 bits, the host's do not. */
+#pragma GCC diagnostic ignored "-Waddress-of-packed-member"
+#pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
+#pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
+#pragma GCC diagnostic ignored "-Wunused-parameter"
+#define _Static_assert(...)
+#include "../../../core/apple/osos.h"
+#include "../../../core/resident/patch.h"
+#undef PATCH_ARM
+#define PATCH_ARM
+#include "../../../core/runtime/internal.h"
+#include "../../../core/runtime/ui/native/native_ui.h"
+#undef _Static_assert
+#undef NATIVE_CALL
+#define NATIVE_CALL(name) fake_##name
+/* Apple's fields lie on 4 bytes. A `u32` field has 4 also where replace.c counts in
+ * words of the host. */
+#define FIELD_u32 uint32_t
+#define FIELD_uint8_t uint8_t
+#define FIELD_uint16_t uint16_t
+#define FIELD_void void
+#undef RV_FIELD
+#define RV_FIELD(base, offset, type)                                                   \
+    (((struct __attribute__((packed)) { FIELD_##type at; } *)                          \
+      ((uint8_t *)(base) + (offset)))->at)
+
+/* One of Apple's controllers, its library view and the browser of that. */
+struct apple {
+    _Alignas(8) uint8_t bytes[0x100];
+    uint32_t screen;
+};
+
+static uint8_t layout_manager[0x100], navigator[0x40], app[App_disk_mode_state + 1];
+static _Alignas(8) uint8_t model[LibraryBrowser_bytes + 8], browser[0x1000];
+static void *app_pointer = app, *top;
+static const char *request; /* what a row of a context menu left for the navigator */
+static int items_alive, locked, video_kind;
+static void *player_object = app;
+static uint8_t record[MediaRecord_flags_8f + 1];
+static void *playing = record;
+#undef ADDR_App
+#define ADDR_App (&app_pointer)
+
+#define osos_string_init_text(string, text) ((string)->data = (char *)(text))
+#define osos_string_destroy(string) ((string)->data = NULL)
+#define osos_media_item_init(item) (*(item) = (struct osos_media_item){0}, items_alive++)
+#define osos_media_item_valid(item) ((item)->record != NULL)
+#define osos_player_get() player_object
+#define osos_player_current_item(player, item) ((void)(player), (item)->record = playing)
+
+static void *fake_UI_GetLayoutManager(void)
+{
+    return layout_manager;
+}
+
+static void *fake_LibraryModelRef_Get(void *reference)
+{
+    void *view;
+    memcpy(&view, reference, sizeof view);
+    return view;
+}
+
+static int fake_NavigatorProperties_Has(void *properties, void *key)
+{
+    return request && !strcmp(request, ((struct osos_string *)key)->data);
+}
+
+static uint32_t fake_MediaItem_HasKind8062(struct MediaItem *item)
+{
+    return video_kind;
+}
+
+static void fake_MediaItem_Destroy(struct MediaItem *item)
+{
+    items_alive--;
+}
+
+static int jump_blocked;
+
+static void *fake_NowPlayingModel_Get(void)
+{
+    return NULL;
+}
+
+static void fake_NowPlayingModel_BlockIdleJump(void *m)
+{
+    jump_blocked++;
+}
+
+static void fake_NowPlayingModel_AllowIdleJump(void *m)
+{
+    jump_blocked--;
+}
+
+/* What the way back and Apple's plain lists call, which this test does not reach. */
+#define UNUSED(name) static __typeof__(name) *const fake_##name;
+UNUSED(Navigator_PopControllers)
+UNUSED(NavigatorProperties_Keep)
+UNUSED(ScreenDefinition_GetOrInsertLayout)
+UNUSED(Controller_AssignEventMap)
+UNUSED(UI_ClearLayoutEventTables)
+
+#include "../../../core/runtime/hooks/core_sites.h"
+#include "../../../core/runtime/libraries/pages/page.h"
+#include "../../../core/runtime/services/ui_timer.h"
+
+/* A hook holds its handler in a word, which is a pointer of the host here. */
+struct host_hook {
+    uintptr_t site, value;
+    int16_t priority;
+    uint8_t mode, reserved;
+};
+
+static const struct host_hook *push_hook;
+
+static int host_bind(const struct host_hook *hook)
+{
+    if (hook->site == RV_CORE_SITE_Navigator_Push_slot)
+        push_hook = hook;
+    return RV_OK;
+}
+
+static void host_unbind(const struct host_hook *hook)
+{
+    abort();
+}
+
+/* Apple's push, the only method behind a hook here. */
+static u32 apple_pushes;
+
+static uintptr_t host_next(const void *next, uintptr_t n, uintptr_t controller,
+                           uintptr_t flags, uintptr_t d, uintptr_t e, uintptr_t f)
+{
+    assert(n == (uintptr_t)navigator && flags == 7);
+    memcpy(((struct apple *)controller)->bytes + ScreenController_below, &top,
+           sizeof top);
+    top = (void *)controller;
+    apple_pushes++;
+    return 1;
+}
+
+struct frame *rvx_top;
+struct rvx_stand_in rvx_stand_in;
+const struct context *rvx_origin;
+
+void *rvx_top_controller(void)
+{
+    return top;
+}
+
+u32 rvx_screen_id(void *controller)
+{
+    return controller ? ((struct apple *)controller)->screen : 0;
+}
+
+struct frame *rvx_frame_of(void *controller)
+{
+    return NULL;
+}
+
+int rvx_locked(void)
+{
+    return locked;
+}
+
+/* The media lists: a list has rows while it has a library. */
+static u32 listed, lists_closed;
+static int without_rows;
+static struct rv_media_selection listed_rows;
+
+static int list_replaced(u32 list, void *controller, struct rv_media_selection *out)
+{
+    listed = list;
+    if (without_rows)
+        return 0;
+    listed_rows = (struct rv_media_selection){.size = sizeof *out, .owner = controller};
+    *out = listed_rows;
+    return 1;
+}
+
+static void list_closed(const void *controller)
+{
+    assert(controller == listed_rows.owner);
+    lists_closed++;
+}
+
+static const struct rvx_media_list_calls media = {.replaced = list_replaced,
+                                                  .closed = list_closed};
+
+const struct rvx_media_list_calls *rvx_media_list_library(void)
+{
+    return &media;
+}
+
+int rvx_media_list_need(Pkg *p)
+{
+    return 1;
+}
+
+/* The extension's screen opens. */
+static u32 own_opens, opened_for;
+static const void *opened_rows;
+static int open_result;
+
+int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
+{
+    assert(!strcmp(id, "own") && controller == top && rvx_stand_in.opening);
+    own_opens++;
+    opened_for = rvx_stand_in.screen;
+    opened_rows = rvx_origin->selection ? rvx_origin->selection->owner : NULL;
+    return open_result;
+}
+
+u32 rvx_enter(const Pkg *p)
+{
+    return 0;
+}
+
+void rvx_leave(u32 outer)
+{
+}
+
+void *page_stand_in_aside(void)
+{
+    return NULL;
+}
+
+void page_stand_in_back(void *kept)
+{
+}
+
+int page_draws_lists(void)
+{
+    return 0;
+}
+
+const struct screen *page_apple_screen(void *controller)
+{
+    abort();
+}
+
+int rvx_open_core(const struct screen *s, void *arg, void *controller, int stock_look)
+{
+    abort();
+}
+
+int page_choose_stock(u32 item)
+{
+    abort();
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load)
+{
+    abort();
+}
+
+void rvx_pop_later(struct frame *f)
+{
+    abort();
+}
+
+void rvx_ui_timer_arm(struct rvx_ui_timer *timer, uint32_t ms)
+{
+    abort();
+}
+
+void rvx_ui_timer_start(struct rvx_ui_timer *timer, uint32_t ms)
+{
+    abort();
+}
+
+#define rvx_hook host_hook
+#define rvx_bind_core host_bind
+#define rvx_unbind_core host_unbind
+#define rvx_next host_next
+#define u32 uintptr_t
+#include "../../../core/runtime/libraries/pages/replace.c"
+#undef u32
+
+static const struct {
+    uint32_t screen, which, list;
+} table[] = {
+    {RES_MainMenus_Main_Screen, RV_STOCK_MAIN_MENU, 0},
+    {RES_MainMenus_Music_Screen, RV_STOCK_MUSIC, 0},
+    {RES_NowPlaying_Screen, RV_STOCK_NOW_PLAYING, 0},
+    {RES_MediaLists_Playlists_Screen, RV_STOCK_PLAYLISTS, RV_MEDIA_LIST_PLAYLISTS},
+    {RES_MediaLists_Artists_Screen, RV_STOCK_ARTISTS, RV_MEDIA_LIST_ARTISTS},
+    {RES_MediaLists_Albums_Screen, RV_STOCK_ALBUMS, RV_MEDIA_LIST_ALBUMS},
+    {RES_MediaLists_Songs_Screen, RV_STOCK_SONGS, RV_MEDIA_LIST_SONGS},
+    {RES_MediaLists_Genres_Screen, RV_STOCK_GENRES, RV_MEDIA_LIST_GENRES},
+    {RES_MediaLists_Composers_Screen, RV_STOCK_COMPOSERS, RV_MEDIA_LIST_COMPOSERS},
+    {RES_MediaLists_NestedPlaylists_Screen, RV_STOCK_PLAYLIST_CONTENTS,
+     RV_MEDIA_LIST_PLAYLIST_CONTENTS},
+    {RES_MediaLists_Podcasts_Screen, RV_STOCK_PODCASTS, RV_MEDIA_LIST_PODCASTS},
+    {RES_MediaLists_PodcastEpisodes_Screen, RV_STOCK_PODCAST_EPISODES,
+     RV_MEDIA_LIST_PODCAST_EPISODES},
+    {RES_MediaLists_iTunesU_Screen, RV_STOCK_ITUNES_U, RV_MEDIA_LIST_ITUNES_U},
+    {RES_MediaLists_iTunesUEpisodes_Screen, RV_STOCK_ITUNES_U_EPISODES,
+     RV_MEDIA_LIST_ITUNES_U_EPISODES},
+    {RES_MediaLists_Audiobooks_Screen, RV_STOCK_AUDIOBOOKS, RV_MEDIA_LIST_AUDIOBOOKS},
+    {RES_MediaLists_AudiobookChapters_Screen, RV_STOCK_AUDIOBOOK_CHAPTERS,
+     RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
+    {RES_MediaLists_Movies_Screen, RV_STOCK_MOVIES, RV_MEDIA_LIST_MOVIES},
+    {RES_MediaLists_TVShows_Screen, RV_STOCK_TV_SHOWS, RV_MEDIA_LIST_TV_SHOWS},
+    {RES_MediaLists_TVSeasons_Screen, RV_STOCK_TV_SEASONS, RV_MEDIA_LIST_TV_SEASONS},
+    {RES_MediaLists_TVEpisodes_Screen, RV_STOCK_TV_EPISODES, RV_MEDIA_LIST_TV_EPISODES},
+    {RES_MediaLists_VideoPlaylists_Screen, RV_STOCK_VIDEO_PLAYLISTS,
+     RV_MEDIA_LIST_VIDEO_PLAYLISTS},
+    {RES_MediaLists_MixedVideoTracks_Screen, RV_STOCK_VIDEO_PLAYLIST_CONTENTS,
+     RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
+};
+
+static struct apple controller_of(uint32_t screen)
+{
+    struct apple c = {.screen = screen};
+    void *view = model;
+    memcpy(c.bytes + MediaListController_model, &view, sizeof view);
+    return c;
+}
+
+static void library_of(uint32_t kinds)
+{
+    void *b = browser;
+    memcpy(model + LibraryBrowser_browser, &b, sizeof b);
+    memcpy(browser + MediaBrowser_include_kinds, &kinds, sizeof kinds);
+    memset(browser + MediaBrowser_exclude_kinds, 0xff, sizeof kinds);
+}
+
+static void is(uint32_t screen, uint32_t which, uint32_t list)
+{
+    struct apple c = controller_of(screen);
+    uintptr_t shown_list = 99;
+    assert(shown_by(&c, &shown_list) == which && shown_list == list);
+}
+
+static void test_screens(void)
+{
+    /* Music Videos shares the screens of Artists and Songs and has no row. */
+    assert(sizeof table / sizeof *table == RV_STOCK_REPLACEABLE - 2);
+    library_of(MediaKind_Music);
+    for (unsigned i = 0; i < sizeof table / sizeof *table; i++)
+        is(table[i].screen, table[i].which, table[i].list);
+    is(0, RV_STOCK_NONE, 0);
+    is(RES_MediaLists_Rentals_Screen, RV_STOCK_NONE, 0);
+    library_of(MediaKind_Music | MediaKind_MusicVideo);
+    is(RES_MediaLists_Artists_Screen, RV_STOCK_ARTISTS, RV_MEDIA_LIST_ARTISTS);
+    is(RES_MediaLists_Songs_Screen, RV_STOCK_SONGS, RV_MEDIA_LIST_SONGS);
+
+    library_of(MediaKind_MusicVideo);
+    is(RES_MediaLists_Artists_Screen, RV_STOCK_MUSIC_VIDEOS,
+       RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS);
+    is(RES_MediaLists_Songs_Screen, RV_STOCK_MUSIC_VIDEOS, RV_MEDIA_LIST_MUSIC_VIDEOS);
+    is(RES_MediaLists_Albums_Screen, RV_STOCK_ALBUMS, RV_MEDIA_LIST_ALBUMS);
+
+    /* A list without a library is one of music. */
+    memset(model, 0, sizeof model);
+    is(RES_MediaLists_Songs_Screen, RV_STOCK_SONGS, RV_MEDIA_LIST_SONGS);
+    struct apple bare = {.screen = RES_MediaLists_Artists_Screen};
+    uintptr_t list;
+    assert(shown_by(&bare, &list) == RV_STOCK_ARTISTS);
+    assert(list == RV_MEDIA_LIST_ARTISTS);
+    library_of(MediaKind_Music);
+}
+
+/* Pushes `c` over `below`: 1 when the extension's screen opened, 0 for Apple's. */
+static int own_shows(struct apple *c, void *below)
+{
+    typedef uintptr_t (*Push)(void *, void *, uintptr_t, const void *);
+    uint32_t own = own_opens, apples = apple_pushes;
+    top = below;
+    memcpy(navigator + Navigator_top_controller, &top, sizeof top);
+    listed = 0, opened_rows = NULL;
+    uintptr_t result = ((Push)push_hook->value)(navigator, c, 7, NULL);
+    assert(!rvx_origin && !rvx_stand_in.controller && !rvx_stand_in.opening);
+    assert(result == apple_pushes - apples);
+    assert(own_opens - own + apple_pushes - apples == 1 || open_result != RV_OK);
+    return !result;
+}
+
+static struct screen own_screen = {.id = "own", .kind = RV_SCREEN_KIND_CANVAS};
+static struct rvx_descriptor descriptor = {.screens = &own_screen, .screen_count = 1};
+static struct rvx_module module = {.desc = &descriptor};
+static struct rvx_manifest manifest;
+static struct rvx_package extension = {.modules = &module, .manifest = &manifest},
+                          another = {.modules = &module, .manifest = &manifest};
+
+static int replace(struct rvx_package *p, uint32_t which, const char *id)
+{
+    return rv_stock_screen_replace((rv_extension_handle)p, which, id);
+}
+
+static void test_replace(void)
+{
+    assert(replace(&extension, RV_STOCK_NONE, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_STOCK_REPLACEABLE, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_STOCK_PODCASTS, "none") == RV_NOT_FOUND);
+    assert(replace(&extension, RV_STOCK_PODCASTS, NULL) == RV_NOT_FOUND);
+    for (uint32_t i = RV_STOCK_MUSIC; i < RV_STOCK_REPLACEABLE; i++)
+        assert(replace(&extension, i, "own") == RV_OK);
+    assert(replace(&another, RV_STOCK_PODCASTS, "own") == RV_ALREADY_BOUND);
+    assert(replace(&another, RV_STOCK_PODCASTS, NULL) == RV_NOT_FOUND);
+
+    struct apple below = {.screen = RES_MediaLists_Rentals_Screen};
+    for (unsigned i = 1; i < sizeof table / sizeof *table; i++) {
+        struct apple c = controller_of(table[i].screen);
+        assert(own_shows(&c, &below) && opened_for == table[i].screen);
+        assert(listed == table[i].list);
+        assert(opened_rows == (table[i].list ? &c : NULL));
+    }
+    struct apple c = controller_of(RES_MediaLists_Rentals_Screen);
+    assert(!own_shows(&c, &below));
+
+    /* A list without its rows stays Apple's. */
+    without_rows = 1;
+    c = controller_of(RES_MediaLists_AudiobookChapters_Screen);
+    assert(!own_shows(&c, &below));
+    c = controller_of(RES_MainMenus_Music_Screen);
+    assert(own_shows(&c, &below));
+    without_rows = 0;
+
+    /* Music Videos goes to its own screen, also with Songs given back. */
+    c = controller_of(RES_MediaLists_Songs_Screen);
+    assert(replace(&extension, RV_STOCK_SONGS, NULL) == RV_OK);
+    assert(!own_shows(&c, &below));
+    library_of(MediaKind_MusicVideo);
+    assert(own_shows(&c, &below) && listed == RV_MEDIA_LIST_MUSIC_VIDEOS);
+    library_of(MediaKind_Music);
+    assert(replace(&extension, RV_STOCK_SONGS, "own") == RV_OK);
+
+    /* Apple's list opens after a failure, and its rows are given up. */
+    uint32_t closed = lists_closed;
+    assert(own_shows(&c, &below) && lists_closed == closed);
+    open_result = RV_NO_MEMORY;
+    assert(!own_shows(&c, &below) && lists_closed == closed + 1);
+    open_result = RV_OK;
+}
+
+static void test_refused(void)
+{
+    struct apple below = {.screen = RES_MainMenus_Music_Screen};
+    struct apple c = controller_of(RES_MediaLists_Artists_Screen);
+    uint16_t *transition = rvx_saved_transition();
+    assert(own_shows(&c, &below));
+    navigator[Navigator_popping] = 1;
+    assert(!own_shows(&c, &below) && !listed);
+    navigator[Navigator_popping] = 0;
+    c.bytes[ScreenController_pass_through] = 1;
+    assert(!own_shows(&c, &below) && !listed);
+    c.bytes[ScreenController_pass_through] = 0;
+    locked = 1;
+    assert(!own_shows(&c, &below) && !listed);
+    locked = 0;
+    app[App_disk_mode_state] = DiskModeState_Idle + 1;
+    assert(!own_shows(&c, &below) && !listed);
+    app[App_disk_mode_state] = DiskModeState_Idle;
+    *transition = Transition_Instant;
+    assert(own_shows(&c, &below));
+
+    /* The way back leaves out a list that opened hidden. */
+    *transition = Transition_Hidden;
+    assert(!own_shows(&c, &below) && !listed);
+    *transition = Transition_Standard;
+    assert(!c.bytes[ScreenController_pass_through]);
+    struct apple songs = controller_of(RES_MediaLists_Rentals_Screen);
+    assert(!own_shows(&songs, &c) && c.bytes[ScreenController_pass_through]);
+    c.bytes[ScreenController_pass_through] = 0;
+
+    /* Browse Album goes through Apple's lists to the songs. */
+    request = "SelectAlbum";
+    assert(!own_shows(&c, &below));
+    songs = controller_of(RES_MediaLists_Songs_Screen);
+    assert(own_shows(&songs, &below));
+    request = NULL;
+    assert(own_shows(&c, &below));
+}
+
+static void test_video(void)
+{
+    struct apple below = {.screen = RES_MainMenus_Music_Screen};
+    struct apple c = controller_of(RES_NowPlaying_Screen);
+    jump_blocked = 0;
+    assert(own_shows(&c, &below) && jump_blocked == 1);
+    video_kind = 1;
+    assert(!own_shows(&c, &below));
+    video_kind = 0;
+    record[MediaRecord_flags_8f] = MediaRecordFlags8F_Video;
+    assert(!own_shows(&c, &below));
+    record[MediaRecord_flags_8f] = (uint8_t)~MediaRecordFlags8F_Video;
+    assert(own_shows(&c, &below));
+    video_kind = 1;
+    playing = NULL;
+    assert(own_shows(&c, &below));
+    player_object = NULL;
+    playing = record;
+    assert(own_shows(&c, &below));
+    assert(!items_alive);
+}
+
+int main(void)
+{
+    app[App_disk_mode_state] = DiskModeState_Idle;
+    test_screens();
+    test_replace();
+    test_refused();
+    test_video();
+    return 0;
+}
