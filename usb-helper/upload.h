@@ -88,7 +88,8 @@ _Static_assert(STORAGE_RESULT_ADDRESS + sizeof(struct storage_result) <=
 #endif
 
 void upload_prepare(uint64_t start, uint64_t end, unsigned bytes);
-bool upload_prepare_hfs(uint64_t sectors);
+/* block: CE-ATA block size in bytes, 0 for ATA. */
+bool upload_prepare_hfs(uint64_t sectors, unsigned block);
 void upload_next(const struct upload_config *next);
 void upload_start(void);
 void upload_write(unsigned bytes);
