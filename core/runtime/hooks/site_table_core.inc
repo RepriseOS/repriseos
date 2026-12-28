@@ -103,3 +103,5 @@
      SITE_ITunesDB_ImportPlaylistOrderIndex_call, 0xeb00a42d, CALL, 0, 4, 0x0},
     {RV_CORE_SITE_ITunesDB_OrderIndexBytesLimit_word,
      SITE_ITunesDB_OrderIndexBytesLimit_word, 0xe3510701, WORD, 0, 0, 0x0},
+    {RV_CORE_SITE_MediaList_SortOrderIndex_entry,
+     ADDR_MediaList_SortOrderIndex, 0xe92d40f0, ENTRY, 0, 3, 0x0},
