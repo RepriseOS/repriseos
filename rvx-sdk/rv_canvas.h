@@ -4,10 +4,7 @@
  * plot with its grid, ticks and curves, a row of value cells, the Select and
  * Menu input that moves through them, and a picture the extension computes
  * itself. Everything here is pixel work with the rv_gfx_ exports, called
- * inside a draw callback.
- *
- * Adapted from payload/eq_canvas.c by lgreitis
- * (RepriseOS/repriseos@d640115, RepriseOS/repriseos@93f6a45). */
+ * inside a draw callback. */
 
 #ifndef RV_CANVAS_H
 #define RV_CANVAS_H

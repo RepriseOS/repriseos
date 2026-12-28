@@ -1274,7 +1274,7 @@ class ExtensionTests(unittest.TestCase):
             assets = rvx.text_assets(self.DOCUMENT, path.parent)
             notice, licence, _ = extension(path, extra_parts=[rvx.SDK_PART])
         self.assertEqual([a["name"] for a in assets], ["notice", "license"])
-        self.assertIn(b"adapted from the RepriseOS core by lgreitis", notice)
+        self.assertIn(b"RVX SDK by RepriseOS contributors.", notice)
         self.assertEqual([a["data"] for a in assets], [notice, licence])
         for a in assets:
             self.assertEqual(

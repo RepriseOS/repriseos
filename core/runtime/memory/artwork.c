@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * Copyright 2026 the RepriseOS and RevolaOS authors.
+ * Copyright 2026 RepriseOS contributors.
  */
 
 /* iTunes writes one ArtworkDB image per track, each with its own chain of thumbnail

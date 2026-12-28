@@ -2,7 +2,7 @@
 
 /* Polling transfer sequence follows Rockbox's s5l8702 I2C driver,
  * firmware/target/arm/s5l8702/i2c-s5l8702.c (Copyright (C) 2009 by Bertrik
- * Sikken). Modified by the RepriseOS authors, 2026. Rockbox is
+ * Sikken). Modified by RepriseOS contributors, 2026. Rockbox is
  * GPL-2.0-or-later; this version is GPL-3.0-only.
  *
  * Only LEDENA is written: brightness, overvoltage protection, current limit
