@@ -82,6 +82,7 @@ static u32 block_cache_budget(u32 heap_total, u32 import_cost, u32 owner,
     (void)next;
     release_import_orders((uint8_t *)owner);
     release_empty_extensions((uint8_t *)owner);
+    rvx_paging_imported((uint8_t *)owner);
     import_cache_bytes = rvx_block_cache_size(heap_total, import_cost, rvx_flash_disk());
     return import_cache_bytes;
 }
@@ -338,6 +339,7 @@ RVX_BOOT void rvx_memory_bind(void)
     rvx_queue_bind();
     rvx_browse_bind();
     rvx_import_bind();
+    rvx_paging_bind();
     bind_all(game_hooks, 2);
     rvx_bind_core(&game_end_hook);
     rvx_bind_core(&position_hook);

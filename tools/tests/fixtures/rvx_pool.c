@@ -124,7 +124,7 @@ static void create(int p)
 
 static void destroy(int p)
 {
-    forget(pools[p]);
+    rvx_pool_forget(pools[p]);
     uint8_t *chunk;
     while ((chunk = RV_FIELD(pools[p], FixedPool_chunks, uint8_t *)))
         test_FixedPool_FreeChunk(chunk);

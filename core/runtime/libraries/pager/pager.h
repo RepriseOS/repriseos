@@ -1,0 +1,81 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#pragma once
+
+/* The library pager: window.c maps the window and loads its pages, moves.c
+ * puts the library's data in it. */
+
+#include "runtime/internal.h"
+#include "runtime/memory/memory.h"
+#include "osos-2.0.5.h"
+
+#define PAGE 4096u
+#define PAGES (RVX_PAGER_WINDOW_BYTES / PAGE)
+#define FRAMES 32u /* pages in memory */
+
+/* What the window holds, each in a fixed range of its pages. */
+enum { AREA_TITLES, AREA_ENTRIES, AREA_ORDERS, AREA_THUMBS, AREAS };
+
+struct area {
+    uint16_t first, pages;
+};
+extern const struct area pager_areas[AREAS];
+
+struct pager {
+    /* A fault's address, the instruction to run again and its CPSR, from the
+     * abort handler to pager_resume, which reads them by offset. */
+    uint32_t pending_address, pending_pc, pending_status, pending_busy;
+    uint32_t *tables;    /* the second-level entry of every page */
+    uint8_t *frames;     /* FRAMES pages, page aligned */
+    int16_t *map;        /* page -> frame, -1 for none */
+    uint32_t *checksums; /* page -> hash of its bytes in the file */
+    uint32_t *in_file;   /* a bit per page: its bytes are in the file. A page
+                          * without the bit reads as zeros. */
+    void *file;
+    int16_t owner[FRAMES]; /* frame -> page, -1 for none */
+    uint32_t sums[FRAMES]; /* frame -> hash of the bytes it took over */
+    uint32_t hand;
+    /* Tasks between a fault and the end of its fill. */
+    volatile uint32_t active_fills;
+    uint32_t stale_address, stale_run;
+    /* Counters, read with a debugger. */
+    uint32_t faults, fills, reads, zero_fills, writes, written_pages, stored_pages;
+    uint32_t dropped_pages, reinstalls, refused, stale, reopens;
+};
+
+/* The running pager, or NULL. */
+extern struct pager *pager;
+
+/* Makes the lock, once, and lets pager_start try again after a failure. The
+ * first call of all. */
+void pager_retry(void);
+void pager_lock(void);
+void pager_unlock(void);
+/* With the lock held: */
+/* Maps the window; 1 when it is there. A failure keeps it off until
+ * pager_retry. */
+int pager_start(void);
+/* Unmaps the window and frees it, unless a task is inside a fill; 1 when the
+ * pager is gone. Nothing may point into the window. */
+int pager_stop(void);
+/* Writes `bytes` of heap memory to the file as the pages from `first` on, the
+ * last one padded with zeros; 1 when they are there. */
+int pager_store(uint32_t first, const uint8_t *data, uint32_t bytes);
+/* Pages first..end-1 read as zeros again. */
+void pager_drop(uint32_t first, uint32_t end);
+
+static inline uint8_t *pager_address(uint32_t page)
+{
+    return (uint8_t *)(RVX_PAGER_WINDOW + page * PAGE);
+}
+
+static inline int pager_holds(const void *address)
+{
+    return (uintptr_t)address - RVX_PAGER_WINDOW < RVX_PAGER_WINDOW_BYTES;
+}
+
+/* The filter on FileVolume_DrainAndFlush. */
+u32 pager_drain(u32 volume, u32 ref, const void *next);
+
+/* moves.c: the hooks that run while the window is mapped. */
+int pager_moves_bind(void);
+void pager_moves_unbind(void);
