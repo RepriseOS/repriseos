@@ -872,8 +872,8 @@ enum rv_stock_setting {
                                          RV_STOCK_EQ_COUNT */
     RV_STOCK_SETTING_VOLUME_LIMIT,    /* a volume level up to VOLUME_CEILING, which is Off */
     RV_STOCK_SETTING_VOLUME_CEILING,  /* the loudest volume level; read only */
-    RV_STOCK_SETTING_BACKLIGHT,       /* seconds: 0 Always Off, 2, 5, 10, 15, 20, 30;
-                                         -1 Always On */
+    RV_STOCK_SETTING_BACKLIGHT,       /* seconds: 0 Always Off, 2, 5, 10, 20, 30;
+                                         -1 Always On; a get can return 15 */
     RV_STOCK_SETTING_BRIGHTNESS,      /* 0 to 100 */
     RV_STOCK_SETTING_CLICKER,         /* 0 Off, 1 speaker, 2 headphones, 3 both */
     RV_STOCK_SETTING_CLOCK_24H,       /* 0 12-hour, 1 24-hour */

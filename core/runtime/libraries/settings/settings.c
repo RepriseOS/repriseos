@@ -300,8 +300,9 @@ static int rvx_stock_setting_set(u32 id, int32_t value)
         NATIVE_CALL(SettingsModel_NotifyVolumeLimit)(model);
         return OK;
     case RV_STOCK_SETTING_BACKLIGHT:
+        /* Settings > Backlight stops the firmware on a value without a row. */
         for (unsigned i = 0; i < sizeof backlight / sizeof *backlight; i++)
-            if (backlight[i].seconds == value) {
+            if (backlight[i].seconds == value && backlight[i].id != BacklightTimer_15s) {
                 NATIVE_CALL(SettingsModel_SetBacklightTimer)(model, backlight[i].id);
                 return OK;
             }
