@@ -325,7 +325,10 @@ int rvx_present(struct frame *f, void *parent)
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
     int status = f->screen->kind == RV_SCREEN_KIND_STATUS;
     int progress = status || f->screen->kind == RV_SCREEN_KIND_PROGRESS;
-    if ((dialog && !rvx_dialog_valid(f->screen)) ||
+    /* Apple's lists and questions are read by the pages library and show only as
+     * pages. */
+    int apple = f->stock_controller && !f->ctx.self && f->screen->kind != RV_SCREEN_KIND_CANVAS;
+    if ((dialog && !apple && !rvx_dialog_valid(f->screen)) ||
         (progress && !f->screen->progress.message &&
          !f->screen->progress.message_text)) {
         osos_import_free(f);
@@ -341,6 +344,10 @@ int rvx_present(struct frame *f, void *parent)
     }
     if (rvx_pages_library())
         rvx_pages_library()->wrap(f);
+    if (apple && !f->page) {
+        osos_import_free(f);
+        return NO_MEMORY;
+    }
     if (f->page)
         dialog = status = progress = 0;
     if (f->screen->kind == RV_SCREEN_KIND_CANVAS)

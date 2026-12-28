@@ -26,6 +26,8 @@ struct rvx_page {
     uint8_t hidden; /* it got `covered` */
     uint8_t menu[MENU_ROWS], menu_count;
     u32 menu_selected, rows;
+    uint8_t taken;   /* the buttons whose press Apple's controller takes, a bit each */
+    u32 covered_row; /* of an Apple list, whose rows can change while it is covered */
     struct page_row entries[];
 };
 
@@ -62,6 +64,8 @@ static inline int page_take_interface(const Pkg *p)
 
 /* stock.c */
 int page_choose_stock(u32 item);
+/* Whether page_choose_stock opens this row of Music, Extras, Videos or Photos. */
+int page_opens_row(u32 item);
 /* The text of Apple's Settings row `item` that goes to `destination`
  * (SourceDestination_), NULL for none. */
 const char *page_stock_text(u32 item, u32 destination);
@@ -69,6 +73,54 @@ const char *page_stock_text(u32 item, u32 destination);
 const char *page_row_text(const uint8_t *row, u32 destination);
 /* The controller of Apple's Main menu, below every screen. NULL for none. */
 void *page_main_menu(void);
+
+/* Runs the event `name`, or the release of Select for NULL, of Apple's controller,
+ * whose pushes come from the top screen for `stand_in`. */
+int page_run_event(void *controller, const char *name, int stand_in);
+/* Runs `job`, which answers whether it did anything, with the controller's methods set
+ * for a controller that is on no screen. */
+int page_run_as(void *controller, int stand_in, int (*job)(void *, const void *),
+                const void *argument);
+/* Whether Apple's controller itself does something on the event `name`. */
+int page_event_bound(void *controller, const char *name);
+
+/* Apple's lists and questions (apple.c, lists.c, questions.c) */
+extern const struct screen page_apple_list, page_apple_question;
+/* The page that shows Apple's `controller`, NULL for none. */
+const struct screen *page_apple_screen(void *controller);
+
+static inline int page_is_apple(const struct screen *s)
+{
+    return s == &page_apple_list || s == &page_apple_question;
+}
+
+void page_list_row(struct frame *f, u32 index, struct rv_page_row *out);
+u32 page_question_count(const struct frame *f);
+const char *page_question_button(const struct frame *f, u32 index);
+/* What Apple's controller asked its page for in page_run_as. */
+extern struct page_wishes {
+    u32 layout;    /* to show this one, 0 for none */
+    uint8_t close; /* to close */
+} page_asked;
+/* While another screen opens the selection model answers for that one again. What this
+ * returns goes to page_stand_in_back. */
+void *page_stand_in_aside(void);
+void page_stand_in_back(void *kept);
+/* A button on the page of an Apple screen. 1 when Apple's controller takes it. */
+int page_apple_button(struct frame *f, const struct input *in);
+/* A screen opens above the page, and the page shows again. */
+void page_apple_covered(struct frame *f);
+void page_apple_uncovered(struct frame *f);
+const char *page_apple_empty(struct frame *f);
+/* Select on a list without rows, which goes back from some of them. */
+void page_apple_select_empty(struct frame *f);
+/* pages.c */
+void page_redraw(struct frame *f);
+/* The open page `f` shows `s` from now on. */
+void page_turn_into(struct frame *f, const struct screen *s);
+/* Whether the interface draws Apple's lists. */
+int page_draws_lists(void);
+int page_bind_hooks(void);
 
 /* rows.c */
 /* A row of a menu or an indicator changed: the canvas that shows them redraws. */

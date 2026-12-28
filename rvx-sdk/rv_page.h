@@ -19,6 +19,9 @@ enum {
     RV_PAGES_ALL = RV_PAGES_LISTS | 1 << RV_SCREEN_KIND_SLIDER | 1 << RV_SCREEN_KIND_TEXT |
                    1 << RV_SCREEN_KIND_DIALOG | 1 << RV_SCREEN_KIND_PROGRESS |
                    1 << RV_SCREEN_KIND_STATUS,
+    /* Apple's lists and questions too, as pages of kind RV_SCREEN_KIND_DYNAMIC_LIST and
+     * RV_SCREEN_KIND_DIALOG with the extension id "apple". Together with those two. */
+    RV_PAGES_STOCK = 1 << 30,
 };
 
 /* The largest `maximum` of a bar: `value` times a width in pixels fits an int. */
@@ -30,7 +33,7 @@ enum {
  * `data`. */
 struct rv_page {
     const char *extension; /* the id of the extension the page belongs to, "reprise"
-                              for one of RepriseOS */
+                              for one of RepriseOS, "apple" for one of Apple's */
     const char *screen;    /* the screen's id, NULL for one made from a setting */
     uint16_t setting;      /* the setting's key on a choice, multi-choice or slider
                               page, else 0 */

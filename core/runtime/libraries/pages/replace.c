@@ -42,6 +42,7 @@ static struct {
 } replaced[RV_STOCK_REPLACEABLE];
 
 static uint8_t bound;
+static int bind(void);
 
 /* The enum rv_stock_replaceable of one of Apple's screens, RV_STOCK_NONE for any
  * other. */
@@ -247,9 +248,50 @@ static void skip(const void *controller)
         }
 }
 
+int page_bind_hooks(void)
+{
+    return bind();
+}
+
+/* What the opener left for the screen it opens is gone after one more push, and the
+ * page is pushed before the screen reads it. */
+static void keep_properties(void)
+{
+    struct osos_string all;
+    osos_string_init_text(&all, "");
+    NATIVE_CALL(NavigatorProperties_Keep)((void *)ADDR_NavigatorProperties, &all);
+    osos_string_destroy(&all);
+}
+
+/* A plain list of Apple's as a page. */
+static int open_list(void *navigator, void *controller)
+{
+    if (!page_draws_lists() || pages_busy() || rvx_locked() ||
+        RV_FIELD(navigator, Navigator_popping, uint8_t) ||
+        *rvx_saved_transition() == Transition_Hidden ||
+        RV_FIELD(controller, ScreenController_pass_through, uint8_t))
+        return 0;
+    const struct screen *page = page_apple_screen(controller);
+    if (!page)
+        return 0;
+    void *below = RV_FIELD(navigator, Navigator_top_controller, void *);
+    const struct context origin = {.controller = below, .row = -1};
+    const struct context *outer = rvx_origin;
+    uint8_t opening = rvx_stand_in.opening;
+    rvx_origin = &origin;
+    rvx_stand_in = (struct rvx_stand_in){controller, rvx_screen_id(controller), 1};
+    keep_properties();
+    int result = rvx_open_core(page, NULL, below, 0);
+    rvx_stand_in = (struct rvx_stand_in){NULL, 0, opening};
+    rvx_origin = outer;
+    return result == RV_OK;
+}
+
 static u32 push(void *navigator, void *controller, u32 flags, const void *next)
 {
     u32 which = replaceable(rvx_screen_id(controller));
+    if (which == RV_STOCK_NONE && open_list(navigator, controller))
+        return 0;
     if (which == RV_STOCK_NONE)
         return rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
     if (which == RV_STOCK_MAIN_MENU) {
@@ -276,7 +318,9 @@ static u32 on_push(void *navigator, void *controller, u32 flags, const void *nex
 {
     const void *top = rvx_top_controller(), *hidden = top == hidden_top ? top : NULL;
     hidden_top = NULL;
+    void *stand_in = page_stand_in_aside();
     u32 result = push(navigator, controller, flags, next);
+    page_stand_in_back(stand_in);
     if (hidden)
         skip(hidden);
     return result;

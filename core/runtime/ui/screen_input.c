@@ -170,7 +170,7 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
          * press-and-hold goes to the Main menu. The canvas in place of the Main
          * menu stays. */
         if (kind == InputEvent_ButtonLongPressAndHold &&
-            s->kind == RV_SCREEN_KIND_CANVAS && !f->root &&
+            s->kind == RV_SCREEN_KIND_CANVAS && !f->root && !f->menu_kept &&
             !(f->page && f->page->kind == RV_SCREEN_KIND_PROGRESS) &&
             key_of(osos_button_ui_key(e)) == RV_BUTTON_MENU)
             RV_FIELD(e, InputEvent_kind, u32) = InputEvent_ButtonPressAndHold;

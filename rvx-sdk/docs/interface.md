@@ -76,10 +76,36 @@ A status screen's own `input` runs before the interface's.
 
 ## Which screens stay stock
 
-- Canvases and Apple's screens.
+- Canvases.
+- Apple's screens, except the [lists and questions](#apples-lists-and-questions) with `RV_PAGES_STOCK`.
 - Every screen opened while the music library loads.
 - A page for which there is no memory.
 - The screens that were open before `rv_ui_renderer_set`.
+
+## Apple's lists and questions
+
+With `RV_PAGES_STOCK` your page canvas also draws the plain lists and the questions of Apple. Examples are EQ, Backlight, Date & Time, Contacts, Alarms and Reset Settings.
+
+```c
+rv_ui_renderer_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
+```
+
+- A list is a page of kind `RV_SCREEN_KIND_DYNAMIC_LIST` with `screen` `"list"`. A question is one of kind `RV_SCREEN_KIND_DIALOG` with `screen` `"question"`. `extension` is `"apple"` for both.
+- `RV_PAGES_STOCK` needs the bits of these two kinds.
+- `selected` starts on the current choice, as on Apple's screen.
+- Select does what it does on Apple's screen. The page follows when Apple's screen changes to another list or question.
+- `input` sees the buttons first. Those it leaves do what they do on Apple's screen: Next and Previous change the day in a calendar's list of events, Play plays an alarm tone.
+- `RV_PAGE_TEXT_EMPTY` gives Apple's text for a list without rows, such as "No events for this day".
+- Play on a headset or a dock remote controls the music.
+
+These stay Apple's screens:
+
+- lists of songs, albums, podcasts, videos and other media. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces some of them
+- the cities of Clocks, Search and the menu of a held Select
+- the menu of a paused Voice Memos recording
+- the language list of the first start
+- the lock screens and the combination of the volume limit
+- sliders, the month of a calendar, clocks, notes and pages of text
 
 ## Apple's screens
 

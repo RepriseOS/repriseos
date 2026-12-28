@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
+/* What the files for Apple's screens share (apple.c, lists.c, questions.c). */
+
+#pragma once
+#include "page.h"
+
+struct source {
+    u32 service, property;
+};
+
+const void *apple_resource(u32 type, u32 id);
+/* Calls `use` with each instance of `layout` and its views, NULL for none, until it
+ * answers. */
+u32 apple_in_layout(u32 layout, u32 (*use)(const void *views, const uint8_t *instance));
+u32 apple_layout(void *controller);
+/* Loads the events of `layout`, which Apple does as the layout shows. */
+void apple_load_layout(void *controller, u32 layout);
+
+/* The source a view's block names, 0 for none. */
+u32 apple_source_of(const struct core_block *view);
+void *apple_service(u32 id, u32 interface);
+int apple_first_source(u32 sorc, struct source *out);
+/* The text of `sorc` for a destination (SourceDestination_), of row `inner` when the
+ * service counts the rows, -1 for a plain one. */
+const char *apple_text(u32 sorc, u32 destination, int32_t inner);
+
+struct frame *apple_frame(const struct context *ctx);
+const char *apple_title(const struct context *ctx);
+/* `opened` of both pages: opens the controller and highlights the row or button it
+ * marks. */
+void apple_opened(const struct context *ctx);
+void apple_closed(const struct context *ctx);
+/* Runs `events` of the controller, which finds the highlighted row chosen. 1 when they
+ * did anything or the page is gone. */
+int apple_answer(struct frame *f, int (*events)(struct frame *f, void *argument),
+                 void *argument);
+
+/* lists.c */
+int page_list_fits(void *controller);
+u32 page_list_initial(const struct context *ctx);
+/* The highlighted row from the first one its service counts, as Apple's list tells it:
+ * negative above, -1 without any. 0 for a question. */
+int32_t page_list_inner(struct frame *f);
+/* Whether Play acts on the highlighted row. Does it for `now`. */
+int page_list_plays(struct frame *f, int now);
+/* questions.c */
+int page_question_fits(void *controller);

@@ -34,7 +34,7 @@ static void forget_missing(struct frame *f)
     rvx_forget_missing_bitmaps(&rvx_interface_bitmaps);
 }
 
-static void redraw(struct frame *f)
+void page_redraw(struct frame *f)
 {
     if (f == rvx_shown() && !f->covered)
         rvx_canvas_redraw(f);
@@ -82,7 +82,7 @@ static void open_menu(struct frame *f)
             p->menu[n++] = (uint8_t)i;
     p->menu_count = (uint8_t)n;
     p->menu_selected = 0;
-    redraw(f);
+    page_redraw(f);
 }
 
 static void act_menu(struct frame *f)
@@ -90,7 +90,7 @@ static void act_menu(struct frame *f)
     struct rvx_page *p = f->drawn;
     u32 chosen = p->menu_selected, rows = p->menu_count;
     p->menu_count = 0;
-    redraw(f);
+    page_redraw(f);
     if (chosen >= rows)
         return;
     struct context ctx = menu_context(f);
@@ -108,7 +108,9 @@ static void act(struct frame *f)
     const struct screen *d = f->page;
     const struct page_row *e = highlighted(f);
     void *controller = f->ctx.controller;
-    if (d->kind == RV_SCREEN_KIND_DYNAMIC_LIST) {
+    if (page_is_apple(d) && !page_count(f)) {
+        page_apple_select_empty(f);
+    } else if (d->kind == RV_SCREEN_KIND_DYNAMIC_LIST) {
         if (f->selected < page_count(f) && d->dynamic.select &&
             d->dynamic.select(&f->ctx, f->selected) && alive(f, controller))
             rvx_pop_frame(f);
@@ -136,7 +138,7 @@ static void act(struct frame *f)
                         (int32_t)(1u << e->index));
     }
     if (alive(f, controller))
-        redraw(f);
+        page_redraw(f);
 }
 
 static int32_t clamped(int32_t value, int32_t last)
@@ -151,7 +153,7 @@ static void turn(struct frame *f, int steps)
     if (f->page->kind == RV_SCREEN_KIND_TEXT) {
         p->page.scroll =
             clamped(p->page.scroll + steps * SCROLL_STEP, p->page.scroll_max);
-        redraw(f);
+        page_redraw(f);
         return;
     }
     if (p->menu_count) {
@@ -168,7 +170,7 @@ static void turn(struct frame *f, int steps)
     if (!moved)
         return;
     ((void (*)(void))ADDR_Clicker_PlayClick)();
-    redraw(f);
+    page_redraw(f);
 }
 
 /* What the interface left: as the stock screen of the kind does. */
@@ -190,12 +192,15 @@ static int stock_input(struct frame *f, const struct input *in)
             (p->menu_count ? act_menu : act)(f);
         return 1;
     }
+    if (page_is_apple(d) && (!p->menu_count || in->kind == RV_INPUT_KIND_LONG_PRESS) &&
+        page_apple_button(f, in))
+        return 1;
     if (in->button == RV_BUTTON_MENU && in->kind == RV_INPUT_KIND_LONG_PRESS)
         return 0;
     if (p->menu_count && in->button == RV_BUTTON_MENU) {
         if (in->kind == RV_INPUT_KIND_RELEASE) {
             p->menu_count = 0;
-            redraw(f);
+            page_redraw(f);
         }
         return 1;
     }
@@ -211,7 +216,7 @@ static int stock_input(struct frame *f, const struct input *in)
         in->kind != RV_INPUT_KIND_LONG_PRESS) {
         if (in->kind == RV_INPUT_KIND_PRESS &&
             rvx_slide(f, in->button == RV_BUTTON_NEXT ? 1 : -1))
-            redraw(f);
+            page_redraw(f);
         return 1;
     }
     return 0;
@@ -265,7 +270,9 @@ static int input(const struct context *ctx, const struct input *in)
     if (!alive(f, controller))
         return 1;
     const struct screen *s = f->drawn->skin;
-    if (s->canvas.input) {
+    int asked = s->canvas.menu_long_press || in->button != RV_BUTTON_MENU ||
+                in->kind != RV_INPUT_KIND_LONG_PRESS;
+    if (s->canvas.input && asked) {
         struct context own = interface_context(f);
         u32 outer = rvx_enter(f->drawer);
         int consumed = s->canvas.input(&own, in);
@@ -297,6 +304,9 @@ static void covered(const struct context *ctx)
     if (!p->begun || p->hidden)
         return;
     p->hidden = 1;
+    p->taken = 0;
+    if (page_is_apple(f->page))
+        page_apple_covered(f);
     call(f, p->skin->canvas.covered);
 }
 
@@ -308,6 +318,8 @@ static void uncovered(const struct context *ctx)
     if (!p->hidden)
         return;
     p->hidden = 0;
+    if (page_is_apple(f->page))
+        page_apple_uncovered(f);
     call(f, p->skin->canvas.uncovered);
 }
 
@@ -364,7 +376,9 @@ static void wrap(struct frame *f)
     if (!p)
         return;
     rvx_count_alloc(holder, bytes);
-    const char *own = f->ctx.self ? f->ctx.self->id : "reprise";
+    const char *own = f->ctx.self        ? f->ctx.self->id
+                      : page_is_apple(d) ? "apple"
+                                         : "reprise";
     int setting = choices(d) || d->kind == RV_SCREEN_KIND_SLIDER;
     p->page = (struct rv_page){.extension = own,
                                .screen = d->id,
@@ -384,7 +398,8 @@ static void wrap(struct frame *f)
                                            .background = skin->canvas.background,
                                            .full_screen = skin->canvas.full_screen,
                                            .wheel_motion = skin->canvas.wheel_motion,
-                                           .menu_long_press = skin->canvas.menu_long_press,
+                                           .menu_long_press = skin->canvas.menu_long_press ||
+                                                              page_is_apple(d),
                                            .fixed_top = skin->canvas.fixed_top,
                                            .fixed_bottom = skin->canvas.fixed_bottom,
                                            .tick_ms = skin->canvas.tick_ms,
@@ -409,6 +424,14 @@ static void start(struct frame *f)
              page_count(f))
         f->selected = d->dynamic.initial(&f->ctx);
     page_read_bar(f);
+    build_glyphs(f);
+}
+
+void page_turn_into(struct frame *f, const struct screen *s)
+{
+    f->page = s;
+    f->drawn->page.kind = s->kind;
+    f->drawn->page.screen = s->id;
     build_glyphs(f);
 }
 
@@ -440,7 +463,7 @@ static void refresh(struct frame *f)
     page_read_bar(f);
     if (f->page->kind == RV_SCREEN_KIND_TEXT)
         build_glyphs(f);
-    redraw(f);
+    page_redraw(f);
 }
 
 /* The spinner of a progress page moves with every turn. */
@@ -448,7 +471,7 @@ static void progress(struct frame *f)
 {
     if (!f->drawn->dead &&
         (page_read_bar(f) || f->page->kind == RV_SCREEN_KIND_PROGRESS))
-        redraw(f);
+        page_redraw(f);
 }
 
 static void take_layout(const struct frame *f)
@@ -506,7 +529,7 @@ int rv_ui_renderer_set(rv_extension_handle self, const char *screen, uint32_t ki
     Pkg *p = (Pkg *)self;
     if (!screen)
         return holder == p ? give_up() : RV_NOT_FOUND;
-    if (!kinds || kinds & ~(u32)RV_PAGES_ALL)
+    if (!kinds || kinds & ~((u32)(RV_PAGES_ALL | RV_PAGES_STOCK)))
         return RV_BAD_ARGUMENT;
     if (holder && holder != p)
         return RV_ALREADY_BOUND;
@@ -515,7 +538,9 @@ int rv_ui_renderer_set(rv_extension_handle self, const char *screen, uint32_t ki
         const struct screen *s = (const struct screen *)d->screens + i;
         if (s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.draw &&
             cfw_string_equal(s->id, screen)) {
-            int result = page_take_interface(p);
+            int result = kinds & RV_PAGES_STOCK ? page_bind_hooks() : RV_OK;
+            if (result == RV_OK)
+                result = page_take_interface(p);
             if (result != RV_OK)
                 return result;
             holder = p;
@@ -525,6 +550,16 @@ int rv_ui_renderer_set(rv_extension_handle self, const char *screen, uint32_t ki
         }
     }
     return RV_NOT_FOUND;
+}
+
+int page_draws_lists(void)
+{
+    enum {
+        NEEDS = RV_PAGES_STOCK | 1 << RV_SCREEN_KIND_DYNAMIC_LIST |
+        1 << RV_SCREEN_KIND_DIALOG
+    };
+
+    return holder && (drawn_kinds & NEEDS) == NEEDS;
 }
 
 static void forget(Pkg *p, const struct rvx_module *m)

@@ -214,6 +214,7 @@ struct frame {
     uint16_t tick_ms;       /* a canvas's, until rv_ui_tick_set */
     uint8_t stock_look;     /* never a drawn page */
     uint8_t stock_above;    /* a screen that opened Apple's screen above it: */
+    uint8_t menu_kept;      /* the page took the held Menu */
     uint8_t root;           /* stands in for the Main menu: nothing closes it */
     /* A screen that opened in place of Apple's: the id of Apple's, and its
      * controller, which never shows. */

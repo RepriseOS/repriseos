@@ -45,6 +45,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_ui_timer",
                 "rvx_screen_input",
                 "rvx_page_input",
+                "rvx_apple_pages",
                 "rvx_canvas_tick",
                 "rvx_gfx_read",
                 "rvx_asset_files",

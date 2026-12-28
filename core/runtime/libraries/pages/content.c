@@ -43,7 +43,7 @@ u32 page_count(struct frame *f)
     case RV_SCREEN_KIND_TEXT:
         return d->text.count;
     case RV_SCREEN_KIND_DIALOG:
-        return d->dialog.count;
+        return d == &page_apple_question ? page_question_count(f) : d->dialog.count;
     case RV_SCREEN_KIND_SLIDER:
         return d->choice.count;
     default:
@@ -151,7 +151,8 @@ static const char *read_text(struct frame *f, enum rv_page_text which)
         break;
     case RV_PAGE_TEXT_EMPTY:
         if (d->kind == RV_SCREEN_KIND_DYNAMIC_LIST)
-            text = rvx_text(f->ctx.self, d->dynamic.empty);
+            text = page_is_apple(d) ? page_apple_empty(f)
+                                    : rvx_text(f->ctx.self, d->dynamic.empty);
         break;
     case RV_PAGE_TEXT_MESSAGE:
         if (message(d))
@@ -270,6 +271,8 @@ static void read_row(struct frame *f, const struct page_row *e, u32 index,
         out->label = d->dynamic.row(&f->ctx, index, &out->value);
         out->detail = d->dynamic.detail;
         out->opens = d->dynamic.detail == RV_DETAIL_BELOW_SUBMENU;
+        if (d == &page_apple_list)
+            page_list_row(f, index, out);
         if (d->dynamic.status)
             out->status = (uint8_t)d->dynamic.status(&f->ctx, index);
     } else if (d->kind == RV_SCREEN_KIND_SLIDER) {
@@ -277,7 +280,9 @@ static void read_row(struct frame *f, const struct page_row *e, u32 index,
     } else if (d->kind == RV_SCREEN_KIND_TEXT) {
         out->label = rvx_paragraph_text(f, index);
     } else {
-        out->label = rvx_text(f->ctx.self, d->dialog.buttons[index]);
+        out->label = d == &page_apple_question
+                         ? page_question_button(f, index)
+                         : rvx_text(f->ctx.self, d->dialog.buttons[index]);
     }
     if (!out->label)
         out->label = "";

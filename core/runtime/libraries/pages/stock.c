@@ -21,22 +21,23 @@ static int run(void *controller, const char *name, u32 context)
     return handled;
 }
 
-static uint8_t emitted; /* the row's handler asked for its screen */
+static void run_waiting(void *controller);
 
-/* A handler answers with a second event, `controller.<name>`. Apple queues it
- * and drops it when another screen is on top, so it runs here at once. */
+static uint8_t emitted; /* the row's handler asked for its screen */
+static char *waiting;   /* the event it asked with, while a controller runs */
+
+/* A handler answers with a second event, `controller.<name>`. Apple queues it and
+ * drops it when another screen is on top, so it runs here once the handler is done. */
 static PATCH_ARM int emit(void *controller, const char *const *name)
 {
     static const char prefix[] = "controller.";
-    char event[NAME_BYTES];
     u32 n = 0;
+    if (*waiting)
+        run_waiting(controller);
     for (; prefix[n]; n++)
-        event[n] = prefix[n];
-    for (const char *c = *name; *c && n < sizeof event - 1; c++)
-        event[n++] = *c;
-    event[n] = 0;
+        waiting[n] = prefix[n];
+    rvx_copy_text(waiting + n, NAME_BYTES - n, *name);
     emitted = 1;
-    run(controller, event, 1);
     return 1;
 }
 
@@ -48,24 +49,98 @@ static PATCH_ARM void push_from_top(void *controller, void *screen)
     osos_controller_push(rvx_top_controller(), screen);
 }
 
+/* A controller behind a page has nothing on screen to change, and the page closes
+ * for it. */
+struct page_wishes page_asked;
+
+static PATCH_ARM void switch_layout(void *controller, u32 layout)
+{
+    (void)controller;
+    page_asked.layout = layout;
+}
+
+static PATCH_ARM int pop_self(void *controller, u32 flags)
+{
+    (void)controller;
+    (void)flags;
+    page_asked.close = 1;
+    return 1;
+}
+
+static void run_waiting(void *controller)
+{
+    char event[NAME_BYTES];
+    rvx_copy_text(event, sizeof event, waiting);
+    *waiting = 0;
+    run(controller, event, 1);
+}
+
+static int release_select(void *controller)
+{
+    static const uintptr_t methods[Event_build_name_method / 4 + 1] = {
+        [Event_build_name_method / 4] = ADDR_InputEvent_BuildName};
+    u32 event[8] = {(u32)(uintptr_t)methods};
+    event[InputEvent_kind / 4] = InputEvent_ButtonUp;
+    event[InputEvent_key / 4] = UIKey_Center << 16;
+    return RV_METHOD(controller, ScreenController_event_method,
+                     int (*)(void *, void *))(controller, event);
+}
+
 static int choose(void *controller, u32 item, int stand_in)
 {
     char name[NAME_BYTES];
     core_row_event_name(name, sizeof name, item, ".chosen");
+    return page_run_event(controller, name, stand_in);
+}
+
+int page_run_as(void *controller, int stand_in, int (*job)(void *, const void *),
+                const void *argument)
+{
     const uintptr_t *stock = *(const uintptr_t **)controller;
-    uintptr_t *methods = osos_import_alloc((PREFIX + METHODS) * sizeof *methods);
-    if (!methods)
-        return RV_NO_MEMORY;
+    uintptr_t methods[PREFIX + METHODS];
     for (u32 i = 0; i < PREFIX + METHODS; i++)
         methods[i] = (stock - PREFIX)[i];
     methods[PREFIX + ScreenController_emit_event_method / 4] = (uintptr_t)emit;
-    if (stand_in)
+    if (stand_in) {
         methods[PREFIX + ScreenController_push_method / 4] = (uintptr_t)push_from_top;
+        methods[PREFIX + ScreenController_switch_layout_method / 4] =
+            (uintptr_t)switch_layout;
+        methods[PREFIX + ScreenController_pop_self_method / 4] = (uintptr_t)pop_self;
+    }
+    char own[NAME_BYTES] = "", *outer = waiting;
+    waiting = own;
     *(const uintptr_t **)controller = methods + PREFIX;
-    int handled = run(controller, name, 0);
+    int handled = job(controller, argument);
+    while (*own)
+        run_waiting(controller);
     *(const uintptr_t **)controller = stock;
-    osos_import_free(methods);
+    waiting = outer;
     return handled ? RV_OK : RV_NOT_FOUND;
+}
+
+static int run_event(void *controller, const void *name)
+{
+    return name ? run(controller, name, 0) : release_select(controller);
+}
+
+int page_run_event(void *controller, const char *name, int stand_in)
+{
+    return page_run_as(controller, stand_in, run_event, name);
+}
+
+int page_event_bound(void *controller, const char *name)
+{
+    struct osos_string string;
+    osos_string_init_text(&string, name);
+    const void *b = NATIVE_CALL(Controller_FindEventBinding)(controller, &string);
+    osos_string_destroy(&string);
+    if (!b)
+        return 0;
+    const char *handler = RV_FIELD(b, UIEventBinding_handler, const char *);
+    /* Without a handler the actions are the usual ones, such as going back. A binding
+     * with neither keeps the button from doing anything. */
+    return (handler && *handler) || RV_FIELD(b, UIEventBinding_actions, u32) ==
+                                        RV_FIELD(b, UIEventBinding_actions_end, u32);
 }
 
 /* Stopwatch's row opens a controller without a screen, which pushes the
@@ -134,7 +209,9 @@ static int choose_setting(u32 item)
     if (!menu)
         return layout ? RV_NO_MEMORY : RV_NOT_FOUND;
     rvx_load_events(menu, SettingsMenuListScreenController_screen_definition, layout);
+    struct page_wishes outer = page_asked;
     int result = choose(menu, item, 1);
+    page_asked = outer;
     ((void (*)(void *, u32))osos_method(menu, ScreenController_destroy_method))(menu,
                                                                                 1);
     return result;
@@ -192,6 +269,11 @@ static u32 main_copy(u32 item)
         if (copies[i][0] == item)
             return copies[i][1];
     return item;
+}
+
+int page_opens_row(u32 item)
+{
+    return main_copy(item) != item || pushed_by(item);
 }
 
 static int choose_pushed(const struct pushed *p)
