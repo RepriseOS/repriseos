@@ -406,3 +406,7 @@
 #define RV_SITE_CoverFlowList_Scroll_Retarget_call 0x8416e42a /* API 2.65 */
 /* A cover joins the row: (cover, neighbour, places). */
 #define RV_SITE_CoverFlowCover_InitializeBeside_entry 0x1f272b17 /* API 2.65 */
+/* A message with packets from an accessory in the dock connector or a car on USB, or a
+ * timer of a lingo: (thread, message), on the task that answers accessories. The handler
+ * may wait. */
+#define RV_SITE_IAPIncoming_HandleMessage_slot 0x86ec3968 /* API 2.67 */
