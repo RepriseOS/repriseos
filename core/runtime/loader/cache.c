@@ -7,10 +7,10 @@
  * sleeping disk holds the UI task for the spin-up.
  *
  * The block goes when the free heap falls under BITMAP_RESERVE. On a hard disk
- * it is built again once there is room, one entry for each UI message, while
- * other reads keep the disk running. The UI task builds it. Any task may read
- * or drop it: `bitmaps`, `wanted`, `fill.cache` and `fill.busy` change under
- * cfw_rvx_lock. */
+ * it is built again once there is room, while the disk runs. The first UI
+ * message also reads the runtime's icons, and each message reads one entry. The
+ * UI task builds it. Any task may read or drop it: `bitmaps`, `wanted`,
+ * `fill.cache` and `fill.busy` change under cfw_rvx_lock. */
 
 #include "runtime/services/files.h"
 #include "runtime/runtime.h"
@@ -87,10 +87,11 @@ static int drop(void)
 
 int rvx_trim_bitmaps(u32 request)
 {
-    if (!bitmaps || bitmap_room(rv_heap_free_bytes(), request) || !drop())
+    if (!bitmaps || bitmap_room(rv_heap_free_bytes(), request))
         return 0;
+    /* Before the drop: the UI task may start a build right after it. */
     spare = REFILL_SPARE;
-    return 1;
+    return drop();
 }
 
 const uint8_t *rvx_cache_take(const Pkg *p, const struct entry *e,
@@ -316,8 +317,8 @@ void rvx_cache_renew(void)
         spare = 0;
 }
 
-/* UI task, for each message. Reads only while the disk runs for others: a read
- * of a disk that spins up would hold the screen. */
+/* UI task, for each message. Reads only while the disk runs: a read of a disk
+ * that spins up would hold the screen. */
 void rvx_cache_tick(void)
 {
     if (!wanted || !rvx_disk_running())

@@ -67,12 +67,17 @@ static int ata_drive_closed(void)
     return !handle || !*(volatile u32 *)(handle + ATADrive_open);
 }
 
+/* A transfer has ended since the drive last powered up. */
+static volatile uint8_t transferred;
+
 /* Disk_InitAndOpen: (init_a, init_b), 0 on success. Each attempt resets the drive
  * in ATA_Init before ATA_Open. Attempts repeat while the drive stays closed:
  * ATA_Open refuses a drive that is open. */
 static u32 init_and_open(u32 init_a, u32 init_b, const void *next)
 {
     u32 result = 0;
+    /* The drive spins up now. The next transfer ends once it runs. */
+    transferred = 0;
     for (u32 attempt = 0; attempt < sizeof attempt_ms / sizeof attempt_ms[0];
          attempt++) {
         wake_limit_ms = attempt_ms[attempt];
@@ -97,11 +102,9 @@ static int managed(void)
  * even when a slow transfer spans several UI ticks. */
 static volatile u32 idle_ticks;
 
-/* The end of the last transfer. A drive that spins down and up again takes
- * longer than RUNNING_US. */
+/* The end of the last transfer. */
 enum { RUNNING_US = 1000 * 1000 };
 static volatile u32 transferred_at;
-static volatile uint8_t transferred;
 /* No client had the disk when the last transfer began or ended. */
 static volatile uint8_t unmanaged;
 
