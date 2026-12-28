@@ -52,6 +52,7 @@ void rvx_reset_startup(void) {}
 void rvx_events_deliver(void) {}
 void rvx_files_save(Pkg *p, const struct rvx_module *m) { (void)p, (void)m; }
 int rvx_on_ui_task(void) { return 1; }
+const struct rvx_trial_calls *rvx_trial_library(int load) { (void)load; return NULL; }
 int rvx_file_list(Pkg *p, const char *f, ListFn visit, void *c)
 {
     (void)p, (void)f, (void)visit, (void)c;

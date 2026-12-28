@@ -14,6 +14,14 @@ static u32 wheel[WheelAccumulator_bytes / 4];
  * too, and the screen that saw them. */
 static uint8_t pressed;
 static const struct frame *pressed_frame;
+/* The canvas the last button event went to, and when. NULL for Menu: a held Menu
+ * makes Apple's Navigator_PopToMainScreen push a controller over the Main menu,
+ * which covers a canvas that opened nothing. */
+static const struct frame *button_frame;
+static u32 button_us;
+/* A screen that opens within this time of a button opened by it: a canvas may
+ * play an animation first. */
+enum { OPENED_BY_BUTTON_US = 2000000 };
 
 void rvx_input_reset(void)
 {
@@ -34,6 +42,16 @@ void rvx_input_forget(const struct frame *f)
 {
     if (pressed_frame == f)
         pressed_frame = NULL;
+    if (button_frame == f)
+        button_frame = NULL;
+}
+
+void rvx_input_covered(const struct frame *f)
+{
+    Pkg *p = f->root || f->page ? rvx_drawer(f) : NULL;
+    if (p && button_frame == f &&
+        NATIVE_CALL(Clock_GetMicroseconds)() - button_us < OPENED_BY_BUTTON_US)
+        p->used = 1;
 }
 
 int rvx_slide(struct frame *f, int steps)
@@ -144,6 +162,8 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
                   : kind == InputEvent_ButtonTripleClick ? RV_INPUT_KIND_TRIPLE_CLICK
                                                          : RV_INPUT_KIND_RELEASE;
         in.button = (uint8_t)key;
+        button_frame = key == RV_BUTTON_MENU ? NULL : f;
+        button_us = NATIVE_CALL(Clock_GetMicroseconds)();
     } else {
         /* A second after press-and-hold the firmware reports the same button once
          * more. A canvas that took the held Menu leaves here: Apple's binding of

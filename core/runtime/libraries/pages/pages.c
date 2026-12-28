@@ -515,6 +515,9 @@ int rv_ui_renderer_set(rv_extension_handle self, const char *screen, uint32_t ki
         const struct screen *s = (const struct screen *)d->screens + i;
         if (s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.draw &&
             cfw_string_equal(s->id, screen)) {
+            int result = page_take_interface(p);
+            if (result != RV_OK)
+                return result;
             holder = p;
             skin = s;
             drawn_kinds = kinds;
@@ -538,9 +541,16 @@ static int idle(void)
     return !holder && !pages_open(NULL) && page_replace_idle();
 }
 
+static int role(const Pkg *p)
+{
+    int main = page_main_role(p);
+    return main ? main : holder == p ? RVX_INTERFACE_RUNS : RVX_INTERFACE_NONE;
+}
+
 static const struct rvx_pages_calls calls = {
     wrap,        start, event,     refresh,        page_count,           progress,
     take_layout, dead,  free_page, forget_bitmaps, page_stand_in_closed,
+    role,
 };
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {

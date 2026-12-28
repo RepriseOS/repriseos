@@ -52,6 +52,12 @@ licence = "GPL-3.0-only. Lizenz, NOTICE und Quellcode:\nhttps://github.com/Repri
 install = "Die Installation von RepriseOS nutzt den BootROM-Exploit und den DFU-Code von wInd3x von Serge „q3k“ Bazanski. Beides ist von Go nach Rust portiert. Das USB-Hilfsprogramm des RepriseOS-Installers basiert auf Rockbox.\nhttps://github.com/freemyipod/wInd3x"
 installer_contributors_title = "Mitwirkende am RepriseOS-Installer"
 
+[interface]
+keep_using = "%s weiter verwenden?"
+not_started = "Dieses Mal nicht gestartet. Ja startet den iPod neu."
+yes = "Ja"
+no = "Nein"
+
 [packages]
 firmware_preview = "Hinweise und Lizenz"
 extensions = "Erweiterungen"

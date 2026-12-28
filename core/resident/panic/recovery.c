@@ -94,6 +94,19 @@ uint32_t cfw_recovery_owner(void)
     return cfw_recovery_valid() ? CFW_CRASH_RECORD->owner.hash : 0;
 }
 
+uint32_t cfw_recovery_interface(void)
+{
+    if (!cfw_recovery_valid() || CFW_CRASH_RECORD->owner.hash)
+        return 0;
+    uint32_t content = CFW_CRASH_RECORD->owner.content;
+    if (content) {
+        clear();
+        CFW_CRASH_RECORD->owner.content = 0;
+        commit();
+    }
+    return content;
+}
+
 void cfw_recovery_capture(const struct panic_frame *frame,
                           const struct panic_trace *trace,
                           const struct cfw_crash_owner *owner)

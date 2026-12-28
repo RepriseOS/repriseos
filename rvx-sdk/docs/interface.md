@@ -128,9 +128,50 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 - Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music menu and list below what they show. Menu leads back through them.
 - One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.
 
+## Trial start
+
+An extension is the interface while it stands in for the Main menu or draws the pages.
+
+A new interface starts on trial. RepriseOS saves this before any code of the file runs. Every build of the file is new.
+
+The trial ends when two things have happened:
+
+1. A button other than Menu opened a screen from your Main menu or from a page you draw. The screen may open up to two seconds after the button.
+2. The iPod saved after that. It saves before it sleeps, before it restarts from Settings and when a computer connects or ejects it.
+
+If the iPod starts again before that, the interface does not run. Apple's menus show and RepriseOS asks whether to keep it.
+
+| Answer | |
+|---|---|
+| Yes | The iPod restarts and the interface starts on trial. |
+| No | The interface is off. Settings > Extensions turns it on again. |
+| Menu | Apple's menus stay. The next start asks again. |
+
+The question also comes after a start with Previous held and after a crash in Apple's code while the interface shows.
+
+`rv_stock_screen_replace` for the Main menu and `rv_ui_renderer_set` return `RV_CONFLICT` when the trial cannot be saved.
+
+While you write an interface, each build that hangs costs one restart: reset the iPod with Menu and Select and copy the next build.
+
 ## Turning it off
 
 Give the user a row that turns the interface off, on a page the interface draws. `rv_ui_renderer_set(self, NULL, 0)` works in every callback. The open pages close, and the stock menu below them shows. It returns `RV_CONFLICT` while a dialog, progress or status page is open, because that page may wait for an answer. Try again when it has closed.
+
+## Colours
+
+```c
+static const struct rv_look look = {
+    .size = sizeof look, .colors = colors, .radius = 8, .margin = 3};
+
+rv_ui_look_set(self, &look); /* NULL gives it up */
+```
+
+- `rv_ui_look_set` gives the pages your colours and the shape of the selection bar. They lie above those of a theme, which keeps running below them.
+- `colors` holds `RV_COLOR_ROLE_COUNT` colours. Leave it out to keep the theme's.
+- To follow light and dark, leave `colors` out and read `rv_gfx_color(RV_COLOR_ROLE_BACKGROUND)` when you draw.
+- Apple's own lists keep the look of the theme.
+- Give the look up when you give up the pages or the Main menu.
+- The manifest needs the capability `colors` beside `interface`.
 
 ## Drawing
 

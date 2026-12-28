@@ -141,6 +141,11 @@ done:
     return result;
 }
 
+int rvx_startup_set(const Pkg *p, int on)
+{
+    return ordinary(p) ? save(p, on) : BAD_ARGUMENT;
+}
+
 void rvx_reset_startup(void)
 {
     save(NULL, 1);
@@ -159,7 +164,7 @@ int reprise_extension_startup_set(u32 index, int state)
     Pkg *p = rvx_extension_at(index);
     if (state != REPRISE_SWITCH_OFF && state != REPRISE_SWITCH_ON)
         return BAD_ARGUMENT;
-    return ordinary(p) ? save(p, state == REPRISE_SWITCH_ON) : BAD_ARGUMENT;
+    return rvx_startup_set(p, state == REPRISE_SWITCH_ON);
 }
 
 /* A crashed package stays quarantined until it changes, so a restart applies
@@ -185,7 +190,11 @@ int reprise_restart_pending(void)
 
 int reprise_restart(void)
 {
-    if (reprise_restart_pending())
+    const struct rvx_trial_calls *trial = rvx_trial_library(0);
+    if (reprise_restart_pending()) {
+        if (trial)
+            trial->restart();
         cfw_restart_device();
+    }
     return CONFLICT;
 }

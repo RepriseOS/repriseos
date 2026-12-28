@@ -156,11 +156,13 @@ int cfw_records_save(const char *primary, const char *bak, uint32_t *data,
     return cfw_preferences_write(primary, data, data[2]);
 }
 
-void cfw_store_flush(void)
+int cfw_store_flush(void)
 {
-    if (!dirty || blocked)
-        return;
+    if (!dirty)
+        return 1;
     uint32_t previous[CAPACITY];
-    if (cfw_records_save(file, backup, store, previous, CAPACITY))
-        dirty = migrating = 0;
+    if (blocked || !cfw_records_save(file, backup, store, previous, CAPACITY))
+        return 0;
+    dirty = migrating = 0;
+    return 1;
 }

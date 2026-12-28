@@ -852,6 +852,7 @@ PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving)
     if (f && !leaving && !f->ctx.leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
         !f->covered && f->ctx.controller) {
         f->covered = 1;
+        rvx_input_covered(f);
         if (f->page)
             rvx_pages_library()->take_layout(f);
         if (f->screen->canvas.covered)

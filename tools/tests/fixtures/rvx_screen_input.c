@@ -18,6 +18,7 @@ static struct frame *open_frame;
 static uint32_t speed_of(void *e) { (void)e; return 0; }
 static int is_slow(void *w, uint32_t s) { (void)w; (void)s; return slow; }
 static void click(void) {}
+static uint32_t clock_us(void) { return 0; }
 static void set_max(void *w, int m) { (void)w; (void)m; }
 #undef ADDR_WheelEvent_GetSpeed
 #define ADDR_WheelEvent_GetSpeed speed_of
@@ -25,6 +26,8 @@ static void set_max(void *w, int m) { (void)w; (void)m; }
 #define ADDR_WheelAccumulator_IsSlowTurn is_slow
 #undef ADDR_WheelAccumulator_SetMaxMultiplier
 #define ADDR_WheelAccumulator_SetMaxMultiplier set_max
+#undef ADDR_Clock_GetMicroseconds
+#define ADDR_Clock_GetMicroseconds clock_us
 #undef ADDR_Clicker_PlayClick
 #define ADDR_Clicker_PlayClick click
 #define osos_wheel_accumulator_reset(w) ((void)(w))

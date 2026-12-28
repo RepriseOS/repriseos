@@ -1257,29 +1257,41 @@ void (rv_ui_redraw)(rv_extension_handle self);
  * keeps something made from them. Any task. */
 uint32_t (rv_ui_redraw_count)(void);
 /* The look of the pages extensions draw. `colors` are the colour roles
- * rv_gfx_color reads, RV_COLOR_ROLE_COUNT values, NULL for the stock colours.
- * `radius` and `margin` are the shape the selection bar has in lists: its
- * corner radius, 0 for the square bar, and the pixels it keeps from the
- * screen's edges. */
+ * rv_gfx_color reads, RV_COLOR_ROLE_COUNT values. `radius` and `margin` are the
+ * shape of the selection bar: its corner radius, 0 for the square bar, and the
+ * pixels it keeps from the screen's edges. */
 struct rv_look {
     uint32_t size; /* sizeof(struct rv_look) */
     const rv_color *colors;
     uint8_t radius, margin;
     uint16_t reserved;
 };
-/* Sets the whole look. The struct is copied, `colors` is read for as long as
- * it is set. The core drops the colours when the block or the module that holds
- * them goes, and the look when the extension unloads. Apple's lists do not
- * change with the shape: the caller reshapes those itself. NULL, or a look with
- * stock colours and a square bar, gives the look up. One extension at a time:
- * RV_ALREADY_BOUND while another holds it. */
+/* Sets the whole look, NULL gives it up. The struct is copied, `colors` is read
+ * for as long as it is set. The core drops the colours when the block or the
+ * module that holds them goes, and the look when the extension unloads.
+ *
+ * A theme and an interface can each hold a look at the same time. An extension
+ * with the capability `interface` sets the interface's, any other one the
+ * theme's. The interface's look shows while it is set, with its own shape.
+ * Without `colors` it keeps the theme's colours, and a theme without `colors`
+ * the stock ones. RV_ALREADY_BOUND while another extension of the same sort
+ * holds one. RV_BAD_ARGUMENT for a wrong `size` or a `reserved` other than 0.
+ *
+ * Everything on screen draws again. Apple's lists do not change with it: a theme
+ * reshapes those itself. UI task. */
 int (rv_ui_look_set)(rv_extension_handle self, const struct rv_look *look);
-/* The bar's shape, all zero for the square bar. `padding` is how far text moves in
- * from where it starts on a square bar. */
+/* The shape of the selection bar that shows, all zero for the square bar.
+ * `padding` is rv_ui_selection_padding(radius). */
 struct rv_selection_shape {
     uint8_t radius, margin, padding, reserved;
 };
 void (rv_ui_selection_shape)(struct rv_selection_shape *out);
+/* How far text moves in from where it starts on a square bar: 3 pixels at
+ * radius 11, where the corners reach the text's height. */
+static inline uint8_t rv_ui_selection_padding(uint8_t radius)
+{
+    return radius > 6 ? (uint8_t)((3 * (radius - 6) + 2) / 5) : 0;
+}
 /* The id of the stock view a view of a picture pane was copied from, for
  * a hook that tells views apart by their stock id (View_id): the 142 x 87,
  * 130 x 128, 146 x 110 and 132 x 145 panes are copies of Apple templates

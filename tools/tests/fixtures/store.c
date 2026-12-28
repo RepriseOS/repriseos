@@ -43,10 +43,10 @@ static void check_records(void)
     empty_disk();
     boot();
     assert(migrating && dirty && !cfw_store_get(1, &value, 4));
-    cfw_store_flush();
+    assert(cfw_store_flush());
     assert(!migrating && !dirty && fake_writes == 1);
     assert(store_file()->size == 16);
-    cfw_store_flush();
+    assert(cfw_store_flush());
     assert(fake_writes == 1);
 
     value = 7;
@@ -200,7 +200,7 @@ static void check_read_failures(void)
     boot();
     assert(blocked);
     unsigned writes = fake_writes;
-    cfw_store_flush();
+    assert(!cfw_store_flush());
     assert(fake_writes == writes);
     fake_fail_read = NULL;
     boot();
@@ -212,7 +212,7 @@ static void check_read_failures(void)
     cfw_store_set(1, &value, 4);
     fake_fail_read = STORE_FILE;
     writes = fake_writes;
-    cfw_store_flush();
+    assert(!cfw_store_flush());
     assert(dirty && fake_writes == writes);
     fake_fail_read = NULL;
     cfw_store_flush();
@@ -259,9 +259,24 @@ Pkg *rvx_extension_at(u32 index)
     return p;
 }
 
+static unsigned restarts, answers;
 int cfw_restart_device(void)
 {
-    abort();
+    assert(answers == restarts + 1);
+    restarts++;
+    return 0;
+}
+
+static void answered(void)
+{
+    answers++;
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load)
+{
+    static const struct rvx_trial_calls calls = {.restart = answered};
+    assert(!load);
+    return &calls;
 }
 
 static void check_startup(void)
@@ -275,6 +290,8 @@ static void check_startup(void)
     Pkg first = {.manifest = &manifest, .id = "balance", .next = &second};
     rvx_packages = &first;
     cfw_rvx_refresh_startup();
+    reprise_restart();
+    assert(!restarts && !answers);
     assert(!fake_writes && !reprise_restart_pending() &&
            reprise_extension_startup(0) == REPRISE_SWITCH_ON);
     for (unsigned i = 2; i < 5; i++) {
@@ -288,6 +305,9 @@ static void check_startup(void)
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK &&
            first.disabled);
     assert(reprise_extension_pending(0) && reprise_restart_pending());
+    /* The interface on trial hears of the restart before it. */
+    reprise_restart();
+    assert(restarts == 1 && answers == 1);
     assert(!store_file());
     fake_fail_write = 1;
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) != OK && first.disabled);

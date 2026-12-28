@@ -10,31 +10,6 @@ static int left, top;
 static struct rect area;
 static u32 fonts[3][2];
 static uint8_t fonts_built;
-static Pkg *look_owner;
-static struct rv_look look;
-/* Classic light's colours until an extension sets the colour roles, the same as
- * the Classic pack's in the extensions repository's themes/rvt/data/classic.toml.
- * Text, dim and paragraph are the colours Apple's labels, row details and text
- * pages pass to the draw. The highlight is the middle of Apple's gradient. The
- * selection colours are the ones Apple's selection bar is rendered from. Fill
- * and separator are white moved toward text by 28 and 46 of 255. The accent
- * wash is white moved toward Classic's accent fill #236cc5 by 40. */
-static const u32 palette[RV_COLOR_ROLE_COUNT] = {
-    [RV_COLOR_ROLE_BACKGROUND] = 0xffffffff,
-    [RV_COLOR_ROLE_TEXT] = 0xff000000,
-    [RV_COLOR_ROLE_HIGHLIGHT] = 0xff0084dc,
-    [RV_COLOR_ROLE_HIGHLIGHT_TEXT] = 0xffffffff,
-    [RV_COLOR_ROLE_DIM] = 0xff6d6d6d,
-    [RV_COLOR_ROLE_PARAGRAPH] = 0xff474747,
-    [RV_COLOR_ROLE_ACCENT_TEXT] = 0xff3185d0,
-    [RV_COLOR_ROLE_SELECTION_TOP_LINE] = 0xff000000 | SelectionBarColor_TopLine,
-    [RV_COLOR_ROLE_SELECTION_START] = 0xff000000 | SelectionBarColor_GradientStart,
-    [RV_COLOR_ROLE_SELECTION_END] = 0xff000000 | SelectionBarColor_GradientEnd,
-    [RV_COLOR_ROLE_SELECTION_BOTTOM_LINE] = 0xff000000 | SelectionBarColor_BottomLine,
-    [RV_COLOR_ROLE_FILL] = 0xffe3e3e3,
-    [RV_COLOR_ROLE_SEPARATOR] = 0xffd1d1d1,
-    [RV_COLOR_ROLE_ACCENT_WASH] = 0xffdce8f6,
-};
 
 void rvx_begin_draw(void *context, const int32_t *bounds)
 {
@@ -47,34 +22,6 @@ void rvx_begin_draw(void *context, const int32_t *bounds)
 void rvx_end_draw(void)
 {
     gc = NULL;
-}
-
-int rvx_look(Pkg *p, const struct rv_look *l)
-{
-    if (l && (l->size < sizeof *l || l->reserved))
-        return BAD_ARGUMENT;
-    if (look_owner && look_owner != p)
-        return ALREADY_BOUND;
-    int set = l && (l->colors || l->radius);
-    look_owner = set ? p : NULL;
-    look = set ? *l : (struct rv_look){0};
-    osos_ui_invalidate();
-    return OK;
-}
-
-void rvx_forget_look(Pkg *p)
-{
-    if (p == look_owner) {
-        look_owner = NULL;
-        look = (struct rv_look){0};
-    }
-}
-
-static u32 color(uint8_t role)
-{
-    return (look.colors
-                ? look.colors
-                : palette)[role < RV_COLOR_ROLE_COUNT ? role : RV_COLOR_ROLE_TEXT];
 }
 
 static void rgba(u32 c, uint8_t out[4])
@@ -219,7 +166,7 @@ static void bar(const struct rect *whole, int radius)
     if (!whole || whole->w <= 0 || whole->h <= 0)
         return;
     struct rect r = *whole;
-    u32 start = color(8), end = color(9);
+    u32 start = rvx_role_color(8), end = rvx_role_color(9);
     int lines = r.h >= 3, n = r.h - 2 * lines;
     if (radius > r.h / 2)
         radius = r.h / 2;
@@ -228,7 +175,7 @@ static void bar(const struct rect *whole, int radius)
     int span = n > 1 ? n - 1 : 1; /* a lone row is `start` */
     for (int y = 0; y < r.h; y++) {
         int i = y - lines, below = r.h - 1 - y, near = y < below ? y : below, in = 0;
-        u32 line = color(y < below ? 7 : 10), c = line;
+        u32 line = rvx_role_color(y < below ? 7 : 10), c = line;
         if (i >= 0 && i < n) {
             c = 0xff000000;
             for (int shift = 0; shift < 24; shift += 8) {
@@ -258,10 +205,10 @@ enum { ROW_HEIGHT = 25, ROW_TEXT_LEFT = 8, PARAGRAPH_SPACING = 3 };
 
 static void row(int y, int width, const char *label, const char *value, int selected)
 {
-    u32 ink = color(1), detail = color(4);
+    u32 ink = rvx_role_color(1), detail = rvx_role_color(4);
     if (selected) {
         bar(&(struct rect){0, y, width, ROW_HEIGHT}, 0);
-        ink = detail = color(3);
+        ink = detail = rvx_role_color(3);
     }
     /* The line box ends in the descender space. The extra pixel centres the capitals in the row. */
     int baseline = y + (ROW_HEIGHT - height(0) + 2) / 2;
@@ -520,7 +467,7 @@ void rvx_paint_background(int screen_y)
     }
     uint8_t role =
         b && b->kind == RV_BACKGROUND_KIND_ROLE ? b->role : RV_COLOR_ROLE_BACKGROUND;
-    fill(&(struct rect){0, -screen_y, area.w, RVX_SCREEN_HEIGHT}, color(role));
+    fill(&(struct rect){0, -screen_y, area.w, RVX_SCREEN_HEIGHT}, rvx_role_color(role));
     if (b && b->kind == RV_BACKGROUND_KIND_BITMAP)
         bitmap(0, -screen_y, b->bitmap);
 }
@@ -557,7 +504,7 @@ _Static_assert(sizeof(struct rect) == sizeof(struct rv_rect) &&
  * struct rect and struct bitmap. */
 rv_color rv_gfx_color(uint8_t role)
 {
-    return color(role);
+    return rvx_role_color(role);
 }
 
 rv_color rv_gfx_mix(rv_color from, rv_color to, uint8_t weight)
@@ -590,15 +537,6 @@ void rv_gfx_bar(const struct rv_rect *rect, uint8_t radius)
 {
     if (gc)
         bar((const struct rect *)rect, radius);
-}
-
-/* Text moves in once the corners reach its height: 3 pixels at radius 11. */
-void rv_ui_selection_shape(struct rv_selection_shape *out)
-{
-    *out = (struct rv_selection_shape){
-        .radius = look.radius,
-        .margin = look.margin,
-        .padding = look.radius > 6 ? (uint8_t)((3 * (look.radius - 6) + 2) / 5) : 0};
 }
 
 void rv_gfx_text(int x, int y, uint8_t font, rv_color c, const char *utf8)
@@ -704,14 +642,4 @@ int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
             *pixels++ = (uint16_t)pixel;
         }
     return RV_OK;
-}
-
-
-void rvx_forget_colors(Pkg *p, const void *start, u32 bytes)
-{
-    if (p == look_owner && (uintptr_t)look.colors - (uintptr_t)start < bytes) {
-        look.colors = NULL;
-        if (!look.radius)
-            look_owner = NULL;
-    }
 }

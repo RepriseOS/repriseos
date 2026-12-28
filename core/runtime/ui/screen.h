@@ -396,6 +396,7 @@ void rvx_pop_later(struct frame *);
 void rvx_select(Pkg *, const char *, u32);
 struct rv_look;
 int rvx_look(Pkg *, const struct rv_look *);
+rv_color rvx_role_color(uint8_t role); /* what rv_gfx_color gives */
 int rvx_provider(Pkg *, const void *);
 /* Runs a row's selection. `pane` is the pane that shows the row, NULL for
  * none: a screen generated for a setting row shows its picture. */

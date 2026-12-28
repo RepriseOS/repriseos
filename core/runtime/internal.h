@@ -141,6 +141,7 @@ struct rvx_package {
     uint8_t logging;
     uint8_t smooth_motion; /* its Smooth Motion switch: enum reprise_switch */
     uint8_t disabled, boot_disabled;
+    uint8_t used; /* a button opened a screen from it (rvx_input_covered) */
     uint16_t core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
@@ -456,6 +457,31 @@ struct rvx_log_calls {
 extern const struct rvx_log_calls rvx_log_calls;
 const struct rvx_log_calls *rvx_log_library(int load);
 int rvx_set_logging(Pkg *, int on);
+/* An interface is an extension that stands in for the Main menu or draws the
+ * pages. Whether the package may become one: its capability. */
+int rvx_is_interface(const Pkg *);
+/* What a running package is to the menus (libraries/pages). */
+enum rvx_interface_role {
+    RVX_INTERFACE_NONE,
+    RVX_INTERFACE_WAITS, /* stands in for the Main menu and did not show yet */
+    RVX_INTERFACE_RUNS,  /* its Main menu showed, or it draws the pages only */
+};
+int rvx_interface_role(const Pkg *);
+/* The calls of the core library trial, which no extension imports from. It
+ * loads when an extension that may become an interface starts (package.c). */
+struct rvx_trial_calls {
+    void (*boot)(void);       /* before the first extension starts */
+    void (*started)(void);    /* after the last one */
+    void (*ask_again)(void);  /* a boot with Previous held */
+    int (*take)(const Pkg *); /* `p` becomes the interface. UI task */
+    void (*saved)(void);      /* a save, before the store is written */
+    void (*restart)(void);    /* the user restarts to apply Startup switches */
+    u32 (*on_screen)(void);   /* in the panic handler */
+};
+extern const struct rvx_trial_calls rvx_trial_calls;
+const struct rvx_trial_calls *rvx_trial_library(int load);
+/* The Startup switch of `p`: OK once saved. */
+int rvx_startup_set(const Pkg *p, int on);
 /* Reads the Smooth Motion switch into p->smooth_motion, as rvx_log_refresh. */
 void rvx_smooth_motion_refresh(Pkg *);
 int rvx_set_smooth_motion(Pkg *, int on);
@@ -550,7 +576,7 @@ int rvx_replacement_read(const Pkg *, const struct entry *, void *out);
 
 void rvx_forget_provider(Pkg *, const void *, u32);
 void rvx_forget_colors(Pkg *, const void *, u32);
-/* The stock colours and the square bar again when `p` set the look. */
+/* The look `p` set goes (ui/look.c). */
 void rvx_forget_look(Pkg *);
 /* The music reload behind the runtime's loading screen, and its dialog
  * (reload.c). */

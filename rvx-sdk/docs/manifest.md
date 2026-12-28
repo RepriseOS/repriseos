@@ -63,7 +63,7 @@ kind = "icon"
 | `usb` | `rv_usb_` |
 | `accessory` | `rv_accessory_` |
 | `pcm` | `rv_pcm_` |
-| `colors` | the interface's colours and shapes, `rv_ui_look_set` |
+| `colors` | the colours and the selection bar of the pages extensions draw, `rv_ui_look_set` |
 | `manage-extensions` | `reprise_extension_logging_set`, `reprise_extension_smooth_motion_set`, `reprise_extension_startup_set` and `reprise_restart` |
 | `raw-sites` | a `[[site]]` |
 | `files-write` | `writes` |

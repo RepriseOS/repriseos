@@ -4,6 +4,7 @@
 #include "runtime/runtime.h"
 #include "runtime/services/text.h"
 #include "resident/cfw.h"
+#include "resident/settings/store.h"
 #include "osos.h"
 #include "rvx_libraries.inc"
 #include "rv_debug.h"
@@ -296,6 +297,23 @@ static int in_use(const Pkg *lib)
     return 0;
 }
 
+int rvx_is_interface(const Pkg *p)
+{
+    struct rvx_lists lists;
+    return p->manifest && rvx_package_lists(p, &lists) == RVX_LISTS_OK &&
+           rvx_lists_can(&lists, RVX_CAPABILITY_INTERFACE);
+}
+
+/* The library trial when an extension that may become an interface is about to
+ * start. One that crashed or is turned off has a state by now and does not count. */
+static const struct rvx_trial_calls *trial_of_boot(void)
+{
+    const Pkg *p = rvx_packages;
+    while (p && (p->state || !rvx_is_interface(p)))
+        p = p->next;
+    return p ? rvx_trial_library(1) : NULL;
+}
+
 /* Finds, checks and starts the extensions. */
 static void load_extensions(void)
 {
@@ -355,6 +373,9 @@ static void load_extensions(void)
             p->failure = RVX_FAIL_DISABLED;
         }
     }
+    const struct rvx_trial_calls *trial = trial_of_boot();
+    if (trial)
+        trial->boot();
     /* A library starts with the first extension that lists it, and stops
      * again when every such extension failed. */
     for (Pkg *p = rvx_packages; p; p = p->next)
@@ -366,11 +387,15 @@ static void load_extensions(void)
             p->state = 0;
         }
     rvx_libraries_settle();
+    if (trial)
+        trial->started();
 }
 
 void cfw_rvx_boot(const void *preferences)
 {
     static int scanned;
+    struct cfw_interface stored;
+    const struct rvx_trial_calls *trial;
     if (scanned)
         return;
     scanned = 1;
@@ -389,6 +414,9 @@ void cfw_rvx_boot(const void *preferences)
     if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) &
           WheelButton_Previous))
         load_extensions();
+    else if (cfw_store_get(CFW_STORE_INTERFACES, &stored, sizeof stored) &&
+             (trial = rvx_trial_library(1)))
+        trial->ask_again();
     rvx_fat_names_bind();
     rvx_install_menus();
     rvx_indicators_bind();

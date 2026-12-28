@@ -67,6 +67,10 @@ extension declares Now Playing indicators.
 `rv_log_flush`. It loads when the Logging switch of an extension is on: at
 boot, or when the switch turns on, which reads the disk.
 
+`trial` holds the trial start of an interface. It loads at boot when an extension
+with the capability `interface` starts, and when Previous is held at boot after an
+interface ran.
+
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,328 |
@@ -76,11 +80,12 @@ boot, or when the switch turns on, which reads the disk.
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,732 |
 | `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_open`, `rv_media_row_select` | 5,352 |
-| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 8,492 |
+| `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 8,620 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,780 |
 | `settings` | `rv_stock_*` | 2,816 |
 | `titlebar` | `rv_gfx_title_bar` | 1,472 |
+| `trial` | none: the trial start of an interface | 1,604 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 With none of them loaded the runtime keeps about 28 KB off the heap. The

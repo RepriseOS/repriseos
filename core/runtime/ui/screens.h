@@ -67,3 +67,5 @@ void rvx_input_reset(void);
 int rvx_screen_input(struct frame *f, u32 kind, void *e);
 /* Drops the pressed buttons of `f`, which closes. */
 void rvx_input_forget(const struct frame *f);
+/* A screen came over canvas `f`: notes in the package that a button did it. */
+void rvx_input_covered(const struct frame *f);

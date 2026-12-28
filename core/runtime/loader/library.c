@@ -8,8 +8,8 @@
  * needs it too. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
  * imports from. The indicators, events and log libraries need no importer: see
- * rvx_indicators_bind, rvx_events_add and rvx_log_library. The log library is the one a
- * Logging switch reads after the boot. */
+ * rvx_indicators_bind, rvx_events_add, rvx_log_library and rvx_trial_library. The log
+ * library is the one a Logging switch reads after the boot. */
 
 #include "runtime/internal.h"
 #include "runtime/ui/pages.h"
@@ -182,6 +182,19 @@ int rvx_media_list_need(Pkg *p)
 const struct rvx_pages_calls *rvx_pages_library(void)
 {
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_PAGES);
+    return l ? l->calls : NULL;
+}
+
+int rvx_interface_role(const Pkg *p)
+{
+    const struct rvx_pages_calls *pages = rvx_pages_library();
+    return pages ? pages->role(p) : RVX_INTERFACE_NONE;
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load_it)
+{
+    const struct rvx_library *l =
+        load_it ? load(RVX_LIBRARY_TRIAL) : rvx_library_at(RVX_LIBRARY_TRIAL);
     return l ? l->calls : NULL;
 }
 

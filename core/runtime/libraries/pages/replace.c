@@ -402,7 +402,9 @@ int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_replaceable 
         return RV_BAD_ARGUMENT;
     if (screens[which].list && !rvx_media_list_need(p))
         return RV_NO_MEMORY;
-    int result = bind();
+    int result = which == RV_STOCK_MAIN_MENU ? page_take_interface(p) : RV_OK;
+    if (result == RV_OK)
+        result = bind();
     if (result != RV_OK)
         return result;
     if (which == RV_STOCK_MAIN_MENU && replaced[which].owner &&
@@ -421,6 +423,14 @@ void page_replace_forget(const Pkg *p)
     for (u32 i = 0; i < RV_STOCK_REPLACEABLE; i++)
         if (replaced[i].owner == p)
             give_back(i);
+}
+
+int page_main_role(const Pkg *p)
+{
+    if (replaced[RV_STOCK_MAIN_MENU].owner != p)
+        return RVX_INTERFACE_NONE;
+    const struct frame *f = main_frame();
+    return f && f->settled ? RVX_INTERFACE_RUNS : RVX_INTERFACE_WAITS;
 }
 
 int page_replace_idle(void)

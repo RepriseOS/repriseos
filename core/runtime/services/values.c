@@ -216,6 +216,9 @@ int rvx_settings_dirty(const Pkg *p)
 
 void cfw_rvx_flush(void)
 {
+    const struct rvx_trial_calls *trial = rvx_trial_library(0);
+    if (trial)
+        trial->saved();
     /* Apple's save for an event of the player runs on the player's task. The
      * callbacks of extensions belong to the UI task: what waits there goes with
      * the next save or once the disk runs. */

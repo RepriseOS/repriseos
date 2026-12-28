@@ -228,9 +228,9 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 
 Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') and `RV_FONT_LARGE` (the preview pane's large caption). `rv_gfx_text_in` aligns by `RV_ALIGN_LEFT`, `RV_ALIGN_CENTER` or `RV_ALIGN_RIGHT`.
 
-One extension at a time may replace the colour roles for every canvas with `rv_ui_look_set`, as a theme does. The `RV_COLOR_ROLE_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
+`rv_ui_look_set` replaces the colour roles for every canvas. A theme and an [interface](interface.md#colours) may each set them. The interface's show while it has some. The `RV_COLOR_ROLE_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
 
-A theme can round the selection bar in lists. `rv_ui_selection_shape` returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values passes the radius to `rv_gfx_bar`. `rv_gfx_row` stays square. `rv_ui_look_set` sets the shape together with the colours. The call tells other pages about the shape. The extension changes Apple's lists itself.
+A theme can round the selection bar in lists. `rv_ui_selection_shape` returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values passes the radius to `rv_gfx_bar`. `rv_gfx_row` stays square. `rv_ui_selection_padding(radius)` gives the padding for a radius of your own. `rv_ui_look_set` sets the shape together with the colours. The call tells other pages about the shape. The extension changes Apple's lists itself.
 
 The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 

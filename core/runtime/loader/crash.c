@@ -126,8 +126,15 @@ int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
         p = owner_of(f->registers[i]);
     for (u32 i = 0; !p && i < f->stack_count && i < PANIC_STACK_WORDS; i++)
         p = owner_of(f->stack[i]);
-    if (!p)
-        return 0;
+    if (!p) {
+        /* Apple's code while an interface shows: the next boot asks about it. */
+        const struct rvx_trial_calls *trial = rvx_trial_library(0);
+        u32 content = trial ? trial->on_screen() : 0;
+        if (!content)
+            return 0;
+        *out = (struct cfw_crash_owner){.content = content};
+        return 1;
+    }
     out->hash = p->owner;
     out->size = p->bytes;
     out->content = p->hash;

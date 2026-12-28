@@ -79,6 +79,9 @@ enum rv_page_text {
  * One extension at a time: RV_ALREADY_BOUND while another one draws them.
  *
  * RV_NOT_FOUND without such a canvas, RV_BAD_ARGUMENT for no or unknown kinds.
+ * RV_CONFLICT when the core cannot save that the interface is on trial
+ * (docs/interface.md, Trial start), RV_NO_MEMORY without memory for the trial.
+ * Screens then keep the stock look.
  *
  * NULL for `screen` gives the pages up, from any callback: the open ones close,
  * and screens open in the stock look again. RV_CONFLICT while a dialog, a
@@ -148,13 +151,15 @@ enum rv_stock_replaceable {
  *
  * The Main menu takes a canvas of the main module. It opens at the start, and at
  * the next return to the Main menu when it is set later. Menu, rv_ui_pop and
- * rv_ui_close do not close it. NULL closes it.
+ * rv_ui_close do not close it. NULL closes it. An extension that replaces it is
+ * the interface and starts on trial (docs/interface.md, Trial start).
  *
  * Call it from `setting_changed` or a later callback. RV_NOT_FOUND for a screen
  * the extension does not have, and for NULL when it does not replace this one.
  * RV_ALREADY_BOUND when another extension replaces it. RV_BAD_ARGUMENT for a Main
  * menu that is no canvas. RV_NO_MEMORY and RV_CONFLICT when the core cannot watch
- * Apple's screens. UI task. */
+ * Apple's screens, and for the Main menu when it cannot save that the interface is
+ * on trial. Apple's screen then stays. UI task. */
 int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_replaceable which,
                               const char *screen);
 

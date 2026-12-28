@@ -65,6 +65,19 @@ uint32_t(rv_log_write)(rv_extension_handle self, uint32_t level, const char *for
     return 0;
 }
 
+static u32 interface_file;
+static u32 interface_on_screen(void)
+{
+    return interface_file;
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load)
+{
+    static const struct rvx_trial_calls calls = {.on_screen = interface_on_screen};
+    assert(!load);
+    return interface_file ? &calls : NULL;
+}
+
 #include "../../../core/runtime/loader/crash.c"
 
 /* Images are padded so that one past an image lies in no other image. */
@@ -131,6 +144,17 @@ int main(void)
     /* The core: addresses in no image. */
     f.exception_lr = 0x08000000;
     assert(!rvx_crash_owner(&f, &out));
+
+    /* The core's crash under an interface names the file and nobody. An
+     * extension's own address wins. */
+    interface_file = 0x77;
+    memset(&out, 0xff, sizeof out);
+    assert(rvx_crash_owner(&f, &out) && !out.hash && !out.size && out.content == 0x77 &&
+           !out.id[0] && !out.name[0] && !out.repository[0] && !out.file[0]);
+    f.exception_lr = at(1, 100);
+    assert(rvx_crash_owner(&f, &out) && out.hash == rvx_hash("alpha") &&
+           out.content == 0x500);
+    interface_file = 0;
 
     /* Exception LR inside the second module of alpha. */
     f.exception_lr = at(1, 100);

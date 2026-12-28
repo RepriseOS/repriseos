@@ -57,6 +57,15 @@ static inline int pages_busy(void)
 void page_replace_forget(const Pkg *p);
 void page_stand_in_closed(const struct frame *f);
 int page_replace_idle(void);
+/* What `p` is by the Main menu it replaces (enum rvx_interface_role). */
+int page_main_role(const Pkg *p);
+
+/* `p` becomes the interface: RV_OK when a boot after a fault will ask. */
+static inline int page_take_interface(const Pkg *p)
+{
+    const struct rvx_trial_calls *trial = rvx_trial_library(1);
+    return trial ? trial->take(p) : RV_NO_MEMORY;
+}
 
 /* stock.c */
 int page_choose_stock(u32 item);

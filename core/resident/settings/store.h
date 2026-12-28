@@ -12,6 +12,7 @@ enum {
     CFW_STORE_MENU_VISIBILITY = 0x5349564d, /* "MVIS" */
     CFW_STORE_NIGHT_SHIFT = 0x5448474e,     /* "NGHT" */
     CFW_STORE_CRASHED = 0x48535243,         /* "CRSH" */
+    CFW_STORE_INTERFACES = 0x46544e49,      /* "INTF" */
 };
 
 /* The extensions blamed for crashes, as up to CFW_CRASH_MARKS struct
@@ -24,6 +25,20 @@ struct cfw_crash_mark {
 };
 #define CFW_CRASH_MARKS 4
 
+/* What the core knows of each interface's file, as up to CFW_INTERFACES struct
+ * cfw_interface: the body hash of the .rvx file and its state (libraries/trial).
+ * States are stored on disk; never reuse one. */
+enum cfw_interface_state {
+    CFW_INTERFACE_NEW, /* not stored */
+    CFW_INTERFACE_LOADED,
+    CFW_INTERFACE_TRIAL,
+    CFW_INTERFACE_KEPT,
+};
+struct cfw_interface {
+    uint32_t content, state;
+};
+#define CFW_INTERFACES 8
+
 /* Settings live in RAM and reach the disk only through cfw_store_flush(), which
  * runs at boot when no valid store file existed, before sleep and around USB
  * disk mode. */
@@ -35,8 +50,9 @@ void cfw_store_set(uint32_t key, const void *data, uint32_t size);
 /* Drops every record. Reset All Settings calls it so records of features that
  * became extensions are not imported again on the next boot. */
 void cfw_store_clear(void);
-/* Preserves the last valid file in .bak before writing. Failed writes stay dirty. */
-void cfw_store_flush(void);
+/* Preserves the last valid file in .bak before writing. Failed writes stay dirty.
+ * 1 when the file on the disk holds every record. */
+int cfw_store_flush(void);
 
 /* Independent stores share the CFWP envelope, checksum and backup policy.
  * Capacity is in words, including the four-word header. */

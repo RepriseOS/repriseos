@@ -19,6 +19,7 @@
 #undef _Static_assert
 
 struct frame *rvx_drawing;
+rv_color rvx_role_color(uint8_t role) { return role; }
 
 const void *rvx_drawn_bitmap(const struct bitmap *bitmap, u32 *size)
 {
