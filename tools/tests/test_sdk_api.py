@@ -155,6 +155,17 @@ class SdkApiTests(unittest.TestCase):
             text("rvx-sdk/rv_api.h"),
         )
 
+    def test_cache_files_are_declared(self):
+        core = tomllib.loads(text("rvx-sdk/core.toml"))
+        since = {entry["name"]: entry["since"] for entry in core["exports"]}
+        header = text("rvx-sdk/rv_api.h")
+        for name in ("rv_cache_open", "rv_cache_delete", "rv_cache_list"):
+            with self.subTest(export=name):
+                self.assertEqual(since[name], "2.70")
+                self.assertIn(
+                    f"int ({name})(rv_extension_handle self, const char *name", header
+                )
+
     def test_stock_settings_keep_their_ids(self):
         body = re.search(
             r"enum rv_stock_setting \{(.*?)\};", text("rvx-sdk/rv_api.h"), re.S

@@ -682,6 +682,23 @@ int rv_folder_list(rv_extension_handle self, const char *name,
     return rvx_folder_list(PKG, name, each, arg);
 }
 
+int rv_cache_open(rv_extension_handle self, const char *name, enum rv_file_mode mode,
+                  struct rv_file **file)
+{
+    return rvx_cache_file_open(PKG, name, mode, (File **)file);
+}
+
+int rv_cache_delete(rv_extension_handle self, const char *name)
+{
+    return rvx_cache_file_delete(PKG, name);
+}
+
+int rv_cache_list(rv_extension_handle self, const char *name,
+                  void (*each)(const char *entry, int is_folder, void *arg), void *arg)
+{
+    return rvx_cache_folder_list(PKG, name, each, arg);
+}
+
 int rv_content_open(rv_extension_handle self, const char *name, struct rv_file **file)
 {
     return rvx_content_open(PKG, name, (File **)file);

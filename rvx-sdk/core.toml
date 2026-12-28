@@ -89,6 +89,9 @@ exports = [
     { name = "rv_firmware_open", since = "2.0" },
     { name = "rv_file_open_path", since = "2.38" },
     { name = "rv_file_size", since = "2.38" },
+    { name = "rv_cache_open", since = "2.70" },
+    { name = "rv_cache_delete", since = "2.70" },
+    { name = "rv_cache_list", since = "2.70" },
     # Text
     { name = "rv_format_number", since = "2.0" },
     { name = "rv_format_size", since = "2.0" },
