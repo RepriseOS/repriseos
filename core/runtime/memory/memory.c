@@ -25,17 +25,26 @@
  * Nothing reads them while browsing and a later request rebuilds the same order,
  * so the import's end releases them (4 bytes per track each). Orders read from
  * the iTunesDB stay: a rebuild would sort them with Apple's collation instead of
- * the order iTunes wrote. */
+ * the order iTunes wrote.
+ *
+ * Every list gets order 2 as well, from MediaList_RenumberShuffleRanks at the end of
+ * its import. That call drops an order 2 of the iTunesDB, and the ranks stay in the
+ * entries. A list with shuffle on rebuilds the order when it is read. The lists of
+ * MediaBrowser_library lose it here: the music playlists. Podcasts and Genius Mixes
+ * are not among them. Order 1 of a playlist stays: it can be one iTunes wrote. */
 static void release_import_orders(uint8_t *owner)
 {
     static const uint8_t built_orders[] = {2, 22, 26, 29};
-    struct MediaList **slot =
+    struct MediaList **lists =
         owner ? RV_FIELD(owner, MediaBrowser_library, struct MediaList **) : 0;
-    struct MediaList *library = slot ? *slot : 0;
-    if (!library)
+    u32 count = lists ? RV_FIELD(owner, MediaBrowser_library_count, u32) : 0;
+    if (!count || !lists[0])
         return;
     for (u32 i = 0; i < sizeof built_orders; i++)
-        NATIVE_CALL(MediaList_InvalidateOrderCache)(library, built_orders[i]);
+        NATIVE_CALL(MediaList_InvalidateOrderCache)(lists[0], built_orders[i]);
+    for (u32 i = 1; i < count; i++)
+        if (lists[i])
+            NATIVE_CALL(MediaList_InvalidateOrderCache)(lists[i], built_orders[0]);
 }
 
 /* The size chosen after the import. */
