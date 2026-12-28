@@ -1590,6 +1590,28 @@ int (rv_media_menu_prepare)(rv_extension_handle self,
                             const struct rv_media_selection *selection, uint32_t index);
 int (rv_media_menu_row)(rv_extension_handle self, uint32_t index, struct rv_menu_row *row);
 int (rv_media_menu_row_select)(rv_extension_handle self, uint32_t index);
+/* The cover `artwork` (the field of rv_media_row, or rv_media_item_artwork) as a picture of
+ * `size` by `size` pixels, 1 to 240, for rv_gfx_bmap. Call it in the draw callback for each
+ * cover on screen. It never waits for the disk: covers load in the background, those of
+ * the latest draw first and in the order of the calls. A cover that a later draw of the
+ * same part of the canvas does not ask for is not loaded any more. The picture stays until
+ * the draw callback returns.
+ *
+ * RV_OK: *bitmap is the cover.
+ * RV_CONFLICT: it loads, or the music library is not there yet. *bitmap is Apple's empty
+ * cover. The canvas draws again when that changes.
+ * RV_NOT_FOUND: there is none, or it cannot be read. *bitmap is Apple's empty cover.
+ * RV_NO_MEMORY: no room beside the other covers of this draw, or on the heap. *bitmap is
+ * Apple's empty cover, and the canvas does not draw again for it.
+ * RV_BAD_ARGUMENT: outside a draw callback of the extension, or a wrong size. *bitmap is
+ * NULL.
+ *
+ * *bitmap can also be NULL when there is no memory for the empty cover. rv_gfx_bmap draws
+ * nothing then. The core keeps the last covers, 384 KB. Two seconds after the canvas was
+ * covered it frees those that are not on it, and all when less than 1 MB of the heap is
+ * free. Two seconds after the canvas closed it frees all. A canvas that is covered or
+ * slides out gets the covers it had and loads none. */
+int (rv_cover_get)(rv_extension_handle self, uint32_t artwork, int size, const void **bitmap);
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;

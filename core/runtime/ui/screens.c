@@ -858,5 +858,6 @@ PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving)
         if (f->screen->canvas.covered)
             f->screen->canvas.covered(&f->ctx);
     }
+    rvx_covers_rest();
     return result;
 }

@@ -206,6 +206,9 @@ int rvx_disk_running(void);
 void rvx_memory_bind(void);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
 void rvx_artwork_bind(void);
+/* Counts the loads of the ArtworkDB. The ids of covers from before a load can name
+ * others after it. */
+extern volatile u32 rvx_artwork_loads;
 /* Drive wake retries and the UI grace timer for unclaimed transfers. */
 void rvx_disk_bind(void);
 /* The free space and the last cluster of a FAT disk (fat_info.c). */
@@ -388,6 +391,12 @@ int rvx_events_add(Pkg *, const struct rvx_module *, uint32_t events, int backgr
 void rvx_event_feed(uint32_t event, uint32_t value);
 /* Hands out the events that wait. UI task. */
 void rvx_events_deliver(void);
+/* The calls of the core library covers. */
+struct rvx_covers_calls {
+    void (*rest)(void);
+};
+/* A screen of an extension was covered or closed: the covers a canvas had go soon. */
+void rvx_covers_rest(void);
 /* Before a sleep: the file task rests, then the timers stop. */
 void rvx_sleeps(void);
 /* After a sleep: both go on, then WAKE. */

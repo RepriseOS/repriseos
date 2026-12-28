@@ -80,6 +80,7 @@ interface ran.
 | `accessory` | `rv_accessory_*` | 11,328 |
 | `alarms` | `rv_alarm_*` | 1,848 |
 | `battery` | `rv_battery_get`, and the `battery` event | 1,636 |
+| `covers` | `rv_cover_get` | 4,108 |
 | `events` | `rv_event_*`, and the events a manifest lists | 5,872 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,732 |
@@ -91,6 +92,12 @@ interface ran.
 | `titlebar` | `rv_gfx_title_bar` | 1,472 |
 | `trial` | none: the trial start of an interface | 1,604 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
+
+`covers` holds up to 384 KB of pictures while a canvas shows them, one empty cover
+per size, and 21 KB more while it loads. Two seconds after another screen covered
+the canvas only the pictures on it stay, at most 150 KB for a screen where none
+overlap. They go too when less than 1 MB of the heap is free. After the canvas
+closed none stays.
 
 With none of them loaded the runtime keeps about 28 KB off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,

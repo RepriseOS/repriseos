@@ -1,0 +1,499 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+
+/* Covers for a canvas (rv_cover_get).
+ *
+ * The iPod's ArtworkDB lists each cover as thumbnails of fixed sizes in large files.
+ * The UI task looks the thumbnail up and copies its path and place. The file task
+ * reads and scales it, a few rows at a time, and never touches the database, which a
+ * library load can free. One cover loads at a time, so the file work of extensions
+ * goes between two covers. A picture stays until BUDGET is spent or the library loads
+ * again. REST_MS after the canvas was covered only what is on it stays, and after it
+ * closed nothing. */
+
+#include "covers.h"
+#include "runtime/loader/assets.h"
+#include "runtime/services/ui_timer.h"
+#include "runtime/ui/pages.h"
+#include "osos.h"
+#include "osos-2.0.5.h"
+#include "rv_api.h"
+
+enum {
+    BUDGET = 384 * 1024, /* two and a half screens of 16-bit pixels */
+    MISSING_MAX = 32,
+    REDRAW_US = 100000, /* while more covers load */
+    RETRY_MS = 100,     /* no memory for a load, or the library is not there yet */
+    REST_MS = 2000,     /* a screen above the canvas may close at once */
+};
+
+enum { QUEUED, LOADING, READY, MISSING };
+
+static struct cover {
+    struct cover *next;
+    Pkg *owner;                /* counts its bytes */
+    const struct frame *frame; /* the canvas that asked, only compared */
+    void *bmap;                /* NULL when MISSING */
+    u32 artwork;               /* 0: Apple's empty cover */
+    u32 pass;                  /* rvx_ui_pass of its last call */
+    u32 order;                 /* of its last call */
+    u32 stamp;                 /* of the picture the empty cover was made from */
+    struct rv_rect clip;       /* what the draw of its last call covered */
+    uint16_t size;
+    uint8_t state;
+    uint8_t gone; /* a later draw of the same part did not ask for it */
+} *covers;
+
+static struct cover_job *job;
+static struct cover *loading;
+static uint8_t dropped; /* `loading` left the list */
+static uint8_t started, stale, waiting;
+static uint8_t awaited;     /* a canvas asked before the library was there */
+static struct frame *asker; /* the canvas in front that called last */
+static u32 held;            /* bytes of the pictures, without the empty covers */
+static u32 order, loads, last_redraw, last_pass;
+
+/* The latest draw of the canvas in front, NULL once settle has gone over it. */
+static struct {
+    const struct frame *frame;
+    u32 pass;
+    struct rv_rect clip;
+} drawn;
+
+static u32 bmap_bytes(u32 size)
+{
+    return BMap_payload + 2 * ((size + 1) & ~1u) * size;
+}
+
+static void free_picture(struct cover *c)
+{
+    if (!c->bmap)
+        return;
+    held -= c->artwork ? bmap_bytes(c->size) : 0;
+    rvx_count_free(c->owner, bmap_bytes(c->size));
+    osos_import_free(c->bmap);
+    c->bmap = NULL;
+}
+
+static void discard(struct cover *c)
+{
+    free_picture(c);
+    rvx_count_free(c->owner, sizeof *c);
+    osos_import_free(c);
+}
+
+/* The file task still writes to a cover that loads: `loaded` frees it. */
+static void drop(struct cover *c)
+{
+    struct cover **link = &covers;
+    while (*link != c)
+        link = &(*link)->next;
+    *link = c->next;
+    if (c == loading)
+        dropped = 1;
+    else
+        discard(c);
+}
+
+static void drop_all(void)
+{
+    while (covers)
+        drop(covers);
+}
+
+static int older(const struct cover *a, const struct cover *b)
+{
+    return (int32_t)(a->pass - b->pass) < 0;
+}
+
+/* The cover to give up first: one no canvas shows, then the longest unused. Never
+ * one this draw asked for: pictures the callback got stay until it returns. */
+static struct cover *spare(void)
+{
+    struct cover *found = NULL;
+    for (struct cover *c = covers; c; c = c->next)
+        if (c->bmap && c != loading && c->pass != rvx_ui_pass &&
+            (!found || c->gone > found->gone ||
+             (c->gone == found->gone && older(c, found))))
+            found = c;
+    return found;
+}
+
+static struct cover *find(u32 artwork, u32 size)
+{
+    struct cover *c = covers;
+    while (c && (c->artwork != artwork || c->size != size))
+        c = c->next;
+    return c;
+}
+
+/* ---- Which covers are on screen ---- */
+
+static int contains(const struct rv_rect *a, const struct rv_rect *b)
+{
+    return b->x >= a->x && b->y >= a->y && b->x + b->width <= a->x + a->width &&
+           b->y + b->height <= a->y + a->height;
+}
+
+static int same_rect(const struct rv_rect *a, const struct rv_rect *b)
+{
+    return contains(a, b) && contains(b, a);
+}
+
+/* The latest draw has ended. A cover whose part of the canvas it drew and which it did
+ * not ask for has left the screen. One that waits needs no load then. */
+static void settle(void)
+{
+    if (!drawn.frame)
+        return;
+    for (struct cover *c = covers, *next; c; c = next) {
+        next = c->next;
+        if (c->frame != drawn.frame || (int32_t)(c->pass - drawn.pass) >= 0 ||
+            !contains(&drawn.clip, &c->clip))
+            continue;
+        c->gone = 1;
+        if (c->state == QUEUED)
+            drop(c);
+    }
+    drawn.frame = NULL;
+}
+
+static int shows(const struct frame *f)
+{
+    return f && f == rvx_shown() && !f->covered;
+}
+
+static int is_open(const struct frame *f)
+{
+    const struct frame *open = rvx_top;
+    while (open && open != f)
+        open = open->parent;
+    return open && !open->leaving;
+}
+
+static void asked(struct cover *c, const struct frame *f, int front)
+{
+    c->pass = rvx_ui_pass;
+    c->order = order++;
+    c->gone = 0;
+    c->clip = *rv_gfx_clip();
+    /* The canvas that slides out may share a cover with the one in front. */
+    if (front || !is_open(c->frame))
+        c->frame = f;
+}
+
+static struct cover *add(Pkg *owner, u32 artwork, u32 size)
+{
+    u32 bytes = bmap_bytes(size);
+    struct cover *c;
+    /* There is one empty cover per size, beside the budget. */
+    while (artwork && held + bytes > BUDGET) {
+        if (!(c = spare()))
+            return NULL;
+        drop(c);
+    }
+    rvx_trim_bitmaps(bytes + sizeof *c);
+    uint8_t *b;
+    while (!(b = osos_import_alloc(bytes))) {
+        if (!(c = spare()))
+            return NULL;
+        drop(c);
+    }
+    if (!(c = osos_import_alloc(sizeof *c))) {
+        osos_import_free(b);
+        return NULL;
+    }
+    u32 stride = 2 * ((size + 1) & ~1u);
+    RV_FIELD(b, BMap_format, uint16_t) = BMapFormat_RGB565;
+    RV_FIELD(b, BMap_stride, uint16_t) = (uint16_t)stride;
+    RV_FIELD(b, BMap_depth, uint8_t) = 16;
+    ((int32_t *)(void *)(b + BMap_bounds))[2] = (int32_t)size;
+    ((int32_t *)(void *)(b + BMap_bounds))[3] = (int32_t)size;
+    RV_FIELD(b, BMap_payload_bytes, u32) = stride * size;
+    rvx_count_alloc(owner, bytes);
+    rvx_count_alloc(owner, sizeof *c);
+    held += artwork ? bytes : 0;
+    c->owner = owner;
+    c->bmap = b;
+    c->artwork = artwork;
+    c->size = (uint16_t)size;
+    c->next = covers;
+    covers = c;
+    return c;
+}
+
+/* ---- Loading ---- */
+
+static void turn_fired(struct rvx_ui_timer *);
+static void rest_fired(struct rvx_ui_timer *);
+static void loaded(void *arg, int result);
+static struct rvx_ui_timer turn = {.fired = turn_fired},
+                           resting = {.fired = rest_fired};
+
+/* The cover has no picture and is not tried again while its entry stays. Of these the
+ * longest unused go above MISSING_MAX. Those of the latest draw stay, whatever their
+ * number: without its entry each would load and draw again without an end. */
+static void lose(struct cover *c)
+{
+    free_picture(c);
+    c->state = MISSING;
+    for (;;) {
+        u32 count = 0;
+        struct cover *old = NULL;
+        for (c = covers; c; c = c->next)
+            if (c->state == MISSING) {
+                count++;
+                if (c->pass != last_pass && (!old || older(c, old)))
+                    old = c;
+            }
+        if (count <= MISSING_MAX || !old)
+            return;
+        drop(old);
+    }
+}
+
+/* The next cover of the latest draw, in the order it asked. */
+static struct cover *wanted(void)
+{
+    struct cover *found = NULL;
+    for (struct cover *c = covers; c; c = c->next)
+        if (c->state == QUEUED &&
+            (!found || older(found, c) ||
+             (c->pass == found->pass && (int32_t)(c->order - found->order) < 0)))
+            found = c;
+    return found;
+}
+
+static void free_job(void)
+{
+    if (!job)
+        return;
+    rvx_count_free(NULL, sizeof *job);
+    osos_import_free(job);
+    job = NULL;
+}
+
+static void load_next(void)
+{
+    if (loading)
+        return;
+    if (!rvx_drawing)
+        settle();
+    void *browser = shows(asker) ? cover_browser() : NULL;
+    struct cover *c = browser ? wanted() : NULL;
+    if (c && !job && (job = osos_import_alloc(sizeof *job)))
+        rvx_count_alloc(NULL, sizeof *job);
+    while (c && job && !cover_find(browser, c->artwork, c->size, job)) {
+        lose(c);
+        stale = 1;
+        c = wanted();
+    }
+    if (!c) {
+        free_job();
+        return;
+    }
+    if (job)
+        job->out = (uint16_t *)(void *)((uint8_t *)c->bmap + BMap_payload);
+    if (!job || rvx_core_async(cover_load, loaded, job) != OK) {
+        waiting = 1;
+        rvx_ui_timer_arm(&turn, RETRY_MS);
+        return;
+    }
+    c->state = LOADING;
+    loading = c;
+}
+
+/* Each redraw draws the whole canvas, so covers that come close together share one. */
+static void redraw(void)
+{
+    u32 now = cover_clock();
+    if (!stale || (loading && now - last_redraw < REDRAW_US))
+        return;
+    stale = 0;
+    last_redraw = now;
+    if (shows(asker))
+        rvx_canvas_redraw(asker);
+}
+
+static void loaded(void *arg, int result)
+{
+    (void)arg;
+    struct cover *c = loading;
+    loading = NULL;
+    if (dropped) {
+        dropped = 0;
+        discard(c); /* its room can be what a cover of the canvas lacked */
+    } else {
+        c->state = READY;
+        if (result != OK)
+            lose(c);
+    }
+    stale = 1;
+    load_next();
+    redraw();
+}
+
+static void turn_fired(struct rvx_ui_timer *timer)
+{
+    waiting = 0;
+    if (awaited && shows(asker) && !cover_browser()) {
+        rvx_ui_timer_start(timer, RETRY_MS);
+        return;
+    }
+    /* A canvas that is covered draws when it returns. */
+    stale |= awaited;
+    awaited = 0;
+    load_next();
+    redraw();
+}
+
+/* ---- The canvas ---- */
+
+/* The canvas in front keeps all. One that is covered keeps what is on it while the
+ * heap has room and the library is there, so its return reads nothing from the disk. */
+static void rest_fired(struct rvx_ui_timer *timer)
+{
+    (void)timer;
+    settle();
+    int keep = cover_browser() && bitmap_room(rv_heap_free_bytes(), 0);
+    for (struct cover *c = covers, *next; c; c = next) {
+        next = c->next;
+        if (!shows(c->frame) &&
+            (!keep || c->gone || c->state == QUEUED || !is_open(c->frame)))
+            drop(c);
+    }
+    load_next(); /* frees the job */
+}
+
+/* A canvas was covered or closed. It may draw once more for its transition. */
+static void rest(void)
+{
+    if (covers)
+        rvx_ui_timer_start(&resting, REST_MS);
+}
+
+/* Apple's empty cover. A theme writes over the picture in place, so some of its pixels
+ * tell whether the copy is still the same. */
+static const void *empty(Pkg *p, const struct frame *f, int front, u32 size)
+{
+    struct cover *c = find(0, size);
+    if (c && c->pass == rvx_ui_pass)
+        return c->bmap;
+    u32 side = 0, pitch = 0, stamp = 0x811c9dc5;
+    const uint16_t *pixels = cover_proxy(&side, &pitch);
+    if (!pixels)
+        return NULL;
+    for (u32 y = 0; y < side; y++)
+        stamp = (stamp ^ pixels[y * (pitch + 1)]) * 0x01000193;
+    if (!c && !(c = add(p, 0, size)))
+        return NULL;
+    asked(c, f, front);
+    if (c->state == READY && c->stamp == stamp)
+        return c->bmap;
+    struct area *area = osos_import_alloc(sizeof *area); /* too large for the stack */
+    c->state = READY;
+    c->stamp = area ? stamp : 0;
+    if (!area)
+        return c->bmap;
+    area_init(area, (uint16_t *)(void *)((uint8_t *)c->bmap + BMap_payload),
+              (size + 1) & ~1u, side, size);
+    for (u32 y = 0; y < side; y++)
+        area_row(area, pixels + y * pitch);
+    osos_import_free(area);
+    return c->bmap;
+}
+
+/* The canvas in front draws, `asker` from here on. */
+static void begin(struct frame *f)
+{
+    const struct rv_rect *clip = rv_gfx_clip();
+    if (drawn.frame != f || drawn.pass != rvx_ui_pass || !same_rect(&drawn.clip, clip))
+        settle();
+    asker = f;
+    drawn.frame = f;
+    drawn.pass = rvx_ui_pass;
+    drawn.clip = *clip;
+}
+
+int rv_cover_get(rv_extension_handle self, uint32_t artwork, int size,
+                 const void **bitmap)
+{
+    Pkg *p = (Pkg *)self;
+    struct frame *f = rvx_drawing;
+    if (!bitmap)
+        return RV_BAD_ARGUMENT;
+    *bitmap = NULL;
+    if (!p || !f || rvx_drawer(f) != p || size < 1 || size > AREA_SIZE_MAX)
+        return RV_BAD_ARGUMENT;
+    if (!started) {
+        started = 1;
+        rvx_ui_timer_init(&turn);
+        rvx_ui_timer_init(&resting);
+    }
+    /* An id may name another cover now. Not between two calls of one draw. */
+    if (loads != rvx_artwork_loads && last_pass != rvx_ui_pass) {
+        loads = rvx_artwork_loads;
+        drop_all();
+    }
+    last_pass = rvx_ui_pass;
+    int front = shows(f);
+    if (front)
+        begin(f);
+    void *browser = cover_browser();
+    struct cover *c = artwork ? find(artwork, (u32)size) : NULL;
+    int result = !artwork ? RV_NOT_FOUND : RV_CONFLICT;
+    if (artwork && !c && front && !browser) {
+        awaited = 1;
+        rvx_ui_timer_arm(&turn, RETRY_MS);
+    } else if (artwork && !c && front) {
+        if (!cover_find(browser, artwork, (u32)size, NULL))
+            result = RV_NOT_FOUND;
+        else if (!(c = add(p, artwork, (u32)size)))
+            result = RV_NO_MEMORY;
+    }
+    if (c) {
+        asked(c, f, front);
+        if (c->state == READY) {
+            *bitmap = c->bmap;
+            return RV_OK;
+        }
+        if (c->state == MISSING)
+            result = RV_NOT_FOUND;
+        else if (!waiting)
+            load_next();
+        /* The lookup can fail in there. */
+        if (c->state == MISSING)
+            result = RV_NOT_FOUND;
+    }
+    *bitmap = empty(p, f, front, (u32)size);
+    return result;
+}
+
+/* `m` of `p` unloads. The file task uses only the library's memory. */
+static void forget(Pkg *p, const struct rvx_module *m)
+{
+    if (m != p->modules)
+        return;
+    for (struct cover *c = covers, *next; c; c = next) {
+        next = c->next;
+        if (c->owner != p)
+            continue;
+        if (c == loading) {
+            rvx_count_free(p, bmap_bytes(c->size));
+            rvx_count_free(p, sizeof *c);
+            rvx_count_alloc(NULL, bmap_bytes(c->size));
+            rvx_count_alloc(NULL, sizeof *c);
+            c->owner = NULL;
+        }
+        drop(c);
+    }
+}
+
+static int idle(void)
+{
+    return !started;
+}
+
+static const struct rvx_covers_calls calls = {rest};
+
+const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
+    RVX_LIBRARY_MAGIC, rvx_library_exports, forget, idle, &calls};

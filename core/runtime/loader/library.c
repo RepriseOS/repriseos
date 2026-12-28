@@ -152,6 +152,13 @@ void rvx_events_deliver(void)
         ((const struct rvx_events_calls *)l->calls)->deliver();
 }
 
+void rvx_covers_rest(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_COVERS);
+    if (l)
+        ((const struct rvx_covers_calls *)l->calls)->rest();
+}
+
 void rvx_sleeps(void)
 {
     rvx_files_sleep();

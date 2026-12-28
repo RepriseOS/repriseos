@@ -8,6 +8,7 @@ A MediaItem is a non-owning view of a library record. `rv_player_current` and `r
 |---|---|
 | `rv_media_item_valid(item)` | the item views a record that is still in the library |
 | `rv_media_item_same(a, b)` | the two view the same record; a record slot reused after a library reload does not match |
+| `rv_media_item_artwork(item)` | the id of the item's cover for [`rv_cover_get`](#covers), 0 for none |
 | `rv_media_item_value(item, slot)` | calls the getter at `slot`, a `MediaItem_*_method` offset such as `MediaItem_duration_method`, and returns its word |
 | `rv_media_item_text(item, slot, string)` | calls a getter that fills a NativeString, such as `MediaItem_title_method`, and returns its UTF-8, NULL when empty. Free `string` with `NativeString_Destroy` once done with the text |
 | `rv_player_lock()`, `rv_player_unlock(player)` | `lock` takes the MediaPlayer's mutex, which stops the playback task changing the track or list during a read, and returns the player; `unlock` releases it. `lock` returns NULL before the extension's [`ready`](modules.md#the-start). Call `unlock` only with a player |
@@ -155,6 +156,38 @@ for (uint32_t i = 0; rv_media_menu_row(self, i, &row) == RV_OK; i++)
 - `rv_media_menu_open`, `rv_media_row_select` and the next `rv_media_menu_prepare` end the menu.
 - A chosen row can close your canvas. Do nothing with it after `rv_media_menu_row_select`.
 - `RV_NOT_FOUND` means that Apple has no menu for the row or that nothing plays.
+
+## Covers
+
+`rv_cover_get(self, row.artwork, size, &bitmap)` gives the cover of a row as a square picture. Call it in the draw callback.
+
+```c
+const void *cover;
+rv_cover_get(self, kept[i].artwork, 55, &cover);
+rv_gfx_bmap(6, y, cover);
+```
+
+- The call never waits for the disk. A cover that is not loaded yet shows as Apple's empty cover. The canvas draws again when it is there.
+- `size` is 1 to 240 pixels. Up to 55 pixels the core reads 6 KB of the disk, up to 128 pixels 32 KB, above that 200 KB.
+- Ask for every cover on screen in each draw. A draw that covers a part of the canvas may leave out the covers outside `rv_gfx_clip`.
+- The core loads the covers of the latest draw first. It does not load a cover that has left the screen.
+- Ask for the covers of the next row too when they should be there before the wheel reaches them.
+- The picture stays until the draw callback returns. Do not keep the pointer.
+- The covers of one draw have 384 KB together. A cover of 87 pixels takes 15 KB, one of 240 pixels 113 KB. `RV_NO_MEMORY` means that one more does not fit.
+- Two seconds after another screen covered the canvas, the core frees the covers that are not on it. It frees the others too when less than 1 MB of the heap is free.
+- Two seconds after the canvas closed, the core frees all its covers.
+- Keep `row.artwork` with the texts you keep. Read the rows again after the event `library`: the ids can change.
+- `rv_media_item_artwork(item)` gives the id for a media item, such as the [song that plays](player.md#state).
+
+| Returns | When | `bitmap` |
+|---|---|---|
+| `RV_OK` | the cover is there | the cover |
+| `RV_CONFLICT` | it loads, or the music library is not there yet | the empty cover |
+| `RV_NOT_FOUND` | the row has no cover, or its file cannot be read | the empty cover |
+| `RV_NO_MEMORY` | no room beside the other covers of this draw, or on the heap. The canvas does not draw again for it | the empty cover |
+| `RV_BAD_ARGUMENT` | outside a draw callback of the extension, or a wrong size | NULL |
+
+`bitmap` is NULL too when there is no memory for the empty cover. `rv_gfx_bmap` draws nothing then.
 
 ## Library reload
 

@@ -118,6 +118,7 @@ exports = [
     { name = "rv_media_menu_row", since = "3.0" },
     { name = "rv_media_menu_row_select", since = "3.0" },
     { name = "rv_media_row_select", since = "3.0" },
+    { name = "rv_cover_get", since = "3.0" },
     # Player and queue
     { name = "rv_player_get", since = "3.0" },
     { name = "rv_player_item", since = "3.0" },

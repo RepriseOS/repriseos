@@ -22,7 +22,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Firmware symbols](firmware-symbols.md) | Where Apple's names come from, adding a name, migration guide |
 | [Audio effects](audio.md) | The output PCM site and the effect stages |
 | [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
-| [Media items](media.md) | Reading what a context menu opened on, the player's item and the rows of Apple's lists |
+| [Media items](media.md) | Reading what a context menu opened on, the player's item, the rows of Apple's lists, and covers |
 | [Player and queue](player.md) | Playing a list, controlling the player, changing the queue |
 | [Events](events.md) | Learning that the song, the queue, the clock, the power or the library changed |
 | [Accessories](accessory.md) | A session with an accessory on USB or the dock's serial pins: messages, identity, digital audio, raw serial |

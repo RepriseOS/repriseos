@@ -33,6 +33,16 @@ static inline int rv_media_item_same(const void *a, const void *b)
                RV_FIELD(b, MediaItem_generation, uint32_t);
 }
 
+/* The id of the item's cover for rv_cover_get, as rv_media_row gives it for a row. 0 for
+ * none, and for a file outside the library. */
+static inline uint32_t rv_media_item_artwork(const void *item)
+{
+    void *browser = App ? RV_FIELD(App, App_browser, void *) : NULL;
+    if (!browser || !rv_media_item_valid(item))
+        return 0;
+    return MediaBrowser_GetRecordArtworkId(browser, RV_FIELD(item, MediaItem_record, void *));
+}
+
 /* A getter of the item's vtable that returns a word: MediaItem_duration_method,
  * MediaItem_year_method and the rest. */
 static inline uint32_t rv_media_item_value(const void *item, uint32_t slot)
