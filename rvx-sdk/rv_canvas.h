@@ -106,8 +106,9 @@ RV_MODULE_CALL void rv_plot_curve(const struct rv_canvas *canvas, const struct r
                                   const int16_t *values, int thickness, uint8_t color);
 
 /* A row of cells across the canvas, each a paragraph-coloured title over a
- * large value, with a separator line above and dividers between. A state is
- * one of the first three, with RV_CELL_MUTED added when the value plays no
+ * large value. A separator line lies above and dividers between them. While
+ * the selection bar in lists is rounded, each cell is a tile instead. A state
+ * is one of the first three, with RV_CELL_MUTED added when the value plays no
  * part in what is chosen. */
 enum rv_cell_state {
     RV_CELL_IDLE,
@@ -123,6 +124,12 @@ RV_MODULE_CALL void rv_canvas_cells(const struct rv_canvas *canvas, int y, int h
 RV_MODULE_CALL void rv_canvas_fields(const struct rv_canvas *canvas, int y, int height,
                                      const char *const *titles, const char *const *values,
                                      const uint8_t *states, unsigned int count);
+
+/* What lies behind a cell in `state`: nothing, the tint toward the accent or the
+ * selection bar. While the bar in lists is rounded, all three have its corners,
+ * and the first is a faint tile. */
+RV_MODULE_CALL void rv_canvas_tile(const struct rv_canvas *canvas, int x, int y, int width,
+                                   int height, uint8_t state);
 
 /* The Select and Menu input of an editor whose wheel works at `depths` levels:
  * one when the wheel edits the only value and a Select release does nothing,
@@ -145,6 +152,17 @@ struct rv_editor {
 };
 RV_MODULE_CALL enum rv_editor_event rv_editor_input(struct rv_editor *editor,
                                                     const struct rv_input *input);
+
+/* `value` moved `delta` wheel steps within 0 to `last`. It plays the click wheel
+ * sound when the value changes, as Apple's lists do for a move of their
+ * selection. Call it from the input callback. */
+static inline int rv_canvas_step(int value, int delta, int last)
+{
+    int next = rv_clamp(value + delta, 0, last);
+    if (next != value)
+        Clicker_PlayClick();
+    return next;
+}
 
 /* A picture the extension computes itself, as a BMap for rv_gfx_bmap and
  * rv_gfx_bmap_rows: RGB565 rows padded to a word after the BMap header, in a

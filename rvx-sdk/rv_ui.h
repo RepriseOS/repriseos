@@ -24,7 +24,8 @@
     {.site = (site_), .handler = (fn_), .priority = (priority_), .mode = RV_HOOK_MODE_FILTER}
 #define RV_HOOK_REPLACE(site_, fn_) {.site = (site_), .handler = (fn_), .mode = RV_HOOK_MODE_REPLACE}
 #define RV_HOOK_WORD(site_, word_) {.site = (site_), .word = (word_), .mode = RV_HOOK_MODE_REPLACE}
-/* A word site that holds an address: the module's own `object_`, relocated by the loader. */
+/* A word site that holds an address, or a jump site: the module's own `object_`,
+ * relocated by the loader. */
 #define RV_HOOK_POINTER(site_, object_)                                                         \
     {.site = (site_), .handler = (object_), .mode = RV_HOOK_MODE_REPLACE}
 
@@ -71,11 +72,17 @@
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_DIALOG,                             \
      .dialog.message = (message_), .dialog.detail = (detail_), .dialog.buttons = (buttons_),     \
      .dialog.count = RV_COUNT(buttons_), .dialog.chosen = (chosen_) __VA_OPT__(, ) __VA_ARGS__}
-/* `.progress.cancel = fn` lets Menu stop the work. */
+/* `.progress.cancel = fn` lets Menu stop the work. `.progress.keep_awake`
+ * keeps the iPod awake while the screen is open (rv_keep_awake). */
 #define RV_SCREEN_PROGRESS(id_, title_, message_, detail_, bar_, ...)                           \
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_PROGRESS,                           \
      .progress.message = (message_), .progress.detail = (detail_), .progress.bar = (bar_)        \
          __VA_OPT__(, ) __VA_ARGS__}
+/* Optional .bitmap or .status.stock_icon, .status.bar, .status.input and
+ * .status.keep_awake. Refresh after changing the value or either line. */
+#define RV_SCREEN_STATUS(id_, title_, message_, detail_, ...)                                  \
+    {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_STATUS,                             \
+     .status.message = (message_), .status.detail = (detail_) __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SCREEN_CANVAS(id_, title_, draw_, input_, ...)                                       \
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_CANVAS,                             \
      .canvas.draw = (draw_), .canvas.input = (input_) __VA_OPT__(, ) __VA_ARGS__}
@@ -122,7 +129,7 @@
     {.key = (key_), .type = RV_SETTING_TYPE_BOOL, .fallback = (fallback_), .maximum = 1,       \
      .label = (label_)}
 /* The core's Logging switch (RV_SETTING_KEY_LOGGING), on by default when
- * `fallback_` is 1; Extension Info shows it. */
+ * `fallback_` is 1; Extensions shows it. */
 #define RV_SETTING_LOGGING(fallback_) RV_SETTING_BOOL(RV_SETTING_KEY_LOGGING, 0, fallback_)
 #define RV_SETTING_INT(key_, label_, fallback_, minimum_, maximum_)                             \
     {.key = (key_), .type = RV_SETTING_TYPE_INT, .fallback = (fallback_),                     \

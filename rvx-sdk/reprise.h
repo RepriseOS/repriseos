@@ -20,7 +20,7 @@ uint32_t (reprise_legacy_preference)(uint32_t key, void *data, uint32_t capacity
  * reprise_extension_loaded for the actual load state. A file
  * it refuses has no manifest. Its category is NONE, its kind is EXTENSION, it
  * has a path and at most an id, and its state is NO_MEMORY or one from
- * INCOMPATIBLE on. */
+ * INCOMPATIBLE to DUPLICATE. */
 enum reprise_extension_state {
     REPRISE_EXTENSION_RUNNING,
     REPRISE_EXTENSION_CONFLICT,       /* `holder` (NULL: the core) holds a content
@@ -35,6 +35,7 @@ enum reprise_extension_state {
     REPRISE_EXTENSION_TOO_NEW,       /* needs a newer RepriseOS */
     REPRISE_EXTENSION_UNREADABLE,    /* damaged, or a manifest the core refuses */
     REPRISE_EXTENSION_DUPLICATE,     /* an earlier file has the same id */
+    REPRISE_EXTENSION_DISABLED,      /* skipped by user preference */
 };
 
 /* The manifest's category. Values are never reused. A library reports NONE
@@ -48,6 +49,7 @@ enum reprise_extension_category {
     REPRISE_CATEGORY_SYSTEM = 3,
     REPRISE_CATEGORY_OTHER = 4,
     REPRISE_CATEGORY_CODECS = 6,
+    REPRISE_CATEGORY_DISPLAY = 7,
 };
 
 /* What the manifest describes. A library is shared code that other
@@ -59,7 +61,8 @@ enum reprise_extension_kind {
 
 /* An installed extension. The texts stay valid until the iPod restarts. A
  * manifest text the extension leaves out is "", as are all manifest texts of
- * a refused file. */
+ * a refused file. The struct keeps this size: a later fact about an extension
+ * comes as its own function, as reprise_extension_loaded does. */
 struct reprise_extension {
     const char *path; /* "/Reprise/Extensions/balance.rvx" */
     const char *id, *name, *version, *author, *description, *note;
@@ -92,11 +95,29 @@ int (reprise_extension_loaded)(uint32_t index);
 /* The heap the core holds: the runtime image and its own screens. */
 uint32_t (reprise_core_bytes)(void);
 
-/* The Logging switch of extension `index` (docs/logging.md): 0 when it
- * declares none or is not running, 1 off, 2 on. reprise_extension_set_logging
- * stores it in the extension's settings: RV_OK; RV_NOT_FOUND when it declares
+/* A switch of an extension (API 2.38). The getters return one of the three.
+ * The setters take OFF or ON and return RV_BAD_ARGUMENT for another value. */
+enum reprise_switch {
+    REPRISE_SWITCH_NONE, /* the extension has no such switch */
+    REPRISE_SWITCH_OFF,
+    REPRISE_SWITCH_ON,
+};
+
+/* The Logging switch of extension `index` (docs/logging.md): NONE when it
+ * declares none or is not running. reprise_extension_set_logging stores
+ * `state` in the extension's settings: RV_OK; RV_NOT_FOUND when it declares
  * none or is not running; RV_NO_MEMORY when the store is full. */
 int (reprise_extension_logging)(uint32_t index);
-int (reprise_extension_set_logging)(uint32_t index, int on);
+int (reprise_extension_set_logging)(uint32_t index, int state);
+
+/* The Startup switch: NONE for a library, a refused file and the Extensions
+ * manager. Pending compares the saved choice with the state the extension
+ * booted with. It is 0 for a crashed extension, which stays quarantined. The
+ * setter returns RV_OK after saving. Restart returns only on failure. */
+int (reprise_extension_startup)(uint32_t index);
+int (reprise_extension_set_startup)(uint32_t index, int state);
+int (reprise_extension_pending)(uint32_t index);
+int (reprise_restart_pending)(void);
+int (reprise_restart)(void);
 
 #endif

@@ -10,11 +10,12 @@ import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helper_test import INVENTORY_PRINT, MOCK, inventory_files, inventory_rows
 
 HERE = Path(__file__).resolve().parents[1]
-READER = HERE.parent / "loader/hfsplus"
+READER = HERE.parent / "boot/hfsplus"
 BLOCK = 4096
 
 # The disk is an image file; FAT entry points are never reached on HFS+.
@@ -115,6 +116,7 @@ static void report_traffic(void)
 }
 
 /* hfs-test IMAGE install|keep|batch|staged|inspect|remove [LOCAL=/ipod/path ...]
+ * hfs-test IMAGE extension /Reprise/Extensions/NAME.rvx removes one package.
  * batch marks every file but the last with UPLOAD_MORE, staged every file.
  * Prints "none" without an HFS+ volume, else one result line per request and
  * one for the end of the session when that changes the result.
@@ -131,23 +133,25 @@ int main(int argc, char **argv)
     const char *mode = argv[2];
     bool drop = !strcmp(mode, "drop");
     bool inventory = !strcmp(mode, "inventory");
+    bool extension = !strcmp(mode, "extension");
     unsigned overwrite = inventory || !strcmp(mode, "inspect") || drop ? 2 : !strcmp(mode, "remove") ? 3 :
-                         !strcmp(mode, "keep") ? 0 : 1;
+                         extension ? UPLOAD_REMOVE_EXTENSION : !strcmp(mode, "keep") ? 0 : 1;
     bool staged = !strcmp(mode, "staged"), batch = staged || !strcmp(mode, "batch");
     uint8_t *data = NULL;
     struct upload_config c;
-    if (argc > 3 && !drop) {
+    if (argc > 3 && !drop && !extension) {
         configure(&c, argv[3], overwrite, &data);
         if (batch && (staged || argc > 4))
             c.overwrite |= UPLOAD_MORE;
     } else {
         memset(&c, 0, sizeof(c));
         c.overwrite = overwrite;
-        strcpy(c.path, "/Reprise/x");
+        strcpy(c.path, extension ? argv[3] : "/Reprise/x");
     }
     memcpy(&upload_config, &c, sizeof(c));
     memset(test_result.nonce, 7, 16);
-    if (!upload_prepare_hfs(sectors)) {
+    const char *block = getenv("HFS_TEST_BLOCK");
+    if (!upload_prepare_hfs(sectors, block ? atoi(block) : 0)) {
         puts("none");
         return 0;
     }
@@ -298,6 +302,26 @@ def classic_disk(volume):
     start = base + (1 + map_blocks) * BLOCK
     disk[start : start + len(volume)] = volume
     return disk
+
+
+def small_unit_disk(volume):
+    """A partition map in units of 512 bytes. The volume starts inside a
+    4 KiB block."""
+    start = 65
+    blocks = start + len(volume) // 512
+    disk = bytearray(start * 512)
+    disk[:8] = b"ER" + struct.pack(">HI", 512, blocks)
+    for i, (first, count, kind) in enumerate(
+        [
+            (1, start - 1, b"Apple_partition_map"),
+            (start, len(volume) // 512, b"Apple_HFS"),
+        ],
+        1,
+    ):
+        disk[i * 512 : i * 512 + 2] = b"PM"
+        struct.pack_into(">III", disk, i * 512 + 4, 2, first, count)
+        disk[i * 512 + 48 : i * 512 + 48 + len(kind)] = kind
+    return bytes(disk) + bytes(volume)
 
 
 def set_attribute(disk, path):
@@ -543,12 +567,15 @@ extern struct storage_result test_storage;
         os.environ.get("REPRISE_TEST_RVX"), "requires a local homebrew RVX"
     )
     def test_extension_inventory_does_not_change_volume(self):
-        files = inventory_files(Path(os.environ["REPRISE_TEST_RVX"]).read_bytes())
+        files = inventory_files(
+            Path(os.environ["REPRISE_TEST_RVX"]).read_bytes(),
+            b"RepriseOS default extensions 12\n",
+        )
         self.assertEqual(
             self.helper("batch", files), [f"rc=0 {path}" for path, _ in files]
         )
         before = self.disk.read_bytes()
-        self.assertEqual(set(self.helper("inventory")), inventory_rows(files[0][1]))
+        self.assertEqual(set(self.helper("inventory")), inventory_rows(files[0][1], 12))
         self.assertEqual(self.disk.read_bytes(), before)
 
     def test_upload_creates_folders_and_reads_back(self):
@@ -596,6 +623,22 @@ extern struct storage_result test_storage;
                 ),
             )
         self.assertRegex(self.helper("remove")[0], r"^rc=0 existing=0 free=\d+$")
+
+    def test_one_package_goes_and_the_others_stay(self):
+        files = self.install()
+        remove = lambda path: run(  # noqa: E731
+            self.root / "hfs-test", self.disk, "extension", path
+        ).splitlines()[0]
+        self.assertRegex(remove("/Reprise/Extensions/eq.rvx"), "^rc=0 existing=4 ")
+        self.assertRegex(remove("/Reprise/Extensions/eq.rvx"), "^rc=0 existing=0 ")
+        self.assertRegex(remove("/Reprise/Extensions/fx/dsp.rvx"), "^rc=-302 ")
+        self.assertRegex(remove("/Reprise/Firmware/loader.bin"), "^rc=-302 ")
+        with MountedVolume(self, self.disk) as mount:
+            names = tree(mount)
+        self.assertNotIn("/Reprise/Extensions/eq.rvx", names)
+        for path in set(files) - {"/Reprise/Extensions/eq.rvx"}:
+            self.assertIn(path, names)
+        self.assertLessEqual(set(self.library), set(names))
 
     def test_mac_copied_files_go_and_locked_files_stay(self):
         files = {
@@ -1061,6 +1104,29 @@ extern struct storage_result test_storage;
                 self.assertEqual(target.read_bytes(), data)
                 ids.add(target.stat().st_ino)
             self.assertEqual(len(ids), 4)
+
+    def test_ce_ata_takes_only_volumes_of_whole_blocks(self):
+        files = [("/Reprise/a.bin", b"a")]
+        start = self.base.index(b"H+\x00\x04") - 1024
+        self.assertEqual(start % 4096, 0)
+        # The partition map of a restored image can use units of 512 bytes.
+        shifted = small_unit_disk(self.base[start:])
+        for disk, block, accepted in [
+            (self.base, 512, True),
+            (self.base, 1024, False),
+            (self.base, 4096, True),
+            (shifted, 0, True),
+            (shifted, 512, True),
+            (shifted, 4096, False),
+        ]:
+            with self.subTest(shifted=disk is shifted, block=block):
+                self.disk.write_bytes(disk)
+                with mock.patch.dict(os.environ, HFS_TEST_BLOCK=str(block)):
+                    result = self.helper("install", files)
+                self.assertEqual(result[0].startswith("rc=0"), accepted, result)
+                if not accepted:
+                    self.assertTrue(result[0].startswith("rc=-333"), result)
+                    self.assertEqual(self.disk.read_bytes(), disk)
 
     def test_disk_without_hfs_is_left_to_the_fat_checks(self):
         self.disk.write_bytes(bytes(len(self.base)))

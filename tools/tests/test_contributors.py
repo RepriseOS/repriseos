@@ -11,8 +11,7 @@ import tomllib
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import contributors
-
-from patching import rvx_texts
+from recipe import rvx_texts
 
 
 def author(name, email, login=None):
@@ -38,6 +37,7 @@ class RankTests(unittest.TestCase):
                 "a1",
                 author("Alice Smith", "alice@example.test", "Alice"),
                 author("Casey", "casey@example.test", "casey"),
+                author("Credits", "credits@example.test", "credits[bot]"),
                 author("Claude", "noreply@anthropic.com"),
                 author("Copilot", "copilot@example.test", "Copilot"),
                 author("aider (gpt-5.4)", "aider@aider.chat"),
@@ -193,7 +193,7 @@ class RosterTests(unittest.TestCase):
 
     def test_runtime_credits_read_the_roster(self):
         roster = tomllib.loads(contributors.ROSTER.read_text())
-        texts = rvx_texts.catalog(contributors.ROOT / "payload")
+        texts = rvx_texts.catalog(contributors.ROOT / "core")
 
         for table in (texts.english, texts.languages["de"]):
             for group in ("firmware", "installer"):

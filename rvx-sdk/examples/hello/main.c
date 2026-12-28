@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* The first extension of docs/sdk/README.md: a Settings row after Legal that
+/* The first extension of docs/README.md: a Settings row after Legal that
  * opens a text page. */
 
 #include "rv_api.h"

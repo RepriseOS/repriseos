@@ -17,7 +17,7 @@ manifest.toml:
     api = "2.12"                 # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
-                                 # codecs, system or other; Extension Info lists a
+                                 # codecs, display, system or other; Extensions lists a
                                  # category it does not know under Other. Not for a library
     library = true               # optional: functions other extensions call, listed under
                                  # Libraries: one module, no sites or content, nothing
@@ -46,11 +46,11 @@ manifest.toml:
                                  # on their trigger in RepriseOS; not for main
 
     [[site]]                     # a raw hook site, bound as RV_RAW_SITE(0)
-    name = "coverflow_clear"     # a label for the site
-    address = 0x08123456         # the word to patch, from the pinned firmware
+    name = "show_loading"     # a label for the site
+    address = "SITE_DiskModeController_ShowLoading_call"         # the word to patch, from the pinned firmware
     kind = "call"                # call, vtable or word
-    expected = 0xEB001234        # the word there now; the core refuses a mismatch
-    argc = 2                     # register arguments, at most 4; 0 for word
+    expected = 0xeb0119f6        # the word there now; the core refuses a mismatch
+    argc = 0                     # register arguments, at most 4; 0 for word
 
     [[asset]]
     name = "eq-icon"             # [a-z0-9_-]{1,31}
@@ -69,8 +69,7 @@ manifest.toml:
     file = "song.mp3"
     compress = false             # data only; keeps it raw so rv_asset_read can seek
 
-Raw sites are for code no core site covers yet; first-party extensions use core
-sites only.
+Raw sites are for code no core site covers yet.
 
 credits.toml beside manifest.toml names the extension's copyright holders and
 the outside works it contains (credits.py). rvx-pack writes the Notice and
@@ -111,8 +110,15 @@ STABILITY = {"alpha": 1, "beta": 2, "stable": 3}  # flags bits 0-1
 LIBRARY = 1 << 2  # flags bit 2: RVX_MANIFEST_LIBRARY
 # enum reprise_extension_category. Values are never reused: 5 is how an SDK
 # before API 2.6 packed a library. A library has category 0.
-CATEGORIES = {"effects": 1, "media": 2, "codecs": 6, "system": 3, "other": 4}
-# The API whose cores read the library flag and the codecs category. Older
+CATEGORIES = {
+    "effects": 1,
+    "media": 2,
+    "codecs": 6,
+    "display": 7,
+    "system": 3,
+    "other": 4,
+}
+# The API whose cores read the library flag and the categories above 5. Older
 # cores refuse both as unreadable.
 LIBRARY_FLAG_API = 2 << 16 | 6
 # Magic, version, api, flags, module and site counts and string bytes; the offsets
@@ -125,8 +131,6 @@ MODULE = struct.Struct("<HBBHBB")
 SITE = struct.Struct("<IIBBH")
 SITE_KINDS = {"call": 0, "vtable": 1, "word": 4}  # enum core_site_kind
 MAX_SITES = 8
-RUNTIME_BASE = 0x08000000
-NATIVE_HEAP_BASE = 0x08B3B1B0  # OSOS 2.0.5; raw sites lie below it
 TRIGGERS = {"always": 0, "screen": 1, "manual": 2}
 TEXT_FIELDS = (
     "id",
@@ -166,11 +170,11 @@ FILE_UNSAFE = re.compile(r"[\s$#:%;\\|*?\[\]()]")
 REPOSITORY_PATTERN = re.compile(r"https://[!-~]{1,159}")
 CONTENT_PATTERN = re.compile(r"[A-Z][a-z0-9]{1,15}")
 # The core's folders; the pattern fixes the case, so an exact match covers FAT's.
-CONTENT_RESERVED = {"Extensions", "Data", "Settings", "Firmware", "Crashes"}
+CONTENT_RESERVED = {"Extensions", "Data", "Settings", "Firmware", "Crashes", "Logs"}
 MAX_CONTENT = 4
 MAX_LIBRARIES = 4
 LIBRARIES_KEYS = {"required", "optional"}
-# RVX_API_LAYOUT in payload/rvx/internal.h: the minor that last changed a struct
+# RVX_API_LAYOUT in core/runtime/internal.h: the minor that last changed a struct
 # an extension fills in, and the oldest api a manifest packed with this SDK
 # names.
 OLDEST_API = 2 << 16 | 12
@@ -229,11 +233,24 @@ def api_word(version):
     return int(match[1]) << 16 | int(match[2])
 
 
+def site_value(value, prefix):
+    """Resolve named sites before packing the existing integer record."""
+    if not isinstance(value, str):
+        return value
+    header = Path(__file__).with_name("osos-2.0.5.h")
+    if value.startswith(prefix):
+        for line in header.read_text().splitlines():
+            fields = line.split()
+            if len(fields) == 3 and fields[:2] == ["#define", value]:
+                return int(fields[2], 0)
+    raise ValueError(f"unknown firmware {prefix} symbol {value!r}")
+
+
 def compile_site(site, strings):
     name = site.get("name", "")
     kind = site.get("kind", "")
-    address = site.get("address")
-    expected = site.get("expected")
+    address = site_value(site.get("address"), "SITE_")
+    expected = site_value(site.get("expected"), "ADDR_")
     argc = site.get("argc", 0)
     if not MODULE_PATTERN.fullmatch(name):
         raise ValueError(f"bad site name {name!r}")
@@ -242,7 +259,12 @@ def compile_site(site, strings):
     if (
         not isinstance(address, int)
         or address % 4
-        or not (RUNTIME_BASE <= address < NATIVE_HEAP_BASE)
+        # Raw sites lie below the native heap.
+        or not (
+            site_value("OSOS_RUNTIME_BASE", "OSOS_")
+            <= address
+            < site_value("OSOS_NATIVE_HEAP_BASE", "OSOS_")
+        )
     ):
         raise ValueError(f"site {name}: address must be a word inside the OSOS image")
     if not isinstance(expected, int) or not 0 <= expected <= 0xFFFFFFFF:
@@ -291,11 +313,12 @@ def compile_manifest(document):
         raise ValueError(f"1 to {MAX_MODULES} modules")
     library = is_library(document)
     exports(document)
-    if (library or category(document) == "codecs") and api_word(
+    if (library or category(document) in ("codecs", "display")) and api_word(
         document["api"]
     ) < LIBRARY_FLAG_API:
         raise ValueError(
-            "a library or a codecs extension needs api 2.6 or newer: older cores refuse it"
+            "a library, a codecs or a display extension needs api 2.6 or newer:"
+            " older cores refuse it"
         )
     if library:
         if len(modules) != 1:
@@ -465,7 +488,7 @@ def is_library(document):
 def exports(document):
     """The functions a library exports, checked: C names with distinct hashes.
     Empty, and required to be absent, for any other extension. The core's own
-    list (sdk/core.toml) holds tables, {name, since}, every name with the rv_
+    list (core.toml) holds tables, {name, since}, every name with the rv_
     prefix; any other library's holds names, each starting with the library's
     id (`-` as `_`) and an underscore."""
     entries = document.get("exports", [])

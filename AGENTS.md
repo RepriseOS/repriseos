@@ -1,0 +1,22 @@
+# Working rules
+
+- Never guess. Addresses, struct offsets, Apple behaviour and RAM figures come from `rvx-sdk/osos-2.0.5.h`, Ghidra, the emulator or hardware. If you cannot find it, say so.
+- Core, boot, tools, SDK and host code name every Apple function, data address, hook site, struct offset, vtable slot, resource id, register and constant through `rvx-sdk/osos-2.0.5.h`. Never write one as a number.
+- A missing name goes to [RepriseOS/reversing](https://github.com/RepriseOS/reversing) first, as its `docs/symbols.md` describes. It reaches `rvx-sdk/` with the PR of the Refresh firmware symbols workflow. Never edit `rvx-sdk/osos-2.0.5.h`, `osos-2.0.5.ld` or `names.py` by hand.
+- A local struct that mirrors an Apple one asserts each field against its header name. Expected and replacement instruction words in site tables and patches stay numeric.
+- `python3 rvx-sdk/names.py --header rvx-sdk/osos-2.0.5.h --allow names.allow core boot tools rvx-sdk host usb-helper` lists values written as numbers. CI runs it. `names.allow` lists test fixtures, generated ids, the BootROM and DFU host code, and values the header has no name for. Addresses of Apple's NOR loader and the BootROM go in `boot/companion/layout.h` and `usb-helper/memory.h`.
+- Third-party extensions may use raw addresses and raw sites. `rvx-sdk/docs/firmware-symbols.md` asks them to add names to reversing.
+- A feature is an extension. Code goes in the core when the loader, the SDK or recovery needs it.
+- A fix to Apple's firmware goes in the core or in the Firmware Fixes extension, as [docs/fixes.md](docs/fixes.md) describes.
+- `core/resident/` holds the code that stays in memory at a fixed address. It takes memory in steps of 4 KiB. `core/runtime/` holds the code that loads to the heap. `core/apple/` declares Apple's functions and layouts.
+- A new runtime file goes in the folder of the part it belongs to. SDK functions that few extensions use go in a library under `core/runtime/libraries/`. A screen that is rarely open goes in an overlay under `core/runtime/overlays/`.
+- Keep a C, header or assembly file in `core/`, `boot/` and `usb-helper/` at 800 lines or fewer. 1,000 is the maximum. `CEILINGS` in `tools/check_tree.py` lists the larger files with their line counts. Lower the count when such a file shrinks.
+- `core/runtime/` and `core/resident/` include only the headers of each other that `SHARED_HEADERS` in `tools/check_tree.py` lists.
+- Links in Markdown files lead to a file in the repository. `docs/` names Apple's functions and data by symbol.
+- `python3 tools/check_tree.py` checks the sizes, the includes, the links and the addresses in `docs/`. CI runs it.
+- Notes on how Apple's firmware works go to RepriseOS/reversing. `docs/` describes RepriseOS.
+- Verify in the emulator before saying a change works. Use `ipodvm` from the emulator repository. Quit only VMs you launched.
+- Report measurements, progress and open problems in the conversation. Never in committed files.
+- Never commit Apple firmware bytes, decrypted images or disk images.
+- Keep the change to what was asked. Put unrelated findings in the conversation.
+- Commit and push only when asked. No generated-by trailers in commit messages.

@@ -23,6 +23,44 @@ Copy a title into a buffer with `rv_copy_utf8`; see [Value formatting](README.md
 
 `rv_input_idle_ms()` with `rv_player_playing()` tells whether the iPod is in use, for work that should wait until it is not.
 
+## Rows of a media list on a canvas
+
+A canvas that draws songs, albums or podcast episodes itself can give a row the behaviour it has in Apple's list (API 2.47).
+
+| Call | |
+|---|---|
+| `rv_media_list_menu(self, list, model, row, title)` | opens the context menu Apple's list shows while Select is held, with the rows other extensions add. `title` shows in the title bar |
+| `rv_media_list_select(self, list, model, row)` | does what Select does: a song or an episode plays and Now Playing opens, an album opens its songs |
+
+`list` is `RV_MEDIA_LIST_SONGS`, `RV_MEDIA_LIST_ALBUMS` or `RV_MEDIA_LIST_PODCAST_EPISODES`. `model` is a `LibraryModelRef`, such as `(uint8_t *)ctx->list + MediaListController_model` in a context menu action. For songs its browser has the album selected.
+
+```c
+static int input(const struct rv_context *ctx, const struct rv_input *in)
+{
+    if (in->button != RV_BUTTON_CENTER)
+        return 0;
+    if (in->kind == RV_INPUT_RELEASE)
+        rv_media_list_select(self, RV_MEDIA_LIST_SONGS, &songs, selected);
+    else if (in->kind == RV_INPUT_LONG_PRESS)
+        rv_media_list_menu(self, RV_MEDIA_LIST_SONGS, &songs, selected, album);
+    return 1;
+}
+```
+
+- The canvas must be on top. Do not make these calls from `.canvas.draw`, `.canvas.covered` or `.canvas.uncovered`.
+- Menu returns to the canvas from the context menu and from what Select opened.
+- Browse Album and Browse Artist leave for the main menu, and the canvas closes.
+- After `rv_media_list_select` on an album, the model's browser has that album selected.
+- An album's row is not checked: pass one the model has.
+- `ctx->controller` of an extension's row is Apple's list, which is not on screen. `rv_ui_push` opens above the canvas.
+
+| Returns | When |
+|---|---|
+| `RV_OK` | done |
+| `RV_BAD_ARGUMENT` | no canvas of the extension is on top, the list is unknown, or the model lacks the song or episode |
+| `RV_NO_MEMORY` | Apple's list cannot be created |
+| `RV_NOT_FOUND` | Apple opened no menu for the row |
+
 ## Library reload
 
 `rv_media_library_reload(self)` runs Apple's music reload, the same one that follows disk mode.
@@ -52,3 +90,45 @@ Call it when the extension's import hooks missed a library that loaded before th
 | `RV_CONFLICT` | the dialog is open or the library is busy |
 | `RV_NO_MEMORY` | the dialog fails to open |
 | `RV_BAD_ARGUMENT` | `title` is NULL |
+
+## Work before the library loads
+
+`rv_media_library_step(self, &step)` lets an extension work on the disk before the music library loads (API 2.39). Call it from the entry of the main module. The work runs after a computer gives the disk back, and in a reload the extension starts with `rv_media_library_reload` or `rv_media_library_reload_offer`. It does not run at startup or in a reload of another extension.
+
+```c
+static int wanted(enum rv_library_load reason)
+{
+    return enabled || reason == RV_LIBRARY_LOAD_RELOAD;
+}
+
+static const struct rv_library_step step = {
+    .size = sizeof step,
+    .module = 1,
+    .screen = "import",
+    .wanted = wanted,
+};
+rv_media_library_step(self, &step);
+```
+
+`module` is a [manual module](modules.md). Its service is a `struct rv_library_work`. For each load the core
+
+1. calls `wanted` on the UI task. 0 skips this load.
+2. loads the module.
+3. opens `screen`, a [progress screen](ui.md#progress-screens) of the main module. NULL opens none.
+4. calls `run(reason)` on Apple's loading task. File calls work there. UI calls do not.
+5. writes the extension's log and unloads the module.
+
+The library loads afterwards, also when the module fails to load. The screen stays open until the library has loaded, then the core closes it. Set `.progress.keep_awake` on it for work that takes longer than a minute.
+
+The core owns the module. Do not load or unload it with `rv_module_load` and `rv_module_unload`.
+
+The core skips the work when the computer asked for a restart. It also skips it when the computer replaced the package: the new version runs after a restart.
+
+A computer that wants the disk back waits until `run` returns. Call `rv_media_library_step_stop()` between files and return soon once it gives 1. The next load then calls `wanted` with `RV_LIBRARY_LOAD_DISK_MODE`, also when the interrupted work ran in a reload.
+
+| Returns | When |
+|---|---|
+| `RV_OK` | the step is declared |
+| `RV_CONFLICT` | the extension has a step already |
+| `RV_NO_MEMORY` | four extensions have a step, or memory is short |
+| `RV_BAD_ARGUMENT` | `wanted` is NULL or `module` is not a manual module |

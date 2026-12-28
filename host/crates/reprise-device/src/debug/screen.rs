@@ -16,7 +16,7 @@ const ROW_SLACK: i16 = 4;
 const THUMBNAIL_HEIGHT: i16 = 55;
 const THUMBNAIL_DETAIL: i16 = 29;
 /// View class of the selected row's text in OSOS 2.0.5.
-pub(crate) const SELECTED_TEXT_VIEW: u32 = 0x0899_3504;
+pub(crate) const SELECTED_TEXT_VIEW: u32 = super::symbols::ADDR_SELECTED_ROW_TEXT_VIEW_VTABLE;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Row {

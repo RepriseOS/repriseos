@@ -1,0 +1,13 @@
+id = "status"
+name = "Status"
+description = "Adds a Status page to Settings."
+version = "0.1.0"
+author = "Your Name"
+license = "GPL-3.0-only"
+repository = "https://github.com/RepriseOS/repriseos"
+api = "2.37"                 # the oldest core API major.minor the extension runs on
+category = "other"           # where Settings > Extensions lists it
+
+[[module]]
+name = "main"
+trigger = "always"

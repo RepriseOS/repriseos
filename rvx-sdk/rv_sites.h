@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Generated from core/hooks/sites.def: the ids extensions bind hooks by. */
+/* Generated from core/hooks/sites.def: the ids extensions bind hooks by. A
+ * site marked with an API minor is unknown to an older core: a bind there
+ * returns RV_BAD_SITE. */
 #pragma once
 
 #define RV_SITE_Preferences_LoadFile_call 0x45b7a111
@@ -141,11 +143,12 @@
 #define RV_SITE_SysInfo_AIFFMaximumSampleRate_call 0x2101ced6
 #define RV_SITE_SysInfo_AIFFMaximumBitDepth_call 0x14b5a926
 #define RV_SITE_USB_HandleVendorDeviceRead_call 0x18ea1c99
+#define RV_SITE_USB_DispatchControlRead_call 0x14d40436 /* API 2.36 */
 #define RV_SITE_USB_DispatchNoDataRequest_call 0xe33b3715
 #define RV_SITE_DiskClient_Yield_slot 0x0321740a
 #define RV_SITE_DiskModeExit_PopToMainScreen_call 0x5b4b8520
 #define RV_SITE_NavigatorAction_PopToScreen_call 0xc8e9acee
-/* Upstream ID, unsupported on RepriseOS 2.0.5. */
+/* Runs in interrupt context: see Interrupts in docs/hook-sites.md. */
 #define RV_SITE_IRQ_Dispatch_entry 0x3b916f07
 #define RV_SITE_TextView_DrawString_entry 0x52587f80
 #define RV_SITE_MarqueeTextView_DrawColor_call 0xa08204f0
@@ -244,8 +247,8 @@
 #define RV_SITE_MediaPlayer_Event_entry 0x0afc5806
 #define RV_SITE_ArtworkReflection_Background_word 0x7aba078c
 #define RV_SITE_ATA_Open_WaitNotBusy_call 0xdf6c36b1
-#define RV_SITE_ATA_DriverTable_ReadSectors_slot 0x81c985c7
-#define RV_SITE_ATA_DriverTable_WriteSectors_slot 0x3cbc691e
+#define RV_SITE_ATA_DriverTable_ReadSectors_slot 0x81c985c7 /* API 2.24 */
+#define RV_SITE_ATA_DriverTable_WriteSectors_slot 0x3cbc691e /* API 2.24 */
 #define RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch 0x837335d3
 #define RV_SITE_MeCCA_LoadInit_ALACImage_call 0xe83902d3
 #define RV_SITE_MeCCA_LoadDecoder_ALACImage_call 0x3f0c95bf
@@ -253,10 +256,151 @@
 #define RV_SITE_PowerStatusView_Draw_slot 0x526b288d
 #define RV_SITE_PowerStatusView_FitChildren_slot 0xb74ba8bf
 #define RV_SITE_PowerStatusView_OnNotify_slot 0xde5b8d97
-#define RV_SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call 0x2173aba8
-#define RV_SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call 0xee592ed7
-#define RV_SITE_Photos_Action_slot 0x6e6b58b4
-#define RV_SITE_PhotosMenu_HiliteAlbum_Index_call 0x83d39a0e
-#define RV_SITE_PhotosMenu_BrowseAlbum_Index_call 0x9098e593
-#define RV_SITE_PhotosMenu_PlayPause_Index_call 0xb50d8c60
-#define RV_SITE_AlarmsService_HoldSelectedAlarm_slot 0xd2f8d041
+#define RV_SITE_SilverGlobalController_MikeyCenterDoubleClick_HandleNext_call 0x2173aba8 /* API 2.23 */
+#define RV_SITE_SilverGlobalController_MikeyCenterTripleClick_HandlePrevious_call 0xee592ed7 /* API 2.23 */
+#define RV_SITE_Photos_Action_slot 0x6e6b58b4 /* API 2.29 */
+#define RV_SITE_PhotosMenu_HiliteAlbum_Index_call 0x83d39a0e /* API 2.29 */
+#define RV_SITE_PhotosMenu_BrowseAlbum_Index_call 0x9098e593 /* API 2.29 */
+#define RV_SITE_PhotosMenu_PlayPause_Index_call 0xb50d8c60 /* API 2.29 */
+#define RV_SITE_AlarmsService_HoldSelectedAlarm_slot 0xd2f8d041 /* API 2.30 */
+#define RV_SITE_NowPlaying_ClearEvents_call 0x044386a9 /* API 2.42 */
+#define RV_SITE_BacklightDriver_SetLevel_slot 0x30eb95f8 /* API 2.42 */
+#define RV_SITE_BacklightDriver_Enable_slot 0x3516de0f /* API 2.42 */
+#define RV_SITE_IdleClock_Create_literal 0x9a52a5e0 /* API 2.42 */
+#define RV_SITE_IdleClock_Destroy_slot 0x419b121b /* API 2.42 */
+#define RV_SITE_IdleClock_Delete_slot 0xc18186c8 /* API 2.42 */
+#define RV_SITE_SleepService_HandleTimer_call 0xf30f6e94 /* API 2.42 */
+#define RV_SITE_ArtworkReflection_PixelCountDown_word 0xd7dcf575 /* API 2.42 */
+#define RV_SITE_ArtworkReflection_PixelCountShiftLeft_word 0x3e341e9e /* API 2.42 */
+#define RV_SITE_ArtworkReflection_PixelCountShiftRight_word 0xe836df8b /* API 2.42 */
+#define RV_SITE_Window_SwapBuffers_CopyFrame_branch 0xbbd3ac96 /* API 2.43 */
+#define RV_SITE_Window_Present_CopyChild_call 0x63aaddf0 /* API 2.43 */
+#define RV_SITE_Surface_CopyRect_BlendAlpha_call 0x40dfd36f /* API 2.43 */
+#define RV_SITE_Surface_CopyRect_ConvertFormat_call 0xd1a349aa /* API 2.43 */
+#define RV_SITE_DisplayLayer_SetPlanes_CleanRange_call 0xed2cbe8a /* API 2.43 */
+#define RV_SITE_Window_Redraw_entry 0xc9404daa /* API 2.43 */
+#define RV_SITE_Window_CreateBackBitmap_entry 0x7d4b68b1 /* API 2.43 */
+#define RV_SITE_AnimationEndAction_Run_ClearPane_call 0xf91884e3 /* API 2.43 */
+#define RV_SITE_GraphicsContext_MeasureWrappedUtf8_entry 0x0fb00ad5 /* API 2.44 */
+#define RV_SITE_Text_FitWidth_entry 0x972ab7dd /* API 2.44 */
+#define RV_SITE_GlyphCache_Build_entry 0x0e12fd35 /* API 2.44 */
+#define RV_SITE_GlyphCache_FreeStrike_entry 0x9bb2ba35 /* API 2.44 */
+#define RV_SITE_ScalableFont_Close_entry 0x9c128e33 /* API 2.44 */
+#define RV_SITE_ScalableFont_Open_entry 0xf6f6c3ef /* API 2.44 */
+#define RV_SITE_ScalableFont_Init_entry 0xea44bea5 /* API 2.44 */
+#define RV_SITE_Text_MeasureCharacters_entry 0xad8b49de /* API 2.44 */
+#define RV_SITE_Text_DrawLine_entry 0x11912820 /* API 2.44 */
+#define RV_SITE_UI_ApplyInstanceResources_entry 0x6a8319c7 /* API 2.45 */
+#define RV_SITE_UI_InstanceEnterStyle_entry 0x7e5b6d7f /* API 2.45 */
+#define RV_SITE_UI_InstanceLeaveStyle_entry 0x7afdb64c /* API 2.45 */
+#define RV_SITE_UI_AnimateViewEdge_CreateAnimation_call 0x621d4a3f /* API 2.45 */
+#define RV_SITE_UI_AnimateListClips_entry 0xec559721 /* API 2.45 */
+#define RV_SITE_Heap_TakeFreeBlock_First_word 0x164250f8 /* API 2.46 */
+#define RV_SITE_Heap_TakeFreeBlock_Abort_word 0x819bf410 /* API 2.46 */
+#define RV_SITE_Heap_InsertFreeBlock_First_word 0x2df44b0a /* API 2.46 */
+#define RV_SITE_Heap_InsertFreeBlock_Abort_word 0x45c0a2c2 /* API 2.46 */
+#define RV_SITE_Heap_AllocateBlock_UnlinkNext_word 0x6f694bc0 /* API 2.46 */
+#define RV_SITE_Heap_AllocateBlock_UnlinkNextSecond_word 0xf9db6e98 /* API 2.46 */
+#define RV_SITE_View_DrawBackgroundAndBorder_CopySelection_call 0xb082db55 /* API 2.48 */
+#define RV_SITE_ListView_DrawRow_slot 0xe5a3489a /* API 2.48 */
+#define RV_SITE_ListView_InvalidateRow_slot 0xeb3f5949 /* API 2.48 */
+#define RV_SITE_MPScrollBarView_DrawImages_Top_call 0x7771e1c1 /* API 2.48 */
+#define RV_SITE_MPScrollBarView_DrawImages_Bottom_call 0x63b33bd3 /* API 2.48 */
+#define RV_SITE_MPScrollBarView_DrawImages_Center_call 0x6a4e40e1 /* API 2.48 */
+#define RV_SITE_GLTile_DrawBilinear_literal 0x711d19bd /* API 2.49 */
+#define RV_SITE_GLTile_DrawNearest_literal 0x24f2ba89 /* API 2.49 */
+#define RV_SITE_GLAlbumArtView_UseOwnLayer_slot 0x57be554b /* API 2.49 */
+#define RV_SITE_Array_GetAt_entry 0xe5168d73 /* API 2.49 */
+#define RV_SITE_FontCache_Resolve_FindScaled_call 0x914e6690 /* API 2.49 */
+#define RV_SITE_Surface_FillRect_FillRows_call 0x7500cc54 /* API 2.49 */
+#define RV_SITE_Fat_BuildExtentMap_GetClusterRun_call 0x8fb32ca0 /* API 2.49 */
+#define RV_SITE_SongText_CompareByWeight_CompareWeights_call 0xeb2e19b4 /* API 2.49 */
+#define RV_SITE_GLShaderGenerator_Finish_FlushCode_call 0x428b5ecb /* API 2.49 */
+#define RV_SITE_AudioVoice_MixStereo16Resampled_slot 0x3742c265 /* API 2.49 */
+#define RV_SITE_AudioVoice_MixMono16Resampled_slot 0x6bec614e /* API 2.49 */
+#define RV_SITE_AudioVoice_MixStereo8Resampled_slot 0xcd80637e /* API 2.49 */
+#define RV_SITE_AudioVoice_MixMono8Resampled_slot 0x306da383 /* API 2.49 */
+#define RV_SITE_ArtworkRenderer_Draw_Cover_call 0xd71fec98 /* API 2.50 */
+#define RV_SITE_ArtworkRenderer_Draw_Reflection_call 0x86c87f6e /* API 2.50 */
+#define RV_SITE_GLContext_BeginDraw_SelectFunctions_call 0xd58ea08c /* API 2.50 */
+#define RV_SITE_ProgressBar_Draw_Thumb_call 0xc471832a /* API 2.51 */
+#define RV_SITE_CoverFlowView_DrawList_call 0x54d99055 /* API 2.52 */
+#define RV_SITE_ProgressBar_Draw_slot 0x1558f21b /* API 2.53 */
+#define RV_SITE_GLTile_TestDepth_entry 0xf881ef3f /* API 2.54 */
+#define RV_SITE_GLTile_TestDepthSpans_entry 0x87f9748e /* API 2.54 */
+#define RV_SITE_GLTile_FillPolygon_Tiles_branch 0x6145e40b /* API 2.54 */
+#define RV_SITE_GLTile_FillTriangle_Tiles_branch 0x0b252469 /* API 2.54 */
+#define RV_SITE_Surface_CopyRect_CopyRows_call 0xc851fcb0 /* API 2.54 */
+#define RV_SITE_NowPlaying_AssignEvents_call 0x954a0d5d /* API 2.54 */
+#define RV_SITE_UIEventMap_ReadStream_entry 0xfc610135 /* API 2.54 */
+#define RV_SITE_UIEventMap_Merge_entry 0xa7a6fb6d /* API 2.54 */
+#define RV_SITE_UIEventMap_Assign_entry 0xaf993efc /* API 2.54 */
+#define RV_SITE_ArtworkThumb_ResolveFilePath_Find_call 0x4eb1053c /* API 2.54 */
+#define RV_SITE_TemplateView_SetShown_slot 0x3b27e1bb /* API 2.55 */
+#define RV_SITE_OptionBarView_Draw_Well_call 0xf2ab11d1 /* API 2.55 */
+#define RV_SITE_OptionBarView_Draw_Thumb_call 0x2e3fe829 /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Well_call 0xf0fee4bd /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Fill_call 0x3936154a /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Knob_call 0x8ea7d121 /* API 2.55 */
+#define RV_SITE_GeniusSliderView_Draw_Icon_call 0x2a1fc232 /* API 2.55 */
+#define RV_SITE_KeyboardView_Draw_Well_call 0x54735f4e /* API 2.56 */
+/* Music after the queue read, before volume and voice mixing. */
+#define RV_SITE_AudioMixer_MixOutputBuffer_entry 0xa1bc940b /* API 2.57 */
+#define RV_SITE_GameLoader_ReadVerifyAndDecryptExecutable_call 0xc12d596b /* API 2.58 */
+#define RV_SITE_GameManifest_ReadWithOptionalSignature_entry 0xb424890c /* API 2.58 */
+#define RV_SITE_UI_TransitionToLayout_FinishRunningAnimations_call 0xf93b3bef /* API 2.59 */
+#define RV_SITE_UI_AnimateSharedInstance_HoldLinkedWindow_call 0x6415a5cb /* API 2.59 */
+#define RV_SITE_UI_AnimateSharedInstance_HoldWindow_call 0x397c0828 /* API 2.59 */
+#define RV_SITE_AnimationEndAction_Run_DeleteWindow_call 0xfeab2b19 /* API 2.59 */
+#define RV_SITE_Window_InvalidateRect_entry 0xe59b677a /* API 2.59 */
+#define RV_SITE_View_InvalidateRect_entry 0xadadcb5d /* API 2.59 */
+#define RV_SITE_View_RequestLayout_InvalidateRect_call 0x54752327 /* API 2.59 */
+#define RV_SITE_CompositeView_HandleChildLayoutRequest_InvalidateBounds_call 0x9a71186b /* API 2.59 */
+#define RV_SITE_BitmapShowcaseView_CreateStep_entry 0xb69ec7de /* API 2.60 */
+#define RV_SITE_RGB565_ToYuv420_entry 0xab094043 /* API 2.60 */
+#define RV_SITE_BGRA8888_ToYuv420_entry 0xdd6733d4 /* API 2.60 */
+/* The UI loop: the wait for its timer, and the timer's start after the wait. */
+#define RV_SITE_UI_RunMessageLoop_WaitTick_call 0x2f5cb8f0 /* API 2.61 */
+#define RV_SITE_UI_RunMessageLoop_StartTimer_call 0x18244323 /* API 2.61 */
+/* A message on its way to an event queue. TimeManager_Run and a few others send
+ * past it. The hook gets wait_for_node behind `next`. */
+#define RV_SITE_EventManager_ForwardMessage_entry 0x673a2b0c /* API 2.61 */
+/* An event for the power controller. The UI loop runs one in a pass. */
+#define RV_SITE_PowerController_PostEvent_entry 0x122ac5dc /* API 2.61 */
+/* A layer with a new picture. */
+#define RV_SITE_GraniteLayerManager_Update_Commit_call 0x50f752d6 /* API 2.61 */
+/* The two views that count the passes of the UI loop. */
+#define RV_SITE_BitmapShowcaseView_BeforeFrame_slot 0x41f65c52 /* API 2.61 */
+#define RV_SITE_DaisyView_BeforeFrame_slot 0x52eaf900 /* API 2.61 */
+#define RV_SITE_GameFileService_PerformOpen_Open_call 0x6f5b01f4 /* API 2.62 */
+#define RV_SITE_GameFileService_PerformOpen_StoreSize_call 0xd71482e6 /* API 2.62 */
+#define RV_SITE_GameFileService_PerformSeek_Seek_call 0xf016156c /* API 2.62 */
+#define RV_SITE_GameFileService_PerformList_BuildList_call 0x41058022 /* API 2.62 */
+#define RV_SITE_MediaFile_Open_Open_call 0x718e7b08 /* API 2.62 */
+#define RV_SITE_MediaFile_Seek_Seek_call 0xdbc892c0 /* API 2.62 */
+#define RV_SITE_MediaFile_GetSize_GetSize_call 0x14f1de96 /* API 2.62 */
+#define RV_SITE_MediaFile_GetPosition_GetPosition_call 0x450f230a /* API 2.62 */
+#define RV_SITE_TrackData_CreateFileRecord_GetStat_call 0x7d6f8e70 /* API 2.62 */
+#define RV_SITE_GameArtworkProvider_GetImageLocation_entry 0x11739408 /* API 2.62 */
+/* Apple's edge blending of the covers at rest. GLAlbumArtAnimation_RenderCover uses
+ * the first one too. */
+#define RV_SITE_CoverFlowEdges_SmoothCenter_entry 0x944442a7 /* API 2.63 */
+#define RV_SITE_CoverFlowEdges_SmoothSide_entry 0x7a177a45 /* API 2.63 */
+/* The two glClear calls of a Cover Flow frame. */
+#define RV_SITE_CoverFlowView_RenderFrame_ClearColor_call 0x5aa81be9 /* API 2.63 */
+#define RV_SITE_CoverFlowView_RenderFrame_ClearDepth_call 0x9a1a3ebf /* API 2.63 */
+/* The easing of covers and screen slides. */
+#define RV_SITE_AnimationEaseOut_Update_slot 0xda31a6c0 /* API 2.63 */
+/* A font file that opens. */
+#define RV_SITE_FontFile_Construct_FT_New_Face_call 0x99fb7443 /* API 2.63 */
+/* The rate of the digital output, and the mixer's two output settings. */
+#define RV_SITE_DigitalAudio_ChooseRate_slot 0x74cf35b8 /* API 2.63 */
+#define RV_SITE_AudioMixer_SetOutputRate_literal 0x1837a5fe /* API 2.63 */
+#define RV_SITE_AudioMixer_SetOutputRoute_literal 0x5b10fe0d /* API 2.63 */
+/* The wheel of Cover Flow: (accumulator, motion, speed) with speed 0. The wheel event is
+ * the added value, see rv_hook_added. The result is the number of albums to move. */
+#define RV_SITE_CoverFlowController_HandleWheel_ConsumeMotion_call 0x77ee9152 /* API 2.64 */
+/* A wheel step gives a cover its new place: (cover, start_ms, delta). */
+#define RV_SITE_CoverFlowList_Scroll_Retarget_call 0x8416e42a /* API 2.65 */
+/* A cover joins the row: (cover, neighbour, places). */
+#define RV_SITE_CoverFlowCover_InitializeBeside_entry 0x1f272b17 /* API 2.65 */

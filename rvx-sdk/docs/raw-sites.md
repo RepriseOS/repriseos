@@ -1,15 +1,17 @@
 # Raw sites
 
-For code no core site covers, a manifest can declare up to eight sites of its own. They are exclusive and checked against the firmware when a hook binds. They use the hook vectors the named sites leave free. Ask for a named site when others could use it too.
+For code no core site covers, a manifest can declare up to eight sites of its own. They are exclusive and checked against the firmware when a hook binds. Each bound raw site takes one of 16 hook vectors that all extensions share. Ask for a named site when others could use it too.
 
 ```toml
 [[site]]
-name = "coverflow_clear"     # a label for the site
-address = 0x08123456         # the word to patch, from the pinned firmware
+name = "show_loading"     # a label for the site
+address = "SITE_DiskModeController_ShowLoading_call"         # the word to patch, from the pinned firmware
 kind = "call"                # call, vtable or word
-expected = 0xEB001234        # the word there; the core refuses a mismatch
-argc = 2                     # register arguments, at most 4; 0 for word
+expected = 0xeb0119f6        # the word there; the core refuses a mismatch
+argc = 0                     # register arguments, at most 4; 0 for word
 ```
+
+The address takes a generated SITE_ name or a number, and the expected pointer of a vtable an ADDR_ name or a number. The names are preferred; a missing one can be added to [RepriseOS/reversing](firmware-symbols.md#adding-a-name). Expected instruction words stay numeric. The packer resolves names from the SDK header.
 
 Bind the n-th declared site as `RV_RAW_SITE(n)` in a hook declaration. `argc` is the number of Apple's register arguments the handler receives, from r0. Raw sites take register arguments only. [Hook sites](hook-sites.md) describes what each kind patches and where `next` arrives. To propose a shared site, see [Adding a named site](hook-sites.md#adding-a-named-site).
 
@@ -18,11 +20,11 @@ Bind the n-th declared site as `RV_RAW_SITE(n)` in a hook declaration. `argc` is
 | Binding a raw site checks |
 |---|
 | kind call, vtable or word; at most four register arguments, none for word |
-| a word-aligned address from `0x08000000` to below `0x08b3b1b0` |
+| a word-aligned address from `OSOS_RUNTIME_BASE` (0x08000000) to below `OSOS_NATIVE_HEAP_BASE` (0x08b3b1b0) |
 | an expected `BL` for a call site, and the expected word at the address |
 | an address apart from the named sites and the words the RepriseOS core patches itself |
 | an address free of other extensions' raw sites |
-| a free hook vector in the core |
+| a free hook vector among the 16 for raw sites |
 
 A failed check returns `RV_BAD_SITE`. A word other than the expected one returns `RV_CONFLICT`.
 
@@ -30,6 +32,6 @@ A failed check returns `RV_BAD_SITE`. A word other than the expected one returns
 |---|---|
 | Site mismatch | the address holds a word other than the expected one |
 | Conflict | the address is another extension's raw site; the refusal names that extension |
-| Failed | the address is outside the OSOS image below the heap, a named site or one of the core's own patches, or no hook vector is free |
+| Failed | the address is outside the OSOS image below the heap, a named site or one of the core's own patches, or the installed extensions have 16 raw sites bound |
 
-A released site can be bound again once its last handler is unbound.
+A released site can be bound again once its last handler is unbound. Its vector is free for another raw site then.

@@ -28,10 +28,24 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def defines(header):
+    """The numeric #defines of a header, by name."""
+    return {
+        name: int(value, 0)
+        for name, value in re.findall(
+            r"^#define (\w+) (0x[0-9a-fA-F]+)\b", header.read_text(), re.MULTILINE
+        )
+    }
+
+
+MEMORY = defines(HERE / "memory.h")
+
+
 def wrap(body):
     body += bytes(-len(body) % 16)
-    # Preserve the result at 0x2201f000, including the incoming IMG1 header.
-    if not body or len(body) + 0x800 > 0x1F000:
+    # Preserve the result record, including the incoming IMG1 header.
+    room = MEMORY["RECORD_ADDR"] - MEMORY["BOOTROM_IMAGE_ADDRESS"]
+    if not body or len(body) + 0x800 > room:
         raise ValueError("image overlaps the result record")
     header = bytearray(0x800)
     struct.pack_into(
@@ -110,8 +124,10 @@ def build_return(out, prefix):
         "sha256.c",
         "sha256.h",
         "layout.c",
+        "resources.c",
+        "resources.h",
         "memory.h",
-        "return.lds",
+        "return.lds.S",
     ):
         shutil.copyfile(HERE / name, out / name)
     flags = [
@@ -126,6 +142,10 @@ def build_return(out, prefix):
         "-Werror",
         "-nostdlib",
     ]
+    run(
+        [prefix + "gcc", "-E", "-P", "return.lds.S", "-o", "return.lds"],
+        "return-lds.log",
+    )
     run(
         [
             prefix + "gcc",
@@ -143,15 +163,8 @@ def build_return(out, prefix):
         "return-copy.log",
     )
     blob = (out / "return.bin").read_bytes()
-    symbols = subprocess.check_output(
-        [prefix + "nm", "-n", str(out / "return.elf")], text=True
-    )
-    cold = next(
-        int(v[0], 16)
-        for line in symbols.splitlines()
-        if len(v := line.split()) == 3 and v[2] == "cold_init"
-    )
-    cold_offset = cold - 0x22010000
+    symbols = read_symbols(prefix, out / "return.elf")
+    cold_offset = symbols["cold_init"] - symbols["return_start"]
     if blob[cold_offset : cold_offset + 1024] != COLD_TAG + bytes(1024 - len(COLD_TAG)):
         raise ValueError("invalid ROM patch slot")
     (out / "return_blob.h").write_text(
@@ -185,7 +198,7 @@ def prepare_source(out, rockbox):
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(src, dest)
     (source / "bootloader/SOURCES").write_text(
-        "common.c\nformat.c\nsnprintf.c\nipod-s5l87xx.c\nupload-file.c\nsha256.c\nlayout.c\nhfs-upload.c\nreader.c\n"
+        "common.c\nformat.c\nsnprintf.c\nipod-s5l87xx.c\nupload-file.c\nsha256.c\nlayout.c\nresources.c\nhfs-upload.c\nreader.c\n"
     )
     for src, dst in [
         ("main.c", "ipod-s5l87xx.c"),
@@ -196,6 +209,8 @@ def prepare_source(out, rockbox):
         ("record.h", "record.h"),
         ("layout.h", "layout.h"),
         ("layout.c", "layout.c"),
+        ("resources.c", "resources.c"),
+        ("resources.h", "resources.h"),
         ("memory.h", "memory.h"),
         ("return_blob.h", "return_blob.h"),
     ]:
@@ -204,7 +219,7 @@ def prepare_source(out, rockbox):
         shutil.copyfile(HERE / name, source / "bootloader" / name)
     for name in ("reader.c", "reader.h"):
         shutil.copyfile(
-            HERE.parent / "loader/hfsplus" / name, source / "bootloader" / name
+            HERE.parent / "boot/hfsplus" / name, source / "bootloader" / name
         )
     (source / "firmware/usb.c").write_text(
         '#include "usb.h"\nvoid usb_acknowledge(long id, intptr_t seqnum) { (void)id; (void)seqnum; }\n'
@@ -254,9 +269,16 @@ def write_image(out, symbols, blob, cold_offset):
         raise ValueError("missing upload/write guard symbols")
     if {"launch_onb", "cfw_run_file", "load_firmware", "flsh_write"} & symbols.keys():
         raise ValueError("unexpected boot/flash operation linked")
-    if not 0x22020800 <= symbols["_movestart"] < symbols["_fiqstackend"] <= 0x22040000:
+    if not (
+        MEMORY["HELPER_IRAM_START"]
+        <= symbols["_movestart"]
+        < symbols["_fiqstackend"]
+        <= MEMORY["HELPER_IRAM_END"]
+    ):
         raise ValueError("unexpected helper IRAM layout")
-    if not 0x08000000 <= symbols["_end"] <= 0x09800000:
+    if not (
+        MEMORY["HELPER_DRAM_START"] <= symbols["_end"] <= MEMORY["UPLOAD_DATA_ADDRESS"]
+    ):
         raise ValueError("helper BSS overlaps the USB buffer")
     data = wrap((out / "bootloader.bin").read_bytes())
     tag = b"REPRISE-UPLOAD2\0"
@@ -286,6 +308,7 @@ def write_image(out, symbols, blob, cold_offset):
         extension_inventory=True,
         extension_fingerprints=True,
         file_removal=True,
+        extension_removal=True,
         batch_upload=True,
         hfs_batches=True,
         usb={**usb_ids, "winusb": True},

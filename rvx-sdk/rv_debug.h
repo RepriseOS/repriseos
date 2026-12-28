@@ -37,7 +37,8 @@ struct rv_debug_info {
 int (rv_debug_set_enabled)(const char *file, int enabled);
 /* The arguments a filter on core site `site` (an RV_SITE_* id) receives:
  * registers in bits 0-3, stack words in bits 4-5. -1 for an unknown id and
- * for sites that take no filter (word, inserted and no-return sites). */
+ * for sites whose Apple code a filter cannot wrap (word, inserted, observed
+ * and no-return sites). */
 int (rv_debug_site_argc)(uint32_t site);
 /* A trace probe: what the core calls at its tracepoints with an rv_trace_kind
  * and its argument. */

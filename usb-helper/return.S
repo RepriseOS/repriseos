@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
+#include "memory.h"
+
 .syntax unified
 .cpu arm926ej-s
 .arm
@@ -21,7 +23,7 @@ return_start:
     mcr p15, 0, r0, c8, c7, 0
 
     /* Apple's ROM wrapper clears MIUCON[2:0] to map ROM at zero. */
-    ldr r0, =0x38100000
+    ldr r0, =MIUCON_ADDRESS
     ldr r1, [r0]
     bic r1, r1, #7
     str r1, [r0]
@@ -34,7 +36,7 @@ return_start:
 .global verify_rom_mapping
 verify_rom_mapping:
     mov r0, #0
-    ldr r1, =0x20000000
+    ldr r1, =BOOTROM_BASE
 2:  ldr r2, [r0], #4
     ldr r3, [r1], #4
     cmp r2, r3
@@ -53,22 +55,22 @@ cold_init:
     .space 1024 - 16
 
     /* The helper occupied IRAM1, including the ROM's stacks and USB state. */
-    ldr r0, =0x22020000
-    ldr r1, =0x22040000
+    ldr r0, =BOOTROM_RAM_START
+    ldr r1, =BOOTROM_RAM_END
     mov r2, #0
 3:  str r2, [r0], #4
     cmp r0, r1
     blo 3b
     msr cpsr_c, #0xd1
-    ldr sp, =0x22022c80
+    ldr sp, =BOOTROM_FIQ_STACK
     msr cpsr_c, #0xd2
-    ldr sp, =0x22022c60
+    ldr sp, =BOOTROM_IRQ_STACK
     msr cpsr_c, #0xd7
-    ldr sp, =0x22020860
+    ldr sp, =BOOTROM_ABORT_STACK
     msr cpsr_c, #0xdb
-    ldr sp, =0x22020840
+    ldr sp, =BOOTROM_UNDEFINED_STACK
     msr cpsr_c, #0xd3
-    ldr sp, =0x220264e8
+    ldr sp, =RETURN_SVC_STACK
     bl enter_dfu
 4:  b 4b
     .ltorg

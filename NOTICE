@@ -2,8 +2,8 @@ RepriseOS
 Copyright (C) lgreitis and RepriseOS contributors. GPL-3.0-only.
 The contributors are recorded in this repository's git history.
 
-The RVX runtime in payload/rvx/ and the RVX SDK in rvx-sdk/ are by the
-RepriseOS and RevolaOS authors. See rvx-sdk/NOTICE for SDK credits.
+The RVX runtime in core/runtime/, its entry code in core/resident/ (gate.c and
+arm.S) and the RVX SDK in rvx-sdk/ are by the RepriseOS and RevolaOS authors. See rvx-sdk/NOTICE for SDK credits.
 
 Files that carry an "Adapted from" or copyright header keep that header.
 
@@ -12,7 +12,7 @@ Third-party work included or built upon:
 - Rockbox (https://github.com/Rockbox/rockbox), GPL-2.0-or-later.
   - The bootloader, dual-boot installer and uninstaller, and hardware drivers
     are built from source at the commit in dependencies.lock, with the patches
-    in patches/rockbox/.
+    in boot/rockbox/.
   - The USB helper is built on Rockbox. Its initialization is adapted from
     bootloader/ipod-s5l87xx.c, Copyright (C) 2005 Dave Chapman.
   - The panic screen's I2C sequence follows
@@ -34,8 +34,8 @@ Third-party work included or built upon:
   emulator used for hardware-accelerated audio playback. See also his
   Chikuma firmware (https://chikuma.ringum.net/).
 - Cupertino Icons (https://github.com/flutter/packages): the Extensions,
-  Themes, Games and Apps icons of RepriseOS Info in payload/rvx/assets/. MIT,
-  see payload/rvx/assets/LICENSE.cupertino-icons.
+  Themes, Games and Apps icons of RepriseOS Info in core/runtime/assets/. MIT,
+  see core/runtime/assets/LICENSE.cupertino-icons.
 
 Each extension, theme, game and app carries its own notice and licence text.
 Settings > RepriseOS Info shows them. It also shows the licence text of

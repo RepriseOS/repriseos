@@ -13,10 +13,16 @@
    publishes a batch with its last file; FAT32 ignores the bit. */
 #define UPLOAD_MORE 4u
 
+/* Mode that inspects the storage before an install. */
+#define UPLOAD_INSPECT 2u
+
+/* Mode that removes the file at path, a package in /Reprise/Extensions. */
+#define UPLOAD_REMOVE_EXTENSION 8u
+
 struct upload_config {
     uint8_t tag[16];
-    /* overwrite: 0 create, 1 replace, 2 inspect storage, 3 remove the installation;
-       uploads may add UPLOAD_MORE. */
+    /* overwrite: 0 create, 1 replace, 2 inspect storage, 3 remove the installation,
+       UPLOAD_REMOVE_EXTENSION; uploads may add UPLOAD_MORE. */
     uint32_t size, overwrite;
     uint8_t sha256[32];
     char path[192];
@@ -30,8 +36,10 @@ struct upload_result {
     uint32_t size, received, written, verified, endpoint, high_speed, error_no,
         rejected;
     uint8_t source_sha256[32];
+
     union {
         uint8_t disk_sha256[32];
+
         /* No disk digest exists on -308. Keep the v2 status size and path offset. */
         struct {
             uint32_t tag;
@@ -41,6 +49,7 @@ struct upload_result {
             uint32_t lba_low, lba_high;
         } remount;
     };
+
     char path[192];
 };
 
@@ -52,8 +61,9 @@ _Static_assert(sizeof(struct upload_result) == 320, "upload result");
 
 extern UPLOAD_CONFIG_QUALIFIER struct upload_config upload_config;
 
-/* Indexed read-only extension inventory. A zero folder ends the list, 3 marks
- * a verified migration receipt at the end. Folders 1 and 2 are Reprise/Revola. */
+/* Indexed read-only extension inventory. Folders 1 and 2 are
+ * Reprise/Revola. The last entry has the folder 3 after a first setup, else 0. Its sdk
+ * is the generation of default extensions the installer has offered this iPod. */
 struct extension_entry {
     uint32_t folder, sdk, minimum, target;
     char id[33], name[192];
@@ -72,12 +82,14 @@ struct storage_result {
 };
 
 #ifndef UPLOAD_TEST_MEMORY
-_Static_assert(STORAGE_RESULT_ADDRESS + sizeof(struct storage_result) <= CRASH_RECORD_ADDRESS,
+_Static_assert(STORAGE_RESULT_ADDRESS + sizeof(struct storage_result) <=
+                   CRASH_TRACE_ADDRESS,
                "storage result overlaps the crash record");
 #endif
 
 void upload_prepare(uint64_t start, uint64_t end, unsigned bytes);
-bool upload_prepare_hfs(uint64_t sectors);
+/* block: CE-ATA block size in bytes, 0 for ATA. */
+bool upload_prepare_hfs(uint64_t sectors, unsigned block);
 void upload_next(const struct upload_config *next);
 void upload_start(void);
 void upload_write(unsigned bytes);

@@ -372,9 +372,10 @@ class MessageTests(unittest.TestCase):
 
     def test_no_bundled_text(self):
         text = FLAT.replace('license_file = "LICENSE.inter"\n', "")
+        text = text.replace("OFL-1.1", "OFL-1.0")
         self.assertEqual(
             self.error(text, render=eapp),
-            'credits.toml:18: part "Inter": OFL-1.1 has no bundled text; '
+            'credits.toml:18: part "Inter": OFL-1.0 has no bundled text; '
             'add license_file = "path/to/the licence file"',
         )
 
@@ -390,7 +391,14 @@ class MessageTests(unittest.TestCase):
         def part(spdx):
             return PACKAGE + f'[[part]]\nname = "p"\nlicense = "{spdx}"\n'
 
-        for spdx in ("MIT", "BSD-2-Clause", "BSD-3-Clause", "Zlib", "Apache-2.0"):
+        for spdx in (
+            "MIT",
+            "BSD-2-Clause",
+            "BSD-3-Clause",
+            "Zlib",
+            "OFL-1.1",
+            "Apache-2.0",
+        ):
             with self.subTest(spdx):
                 self.assertEqual(
                     self.error(part(spdx)),
@@ -399,7 +407,7 @@ class MessageTests(unittest.TestCase):
                 )
         # A licence file without copyright lines is not enough, for a licence
         # without a bundled text and for every LicenseRef.
-        for spdx in ("ISC", "BSD-4-Clause", "OFL-1.1", "LicenseRef-Mine"):
+        for spdx in ("ISC", "BSD-4-Clause", "OFL-1.0", "LicenseRef-Mine"):
             with self.subTest(spdx):
                 self.assertEqual(
                     self.error(
@@ -415,10 +423,9 @@ class MessageTests(unittest.TestCase):
             {"L": "Copyright 2020 A\n\nPermission to use.\n"},
         ) as path:
             extension(path)
-        # Licences with no notice condition may leave copyright out: the
-        # section shows the name alone.
+        # Licences with no notice condition may leave copyright out: a section
+        # of its own shows the name alone.
         for spdx in (
-            "GPL-2.0-or-later",
             "LGPL-2.1-only",
             "MPL-2.0",
             "CC-BY-4.0",
@@ -434,6 +441,38 @@ class MessageTests(unittest.TestCase):
             self.error('[package]\nlicense = "GPL-3.0-only"\n'),
             'credits.toml:1: package: add copyright = ["YEAR HOLDER"]',
         )
+
+    def test_a_part_without_copyright_on_the_packages_text(self):
+        def pages(extra):
+            text = PACKAGE + (
+                '[[part]]\nname = "p"\nby = "A"\nlicense = "GPL-2.0-or-later"\n'
+            )
+            with Folder(text + extra) as path:
+                notice, licence, _ = extension(path)
+            return notice.decode(), licence.decode()
+
+        header = f"{GPL3_TITLE}\n\nCrossfeed\nCopyright (C) 2026 Me\n\n"
+        body = GPL3_BODY.partition("\n\n")[0]
+        credit = "p by A. GPL-2.0-or-later, used here under GPL-3.0-only."
+        # The Notice page alone names it.
+        notice, licence = pages("")
+        self.assertIn(credit, notice)
+        self.assertTrue(licence.startswith(header + body))
+        # With a copyright line both pages do.
+        notice, licence = pages('copyright = ["2006 A"]\n')
+        self.assertIn(credit, notice)
+        self.assertTrue(
+            licence.startswith(f"{header}p\nCopyright (C) 2006 A\n\n{body}")
+        )
+
+    def test_a_part_whose_copyright_is_in_the_packages_file_keeps_its_name(self):
+        text = PACKAGE + 'license = "MIT"\nlicense_file = "L"\n'
+        text += '[[part]]\nname = "p"\nlicense = "MIT"\nlicense_file = "L"\n'
+        text += 'copyright = ["2020 A"]\n'
+        files = {"L": "MIT License\n\nCopyright (c) 2020 A\n\nPermission.\n"}
+        with Folder(text, files) as path:
+            _, licence, _ = eapp(path)
+        self.assertIn("\n\np\n\n", licence.decode())
 
     def test_extensions_are_gpl3(self):
         self.assertEqual(
@@ -991,6 +1030,7 @@ class RuleTests(unittest.TestCase):
             ("GPL-3.0-or-later", "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007"),
             ("GPL-2.0-only", "GNU General Public License, version 2"),
             ("OFL-1.1", "SIL Open Font License 1.1"),
+            ("OFL-1.1", "SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007"),
             (
                 "GPL-3.0-or-later WITH GCC-exception-3.1",
                 "GNU General Public License v3.0",
@@ -1003,10 +1043,29 @@ class RuleTests(unittest.TestCase):
             ("MIT", "MIT License\nCopyright (c) 2016 Someone"),
             ("BSD-3-Clause", "MIT License"),
             ("MIT", "The MIT License (MIT) " + "x" * 60),
-            ("OFL-1.1", "SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007"),
+            ("OFL-1.0", "SIL OPEN FONT LICENSE Version 1.0 - 22 November 2005"),
         ):
             with self.subTest(first):
                 self.assertFalse(credits.file_titled(first, spdx))
+
+    def test_fonts_share_the_bundled_ofl(self):
+        # One text below every font's copyright line, reserved name included.
+        text = '[package]\ncopyright = ["2026 Me"]\nlicense = "GPL-3.0-only"\n'
+        for name, line in (
+            ("Inter", "2020 The Inter Project Authors"),
+            ("Orbitron", "2009 Matt McInerney, with Reserved Font Name Orbitron."),
+        ):
+            text += f'[[part]]\nname = "{name}"\nlicense = "OFL-1.1"\n'
+            text += f'copyright = ["{line}"]\n'
+        _, licence, _ = self.pages(text)
+        self.assertIn(
+            f"{RULE}\nSIL OPEN FONT LICENSE Version 1.1 - 26 February 2007\n\n"
+            "Inter\nCopyright (C) 2020 The Inter Project Authors\n\n"
+            "Orbitron\nCopyright (C) 2009 Matt McInerney, with Reserved Font Name "
+            "Orbitron.\n\nPREAMBLE\n\n",
+            licence,
+        )
+        self.assertEqual(licence.count("PREAMBLE\n\nThe goals of the Open Font"), 1)
 
     def test_a_titled_file_keeps_its_title_once(self):
         # Cupertino Icons' file: its title heads the section, then the name,

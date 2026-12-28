@@ -2,11 +2,11 @@
 
 Each extension has a data folder, `/Reprise/Data/Extensions/<id>/`. eApp games and apps keep their data in `/Reprise/Data/Games/gamedata_RW/<id>/` and `/Reprise/Data/Apps/appdata_RW/<id>/`. The calls on this page do not reach those folders. A file name is a path inside the data folder, such as `presets/rock.bin`. A name with a `..` step returns `RV_BAD_ARGUMENT`.
 
-For files the listener copies onto the iPod, an extension names a content folder in its manifest, `content = "Themes"` (or a list). It then reads `/Reprise/Themes/` with `rv_content_open` and `rv_content_list`, using names such as `Themes/example.rvt`. Content folders are read-only and have one owner. A second extension naming the same folder fails to start and shows Conflict in Settings > Extensions.
+For files the listener copies onto the iPod, an extension names a content folder in its manifest, `content = "Themes"` (or a list). It then reads `/Reprise/Themes/` with `rv_content_open` and `rv_content_list`, using names such as `Themes/example.rvt`. RepriseOS creates a missing content folder when the extension starts. Content folders are read-only and have one owner. A second extension naming the same folder fails to start and shows Conflict in Settings > Extensions.
 
 `rv_firmware_open` opens the booted firmware, `/Reprise/Firmware/reprise.bin`, where themes read stock artwork. Handles from `rv_content_open`, `rv_firmware_open` and `rv_asset_open` ([Assets](assets.md)) work with `rv_file_read`, `rv_file_seek` and `rv_file_close`.
 
-For anything else on the disk, use Apple's file functions in `osos-2.0.5.h`, such as `File_OpenLegacyPath` and `File_ReadLegacyHandle`.
+`rv_file_open_path` opens any other file of the iPod's volume for reading, see [Files of the volume](#files-of-the-volume). To write outside the data folder, use Apple's file functions in `osos-2.0.5.h`, such as `File_OpenLegacyPath` and `File_WriteLegacyHandle`.
 
 | Call | |
 |---|---|
@@ -18,6 +18,39 @@ For anything else on the disk, use Apple's file functions in `osos-2.0.5.h`, suc
 | `rv_content_open(self, name, &file)` | opens a file of a content folder for reading |
 | `rv_content_list(self, name, each, arg)` | lists a content folder, or a folder inside it |
 | `rv_firmware_open(self, &file)` | opens the booted firmware image for reading |
+| `rv_file_open_path(self, path, &file)` | opens a file anywhere on the volume for reading (API 2.38) |
+| `rv_file_size(self, file, &bytes)` | gives the size of an open file (API 2.38) |
+
+## Files of the volume
+
+`rv_file_open_path` takes a path from the root of the volume, such as `/iPod_Control/iTunes/iTunesDB`. The path is UTF-8. Its parts are separated by `/` or `\`. A separator in front is optional.
+
+The handle works with `rv_file_read`, `rv_file_read_async`, `rv_file_seek` and `rv_file_close`. The core closes it when the extension unloads. `rv_file_write` on it returns `RV_BAD_ARGUMENT`.
+
+The call returns `RV_BAD_ARGUMENT` for:
+
+- an empty path, or one longer than 256 bytes
+- an empty part such as in `a//b` or `a/`
+- a part that ends in a dot or a space, such as `.`, `..` or `name.`
+- a `:` or a control character
+- a path under `/Reprise/Data`. An extension reads its own data folder with `rv_file_open`. The data of other extensions is out of reach.
+
+It returns `RV_NOT_FOUND` when the file is missing or does not open.
+
+### The file of a track
+
+`MediaItem_GetPath` (`osos-2.0.5.h`) gives the path of a track's file, such as `iPod_Control\Music\F00\ABCD.mp3`. `rv_file_open_path` takes that text as it is.
+
+```c
+uint32_t words[NativeString_bytes / 4];
+struct NativeString *text = (struct NativeString *)words;
+struct rv_file *file = NULL;
+MediaItem_GetPath(text, rv_media_item(item));
+int result = rv_file_open_path(self, NativeString_GetUtf8(text), &file);
+NativeString_Destroy(text);
+```
+
+The location of a track in the iTunesDB has `:` between its parts, as in `:iPod_Control:Music:F00:ABCD.mp3`. Replace each `:` with `/` before the call.
 
 ## Reads that keep the screen running
 
@@ -27,7 +60,8 @@ A hard disk sleeps a few seconds after its last access. The next read waits abou
 - `rv_file_close` drops a queued read without its callback. It waits for a read already on the disk.
 - Unloading a module cancels reads whose `done`, `out` or `arg` points into its image. Close the file before freeing heap storage used by a pending read.
 - `done` has to be a function of a loaded module of the extension. The call returns `RV_BAD_ARGUMENT` for any other callback or if `done`, `out` or `arg` points into a module that is loading or unloading.
+- When a computer takes the disk, the core finishes the pending reads and closes their files. `done` then runs as usual. Later reads and writes on such a handle fail with `RV_NOT_FOUND`, which `rv_file_read_async` passes to `done`. Close the handle and open the file again after disk mode. Close each file after its last read. Disk mode waits for a file that stays open, and the iPod hangs.
 - Other file calls on the UI task wait for the disk while the reader task spins it up. That includes Apple's own reads, such as artwork.
 - Up to 8 reads queue across all extensions. A further one returns `RV_CONFLICT`.
-- `rv_file_open` and `rv_file_seek` stay synchronous. Opening a file can wake the disk too.
+- `rv_file_open` and `rv_file_seek` stay synchronous. Opening a file can wake the disk too. `rv_asset_open` reads nothing: the first read opens the package.
 - The reader task starts with the first read and keeps 20 KiB of the heap from then on.

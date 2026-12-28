@@ -3,8 +3,8 @@
 """Refresh the RepriseOS contributor lists from the public default branches.
 
 GitHub resolves each commit's author and co-authors to their accounts. The
-roster payload/rvx/contributors.toml gets one list per repository, and the
-credits.toml of the core and of each package built here gets its list. The
+roster contributors.toml gets one list per repository, and the
+root credits.toml gets the firmware list. The
 contributors workflow runs this after every push to the default branch, with
 a token that can read the repositories' collaborators.
 
@@ -21,7 +21,7 @@ from urllib.parse import quote
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-ROSTER = ROOT / "payload/rvx/contributors.toml"
+ROSTER = ROOT / "contributors.toml"
 CONFIG = ROOT / "tools/contributors.toml"
 REPOSITORIES = {
     "firmware": "RepriseOS/repriseos",
@@ -161,7 +161,10 @@ def ranked(commits, manual, exclude, exclude_emails, unresolved):
             if author["email"].casefold() in emails:
                 continue
             if login:
-                if login.casefold() not in exclusions:
+                if (
+                    not login.casefold().endswith("[bot]")
+                    and login.casefold() not in exclusions
+                ):
                     people.add(login)
             elif not (
                 BOT_EMAIL.search(author["email"])
@@ -286,7 +289,7 @@ def main():
     roster = order_roster(roster, roles)
     ROSTER.write_text(roster_text(roster), encoding="utf-8")
     write_contributors(
-        ROOT / "payload/rvx/credits.toml",
+        ROOT / "credits.toml",
         marked(roster["firmware"], roster["maintainers"]["firmware"]),
     )
     args.summary.write_text(summary_text(revisions, missing), encoding="utf-8")

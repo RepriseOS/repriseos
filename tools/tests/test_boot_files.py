@@ -100,7 +100,7 @@ BLOCK = 4096
 
 
 def boot_source():
-    patch = (ROOT / "patches/rockbox/0001-cfw-file-boot.patch").read_text()
+    patch = (ROOT / "boot/rockbox/0001-cfw-file-boot.patch").read_text()
     section = patch.split("+++ b/bootloader/cfw-file-ipod6g.c\n", 1)[1]
     section = section.split("diff --git", 1)[0]
     lines = [line[1:] for line in section.splitlines() if line.startswith("+")]
@@ -108,9 +108,9 @@ def boot_source():
 
 
 def build(root):
-    reader = (ROOT / "loader/hfsplus/reader.c").read_text()
+    reader = (ROOT / "boot/hfsplus/reader.c").read_text()
     reader = reader.replace('#include "reader.h"', "")
-    header = (ROOT / "loader/hfsplus/reader.h").read_text()
+    header = (ROOT / "boot/hfsplus/reader.h").read_text()
     code, binary = root / "boot.c", root / "boot-test"
     code.write_text(SHIM + header + reader + boot_source() + MAIN)
     subprocess.run(

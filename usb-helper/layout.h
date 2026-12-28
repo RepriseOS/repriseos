@@ -8,6 +8,9 @@ struct disk_layout {
     int32_t rc[5];
     uint32_t mask, lba[4], partition_scale;
     uint32_t error, failed_partition;
+    /* CE-ATA block size in bytes, 0 for ATA. The bootloader addresses such a
+     * drive in blocks, so partitions and FAT sectors must be whole blocks. */
+    uint32_t block;
     uint8_t sectors[5][512] __attribute__((aligned(32)));
 };
 
@@ -22,6 +25,7 @@ enum layout_error {
     LAYOUT_FAT_SIZE, LAYOUT_VOLUME_BOUNDS, LAYOUT_DATA_REGION,
     LAYOUT_ROOT_ENTRIES, LAYOUT_FAT16_VOLUME, LAYOUT_FAT16_SIZE, LAYOUT_FAT_VERSION,
     LAYOUT_APPLE_PARTITION_MAP,
+    LAYOUT_RESOURCES_MISSING, LAYOUT_RESOURCES_UNREADABLE,
 };
 
 /* Optional USB request 0x56; all fields are little-endian 32-bit words. */

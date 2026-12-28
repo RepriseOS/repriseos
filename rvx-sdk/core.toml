@@ -1,7 +1,7 @@
 # The core as the library every module imports from. rv.mk hands this file to
 # rvx-pack with every build, so a call to a core service becomes an import the
 # loader fills in by name; the firmware build turns the list into the hash table
-# the loader answers from (patching/rvx_exports.py). `since` is the API that added
+# the loader answers from (tools/recipe/rvx_exports.py). `since` is the API that added
 # the export; rv.mk declares an export newer than the manifest's api weak, so a
 # bare call fails to compile and RV_OPTIONAL or a NULL test guards it.
 id = "core"
@@ -24,7 +24,7 @@ exports = [
     { name = "rv_alarm_count", since = "2.30" },
     { name = "rv_alarm_get", since = "2.30" },
     { name = "rv_alarm_set", since = "2.30" },
-    { name = "rv_alarm_add", since = "2.30" },
+    { name = "rv_alarm_add", since = "2.38" },
     { name = "rv_alarm_remove", since = "2.30" },
     { name = "rv_alarm_tone_count", since = "2.30" },
     { name = "rv_alarm_tone_name", since = "2.30" },
@@ -32,6 +32,11 @@ exports = [
     { name = "rv_sleep_timer_minutes", since = "2.30" },
     { name = "rv_sleep_timer_get", since = "2.30" },
     { name = "rv_sleep_timer_set", since = "2.30" },
+    { name = "rv_stock_menu_item_get", since = "2.31" },
+    { name = "rv_stock_menu_item_set", since = "2.31" },
+    { name = "rv_stock_date_time_get", since = "2.31" },
+    { name = "rv_stock_date_time_set", since = "2.31" },
+    { name = "rv_stock_time_zone", since = "2.31" },
     # Memory and interrupts
     { name = "rv_alloc", since = "2.0" },
     { name = "rv_free", since = "2.0" },
@@ -46,6 +51,7 @@ exports = [
     # Timers
     { name = "rv_timer_start", since = "2.0" },
     { name = "rv_timer_stop", since = "2.0" },
+    { name = "rv_ui_post", since = "2.38" },
     # Screens
     { name = "rv_ui_push", since = "2.0" },
     { name = "rv_ui_pop", since = "2.0" },
@@ -55,7 +61,10 @@ exports = [
     { name = "rv_ui_redraw", since = "2.0" },
     { name = "rv_ui_redraw_count", since = "2.0" },
     { name = "rv_ui_set_colors", since = "2.0" },
+    { name = "rv_ui_set_selection_shape", since = "2.48" },
+    { name = "rv_ui_selection_shape", since = "2.48" },
     { name = "rv_ui_stock_view", since = "2.0" },
+    { name = "rv_ui_close", since = "2.38" },
     # Resource ids
     { name = "rv_resource_string", since = "2.0" },
     { name = "rv_resource_text", since = "2.19" },
@@ -78,6 +87,8 @@ exports = [
     { name = "rv_content_open", since = "2.0" },
     { name = "rv_content_list", since = "2.0" },
     { name = "rv_firmware_open", since = "2.0" },
+    { name = "rv_file_open_path", since = "2.38" },
+    { name = "rv_file_size", since = "2.38" },
     # Text
     { name = "rv_format_number", since = "2.0" },
     { name = "rv_format_size", since = "2.0" },
@@ -87,6 +98,34 @@ exports = [
     # Media
     { name = "rv_media_library_reload", since = "2.0" },
     { name = "rv_media_library_reload_offer", since = "2.0" },
+    { name = "rv_media_library_step", since = "2.39" },
+    { name = "rv_media_library_step_stop", since = "2.39" },
+    { name = "rv_media_list_menu", since = "2.47" },
+    { name = "rv_media_list_select", since = "2.47" },
+    # Accessories
+    { name = "rv_accessory_capabilities", since = "2.38" },
+    { name = "rv_accessory_open", since = "2.38" },
+    { name = "rv_accessory_close", since = "2.38" },
+    { name = "rv_accessory_send", since = "2.38" },
+    { name = "rv_accessory_audio", since = "2.38" },
+    { name = "rv_accessory_status", since = "2.38" },
+    { name = "rv_accessory_claim_tx", since = "2.38" },
+    { name = "rv_accessory_reconnect", since = "2.38" },
+    { name = "rv_accessory_power", since = "2.38" },
+    # USB connections
+    { name = "rv_usb_capabilities", since = "2.37" },
+    { name = "rv_usb_hold_disk", since = "2.37" },
+    { name = "rv_usb_watch", since = "2.38" },
+    { name = "rv_usb_select", since = "2.37" },
+    { name = "rv_usb_open", since = "2.37" },
+    { name = "rv_usb_close", since = "2.37" },
+    { name = "rv_usb_submit", since = "2.37" },
+    # PCM output
+    { name = "rv_pcm_open", since = "2.38" },
+    { name = "rv_pcm_close", since = "2.37" },
+    { name = "rv_pcm_rate", since = "2.37" },
+    { name = "rv_pcm_volume", since = "2.37" },
+    { name = "rv_pcm_status", since = "2.38" },
     # Debugging
     { name = "rv_log", since = "2.0" },
     { name = "rv_log_write", since = "2.25" },
@@ -103,6 +142,7 @@ exports = [
     { name = "rv_gfx_stock_tint", since = "2.0" },
     { name = "rv_gfx_fill", since = "2.0" },
     { name = "rv_gfx_bar", since = "2.0" },
+    { name = "rv_gfx_selection", since = "2.48" },
     { name = "rv_gfx_text", since = "2.0" },
     { name = "rv_gfx_text_in", since = "2.0" },
     { name = "rv_gfx_measure", since = "2.0" },
@@ -116,4 +156,5 @@ exports = [
     { name = "rv_gfx_row", since = "2.0" },
     { name = "rv_gfx_about_top", since = "2.0" },
     { name = "rv_gfx_clip", since = "2.0" },
+    { name = "rv_gfx_read", since = "2.47" },
 ]

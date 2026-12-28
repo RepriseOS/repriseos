@@ -17,10 +17,4 @@ __pycache__/
 *.ipod
 *.ipsw
 *.pe32
-*.gpr
-*.rep/
 .DS_Store
-/ghidra/project/
-/ghidra/analysis/2.0.1/
-/ghidra/analysis/2.0.4/
-*.bytes

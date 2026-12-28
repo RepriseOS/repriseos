@@ -7,20 +7,17 @@ import json
 import os
 import shutil
 import subprocess
-import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
 import setup
+from recipe.companion import build_recipe as build_companion_recipe
+from recipe.osos import build_recipe
+from recipe.toolchain import run
 from version import identity
 
 import firmware
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from patching.recipes.companion import build_recipe as build_companion_recipe
-from patching.recipes.osos import build_recipe
-from patching.toolchain import run
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -84,7 +81,7 @@ def build_osos(config, out, inputs, recipe_only=False, info=None):
     info = info or identity(ROOT)
     fingerprint = firmware.load()["inputs"]["osos.bin"]
     recipe = build_recipe(
-        ROOT / "payload",
+        ROOT / "core",
         config.work / "payload",
         fingerprint,
         config.prefix,
@@ -100,7 +97,7 @@ def build_osos(config, out, inputs, recipe_only=False, info=None):
 def build_apple(config, out, inputs, recipe_only=False, nor=None):
     print("Building Apple companion recipe...", flush=True)
     recipe = build_companion_recipe(
-        ROOT / "loader/apple",
+        ROOT / "boot/companion",
         config.work / "companion",
         firmware.load()["inputs"],
         config.prefix,
@@ -122,7 +119,7 @@ def build_rockbox(config, out, rockbox):
     makefile = directory / "Makefile"
     configuration = {
         "source": str(rockbox.resolve()),
-        "loader_include": str(ROOT / "loader"),
+        "loader_include": str(ROOT / "boot"),
         "prefix": prefix,
         "version": target["rockbox_version"],
     }
@@ -144,7 +141,7 @@ def build_rockbox(config, out, rockbox):
             for line in text.splitlines()
             if line.startswith("export EXTRA_DEFINES=")
         )
-        flags = f' -DIPOD_CFW_FILE_BOOT -I"{ROOT / "loader"}"'
+        flags = f' -DIPOD_CFW_FILE_BOOT -I"{ROOT / "boot"}"'
         makefile.write_text(text.replace(line, line + flags, 1))
     stamp.write_text(json.dumps(configuration, sort_keys=True) + "\n")
     (directory / "build.log").write_text(run(["make", f"-j{jobs}"], directory, env))

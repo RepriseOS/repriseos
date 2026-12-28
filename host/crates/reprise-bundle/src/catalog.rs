@@ -233,6 +233,15 @@ impl Catalog {
             .find(|r| r.package.sha256 == hash)
     }
 
+    /// The extension that takes the place of the deprecated `id`.
+    pub fn replacement(&self, id: &str) -> Option<&str> {
+        let find = |id: &str| self.extensions.iter().find(|e| e.id == id);
+        let deprecated = |e: &Listing| e.fields.get("deprecated").is_some_and(|v| !v.is_null());
+        let entry = find(id).filter(|e| deprecated(e))?;
+        let new = find(entry.fields.get("replacement")?.as_str()?)?;
+        (!deprecated(new)).then_some(new.id.as_str())
+    }
+
     pub fn select(&self, target: Option<&Target>, installed: &BTreeSet<String>) -> Selection<'_> {
         let mut selected = Selection::new();
         // RVX libraries cannot import other extension libraries.
@@ -263,9 +272,25 @@ pub struct Defaults {
     minimum_sdk: u32,
     firmware_id: u32,
     pub defaults: Vec<String>,
+    /// The generation of each default that joined after the first one.
+    #[serde(default)]
+    added: BTreeMap<String, u32>,
 }
 
 impl Defaults {
+    /// The newest generation of defaults.
+    pub fn generation(&self) -> u32 {
+        self.added.values().copied().max().unwrap_or(1)
+    }
+
+    /// The defaults that joined after generation `offered`.
+    pub fn since(&self, offered: u32) -> impl Iterator<Item = &String> {
+        self.added
+            .iter()
+            .filter(move |(_, generation)| **generation > offered)
+            .map(|(id, _)| id)
+    }
+
     pub fn required(&self, selected: &Selection<'_>) -> Result<BTreeSet<String>> {
         let mut packages = BTreeSet::new();
         for id in &self.defaults {
@@ -316,6 +341,10 @@ impl crate::VerifiedBundle {
             || unique.is_empty()
             || unique.len() > 200
             || unique.iter().any(|id| !valid_id(id))
+            || policy
+                .added
+                .iter()
+                .any(|(id, generation)| !unique.contains(id) || !(2..=999).contains(generation))
         {
             return Err(crate::invalid(
                 "Invalid extension defaults or RVX capability mismatch",
@@ -334,6 +363,21 @@ mod tests {
         json!({"version":v,"package":{"size":20,"sha256":sha,"url":format!("assets/{id}/{sha}/{id}.rvx")},
         "status":"available","channel":"stable","api":"2.12","firmware_id":"660eb6ff",
         "category":"system","requires":[],"rvx":{"sdk":sdk,"manifest_version":5,"imports":{},"exports":[]}})
+    }
+
+    #[test]
+    fn defaults_know_which_generation_they_joined() {
+        let policy =
+            json!({"api":1,"minimum_sdk":1,"firmware_id":1,"defaults":["old","new","newer"]});
+        let first: Defaults = serde_json::from_value(policy.clone()).unwrap();
+        assert_eq!((first.generation(), first.since(1).count()), (1, 0));
+        let mut policy = policy;
+        policy["added"] = json!({"new":2,"newer":3});
+        let later: Defaults = serde_json::from_value(policy).unwrap();
+        assert_eq!(later.generation(), 3);
+        assert_eq!(later.since(1).collect::<Vec<_>>(), ["new", "newer"]);
+        assert_eq!(later.since(2).collect::<Vec<_>>(), ["newer"]);
+        assert_eq!(later.since(3).count(), 0);
     }
 
     fn document(revision: u64) -> Value {
@@ -368,6 +412,7 @@ mod tests {
             api: target().api,
             minimum_sdk: target().floor,
             firmware_id: target().firmware,
+            added: BTreeMap::new(),
             defaults: vec!["app".into()],
         };
         let resolve = |doc: &Value| {
@@ -394,6 +439,22 @@ mod tests {
         doc["extensions"][1]["releases"][0]["api"] = json!("2.6");
         doc["extensions"][1]["releases"][0]["policy"] = json!({});
         assert!(resolve(&doc).is_err());
+    }
+
+    #[test]
+    fn listing_fields_keep_the_deprecation_and_replacement() {
+        let mut doc = document(1);
+        doc["extensions"][0]["deprecated"] = json!("Renamed.");
+        doc["extensions"][0]["replacement"] = json!("lib");
+        let catalog = Catalog::parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
+        let fields = &catalog.extensions[0].fields;
+        assert_eq!(fields["deprecated"], "Renamed.");
+        assert_eq!(fields["replacement"], "lib");
+        assert_eq!(catalog.replacement("app"), Some("lib"));
+        assert_eq!(catalog.replacement("lib"), None);
+        doc["extensions"][1]["deprecated"] = json!("Gone.");
+        let catalog = Catalog::parse(&serde_json::to_vec(&doc).unwrap()).unwrap();
+        assert_eq!(catalog.replacement("app"), None);
     }
 
     #[test]

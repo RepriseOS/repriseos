@@ -45,10 +45,11 @@ jobs:
           cargo fmt --manifest-path host/Cargo.toml --all -- --check
       - name: Test Python and native contracts
         run: |
-          python -m unittest discover -s patching/tests
           python -m unittest discover -s tools/tests
           python -m unittest discover -s usb-helper/tests -p '*test.py'
-          python tools/write_credits.py --check
+          python tools/firmware_symbols.py rvx-sdk/reversing.lock check
+          python tools/check_tree.py
+          python rvx-sdk/names.py --header rvx-sdk/osos-2.0.5.h --allow names.allow core boot tools rvx-sdk host usb-helper
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: toolchain
         with:
@@ -68,6 +69,51 @@ jobs:
         with:
           path: toolchains/rockbox-arm
           key: ${{ steps.toolchain.outputs.cache-primary-key }}
+      - name: Check out first-party extensions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: RepriseOS/extensions
+          ref: main
+          path: .extensions
+          persist-credentials: false
+      # Homebrew holds an eApp, built with the SDK revision the extensions pin.
+      - name: Read the extensions' eApp SDK revision
+        id: eapp-sdk
+        run: |
+          if [[ -f .extensions/eapp-sdk.lock ]]; then
+            echo "revision=$(cat .extensions/eapp-sdk.lock)" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.eapp-sdk.outputs.revision != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: RepriseOS/eapp-sdk
+          ref: ${{ steps.eapp-sdk.outputs.revision }}
+          path: .eapp-sdk
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: manz/x17
+          ref: baac4045f1fe96008e571ff4ed568b752f13ef12
+          path: .x17
+          persist-credentials: false
+      - uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2
+        with:
+          version: 0.17.0
+      # Hosted x64 runners can have different CPU features.
+      - name: Build portable x17 assembler
+        working-directory: .x17
+        run: |
+          zig build -j8 -Doptimize=ReleaseFast -Dtarget=x86_64-linux-gnu -Dcpu=baseline
+          echo "$PWD/zig-out/bin" >> "$GITHUB_PATH"
+      - name: Build extensions against the candidate SDK
+        working-directory: .extensions
+        env:
+          SDK: ${{ github.workspace }}/rvx-sdk
+          EAPP_SDK: ${{ github.workspace }}/.eapp-sdk
+        run: |
+          python "$SDK/names.py" --header "$SDK/osos-2.0.5.h" --warn extensions themes tools
+          make -j8
+          make check
       - name: Test Rust host tools
         run: |
           cargo test --locked --manifest-path host/Cargo.toml -j 8

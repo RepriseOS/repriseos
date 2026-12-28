@@ -18,6 +18,7 @@ static const struct rv_setting settings[] = {
 ## Files
 
 - Files are numbered: `1.log`, `2.log` and on. The folder keeps the newest 5.
+- `/Reprise/Logs` is the core's folder. A manifest cannot name `Logs` as `content`.
 - A new file opens after `rv_log_start` and once a file reaches 1 MiB. After a restart the lines continue the newest file.
 - A header line with the date, the time, the extension id and its version starts each file and each restart's lines.
 - Each line starts with `D`, `I`, `W` or `E` for its level.

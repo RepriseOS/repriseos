@@ -2,9 +2,9 @@
 
 The runtime adjusts Apple's memory policy at boot, before the extensions start.
 The rules apply when Previous is held at start too.
-`payload/rvx/memory.c` and `payload/rvx/artwork.c` have the reasoning and
-numbers; `payload/rvx/storage.c` tells flash adapters from Apple's hard disks by
-the ATA IDENTIFY data.
+The code is in `core/runtime/memory/`. The comments in its files have the
+reasoning. `storage.c` tells flash adapters from Apple's hard disks by the ATA
+IDENTIFY data.
 
 | Rule | What it does |
 | --- | --- |
@@ -16,41 +16,119 @@ the ATA IDENTIFY data.
 | Game end | After a game that played its own tracks, Play resumes the music the player holds. The App and Now Playing take the player's current item when the game ends |
 | Position scan | List positions come from scanning the order instead of Apple's address index beside it, 8 bytes per entry and as large as the library for a play-all queue |
 | Artwork sharing | While the ArtworkDB loads, an image whose thumbnail chain matches one already loaded shares that chain and its thumbnails and image record go back to their pools; tracks that named the dropped image get the first image's id |
+| Import cleanup | A song whose private extension record is empty goes back to the shared one, 48 bytes per track |
+| Fixed pools | Allocating and freeing a record remember the last useful chunk of a long pool. Apple walks the whole chunk list |
+| Playlist import | Adding tracks to one playlist clears its cached orders once. Apple clears them for every track |
+| Play all | Filling an empty playing list clears its cached orders and notifies once, at the first track, and clears them again at the end. Apple does both for every track |
+| Search and lists | The arrays of the Search screen exist only while it is open. Leaving a list frees the empty row arrays |
 
-Separately, sixty constant words written by the recipe (`payload/trackcount.c`)
-widen the media-list node's track count from a halfword at `+0x2e` to a word at
-`+0x2c` and move the container count to the halfword at `+0x1e`, so libraries over
-65,535 tracks import. The symbols header keeps Apple's layout: code reads the
-track count as a word at `MediaEntry_groups`.
+Separately, sixty constant words written by the recipe
+(`core/resident/library/trackcount.c`) widen the track count of a media-list node
+to 32 bits, so libraries over 65,535 tracks import. The word starts at
+`MediaEntry_groups`. The container count moves to the unused upper half of
+`MediaEntry_flags`. The symbols header keeps Apple's layout.
+
+## Library size
+
+With artwork for every track, Apple's firmware stops playing at about 35,000
+tracks. The import and the 14 MiB cache leave no heap for the screens. With these
+rules a library of 50,000 such tracks plays on flash storage with 14.0 MB of heap
+free, and one of 70,000 such tracks with 3.6 MB free. These numbers come from the
+emulator with 64 MB of RAM.
+
+## Library pager
+
+A library of more than 65,524 tracks on flash storage keeps part of its data
+in `/Reprise/Cache/library.swap`: the title strings, the title entries, the
+large sorted orders and the ArtworkDB's thumbnail records. Their addresses lie
+in a 32 MiB window that Apple's memory map leaves empty. 32 pages of 4 KiB are
+in memory at a time. An access to another page loads it from the file
+(`core/runtime/libraries/pager/`). A smaller library and a hard disk load as
+before, and the pager's code stays on the disk.
+
+Apple's importer skips the sorted orders iTunes wrote for a list of more than
+65,524 tracks. A paging library reads them, so its lists open without a sort
+of the titles.
+
+In the emulator a library of 80,000 tracks with artwork for every track plays
+from Songs with 5.7 MB of heap free. 7.9 MB of its data are in the file.
+
+| Flash writes | When |
+| --- | --- |
+| 32 MiB of zeros | Once, when the file is made. It keeps its size |
+| The moved data, once | Each library import: a start, or the end of disk mode |
+| A changed page | When it leaves memory. Browsing and playback change none |
+
+The file is made only when 16 MiB of the disk stay free behind it. Without that
+room the library loads without the pager.
+
+The file closes before Apple flushes a volume, which happens before disk mode
+and before a restart. A page that fails to load ends on the error screen.
+After such a crash the next start loads the library without the pager, once.
+
+## Boot code
+
+Functions marked `RVX_BOOT` (`core/runtime/internal.h`) run only while the
+extensions start. The linker places them behind the rest of the runtime.
+`cfw_rvx_boot` gives their memory back to the heap at its end. The build fails
+when any other function refers to them, or an overlay or a library does.
+
+## What an extension keeps
+
+The runtime keeps one heap block for each installed extension besides its loaded
+modules (`core/runtime/loader/inspect.c`). It holds the module catalog, the texts
+of the manifest and the raw hook sites. Extensions with the same author, licence,
+repository, version or notice share that text.
+
+A hook site gets its chain at the first bind (`core/runtime/hooks/hooks.c`). The
+chain stays until the restart. Chains and bindings share blocks, so many of them
+cost one heap header.
 
 ## Core overlays
 
 The screens of Settings > RepriseOS Info are a core overlay. An overlay is a
-module in the asset trailer of `reprise.bin`, built from
-`payload/rvx/overlays/<name>.c`. It holds the screens named `<name>` and
+module in the asset trailer of `reprise.bin`, built from the files of
+`core/runtime/overlays/<name>/`. It holds the screens named `<name>` and
 `<name>.*`. The runtime loads it when one of them opens and frees it once none
-is open (`payload/rvx/overlay.c`). The build links it against the runtime and
-writes two lists of word offsets. One adds the overlay's address, the other
+is open (`core/runtime/loader/overlay.c`). The build links it against the runtime
+and writes two lists of word offsets. One adds the overlay's address, the other
 the runtime's. The Info row and its pane stay in the runtime. The overlay
-keeps 5,792 bytes of the runtime off the heap while Info is closed.
+keeps 9,268 bytes of the runtime off the heap while Info is closed.
 
-## Measurements
+## Core libraries
 
-Emulator, 64 MB model, 54.3 MB main heap, a synthetic library of 20,000 tracks
-with one ArtworkDB image per track as iTunes writes them, read while the first
-song plays:
+Functions of the SDK that few extensions import are core libraries. A library
+is a module in the asset trailer like an overlay, built from the files of
+`core/runtime/libraries/<name>/`. Its exports are the functions of
+`rvx-sdk/core.toml` those files define. The runtime reads it while the first
+extension that imports one of them loads (`core/runtime/loader/library.c`). It
+stays until the restart, unless no extension that imports from it started. The
+read happens at boot or behind the read of the importing module, so a hard disk
+never spins up for it. `log` is the exception described below. An extension
+sees no difference.
 
-| | Without the rules | Flash | Hard disk |
-| --- | --- | --- | --- |
-| Free heap | 5.9 MB | 16.8 MB | 6.2 MB |
-| Block cache | 22.5 MiB | 17.5 MiB | 27.5 MiB |
+No extension imports from `indicators`. It loads at boot when a started
+extension declares Now Playing indicators.
 
-The import itself costs about 5 MB less, which the hard-disk run hands to the
-cache as Apple's rule does. Apple's firmware stops playing at about 35,000 such
-tracks, when the import and the 14 MiB cache floor leave the UI no heap.
+`log` holds the extension log behind `rv_log_write`, `rv_log_start` and
+`rv_log_flush`. It loads when the Logging switch of an extension is on: at
+boot, or when the switch turns on, which reads the disk.
 
-A 50,000-track library with artwork plays on flash with the cache at its 6 MiB
-floor and 11.0 MB of heap free; starting a homebrew game grows the cache to
-10 MiB and quitting it brings the cache back to 6 MiB. A 70,000-track library
-without artwork imports and plays with 1.8 MB free; without the track-count
-words the import aborts with a data abort.
+`pager` holds the library pager. It loads when a library that pages starts to
+import. Its pages and tables take 222 KB of heap more.
+
+| Library | Functions | Bytes in memory when loaded |
+| --- | --- | --- |
+| `accessory` | `rv_accessory_*` | 11,328 |
+| `alarms` | `rv_alarm_*` | 1,848 |
+| `indicators` | none: the indicators an extension declares | 2,448 |
+| `log` | none: the extension log | 2,724 |
+| `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
+| `pager` | none: the library pager | 5,476 |
+| `pcm` | `rv_pcm_*` | 1,700 |
+| `settings` | `rv_stock_*` | 2,816 |
+| `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
+
+With none of them loaded the runtime keeps about 28 KB off the heap. The
+picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
+`rv_usb_hold_disk`) stay in the runtime.
