@@ -2,11 +2,13 @@
 
 Each extension has a data folder, `/Reprise/Data/Extensions/<id>/`. eApp games and apps keep their data in `/Reprise/Data/Games/gamedata_RW/<id>/` and `/Reprise/Data/Apps/appdata_RW/<id>/`. The calls on this page do not reach those folders. A file name is a path inside the data folder, such as `presets/rock.bin`. A name with a `..` step returns `RV_BAD_ARGUMENT`.
 
+An extension keeps files it can make again in its cache folder, `/Reprise/Cache/Extensions/<id>/`, with `rv_cache_open`. The user may delete `/Reprise/Cache` at any time. Settings, saves and anything the user made belong in the data folder.
+
 For files the listener copies onto the iPod, an extension names a content folder in its manifest, `content = "Themes"` (or a list). It then reads `/Reprise/Themes/` with `rv_content_open` and `rv_content_list`, using names such as `Themes/example.rvt`. RepriseOS creates a missing content folder when the extension starts. Content folders are read-only and have one owner. A second extension naming the same folder fails to start and shows Conflict in Settings > Extensions.
 
 `rv_firmware_open` opens the booted firmware, `/Reprise/Firmware/reprise.bin`, where themes read stock artwork. Handles from `rv_content_open`, `rv_firmware_open` and `rv_asset_open` ([Assets](assets.md)) work with `rv_file_read`, `rv_file_seek` and `rv_file_close`.
 
-`rv_file_open_path` opens any other file of the iPod's volume for reading, see [Files of the volume](#files-of-the-volume). To write outside the data folder, use Apple's file functions in `osos-2.0.5.h`, such as `File_OpenLegacyPath` and `File_WriteLegacyHandle`.
+`rv_file_open_path` opens any other file of the iPod's volume for reading, see [Files of the volume](#files-of-the-volume). To write outside the data and cache folders, use Apple's file functions in `osos-2.0.5.h`, such as `File_OpenLegacyPath` and `File_WriteLegacyHandle`.
 
 | Call | |
 |---|---|
@@ -15,6 +17,9 @@ For files the listener copies onto the iPod, an extension names a content folder
 | `rv_file_read_async(self, file, out, bytes, done, arg)` | reads like `rv_file_read` on a task of its own and calls `done(arg, result, got)` on the UI task (API 2.26) |
 | `rv_file_delete` | removes a file |
 | `rv_folder_list(self, name, each, arg)` | calls `each(entry, is_folder, arg)` for every entry of a folder; `""` lists the data folder itself |
+| `rv_cache_open(self, name, mode, &file)` | is `rv_file_open` for the cache folder (API 2.70) |
+| `rv_cache_delete(self, name)` | removes a file of the cache folder (API 2.70) |
+| `rv_cache_list(self, name, each, arg)` | is `rv_folder_list` for the cache folder (API 2.70) |
 | `rv_content_open(self, name, &file)` | opens a file of a content folder for reading |
 | `rv_content_list(self, name, each, arg)` | lists a content folder, or a folder inside it |
 | `rv_firmware_open(self, &file)` | opens the booted firmware image for reading |

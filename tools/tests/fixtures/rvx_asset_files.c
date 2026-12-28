@@ -405,6 +405,19 @@ int main(void)
     rvx_file_close(p, memory);
     rvx_file_close(p, memory);
     assert(opened == closed && !p->files && !p->live);
+
+    /* A name leads into the folder of its call and never out of it. */
+    struct osos_path path;
+    strcpy(p->id, "eq");
+    assert(build_path(p, "a/b", ROOT_DATA, 0, &path));
+    assert(!strcmp(path.text, "/Reprise/Data/Extensions/eq/a/b"));
+    assert(build_path(p, "a/b", ROOT_CACHE, 0, &path));
+    assert(!strcmp(path.text, "/Reprise/Cache/Extensions/eq/a/b"));
+    assert(build_path(p, "", ROOT_CACHE, 1, &path));
+    assert(!strcmp(path.text, "/Reprise/Cache/Extensions/eq"));
+    assert(!build_path(p, "", ROOT_CACHE, 0, &path));
+    assert(!build_path(p, "../x", ROOT_CACHE, 0, &path));
+    assert(rvx_cache_file_open(p, "..", 1, &f) == BAD_ARGUMENT);
     free(p);
     return 0;
 }

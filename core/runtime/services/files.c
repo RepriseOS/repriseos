@@ -21,10 +21,19 @@ static int append(char *out, unsigned *used, const char *s)
     return 1;
 }
 
-static int build_path(Pkg *p, const char *name, int content, int folder,
+/* The folders whose names an extension gives. Its id follows all but the
+ * content folders. */
+enum root { ROOT_DATA, ROOT_CONTENT, ROOT_CACHE };
+static const char *const roots[] = {
+    [ROOT_DATA] = "/Reprise/Data/Extensions/",
+    [ROOT_CONTENT] = "/Reprise/",
+    [ROOT_CACHE] = "/Reprise/Cache/Extensions/",
+};
+
+static int build_path(Pkg *p, const char *name, enum root root, int folder,
                       struct osos_path *path)
 {
-    if (!name || (!*name && (!folder || content)))
+    if (!name || (!*name && (!folder || root == ROOT_CONTENT)))
         return 0;
     const char *part = name;
     for (const char *s = name; *name; s++) {
@@ -42,7 +51,7 @@ static int build_path(Pkg *p, const char *name, int content, int folder,
             part = s + 1;
         }
     }
-    if (content) {
+    if (root == ROOT_CONTENT) {
         const char *s = p->strings + p->manifest->content;
         unsigned i;
         for (i = 0; i < p->manifest->content_count; i++) {
@@ -60,10 +69,9 @@ static int build_path(Pkg *p, const char *name, int content, int folder,
     }
     path->volume = 0;
     unsigned len = 0;
-    return append(path->text, &len,
-                  content ? "/Reprise/" : "/Reprise/Data/Extensions/") &&
-           (content || (append(path->text, &len, p->id) &&
-                        (!*name || append(path->text, &len, "/")))) &&
+    return append(path->text, &len, roots[root]) &&
+           (root == ROOT_CONTENT || (append(path->text, &len, p->id) &&
+                                     (!*name || append(path->text, &len, "/")))) &&
            append(path->text, &len, name);
 }
 
@@ -111,20 +119,27 @@ static int open_path(Pkg *p, const char *name, int mode, File **out)
     return OK;
 }
 
-int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
+static int open_in(Pkg *p, enum root root, const char *name, int mode, File **out)
 {
     struct osos_path path;
-    if (!out || (mode != 1 && mode != 2) || !build_path(p, name, 0, 0, &path))
+    if (!out || (mode != 1 && mode != 2) || !build_path(p, name, root, 0, &path))
         return BAD_ARGUMENT;
     return open_path(p, path.text, mode, out);
 }
 
+int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
+{
+    return open_in(p, ROOT_DATA, name, mode, out);
+}
+
+int rvx_cache_file_open(Pkg *p, const char *name, int mode, File **out)
+{
+    return open_in(p, ROOT_CACHE, name, mode, out);
+}
+
 int rvx_content_open(Pkg *p, const char *name, File **out)
 {
-    struct osos_path path;
-    if (!out || !build_path(p, name, 1, 0, &path))
-        return BAD_ARGUMENT;
-    return open_path(p, path.text, 1, out);
+    return open_in(p, ROOT_CONTENT, name, 1, out);
 }
 
 /* Creates the folders the manifest names under /Reprise/ that are missing. */
@@ -134,7 +149,7 @@ RVX_BOOT void rvx_content_create(Pkg *p)
     const char *name = p->strings + p->manifest->content;
     for (unsigned i = 0; i < p->manifest->content_count; i++) {
         struct osos_path path;
-        if (build_path(p, name, 1, 0, &path))
+        if (build_path(p, name, ROOT_CONTENT, 0, &path))
             ((mkdir_fn)ADDR_Directory_CreateWithParents)(path.text, 0);
         while (*name++) {
         }
@@ -362,18 +377,28 @@ void rvx_file_close(Pkg *p, File *f)
     osos_import_free(f);
 }
 
-int rvx_file_delete(Pkg *p, const char *name)
+static int delete_in(Pkg *p, enum root root, const char *name)
 {
     struct osos_path path;
-    if (!build_path(p, name, 0, 0, &path))
+    if (!build_path(p, name, root, 0, &path))
         return BAD_ARGUMENT;
     return osos_file_delete(&path) ? NOT_FOUND : OK;
 }
 
-static int list(Pkg *p, const char *name, int content, ListFn each, void *arg)
+int rvx_file_delete(Pkg *p, const char *name)
+{
+    return delete_in(p, ROOT_DATA, name);
+}
+
+int rvx_cache_file_delete(Pkg *p, const char *name)
+{
+    return delete_in(p, ROOT_CACHE, name);
+}
+
+static int list(Pkg *p, const char *name, enum root root, ListFn each, void *arg)
 {
     struct osos_path path;
-    if (!each || !build_path(p, name, content, 1, &path))
+    if (!each || !build_path(p, name, root, 1, &path))
         return BAD_ARGUMENT;
     struct osos_directory_iterator dir;
     struct osos_native_path_string entry;
@@ -389,12 +414,17 @@ static int list(Pkg *p, const char *name, int content, ListFn each, void *arg)
 
 int rvx_folder_list(Pkg *p, const char *name, ListFn each, void *arg)
 {
-    return list(p, name, 0, each, arg);
+    return list(p, name, ROOT_DATA, each, arg);
+}
+
+int rvx_cache_folder_list(Pkg *p, const char *name, ListFn each, void *arg)
+{
+    return list(p, name, ROOT_CACHE, each, arg);
 }
 
 int rvx_content_list(Pkg *p, const char *name, ListFn each, void *arg)
 {
-    return list(p, name, 1, each, arg);
+    return list(p, name, ROOT_CONTENT, each, arg);
 }
 
 static int decode(const uint8_t *src, u32 stored, uint8_t *out, u32 size)

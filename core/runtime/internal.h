@@ -73,7 +73,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 69,
+    RVX_API = (RVX_API_MAJOR << 16) | 70,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -337,6 +337,10 @@ void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
 void rvx_finish_reads(void);
 int rvx_file_delete(Pkg *, const char *);
 int rvx_folder_list(Pkg *, const char *, ListFn, void *);
+/* The same in the extension's cache folder. */
+int rvx_cache_file_open(Pkg *, const char *, int, File **);
+int rvx_cache_file_delete(Pkg *, const char *);
+int rvx_cache_folder_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_list(Pkg *, const char *, ListFn, void *);
 int rvx_content_open(Pkg *, const char *, File **);
 void rvx_content_create(Pkg *);

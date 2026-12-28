@@ -3,7 +3,7 @@
 /* The pager's window: RVX_PAGER_WINDOW_BYTES of addresses at RVX_PAGER_WINDOW,
  * which Apple's section map leaves unmapped. The pager maps them with 4 KiB
  * pages. FRAMES pages are in memory at a time, more in a sort. The others are in
- * /Reprise/Cache/library.swap, each at its own offset. The file has the
+ * /Reprise/Cache/Core/library.swap, each at its own offset. The file has the
  * window's size from the start, so every later write lands on reserved space.
  *
  * A data abort on a page outside memory comes to pager_abort
@@ -37,7 +37,7 @@
 #include "resident/patch.h"
 #include "rv_api.h"
 
-#define SWAP_FOLDER "/Reprise/Cache"
+#define SWAP_FOLDER "/Reprise/Cache/Core"
 #define SWAP_FILE SWAP_FOLDER "/library.swap"
 #define SECTIONS RVX_PAGER_SECTIONS
 #define SECTION_PAGES 256u

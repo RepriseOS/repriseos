@@ -26,7 +26,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 69
+#define RV_API_MINOR 70
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -1235,6 +1235,15 @@ int (rv_file_open_path)(rv_extension_handle self, const char *path, struct rv_fi
  * call runs on it, RV_NOT_FOUND when the file layer refuses.
  * API 2.38. */
 int (rv_file_size)(rv_extension_handle self, struct rv_file *file, uint32_t *bytes);
+/* Files in the extension's cache folder, /Reprise/Cache/Extensions/<id>/, for
+ * what the extension can make again. The user may delete the folder at any
+ * time. Names, results and handles are those of rv_file_open, rv_file_delete
+ * and rv_folder_list. API 2.70. */
+int (rv_cache_open)(rv_extension_handle self, const char *name, enum rv_file_mode mode,
+                    struct rv_file **file);
+int (rv_cache_delete)(rv_extension_handle self, const char *name);
+int (rv_cache_list)(rv_extension_handle self, const char *name,
+                    void (*each)(const char *entry, int is_folder, void *arg), void *arg);
 
 /* Text into `out`, NUL-terminated within `capacity`; the length. A number
  * with thousands separators ("12,345"); bytes as KB or MB with one decimal

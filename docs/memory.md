@@ -49,7 +49,7 @@ leave 2.8 MB at the lowest point.
 ## Library pager
 
 A library of more than 65,524 tracks on flash storage keeps part of its data in
-`/Reprise/Cache/library.swap`: the title strings, the large sorted orders and
+`/Reprise/Cache/Core/library.swap`: the title strings, the large sorted orders and
 the ArtworkDB's thumbnail records. Their addresses lie in a 32 MiB window that
 Apple's memory map leaves empty. 32 pages of 4 KiB are in memory at a time,
 more during a sort. An access to another page loads it from the file
