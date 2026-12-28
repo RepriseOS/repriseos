@@ -176,7 +176,7 @@ struct rvx_package {
     uint8_t used; /* a button opened a screen from it (rvx_input_covered) */
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
     uint8_t described; /* reprise_extension gave out the manifest's description */
-    uint16_t core_libraries; /* bit n: a module imports from core library n */
+    u32 core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
 };

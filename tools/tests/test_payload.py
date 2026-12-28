@@ -48,6 +48,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_apple_pages",
                 "stock_replace",
                 "media_lists",
+                "rvx_calendar",
                 "rvx_canvas_tick",
                 "rvx_gfx_read",
                 "rvx_paragraph",

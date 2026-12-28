@@ -25,7 +25,7 @@ static struct {
 } loaded[RVX_LIBRARIES];
 
 static const u32 names[RVX_LIBRARIES] = {RVX_LIBRARY_NAMES};
-_Static_assert(RVX_LIBRARIES <= 16, "rvx_package.core_libraries has a bit per library");
+_Static_assert(RVX_LIBRARIES <= 32, "rvx_package.core_libraries has a bit per library");
 
 const struct rvx_library *rvx_library_at(u32 index)
 {

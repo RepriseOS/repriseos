@@ -39,6 +39,12 @@ exports = [
     { name = "rv_stock_date_time_get", since = "3.0" },
     { name = "rv_stock_date_time_set", since = "3.0" },
     { name = "rv_stock_time_zone", since = "3.0" },
+    # Calendars
+    { name = "rv_calendar_count", since = "3.0" },
+    { name = "rv_calendar_name", since = "3.0" },
+    { name = "rv_calendar_events", since = "3.0" },
+    { name = "rv_calendar_todo", since = "3.0" },
+    { name = "rv_calendar_text", since = "3.0" },
     # Memory and interrupts
     { name = "rv_alloc", since = "3.0" },
     { name = "rv_free", since = "3.0" },

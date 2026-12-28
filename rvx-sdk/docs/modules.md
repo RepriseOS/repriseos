@@ -23,6 +23,7 @@ The core loads your extension while the iPod reads its preferences. Hooks, setti
 
 - Their calls return `RV_CONFLICT`. `rv_stock_date_time_get` works.
 - `rv_alarm_count`, `rv_alarm_tone_count` and `rv_sleep_timer_count` return 0, `rv_sleep_timer_minutes` returns -1 and `rv_alarm_tone_name` gives "".
+- `rv_calendar_name` and `rv_calendar_text` give "". The iPod reads the calendars after `ready`, see [Calendars](calendar.md#while-the-ipod-reads-the-calendars).
 - `rv_player_lock` returns NULL and `rv_player_playing` returns 0.
 
 The iPod reads the [contacts](contacts.md) in the background. Their calls can return `RV_CONFLICT` after `ready` too.

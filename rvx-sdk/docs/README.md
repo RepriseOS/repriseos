@@ -15,6 +15,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Settings](settings.md) | Reading, writing and reacting to settings |
 | [Files](files.md) | Reading and writing files, and file work that leaves the screen running |
 | [Alarms](alarms.md) | Apple's alarms and Sleep Timer |
+| [Calendars](calendar.md) | The events and To Do's of Apple's calendars |
 | [Contacts](contacts.md) | The names, numbers and addresses of Extras > Contacts |
 | [Logging](logging.md) | The extension's log files and the Logging switch |
 | [Assets](assets.md) | Bitmaps and data packed into the `.rvx` |
@@ -46,6 +47,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_audio.h` | Shared [audio effect](audio.md) helpers: format check, `rv_fracmul`, `rv_saturate16`, handoff, fade and `struct rv_effect`; the limiter is in the `dsp` library |
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
 | `rv_player.h` | [Player and queue](player.md): the player's state, playing a list, the queue |
+| `rv_calendar.h` | [Calendars](calendar.md): the events between two times, the To Do's and their texts |
 | `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
 | `rv_contacts.h` | [Contacts](contacts.md): the number of contacts and the fields of one |
 | `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio, reconnect, accessory supply |
