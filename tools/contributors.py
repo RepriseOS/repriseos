@@ -95,50 +95,17 @@ def commit_history(repository, revision, path=None):
     return commits
 
 
-def repository_maintainers(repository):
-    """The users with push, maintain or admin access to `repository`."""
-    pages = api(
-        "--method",
-        "GET",
-        f"repos/{repository}/collaborators",
-        "--paginate",
-        "--slurp",
-        "-f",
-        "affiliation=all",
-        "-f",
-        "per_page=100",
-    )
-    if (
-        not isinstance(pages, list)
-        or not all(isinstance(page, list) for page in pages)
-        or not any(pages)
-    ):
-        raise ValueError(f"{repository}: incomplete collaborator listing")
-    maintainers = []
-    seen = set()
-    for page in pages:
-        for record in page:
-            if not isinstance(record, dict):
-                raise ValueError(f"{repository}: malformed collaborator record")
-            name = record.get("login")
-            permissions = record.get("permissions")
-            if (
-                not isinstance(name, str)
-                or not name
-                or name.casefold() in seen
-                or not isinstance(record.get("type"), str)
-                or not isinstance(permissions, dict)
-                or not all(
-                    type(permissions.get(role)) is bool
-                    for role in ("push", "maintain", "admin")
-                )
-            ):
-                raise ValueError(f"{repository}: incomplete collaborator permissions")
-            seen.add(name.casefold())
-            if record["type"] == "User" and (
-                permissions["push"] or permissions["maintain"] or permissions["admin"]
-            ):
-                maintainers.append(name)
+def repository_maintainers(repository, logins):
+    """Check effective access, including team and organisation grants."""
+    maintainers = set()
+    for login in sorted({name.casefold() for name in logins}):
+        record = api(f"repos/{repository}/collaborators/{login}/permission")
+        permission = record.get("permission") if isinstance(record, dict) else None
+        # GitHub maps maintain to write and triage to read in this field.
+        if permission in ("admin", "write"):
+            maintainers.add(login)
+        elif permission not in ("read", "none"):
+            raise ValueError(f"{repository}: incomplete permission for {login}")
     return maintainers
 
 
@@ -283,7 +250,7 @@ def main():
             config["exclude_emails"],
             unresolved,
         )
-        roles[group] = repository_maintainers(repository)
+        roles[group] = repository_maintainers(repository, roster[group])
         for name, email, commit in unresolved:
             missing.setdefault((repository, name, email), commit)
     roster = order_roster(roster, roles)
