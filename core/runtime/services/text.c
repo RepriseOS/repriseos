@@ -213,7 +213,7 @@ static struct rvx_pool *read_pool(Pkg *p, void *file, const struct entry *e, int
     return pool;
 }
 
-int rvx_text_load(Pkg *p)
+RVX_BOOT int rvx_text_load(Pkg *p)
 {
     struct entry e;
     int memory = 0;
@@ -381,13 +381,13 @@ int rvx_text_language(const Pkg *owner, const char *tag)
     return OK;
 }
 
-void rvx_text_release(const Pkg *p)
+RVX_BOOT void rvx_text_release(const Pkg *p)
 {
     if (p == language_owner)
         language_owner = NULL;
 }
 
-static const struct rvx_hook text_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook text_hooks[] = {
     {RV_SITE_SettingsModel_SetLanguage_Stored_call, (u32)language_set, 0, RV_HOOK_MODE_FILTER,
      0},
     {RV_SITE_SettingsModel_ApplyLanguage_Stored_call, (u32)language_set, 0, RV_HOOK_MODE_FILTER,
@@ -396,7 +396,7 @@ static const struct rvx_hook text_hooks[] = {
      0},
 };
 
-void rvx_text_boot(const void *preferences)
+RVX_BOOT void rvx_text_boot(const void *preferences)
 {
     int32_t index = RV_FIELD(preferences, PreferencesFile_language_index, int32_t);
     set_locale(Preference_LanguageFirst + (u32)index);

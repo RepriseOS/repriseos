@@ -106,15 +106,15 @@ static uint32_t deactivate(uint32_t controller, uint32_t leaving, const void *ne
     return result;
 }
 
-static const struct rvx_hook select_hook = {
+RVX_BOOT_DATA static const struct rvx_hook select_hook = {
     RV_CORE_SITE_MediaBrowser_SelectListIndex_entry, (u32)select_list, 0,
     RV_HOOK_MODE_FILTER, 0};
-static const struct rvx_hook create_hook = {
+RVX_BOOT_DATA static const struct rvx_hook create_hook = {
     RV_CORE_SITE_SearchService_ResetBrowser_Create_call, (u32)create_reset, 0,
     RV_HOOK_MODE_REPLACE, 0};
 
 /* The shown flag comes first: a release only runs once Activate is watched. */
-static const struct rvx_hook search_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook search_hooks[] = {
     {RV_CORE_SITE_SearchController_Activate_ResetBrowser_call, (u32)activate_reset, 0,
      RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_SearchController_Deactivate_entry, (u32)deactivate, 0,
@@ -122,7 +122,7 @@ static const struct rvx_hook search_hooks[] = {
     {RV_CORE_SITE_SearchService_Prepare_entry, (u32)prepare, 0, RV_HOOK_MODE_FILTER, 0},
 };
 
-void rvx_browse_bind(void)
+RVX_BOOT void rvx_browse_bind(void)
 {
     rvx_bind_core(&select_hook);
     rvx_bind_core(&create_hook);

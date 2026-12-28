@@ -82,13 +82,11 @@ static u32 block_cache_budget(u32 heap_total, u32 import_cost, u32 owner,
     (void)next;
     release_import_orders((uint8_t *)owner);
     release_empty_extensions((uint8_t *)owner);
-    import_cache_bytes =
-        rvx_block_cache_size(heap_total, import_cost,
-                             rvx_storage_is_flash((const uint16_t *)ADDR_ATA_Identify));
+    import_cache_bytes = rvx_block_cache_size(heap_total, import_cost, rvx_flash_disk());
     return import_cache_bytes;
 }
 
-static const struct rvx_hook cache_budget_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook cache_budget_hooks[] = {
     {RV_SITE_BlockCache_ImportCost_word, (u32)block_cache_budget, 0,
      RV_HOOK_MODE_REPLACE, 0},
     {RV_SITE_BlockCache_ReserveNative_word, NOP, 0, RV_HOOK_MODE_REPLACE, 0},
@@ -103,7 +101,7 @@ static u32 read_ahead(u32 over_reserve, const void *next)
     return rvx_media_read_ahead(over_reserve + RVX_PLAYER_RESERVE);
 }
 
-static const struct rvx_hook read_ahead_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook read_ahead_hooks[] = {
     {RV_SITE_MediaPlayer_ReadAheadMinTest_word, (u32)read_ahead, 0,
      RV_HOOK_MODE_REPLACE, 0},
     {RV_SITE_MediaPlayer_ReadAheadMinSet_word, NOP, 0, RV_HOOK_MODE_REPLACE, 0},
@@ -111,7 +109,7 @@ static const struct rvx_hook read_ahead_hooks[] = {
 
 /* Apple rounds fixed-pool slots to 16 bytes; 8 keeps the 36-byte ArtworkDB
  * thumbnail records in 40-byte slots instead of 48. */
-static const struct rvx_hook pool_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook pool_hooks[] = {
     {RV_SITE_FixedPool_SlotRoundAdd_word, 0xe2840007u, 0, RV_HOOK_MODE_REPLACE,
      0}, /* add r0, r4, #7 */
     {RV_SITE_FixedPool_SlotRoundMask_word, 0xe3c00007u, 0, RV_HOOK_MODE_REPLACE,
@@ -202,7 +200,7 @@ static u32 game_blocks_release(u32 manager, const void *next)
     return result;
 }
 
-static const struct rvx_hook game_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook game_hooks[] = {
     {RV_SITE_EAppBlocks_Acquire_call, (u32)game_blocks_acquire, 0, RV_HOOK_MODE_FILTER,
      0},
     {RV_SITE_EAppBlocks_Release_call, (u32)game_blocks_release, 0, RV_HOOK_MODE_FILTER,
@@ -232,7 +230,7 @@ static u32 reset_after_game(u32 service, const void *next)
     return result;
 }
 
-static const struct rvx_hook game_end_hook = {
+RVX_BOOT_DATA static const struct rvx_hook game_end_hook = {
     RV_SITE_GamesService_ResetAfterGame_entry, (u32)reset_after_game, 0,
     RV_HOOK_MODE_FILTER, 0};
 
@@ -282,7 +280,7 @@ static u32 load_showcases(u32 provider, const void *next)
     return result;
 }
 
-static const struct rvx_hook showcase_hook = {
+RVX_BOOT_DATA static const struct rvx_hook showcase_hook = {
     RV_SITE_MediaArtworkProvider_LoadShowcases_entry, (u32)load_showcases, 0,
     RV_HOOK_MODE_FILTER, 0};
 
@@ -312,18 +310,27 @@ static u32 entry_position(u32 entry, u32 order, u32 reverse_arg, const void *nex
     return UINT32_MAX;
 }
 
-static const struct rvx_hook position_hook = {
+RVX_BOOT_DATA static const struct rvx_hook position_hook = {
     RV_SITE_MediaList_GetEntryOrderIndex_entry, (u32)entry_position, 0,
     RV_HOOK_MODE_REPLACE, 0};
 
-static void bind_all(const struct rvx_hook *hooks, u32 count)
+RVX_BOOT static void bind_all(const struct rvx_hook *hooks, u32 count)
 {
     for (u32 i = 0; i < count; i++)
         rvx_bind_core(&hooks[i]);
 }
 
-void rvx_memory_bind(void)
+static uint8_t flash_disk;
+
+int rvx_flash_disk(void)
 {
+    return flash_disk;
+}
+
+/* The boot has read the disk by now, so its IDENTIFY data is there. */
+RVX_BOOT void rvx_memory_bind(void)
+{
+    flash_disk = rvx_storage_is_flash((const uint16_t *)ADDR_ATA_Identify);
     bind_all(cache_budget_hooks, 4);
     bind_all(read_ahead_hooks, 2);
     bind_all(pool_hooks, 2);

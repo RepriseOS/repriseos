@@ -50,7 +50,7 @@ static int failed;
 
 static int hard_disk(void)
 {
-    return !rvx_storage_is_flash((const uint16_t *)ADDR_ATA_Identify);
+    return !rvx_flash_disk();
 }
 
 /* Only the pointer and the reader count need protection. Free outside the
@@ -275,7 +275,7 @@ static int step(void)
 }
 
 /* At boot, while the disk runs and the packages are in memory. */
-void rvx_cache_bitmaps(void)
+RVX_BOOT void rvx_cache_bitmaps(void)
 {
     wanted = 0;
     if (begin())

@@ -199,8 +199,7 @@ static const char *manifest_field(const Pkg *p, unsigned field)
 {
     if (field == 1 && p->pool)
         return rvx_text(p, RV_TEXT_MANIFEST_NAME);
-    u32 offset = p->manifest ? p->manifest->text[field] : 0;
-    return p->manifest && offset < p->manifest->strings ? p->strings + offset : "";
+    return p->manifest ? p->manifest->text[field] : "";
 }
 
 static void extension_meta(const Pkg *p, struct meta *m)

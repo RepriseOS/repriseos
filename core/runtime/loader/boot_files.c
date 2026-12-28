@@ -33,7 +33,7 @@ static void *block; /* the heap block it lies in */
 /* The boot and the open files that read from the block. */
 static u32 readers;
 
-void rvx_boot_files_begin(void)
+RVX_BOOT void rvx_boot_files_begin(void)
 {
     if (rv_heap_free_bytes() < BLOCK + RESERVE)
         return;
@@ -57,12 +57,19 @@ void rvx_boot_release(void)
         osos_import_free(block);
 }
 
-void rvx_boot_files_end(void)
+RVX_BOOT void rvx_boot_files_end(void)
 {
     if (!held)
         return;
     held->count = 0;
     rvx_boot_release();
+}
+
+RVX_BOOT void rvx_boot_moved(const Pkg *from, const Pkg *to)
+{
+    for (u32 i = 0; held && i < held->count; i++)
+        if (held->files[i].pkg == from)
+            held->files[i].pkg = to;
 }
 
 /* The start of the file in memory when that has `e`. */
@@ -91,7 +98,7 @@ const uint8_t *rvx_boot_take(const Pkg *p, const struct entry *e)
     return file;
 }
 
-int rvx_boot_read(Pkg *p, void *file, u32 bytes, u32 header, u32 expected)
+RVX_BOOT int rvx_boot_read(Pkg *p, void *file, u32 bytes, u32 header, u32 expected)
 {
     u32 sector[128], hash = 2166136261u, got;
     if (osos_file_seek(file, 0, 0))

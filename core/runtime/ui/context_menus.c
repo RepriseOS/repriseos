@@ -216,7 +216,7 @@ void rvx_context_done(void *controller, int opened)
     show_layout(controller, definition, layout);
 }
 
-static const struct menu_hook hooks[] = {
+RVX_BOOT_DATA static const struct menu_hook hooks[] = {
     MENU_HOOK(SONG, RV_SITE_SongList_CancelAppend_call, song_cancel),
     {MENU_SONG | MENU_VIDEO_PLAYLIST,
      {RV_SITE_NestedPlaylists_CancelAppend_call, (u32)playlist_cancel, -32768, 0, 0}},
@@ -232,7 +232,7 @@ static const struct menu_hook hooks[] = {
               menu_opening),
 };
 
-void rvx_context_menus_bind(void)
+RVX_BOOT void rvx_context_menus_bind(void)
 {
     rvx_bind_menu_hooks(hooks, sizeof hooks / sizeof hooks[0]);
 }

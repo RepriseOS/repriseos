@@ -35,16 +35,19 @@ struct binding {
     uint8_t mode, retired;
 };
 
-/* A far entry's two patched words are `ldr pc, [pc, #-4]` and the vector;
- * replay[1] keeps its second stock word. */
+/* `previous` is the word the site had. Only an ENTRY, ENTRY_NORETURN or OBSERVE
+ * chain has `replay`, the code that stands in for the patched words. A far
+ * entry's two patched words are `ldr pc, [pc, #-4]` and the vector; replay[1]
+ * keeps its second stock word. */
 struct chain {
     uint32_t address, kind : 4, argc : 7, copy : 20, far : 1;
     struct binding *head;
-    uint32_t original, previous, replay[4], patched;
+    uint32_t original, previous;
     /* The walks inside this chain, and whether one of them may still hold a
      * retired binding of it. */
     uint16_t walkers;
     uint8_t retired;
+    uint32_t replay[];
 };
 
 /* What a handler gets as `next`. The second word is the value a PUSH site
@@ -83,4 +86,6 @@ struct rvx_host {
     void (*library_steps)(int (*skip)(void *), void *arg);
     int (*crash_owner)(const struct panic_frame *, struct cfw_crash_owner *);
 };
+/* The runtime's, the first thing in its image. */
+extern const struct rvx_host rvx_exports;
 #endif

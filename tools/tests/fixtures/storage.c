@@ -2,7 +2,10 @@
 #include <assert.h>
 #include <stdint.h>
 #include <string.h>
+/* The runtime's layout assertions assume 32-bit pointers. */
+#define _Static_assert(...)
 #include "../../../core/runtime/memory/storage.c"
+#undef _Static_assert
 
 static void set_model(uint16_t *identify, const char *model)
 {
