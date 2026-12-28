@@ -19,8 +19,10 @@ enum {
     RV_PAGES_ALL = RV_PAGES_LISTS | 1 << RV_SCREEN_KIND_SLIDER | 1 << RV_SCREEN_KIND_TEXT |
                    1 << RV_SCREEN_KIND_DIALOG | 1 << RV_SCREEN_KIND_PROGRESS |
                    1 << RV_SCREEN_KIND_STATUS,
-    /* Apple's lists and questions too, as pages of kind RV_SCREEN_KIND_DYNAMIC_LIST and
-     * RV_SCREEN_KIND_DIALOG with the extension id "apple". Together with those two. */
+    /* Apple's lists, questions and pages of text too, as pages of kind
+     * RV_SCREEN_KIND_DYNAMIC_LIST, RV_SCREEN_KIND_DIALOG and RV_SCREEN_KIND_TEXT with the
+     * extension id "apple". Together with the first two. Without RV_SCREEN_KIND_TEXT the
+     * pages of text open in Apple's look. */
     RV_PAGES_STOCK = 1 << 30,
 };
 
@@ -30,11 +32,13 @@ enum {
 /* A page as it is now, `ctx->arg` of the canvas's callbacks. One struct per
  * open page, valid until `released` returns. In `released` the page has no rows,
  * texts or picture any more. The core writes every field but `scroll_max` and
- * `data`. */
+ * `data`. An interface can set `scroll` too. */
 struct rv_page {
     const char *extension; /* the id of the extension the page belongs to, "reprise"
                               for one of RepriseOS, "apple" for one of Apple's */
-    const char *screen;    /* the screen's id, NULL for one made from a setting */
+    const char *screen;    /* the screen's id, NULL for one made from a setting. "list",
+                              "question", "about", "legal", "help" or "empty" for one of
+                              Apple's */
     uint16_t setting;      /* the setting's key on a choice, multi-choice or slider
                               page, else 0 */
     uint8_t kind;          /* rv_screen_kind */
@@ -55,8 +59,8 @@ struct rv_page {
  * next rv_page_ call or until the callback returns. */
 struct rv_page_row {
     uint32_t size;
-    const char *label;
-    const char *value;     /* "" for none */
+    const char *label;     /* on a text page the paragraph, or the name of a value */
+    const char *value;     /* "" for none. On a text page it can have several lines */
     const char *extension; /* the id of the extension the row belongs to */
     const char *id;        /* the row's id, NULL for none */
     uint8_t kind;          /* rv_row_kind on a list, else 0 */
@@ -66,7 +70,10 @@ struct rv_page_row {
     uint8_t checked;       /* 1 for the chosen row of a choice */
     uint8_t status;        /* rv_row_status */
     uint8_t detail;        /* rv_detail: where `value` goes */
-    uint8_t reserved[3];
+    uint8_t heading;       /* 1 for a paragraph that is a heading */
+    uint8_t section;       /* 1 for a paragraph that starts a section, such as each group of
+                              About. 0 for the first one of the page */
+    uint8_t reserved[1];
 };
 
 enum rv_page_text {
@@ -74,7 +81,7 @@ enum rv_page_text {
     RV_PAGE_TEXT_CAPTION, /* what the preview pane says about the highlighted row */
     RV_PAGE_TEXT_EMPTY,   /* a list without rows */
     RV_PAGE_TEXT_MESSAGE, /* a dialog, progress or status page */
-    RV_PAGE_TEXT_DETAIL,
+    RV_PAGE_TEXT_DETAIL,  /* of the same pages, or the second line of an empty list */
 };
 
 /* Draws the pages of `kinds` (RV_PAGE_BIT, or RV_PAGES_ALL) with the canvas
@@ -112,6 +119,24 @@ const char *(rv_page_text)(const struct rv_page *page, enum rv_page_text text);
  * status page, or the one the preview pane shows for the highlighted row. NULL
  * for none. Valid until the callback returns: ask again in every draw. */
 const void *(rv_page_bitmap)(const struct rv_page *page);
+
+/* What fills the iPod's disk, in bytes, as the bar of Settings > About shows it. */
+struct rv_disk_usage {
+    uint32_t size;
+    uint32_t reserved;
+    uint64_t total;
+    uint64_t free;
+    uint64_t audio;  /* songs, podcasts and audiobooks */
+    uint64_t video;  /* movies, TV shows, music videos and rentals. Apple's bar shows music
+                        videos as other */
+    uint64_t photos; /* the pictures of Photos in the sizes the iPod shows */
+    uint64_t other;
+};
+/* Set `size` before the call. The sizes are those of the last library load, `free` the
+ * one the iPod read last. The first call after the start can read the disk: make it
+ * outside a draw callback. RV_BAD_ARGUMENT for a small `size`, RV_CONFLICT while the music
+ * library loads. UI task. */
+int (rv_disk_usage_get)(struct rv_disk_usage *usage);
 
 /* Does what choosing one of Apple's rows does: opens its screen over the one on
  * top, or steps the setting of a row with a value. `item` is one of the constants

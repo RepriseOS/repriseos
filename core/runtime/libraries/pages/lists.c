@@ -24,9 +24,10 @@ static u32 bound_table(const void *views)
     return 0;
 }
 
-static u32 table_in(const void *views, const uint8_t *instance)
+static u32 table_in(const void *views, const uint8_t *instance, void *argument)
 {
     (void)instance;
+    (void)argument;
     return bound_table(views);
 }
 
@@ -36,7 +37,7 @@ static u32 table_of(void *controller)
     u32 layout = apple_layout(controller);
     if (!table)
         table = bound_table(apple_resource(Resource_VSlt, layout));
-    return table ? table : apple_in_layout(layout, table_in);
+    return table ? table : apple_in_layout(layout, table_in, NULL);
 }
 
 /* Rows. */

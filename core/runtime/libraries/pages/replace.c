@@ -313,7 +313,7 @@ static void keep_properties(void)
     osos_string_destroy(&all);
 }
 
-/* A plain list of Apple's as a page. */
+/* A list, a question or a text of Apple's as a page. */
 static int open_list(void *navigator, void *controller)
 {
     if (!page_draws_lists() || pages_busy() || rvx_locked() ||
@@ -379,13 +379,29 @@ static u32 on_push(void *navigator, void *controller, u32 flags, const void *nex
     return result;
 }
 
+/* Whether a pop until `screen` ends at one of Apple's. */
+static int on_stack(u32 screen)
+{
+    void *top = rvx_top_controller();
+    for (void *c = top; c; c = RV_FIELD(c, ScreenController_below, void *))
+        if ((c != top || !rvx_frame_of(c)) && rvx_screen_id(c) == screen &&
+            !RV_FIELD(c, ScreenController_pass_through, uint8_t))
+            return 1;
+    return 0;
+}
+
 /* (navigator, screen, count): pops until `screen` is on top. Without the screen on
  * its stack Apple's code removes everything and the iPod panics, so a frame in
  * its place ends the pop. Copies of an extension's screen share one id: the
- * frame's controller counts. */
+ * frame's controller counts. A page of Apple's that asks for a screen that is not open
+ * closes: No Contacts goes back to Extras, also when the Main menu opened it. */
 static u32 on_pop_until(void *navigator, u32 screen, u32 count, const void *next)
 {
     struct frame *f = count ? NULL : stand_in(screen);
+    if (!f && !count && page_apple_runs() && !on_stack(screen)) {
+        page_asked.close = 1;
+        return 0;
+    }
     if (!f) {
         u32 result = rvx_next(next, (u32)navigator, screen, count, 0, 0, 0);
         if (screen == RES_MainMenus_Main_Screen)

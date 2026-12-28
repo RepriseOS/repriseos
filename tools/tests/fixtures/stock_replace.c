@@ -121,12 +121,14 @@ struct host_hook {
     uint8_t mode, reserved;
 };
 
-static const struct host_hook *push_hook;
+static const struct host_hook *push_hook, *pop_hook;
 
 static int host_bind(const struct host_hook *hook)
 {
     if (hook->site == RV_CORE_SITE_Navigator_Push_slot)
         push_hook = hook;
+    else
+        pop_hook = hook;
     return RV_OK;
 }
 
@@ -136,11 +138,15 @@ static void host_unbind(const struct host_hook *hook)
 }
 
 /* Apple's push, the only method behind a hook here. */
-static u32 apple_pushes;
+static u32 apple_pushes, pops_passed;
 
 static uintptr_t host_next(const void *next, uintptr_t n, uintptr_t controller,
                            uintptr_t flags, uintptr_t d, uintptr_t e, uintptr_t f)
 {
+    if (!flags) { /* Navigator_PopUntilScreen, whose second argument is a screen */
+        pops_passed++;
+        return 0;
+    }
     assert(n == (uintptr_t)navigator && flags == 7);
     memcpy(((struct apple *)controller)->bytes + ScreenController_below, &top,
            sizeof top);
@@ -163,9 +169,11 @@ u32 rvx_screen_id(void *controller)
     return controller ? ((struct apple *)controller)->screen : 0;
 }
 
+static void *framed; /* a frame's controller */
+
 struct frame *rvx_frame_of(void *controller)
 {
-    return NULL;
+    return controller && controller == framed ? (struct frame *)framed : NULL;
 }
 
 int rvx_locked(void)
@@ -242,6 +250,14 @@ void page_stand_in_back(void *kept)
 int page_draws_lists(void)
 {
     return 0;
+}
+
+struct page_wishes page_asked;
+static int apple_runs;
+
+int page_apple_runs(void)
+{
+    return apple_runs;
 }
 
 const struct screen *page_apple_screen(void *controller)
@@ -556,6 +572,38 @@ static void test_closed(void)
     power_pointer = power;
 }
 
+/* A page of Apple's goes back to a screen that is not open. */
+static void test_pop(void)
+{
+    uintptr_t (*pop)(void *, uintptr_t, uintptr_t, const void *) =
+        (uintptr_t(*)(void *, uintptr_t, uintptr_t, const void *))pop_hook->value;
+    struct apple below = {.screen = RES_ExtrasMenu_Screen};
+    top = &below;
+    apple_runs = 1;
+    pops_passed = 0;
+    assert(!pop(navigator, RES_MainMenus_Music_Screen, 0, NULL));
+    assert(page_asked.close && !pops_passed);
+    page_asked.close = 0;
+    pop(navigator, RES_ExtrasMenu_Screen, 0, NULL);
+    assert(!page_asked.close && pops_passed == 1);
+    /* An extension's screen below the page is open too, a page on top is not. */
+    struct apple above = {.screen = RES_MainMenus_Music_Screen};
+    framed = &below;
+    memcpy(above.bytes + ScreenController_below, &top, sizeof top);
+    top = &above;
+    pop(navigator, RES_ExtrasMenu_Screen, 0, NULL);
+    assert(!page_asked.close && pops_passed == 2);
+    framed = &above;
+    pop(navigator, RES_MainMenus_Music_Screen, 0, NULL);
+    assert(page_asked.close && pops_passed == 2);
+    page_asked.close = 0;
+    framed = NULL;
+    top = &below;
+    apple_runs = 0;
+    pop(navigator, RES_MainMenus_Music_Screen, 0, NULL);
+    assert(!page_asked.close && pops_passed == 3);
+}
+
 int main(void)
 {
     app[App_disk_mode_state] = DiskModeState_Idle;
@@ -564,5 +612,6 @@ int main(void)
     test_refused();
     test_video();
     test_closed();
+    test_pop();
     return 0;
 }

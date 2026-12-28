@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* What the files for Apple's screens share (apple.c, lists.c, questions.c). */
+/* What the files for Apple's screens share (apple.c, lists.c, questions.c, text.c). */
 
 #pragma once
 #include "page.h"
@@ -10,15 +10,22 @@ struct source {
 };
 
 const void *apple_resource(u32 type, u32 id);
+int apple_is_status_bar(u32 template);
 /* Calls `use` with each instance of `layout` and its views, NULL for none, until it
  * answers. */
-u32 apple_in_layout(u32 layout, u32 (*use)(const void *views, const uint8_t *instance));
+u32 apple_in_layout(u32 layout,
+                    u32 (*use)(const void *views, const uint8_t *instance,
+                               void *argument),
+                    void *argument);
 u32 apple_layout(void *controller);
 /* Loads the events of `layout`, which Apple does as the layout shows. */
 void apple_load_layout(void *controller, u32 layout);
 
 /* The source a view's block names, 0 for none. */
 u32 apple_source_of(const struct core_block *view);
+/* Whether `view` of an instance's template is a text that shows, and its source. */
+int apple_view_text(const uint8_t *instance, const struct core_block *view,
+                    u32 *source);
 void *apple_service(u32 id, u32 interface);
 int apple_first_source(u32 sorc, struct source *out);
 /* The text of `sorc` for a destination (SourceDestination_), of row `inner` when the
@@ -46,3 +53,5 @@ int32_t page_list_inner(struct frame *f);
 int page_list_plays(struct frame *f, int now);
 /* questions.c */
 int page_question_fits(void *controller);
+/* text.c */
+int page_text_fits(void *controller);

@@ -3,6 +3,7 @@
 /* An interface: draws the Main menu and the screens of the other extensions and of
  * RepriseOS as dark cards. Settings > Interface turns each on and off. */
 #include "rv_canvas.h"
+#include "rv_libc.h"
 #include "rv_menus.h"
 #include "rv_page.h"
 #include "rv_ui.h"
@@ -17,9 +18,13 @@ static const rv_color back = RV_RGB(18, 20, 28), card = RV_RGB(38, 42, 56),
 
 /* What an open page keeps between two draws. */
 struct view {
-    uint32_t first; /* the row at the top */
-    uint32_t turns; /* of the spinner */
+    uint32_t first;    /* the row at the top */
+    uint32_t turns;    /* of the spinner */
+    uint32_t count;    /* of the text the heights are of */
+    uint16_t high[80]; /* of its paragraphs with DRAWN_ONCE, 0 for not known */
 };
+
+enum { DRAWN_ONCE = 0x8000 }; /* the height is not a guess */
 
 static void opened(const struct rv_context *ctx)
 {
@@ -105,18 +110,83 @@ static void draw_rows(const struct rv_page *page)
         draw_row(page, first + i, BAR + (int)i * height, height);
 }
 
+enum { GAP = 8, SECTION = 12 }; /* below a paragraph, above a section */
+
+/* Whether a value can stand beside its name. */
+static int one_line(const char *text)
+{
+    while (*text && *text != '\n')
+        text++;
+    return !*text;
+}
+
+/* A paragraph at `y`, with its value beside it when both fit on a line. Returns the y
+ * below it. */
+static int draw_paragraph(const struct rv_page_row *row, int y)
+{
+    int width = WIDTH - 2 * EDGE;
+    uint8_t font = row->heading ? RV_FONT_TITLE : RV_FONT_TEXT;
+    rv_color color = *row->value ? dim : ink;
+    int beside = one_line(row->value) &&
+                 rv_gfx_measure(font, row->label) +
+                         rv_gfx_measure(RV_FONT_TEXT, row->value) + EDGE <=
+                     width;
+    int below = rv_gfx_paragraph(EDGE, y, width, font, color, row->label, 1000);
+    if (!*row->value)
+        return below;
+    if (!beside)
+        return rv_gfx_paragraph(EDGE, below, width, RV_FONT_TEXT, ink, row->value,
+                                1000);
+    rv_gfx_text_in(
+        &(struct rv_rect){EDGE, (int16_t)y, (int16_t)width, (int16_t)(below - y)},
+        RV_FONT_TEXT, ink, row->value, RV_ALIGN_RIGHT);
+    return below;
+}
+
+/* Legal has 67 long paragraphs, too many to measure at once. Only those on the screen are
+ * drawn, and the height of one that never was is a guess from its length. */
+static int paragraph_height(const struct rv_page_row *row)
+{
+    enum { LINE_CHARACTERS = 45 };
+
+    int lines = (int)(strlen(row->label) / LINE_CHARACTERS) + 1;
+    return lines * (rv_gfx_line_height(RV_FONT_TEXT) + 3) +
+           (row->section ? SECTION : 0) + GAP;
+}
+
 static void draw_text(struct rv_page *page)
 {
+    struct view *view = page->data;
     int y = BAR + 8 - page->scroll;
+    if (view && (!page->scroll || view->count != page->count)) {
+        view->count = page->count;
+        memset(view->high, 0, sizeof view->high); /* the text can be another one */
+    }
     for (uint32_t i = 0; i < page->count; i++) {
-        struct rv_page_row paragraph = {.size = sizeof paragraph};
-        if (rv_page_row(page, i, &paragraph) == RV_OK)
-            y = rv_gfx_paragraph(EDGE, y, WIDTH - 2 * EDGE, RV_FONT_TEXT, ink,
-                                 paragraph.label, 1000) +
-                8;
+        struct rv_page_row row = {.size = sizeof row};
+        uint16_t *high = view && i < RV_COUNT(view->high) ? &view->high[i] : NULL;
+        int known = high ? *high & ~DRAWN_ONCE : 0;
+        if (known && (y >= HEIGHT || (*high & DRAWN_ONCE && y + known < 0))) {
+            y += known;
+            continue;
+        }
+        if (rv_page_row(page, i, &row) != RV_OK)
+            continue;
+        int above = y, below = y >= HEIGHT;
+        y = below ? y + paragraph_height(&row)
+                  : draw_paragraph(&row, y + (row.section ? SECTION : 0)) + GAP;
+        if (high)
+            *high = (uint16_t)((y - above) | (below ? 0 : DRAWN_ONCE));
     }
     int end = y + page->scroll - HEIGHT;
     page->scroll_max = end > 0 ? end : 0;
+    if (page->scroll > page->scroll_max) {
+        /* The last paragraphs are shorter than the guess. */
+        page->scroll = page->scroll_max;
+        rv_gfx_fill(&(struct rv_rect){0, 0, WIDTH, HEIGHT}, back);
+        draw_text(page);
+        return;
+    }
 }
 
 static void draw_bar(const struct rv_page *page, int y)

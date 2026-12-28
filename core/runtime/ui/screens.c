@@ -329,8 +329,8 @@ int rvx_present(struct frame *f, void *parent)
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
     int status = f->screen->kind == RV_SCREEN_KIND_STATUS;
     int progress = status || f->screen->kind == RV_SCREEN_KIND_PROGRESS;
-    /* Apple's lists and questions are read by the pages library and show only as
-     * pages. */
+    /* Apple's lists, questions and texts are read by the pages library and show only
+     * as pages. */
     int apple = f->stock_controller && !f->ctx.self && f->screen->kind != RV_SCREEN_KIND_CANVAS;
     if ((dialog && !apple && !rvx_dialog_valid(f->screen)) ||
         (progress && !f->screen->progress.message &&

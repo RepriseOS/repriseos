@@ -53,11 +53,14 @@ int page_choose_stock(u32 item) { (void)item; return 0; }
 void page_read_rows(struct frame *f) { (void)f; }
 int page_read_bar(struct frame *f) { (void)f; return 0; }
 void page_sync(struct frame *f) { (void)f; }
-const struct screen page_apple_list, page_apple_question;
+const struct screen page_apple_list, page_apple_question, page_apple_text;
 int page_apple_button(struct frame *f, const struct input *in) { (void)f, (void)in; return 0; }
 void page_apple_covered(struct frame *f) { (void)f; }
 void page_apple_uncovered(struct frame *f) { (void)f; }
-void page_apple_select_empty(struct frame *f) { (void)f; }
+void page_apple_select(struct frame *f) { (void)f; }
+const char *page_text_id(void *c) { (void)c; return "about"; }
+void page_text_read(struct frame *f) { (void)f; }
+void page_text_free(struct frame *f) { (void)f; }
 int page_bind_hooks(void) { return 1; }
 void page_replace_forget(const Pkg *p) { (void)p; }
 void page_stand_in_closed(const struct frame *f) { (void)f; }

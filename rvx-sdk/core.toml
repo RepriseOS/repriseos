@@ -75,6 +75,7 @@ exports = [
     { name = "rv_page_row", since = "3.0" },
     { name = "rv_page_text", since = "3.0" },
     { name = "rv_page_bitmap", since = "3.0" },
+    { name = "rv_disk_usage_get", since = "3.0" },
     { name = "rv_menu_row", since = "3.0" },
     { name = "rv_menu_row_select", since = "3.0" },
     { name = "rv_indicator_get", since = "3.0" },

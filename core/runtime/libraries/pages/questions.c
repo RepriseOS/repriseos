@@ -6,9 +6,10 @@
 #include "apple.h"
 
 /* The texts of a question: a layout with one block for each view. */
-static u32 question_in(const void *views, const uint8_t *instance)
+static u32 question_in(const void *views, const uint8_t *instance, void *argument)
 {
     (void)views;
+    (void)argument;
     return core_word_at(instance, SsinInstance_template) ==
                    RES_SettingsMenus_DialogNotice_Template
                ? core_word_at(instance, SsinInstance_layout_events_id)
@@ -17,14 +18,15 @@ static u32 question_in(const void *views, const uint8_t *instance)
 
 int page_question_fits(void *controller)
 {
-    return apple_in_layout(apple_layout(controller), question_in) != 0;
+    return apple_in_layout(apple_layout(controller), question_in, NULL) != 0;
 }
 
 static u32 question_text(const struct frame *f, u32 view)
 {
     void *c = f->stock_controller;
     const void *texts =
-        c ? apple_resource(Resource_VLyt, apple_in_layout(apple_layout(c), question_in))
+        c ? apple_resource(Resource_VLyt,
+                           apple_in_layout(apple_layout(c), question_in, NULL))
           : NULL;
     struct core_block b;
     for (u32 i = 0; texts && i < core_blocks_count(texts); i++)

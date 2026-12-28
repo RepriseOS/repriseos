@@ -50,6 +50,7 @@ One extension at a time is the interface. A second one gets `RV_ALREADY_BOUND`.
 
 - `menu` is 1 while the screen's long-press menu is open. Draw the rows as a list then, whatever the kind.
 - A text page scrolls by `scroll` pixels. Set `scroll_max` in the draw callback to the text's height below the screen.
+- Measure only the paragraphs on the screen. Legal has 67 long ones. The example guesses the height of the others from their length.
 - The core redraws a progress page every 250 ms, for a spinner.
 - Keep what a page needs between two draws in `page->data`. Allocate it in `opened`, free it in `released`. `data` is still NULL in a draw before `opened`, and in the `released` of a page that closed in its own `opened`.
 - Texts are valid until the next `rv_page_` call. Draw one before you ask for the next.
@@ -77,25 +78,25 @@ A status screen's own `input` runs before the interface's.
 ## Which screens stay stock
 
 - Canvases.
-- Apple's screens, except the [lists and questions](#apples-lists-and-questions) with `RV_PAGES_STOCK`.
+- Apple's screens, except the [lists, questions and pages of text](#apples-lists-questions-and-pages-of-text) with `RV_PAGES_STOCK`.
 - Every screen opened while the music library loads.
 - A page for which there is no memory.
 - The screens that were open before `rv_ui_renderer_set`.
 
-## Apple's lists and questions
+## Apple's lists, questions and pages of text
 
-With `RV_PAGES_STOCK` your page canvas also draws the plain lists and the questions of Apple. Examples are EQ, Backlight, Date & Time, Contacts, Alarms and Reset Settings.
+With `RV_PAGES_STOCK` your page canvas also draws the plain lists, the questions and the pages of text of Apple. Examples are EQ, Date & Time, Contacts, Alarms, Reset Settings, About and Legal.
 
 ```c
 rv_ui_renderer_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
 ```
 
 - A list is a page of kind `RV_SCREEN_KIND_DYNAMIC_LIST` with `screen` `"list"`. A question is one of kind `RV_SCREEN_KIND_DIALOG` with `screen` `"question"`. `extension` is `"apple"` for both.
-- `RV_PAGES_STOCK` needs the bits of these two kinds.
+- `RV_PAGES_STOCK` needs the bits of these two kinds. Without the bit of `RV_SCREEN_KIND_TEXT` the pages of text stay Apple's.
 - `selected` starts on the current choice, as on Apple's screen.
 - Select does what it does on Apple's screen. The page follows when Apple's screen changes to another list or question.
 - `input` sees the buttons first. Those it leaves do what they do on Apple's screen: Next and Previous change the day in a calendar's list of events, Play plays an alarm tone.
-- `RV_PAGE_TEXT_EMPTY` gives Apple's text for a list without rows, such as "No events for this day".
+- `RV_PAGE_TEXT_EMPTY` gives Apple's text for a list without rows, such as "No events for this day". `RV_PAGE_TEXT_DETAIL` is its second line.
 - Play on a headset or a dock remote controls the music.
 
 These stay Apple's screens:
@@ -105,7 +106,33 @@ These stay Apple's screens:
 - the menu of a paused Voice Memos recording
 - the language list of the first start
 - the lock screens and the combination of the volume limit
-- sliders, the month of a calendar, clocks, notes and pages of text
+- sliders, the month of a calendar, clocks and notes
+- the page of a contact, an event and a To Do
+
+### Pages of text
+
+A page of text has the kind `RV_SCREEN_KIND_TEXT` and one of these ids in `screen`:
+
+| `screen` | |
+|---|---|
+| `"about"` | About, also with an accessory |
+| `"legal"` | Legal |
+| `"help"` | how to use To Dos, On-The-Go, Notes and Genius, and why Genius is not available |
+| `"empty"` | No Music, No Videos and the like |
+
+- `label` is a paragraph, or the name of a value. `value` is then that value. It can have several lines.
+- `heading` is 1 for a heading.
+- `section` is 1 for the first paragraph of a group. Leave a gap above it. The first paragraph of the page has 0.
+- About has all its groups: the used and free space, the size of each kind of data, the number of items, and the serial number, model and version.
+- To show About as cards, draw the rows of one group at a time. Next, Previous and Select do nothing on About, so your `input` can turn the cards. Set `scroll` to 0 for a new card.
+
+`rv_disk_usage_get` gives the same sizes as numbers, for a bar. Call it in `opened`: the first call can read the disk.
+
+```c
+struct rv_disk_usage usage = {.size = sizeof usage};
+if (rv_disk_usage_get(&usage) == RV_OK)
+    keep_usage(&usage);
+```
 
 ## Apple's screens
 

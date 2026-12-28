@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Apple's lists and questions as pages: which screens become one, their rows, texts and
- * buttons, the row they open on and the events of a choice. */
+/* Apple's lists, questions and pages of text as pages: which screens become one, their
+ * rows, texts and buttons, the row they open on and the events of a choice. */
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 /* The firmware's addresses fit 32 bits, the host's do not. */
 #pragma GCC diagnostic ignored "-Wpragmas"
@@ -46,6 +47,9 @@ static void *host_ResourceService_GetResource(void *s, u32 type, u32 property);
 static const char *host_ResourceService_GetString(void *s, u32 property);
 static void *host_ResourceService_GetIndexedResource(void *s, u32 type, u32 property,
                                                      u32 row);
+static void *host_SettingsModel_GetInstance(void);
+static const char *host_SettingsModel_FormatBytes(void *model, uint64_t bytes);
+static void *host_BitSet_AddUtf8(void *set, const char *text);
 static void *host_UI_GetSelectionModel(void);
 static void *host_Navigator_Get(void);
 static uint16_t *host_saved(void);
@@ -66,9 +70,16 @@ static void host_UI_ClearLayoutEventTables(void *layout);
 #define rvx_saved_transition host_saved
 #define rvx_load_events host_load_events
 
+#define osos_import_alloc malloc
+#define osos_import_free free
+
 #include "../../../core/runtime/libraries/pages/apple.c"
 #include "../../../core/runtime/libraries/pages/questions.c"
 #include "../../../core/runtime/libraries/pages/lists.c"
+/* text.c has names of its own that apple.c has too. */
+#define NONE TEXT_NONE
+#include "../../../core/runtime/libraries/pages/text.c"
+#undef NONE
 
 static void *host_UI_GetLayoutManager(void)
 {
@@ -104,7 +115,7 @@ static uint16_t *host_saved(void)
 static struct {
     u32 type, id;
     const struct list *list;
-} resources[24];
+} resources[64];
 
 static unsigned resource_count;
 
@@ -622,6 +633,185 @@ static void test_list(void)
     last[SourceBinding_service / 4] = COUNTED;
 }
 
+/* What follows is for the pages of text. */
+static int texts_drawn = 1;
+
+int page_draws_text(void)
+{
+    return texts_drawn;
+}
+
+struct frame *rvx_drawing;
+
+void *rvx_text_glyphs(void)
+{
+    return &rvx_bank;
+}
+
+void rvx_build_text_glyphs(void)
+{
+}
+
+static char wanted[512];
+
+static void *host_BitSet_AddUtf8(void *set, const char *text)
+{
+    strcat(wanted, text);
+    return set;
+}
+
+static void *host_SettingsModel_GetInstance(void)
+{
+    return &services[0];
+}
+
+static const char *host_SettingsModel_FormatBytes(void *m, uint64_t bytes)
+{
+    static char text[16];
+    assert(m == &services[0]);
+    snprintf(text, sizeof text, "%u MB", (unsigned)bytes);
+    return text;
+}
+
+int(rv_disk_usage_get)(struct rv_disk_usage *usage)
+{
+    usage->audio = 1, usage->video = 2, usage->photos = 3, usage->other = 4;
+    return RV_OK;
+}
+
+enum { VIEW_BYTES = 0x80 };
+
+static uint8_t *text_view(uint8_t *v, u32 id, u32 font, u32 source, u32 top)
+{
+    memset(v, 0, VIEW_BYTES);
+    memcpy(v + ViewDescriptor_id, &id, 4);
+    memcpy(v + TextViewDescriptor_font, &font, 4);
+    memcpy(v + TextViewDescriptor_source, &source, 4);
+    memcpy(v + ViewDescriptor_top_offset, &top, 4);
+    return v;
+}
+
+static void source_of(u32 id, u32 service, u32 property)
+{
+    static u32 bindings[24][3];
+    static struct list lists[24];
+    static unsigned n;
+    assert(n < 24);
+    bindings[n][SourceBinding_destination / 4] = SourceDestination_Title;
+    bindings[n][SourceBinding_service / 4] = service;
+    bindings[n][SourceBinding_property / 4] = property;
+    lists[n] = (struct list){1, {{0, 12, bindings[n]}}};
+    put(Resource_SORC, id, &lists[n++]);
+}
+
+static const char *row_at(u32 index)
+{
+    static char line[96];
+    struct rv_page_row row = {.size = sizeof row};
+    page_text_row(&page, index, &row);
+    snprintf(line, sizeof line, "%s|%s%s%s", row.label, row.value,
+             row.heading ? " heading" : "", row.section ? " section" : "");
+    return line;
+}
+
+static void test_text(void)
+{
+    static uint8_t v[16][VIEW_BYTES];
+    static struct list top, sizes, count, all[2], entries[2], hides;
+    static u32 instance[4][SsinInstance_flags / 4 + 1], entry[2] = {0xa0, 0xa1};
+
+    enum { BOLD = RES_Settings_SmallFontBold, TOP = RES_About_Top_Template };
+
+    enum { FIRST = RES_SettingsMenu_About_Screen_Capacity_Layout };
+
+#define T(at, id, font, source, y)                                                     \
+    {ViewType_Text, VIEW_BYTES, text_view(v[at], id, font, source, y)}
+    top = (struct list){2, {T(0, 1, 5, 0x201, 61), T(1, 2, 5, 0x202, 61)}};
+    sizes = (struct list){4,
+                          {T(2, 3, BOLD, 0x203, 176), T(3, 4, 5, 0x204, 194),
+                           T(4, 5, BOLD, 0x205, 176), T(5, 6, 5, 0x204, 194)}};
+    /* The names come first and then the values, on the same lines. */
+    count = (struct list){4,
+                          {T(6, 7, BOLD, 0x206, 135), T(7, 8, BOLD, 0x207, 153),
+                           T(8, 9, 5, 0x208, 135), T(9, 10, 5, 0x209, 153)}};
+    source_of(0x201, PLAIN, 11);
+    source_of(0x202, PLAIN, 12);
+    source_of(0x203, Service_String, 13);
+    source_of(0x204, Service_String, 99);
+    source_of(0x205, Service_String, 14);
+    source_of(0x206, Service_String, 15);
+    source_of(0x207, Service_String, 16);
+    source_of(0x208, PLAIN, 17);
+    source_of(0x209, PLAIN, 18);
+    source_of(0x20a, PLAIN, 19);
+    put(Resource_View, TOP, &top);
+    put(Resource_View, RES_About_Capacity_Template, &sizes);
+    put(Resource_View, RES_About_Count_Template, &count);
+    static const u32 templates[4] = {TOP, RES_About_Capacity_Template, TOP,
+                                     RES_About_Count_Template};
+    for (u32 i = 0; i < 4; i++) {
+        instance[i][SsinInstance_template / 4] = templates[i];
+        all[i / 2].count = 2;
+        all[i / 2].block[i % 2].bytes = sizeof instance[i];
+        all[i / 2].block[i % 2].data = instance[i];
+    }
+    for (u32 i = 0; i < 2; i++) {
+        entries[i] = (struct list){1, {{0, 4, &entry[i]}}};
+        put(Resource_SLyt, FIRST + i, &entries[i]);
+        put(Resource_SSin, entry[i], &all[i]);
+    }
+
+    screen(RES_About_Screen, FIRST);
+    texts_drawn = 0;
+    assert(!page_apple_screen(&apple)); /* without the kind it stays Apple's */
+    texts_drawn = 1;
+    assert(page_apple_screen(&apple) == &page_apple_text);
+    assert(!strcmp(page_text_id(&apple), "about"));
+
+    /* One page: the space once, a value beside each name, and the sizes. */
+    page.page = &page_apple_text;
+    page_text_read(&page);
+    assert(page_text_joined(&apple));
+    assert(page_text_count(&page) == 6);
+    assert(!strcmp(row_at(0), "m11|") && !strcmp(row_at(1), "m12|"));
+    assert(!strcmp(row_at(2), "s13|1 MB section") && !strcmp(row_at(3), "s14|2 MB"));
+    assert(!strcmp(row_at(4), "s15|m17 section") && !strcmp(row_at(5), "s16|m18"));
+    assert(strstr(wanted, "s13") && strstr(wanted, "m17"));
+    struct input next = {.kind = RV_INPUT_KIND_PRESS, .button = RV_BUTTON_NEXT};
+    taken = "button.next.up";
+    *events = 0;
+    assert(!page_apple_button(&page, &next));
+    page_apple_select(&page);
+    assert(!*events);
+    taken = NULL;
+
+    /* The option of the screen wins over the one of the layout and the template. A view
+     * can be hidden, and a name without a value is a heading. */
+    static u32 hide[] = {1, 1, ViewOption_Visible, 0},
+               other[] = {1, 4, Resource_SORC, 0x209},
+               another[] = {1, 4, Resource_SORC, 0x20a};
+    static struct list screens_own;
+    hides = (struct list){2, {{9, 16, hide}, {10, 16, other}}};
+    screens_own = (struct list){1, {{10, 16, another}}};
+    put(Resource_VLyt, 0x91, &hides);
+    put(Resource_VCvs, 0x92, &screens_own);
+    for (u32 i = 2; i < 4; i++) {
+        instance[i][SsinInstance_layout_events_id / 4] = 0x91;
+        instance[i][SsinInstance_view_bindings / 4] = 0x92;
+    }
+    page_text_read(&page);
+    assert(!strcmp(row_at(4), "s15| heading section") && !strcmp(row_at(5), "s16|m19"));
+
+    /* Apple's controller does not become active. */
+    apple_methods[ScreenController_activate_method / 4] = 0;
+    page_apple_text.opened(&page.ctx);
+    page_apple_uncovered(&page);
+    page_apple_text.closed(&page.ctx);
+    apple_methods[ScreenController_activate_method / 4] = (uintptr_t)activated;
+    page_text_free(&page);
+    assert(!drawn.texts && !page_text_count(&page));
+}
+
 static void test_question(void)
 {
     static u32 entry[1] = {0x80}, instance[3];
@@ -707,6 +897,7 @@ int main(void)
     page.ctx.controller = &page;
     test_list();
     test_question();
+    test_text();
     puts("apple pages passed");
     return 0;
 }

@@ -45,7 +45,9 @@ void page_redraw(struct frame *f)
 static void build_glyphs(struct frame *f)
 {
     void *set = rvx_drawing || !message(f->page) ? NULL : rvx_text_glyphs();
-    if (f->page->kind == RV_SCREEN_KIND_TEXT && !rvx_drawing)
+    if (f->page == &page_apple_text)
+        page_text_read(f);
+    else if (f->page->kind == RV_SCREEN_KIND_TEXT && !rvx_drawing)
         rvx_native_build_glyphs(f);
     if (!set)
         return;
@@ -108,8 +110,8 @@ static void act(struct frame *f)
     const struct screen *d = f->page;
     const struct page_row *e = highlighted(f);
     void *controller = f->ctx.controller;
-    if (page_is_apple(d) && !page_count(f)) {
-        page_apple_select_empty(f);
+    if (page_is_apple(d) && (d == &page_apple_text || !page_count(f))) {
+        page_apple_select(f);
     } else if (d->kind == RV_SCREEN_KIND_DYNAMIC_LIST) {
         if (f->selected < page_count(f) && d->dynamic.select &&
             d->dynamic.select(&f->ctx, f->selected) && alive(f, controller))
@@ -380,10 +382,11 @@ static void wrap(struct frame *f)
                       : page_is_apple(d) ? "apple"
                                          : "reprise";
     int setting = choices(d) || d->kind == RV_SCREEN_KIND_SLIDER;
-    p->page = (struct rv_page){.extension = own,
-                               .screen = d->id,
-                               .setting = setting ? d->choice.key : 0,
-                               .kind = d->kind};
+    p->page = (struct rv_page){
+        .extension = own,
+        .screen = d == &page_apple_text ? page_text_id(f->stock_controller) : d->id,
+        .setting = setting ? d->choice.key : 0,
+        .kind = d->kind};
     p->frame = f;
     p->skin = skin;
     p->rows = rows; /* the room, until `start` reads them */
@@ -461,7 +464,8 @@ static void refresh(struct frame *f)
     forget_missing(f);
     page_read_rows(f);
     page_read_bar(f);
-    if (f->page->kind == RV_SCREEN_KIND_TEXT)
+    /* The texts of Apple's page stay: they are read as it opens. */
+    if (f->page->kind == RV_SCREEN_KIND_TEXT && f->page != &page_apple_text)
         build_glyphs(f);
     page_redraw(f);
 }
@@ -500,6 +504,7 @@ static void free_page(struct frame *f)
 {
     if (!pages_open(f))
         rvx_clear_cached_bitmaps(&rvx_interface_bitmaps);
+    page_text_free(f);
     rvx_count_free(f->drawer, f->room);
     osos_import_free(f->drawn);
 }
@@ -560,6 +565,11 @@ int page_draws_lists(void)
     };
 
     return holder && (drawn_kinds & NEEDS) == NEEDS;
+}
+
+int page_draws_text(void)
+{
+    return page_draws_lists() && drawn_kinds >> RV_SCREEN_KIND_TEXT & 1;
 }
 
 static void forget(Pkg *p, const struct rvx_module *m)

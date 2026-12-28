@@ -19,7 +19,10 @@ const void *apple_resource(u32 type, u32 id)
 
 /* Calls `use` with each instance of `layout` and its views until it answers.
  * A question has no views. */
-u32 apple_in_layout(u32 layout, u32 (*use)(const void *views, const uint8_t *instance))
+u32 apple_in_layout(u32 layout,
+                    u32 (*use)(const void *views, const uint8_t *instance,
+                               void *argument),
+                    void *argument)
 {
     const void *entries = apple_resource(Resource_SLyt, layout);
     struct core_block e, s;
@@ -33,7 +36,7 @@ u32 apple_in_layout(u32 layout, u32 (*use)(const void *views, const uint8_t *ins
                 continue;
             const void *views = apple_resource(
                 Resource_VCvs, core_word_at(s.data, SsinInstance_view_bindings));
-            u32 found = use(views, s.data);
+            u32 found = use(views, s.data, argument);
             if (found)
                 return found;
         }
@@ -41,7 +44,7 @@ u32 apple_in_layout(u32 layout, u32 (*use)(const void *views, const uint8_t *ins
     return 0;
 }
 
-static int is_status_bar(u32 template)
+int apple_is_status_bar(u32 template)
 {
     return (template >= RES_StatusBarWhite_Template &&
             template <= RES_StatusBarWhite_Template_HalfWidth) ||
@@ -49,9 +52,9 @@ static int is_status_bar(u32 template)
            template == RES_NowPlaying_StatusBarWhite_Template;
 }
 
-/* The source among the options of a view, 0 for none. Not every block of a layout
+/* The value of one option of a view, `none` without it. Not every block of a layout
  * holds options. */
-u32 apple_source_of(const struct core_block *view)
+static u32 option(const struct core_block *view, u32 wanted, u32 none)
 {
     u32 at = 4, n = view->bytes >= 4 ? core_word_at(view->data, 0) : 0;
     while (n-- && at + 8 <= view->bytes) {
@@ -59,12 +62,43 @@ u32 apple_source_of(const struct core_block *view)
             kind = core_word_at(view->data, at + 4);
         at += 8;
         if (bytes > view->bytes - at)
-            return 0;
-        if (kind == Resource_SORC && bytes >= 4)
-            return core_word_at(view->data, at);
+            return none;
+        if (kind == wanted && bytes)
+            return bytes >= 4 ? core_word_at(view->data, at) : view->data[at];
         at += (bytes + 3) & ~3u;
     }
-    return 0;
+    return none;
+}
+
+u32 apple_source_of(const struct core_block *view)
+{
+    return option(view, Resource_SORC, 0);
+}
+
+/* The options of the layout come before those of the screen, which win. */
+int apple_view_text(const uint8_t *instance, const struct core_block *view, u32 *source)
+{
+    static const struct {
+        u32 type, at;
+    } options[] = {{Resource_VLyt, SsinInstance_layout_events_id},
+                   {Resource_VCvs, SsinInstance_view_bindings}};
+
+    if (view->kind != ViewType_Text || view->bytes < TextViewDescriptor_font + 4)
+        return 0;
+    u32 id = core_word_at(view->data, ViewDescriptor_id), visible = 1;
+    *source = core_word_at(view->data, TextViewDescriptor_source);
+    for (u32 i = 0; id && i < 2; i++) {
+        const void *all =
+            apple_resource(options[i].type, core_word_at(instance, options[i].at));
+        struct core_block b;
+        for (u32 j = 0; all && j < core_blocks_count(all); j++) {
+            if (!core_block_at(all, j, &b) || b.kind != id)
+                continue;
+            *source = option(&b, Resource_SORC, *source);
+            visible = option(&b, ViewOption_Visible, visible);
+        }
+    }
+    return visible && *source;
 }
 
 /* The first source among a layout's views. */
@@ -78,10 +112,12 @@ static u32 text_in(const void *views)
     return found;
 }
 
-static u32 title_in(const void *views, const uint8_t *instance)
+static u32 title_in(const void *views, const uint8_t *instance, void *argument)
 {
-    return is_status_bar(core_word_at(instance, SsinInstance_template)) ? text_in(views)
-                                                                        : 0;
+    (void)argument;
+    return apple_is_status_bar(core_word_at(instance, SsinInstance_template))
+               ? text_in(views)
+               : 0;
 }
 
 /* The definition inside a controller, whose place depends on the class. */
@@ -156,7 +192,7 @@ struct frame *apple_frame(const struct context *ctx)
 const char *apple_title(const struct context *ctx)
 {
     void *c = apple_frame(ctx)->stock_controller;
-    u32 sorc = c ? apple_in_layout(apple_layout(c), title_in) : 0;
+    u32 sorc = c ? apple_in_layout(apple_layout(c), title_in, NULL) : 0;
     return sorc ? apple_text(sorc, SourceDestination_Title, -1) : NULL;
 }
 
@@ -260,6 +296,11 @@ static void answer_with(struct stand_in *next)
     now = next;
 }
 
+int page_apple_runs(void)
+{
+    return now != NULL;
+}
+
 void *page_stand_in_aside(void)
 {
     struct stand_in *kept = now;
@@ -341,9 +382,12 @@ static int run_activation(void *controller, const void *argument)
 }
 
 /* Apple's controller takes its model as it becomes active. With the flag it shows
- * no layout. */
+ * no layout. A screen of text has no model and stays as it is: the class of the Genius
+ * ones would go on to the screen a menu asked for. */
 static void activate(void *c, unsigned method, u32 for_good)
 {
+    if (page_text_fits(c))
+        return;
     const struct activation a = {method, for_good};
     uint16_t *saved = rvx_saved_transition();
     uint16_t before = *saved;
@@ -431,6 +475,8 @@ void page_apple_uncovered(struct frame *f)
 {
     const struct screen *before = f->page;
     u32 marked = show(f, 0);
+    if (before == &page_apple_text && f->page == before)
+        page_text_read(f);
     select_row(f, marked != NONE      ? marked
                   : f->page == before ? f->drawn->covered_row
                                       : f->selected);
@@ -477,9 +523,9 @@ static int run_select(struct frame *f, void *unused)
     return page_run_event(f->stock_controller, NULL, 1) == RV_OK;
 }
 
-void page_apple_select_empty(struct frame *f)
+void page_apple_select(struct frame *f)
 {
-    if (f->stock_controller)
+    if (f->stock_controller && !page_text_joined(f->stock_controller))
         apple_answer(f, run_select, NULL);
 }
 
@@ -495,7 +541,7 @@ int page_apple_button(struct frame *f, const struct input *in)
     uint8_t *taken = &f->drawn->taken, bit = (uint8_t)(1u << in->button);
     const char *name =
         in->button < sizeof released / sizeof *released ? released[in->button] : NULL;
-    if (!c || !name)
+    if (!c || !name || page_text_joined(c))
         return 0;
     int press = in->kind == RV_INPUT_KIND_PRESS;
     if (in->kind == RV_INPUT_KIND_LONG_PRESS && in->button == RV_BUTTON_MENU)
@@ -527,36 +573,39 @@ int page_apple_button(struct frame *f, const struct input *in)
     return bound || release;
 }
 
-/* The source of the first text view a template describes. */
-static u32 template_text(u32 template)
+struct nth {
+    u32 left; /* the texts to pass over */
+    const char *text;
+};
+
+static u32 nth_text(const void *views, const uint8_t *instance, void *argument)
 {
-    const void *views = apple_resource(Resource_View, template);
+    (void)views;
+    struct nth *n = argument;
+    u32 template = core_word_at(instance, SsinInstance_template), sorc;
+    const void *described =
+        apple_is_status_bar(template) ? NULL : apple_resource(Resource_View, template);
     struct core_block b;
-    for (u32 i = 0; views && i < core_blocks_count(views); i++)
-        if (core_block_at(views, i, &b) && b.kind == ViewType_Text &&
-            b.bytes >= TextViewDescriptor_source + 4 &&
-            core_word_at(b.data, TextViewDescriptor_source))
-            return core_word_at(b.data, TextViewDescriptor_source);
+    for (u32 i = 0; described && i < core_blocks_count(described); i++) {
+        if (!core_block_at(described, i, &b) || !apple_view_text(instance, &b, &sorc))
+            continue;
+        const char *text = apple_text(sorc, SourceDestination_Title, -1);
+        if (!text || !*text || n->left--)
+            continue;
+        n->text = text;
+        return 1;
+    }
     return 0;
 }
 
-/* The first text of a layout without rows, such as "No Events". */
-static u32 notice_in(const void *views, const uint8_t *instance)
-{
-    if (is_status_bar(core_word_at(instance, SsinInstance_template)))
-        return 0;
-    u32 sorc = text_in(views);
-    if (!sorc)
-        sorc = text_in(apple_resource(
-            Resource_VLyt, core_word_at(instance, SsinInstance_layout_events_id)));
-    return sorc ? sorc : template_text(core_word_at(instance, SsinInstance_template));
-}
-
-const char *page_apple_empty(struct frame *f)
+/* The texts of a layout without rows, such as "No Events". */
+const char *page_apple_empty(struct frame *f, u32 index)
 {
     void *c = f->stock_controller;
-    u32 sorc = c ? apple_in_layout(apple_layout(c), notice_in) : 0;
-    return sorc ? apple_text(sorc, SourceDestination_Title, -1) : NULL;
+    struct nth n = {index, NULL};
+    if (c)
+        apple_in_layout(apple_layout(c), nth_text, &n);
+    return n.text;
 }
 
 const struct screen *page_apple_screen(void *controller)
@@ -564,6 +613,8 @@ const struct screen *page_apple_screen(void *controller)
     if (rvx_frame_of(controller))
         return NULL;
     u32 screen = rvx_screen_id(controller);
+    if (page_text_fits(controller))
+        return page_draws_text() ? &page_apple_text : NULL;
     /* Locks and the film player hold questions among other layouts. */
     if (page_question_fits(controller))
         return screen == RES_NowPlaying_Screen_Video_TVOut ? NULL
