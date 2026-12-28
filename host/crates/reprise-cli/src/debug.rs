@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 use super::{
-    ensure_new_output, parse_selector, print_json, read_bounded, write_new_output, CliResult,
+    ensure_new_output, parse_selector, print_json, read_bounded, volume, write_new_output,
+    CliResult,
 };
 use reprise_device::{
     event_kind, png, site_id, BootTimes, Button, Debugger, DeviceSelector, Fault, HeapReport, Hold,
@@ -13,14 +14,18 @@ use std::{
     collections::{BTreeMap, HashMap},
     fmt::Write as _,
     io::{self, Write},
+    path::{Path, PathBuf},
     thread::sleep,
     time::{Duration, Instant},
 };
 
 const TOP_FUNCTIONS: usize = 20;
 const TOP_CALLERS: usize = 3;
-/// How long a reset iPod gets to boot and answer again.
-const RECONNECT_TIMEOUT: Duration = Duration::from_secs(90);
+/// How long a reset iPod gets to boot and answer again. A start that pages a
+/// large library takes over 90 s.
+const RECONNECT_TIMEOUT: Duration = Duration::from_secs(240);
+/// How long the iPod gets to load its library after an eject.
+const DISK_BACK_TIMEOUT: Duration = Duration::from_secs(240);
 /// FLUSH counts its reset delay in units of 100 µs.
 const FLUSH_DELAY_UNIT_US: u32 = 100;
 /// Sites TIME_SITE can time at once.
@@ -101,6 +106,12 @@ enum Action {
     DrainEvents,
     Hold(Hold),
     DiskMode(bool),
+    Mount,
+    Unmount,
+    Install {
+        files: Vec<String>,
+        restart: bool,
+    },
     Extensions,
 }
 
@@ -109,6 +120,8 @@ pub(super) struct Args {
     action: Action,
     selector: Option<DeviceSelector>,
     symbols: Option<String>,
+    /// Where the iPod is mounted.
+    volume: Option<String>,
 }
 
 fn number(value: &str) -> Result<u32, String> {
@@ -132,10 +145,15 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         .ok_or("Missing debug command; use reprise debug --help")?;
     let mut positional = Vec::new();
     let mut options = BTreeMap::new();
+    let mut restart = true;
     let mut rest = rest.iter();
     while let Some(arg) = rest.next() {
         if !arg.starts_with("--") {
             positional.push(arg.as_str());
+            continue;
+        }
+        if command == "install" && arg == "--no-restart" && restart {
+            restart = false;
             continue;
         }
         let value = rest
@@ -154,6 +172,7 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         "wait" => &["--until", "--timeout"],
         "heap-watch" => &["--period", "--seconds"],
         "flush" => &["--reset-after"],
+        "mount" | "unmount" | "install" => &["--volume"],
         "time-site" => &["--seconds", "--press"],
         "events" if positional == ["arm"] => &["--entries"],
         "events" if positional.is_empty() => &["--seconds", "--entries", "--press", "--poll-ms"],
@@ -243,6 +262,12 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
             "off" => false,
             other => return Err(format!("disk-mode {other}: use on or off")),
         }),
+        ("mount", []) => Action::Mount,
+        ("unmount", []) => Action::Unmount,
+        ("install", files) if !files.is_empty() => Action::Install {
+            files: files.iter().map(|s| s.to_string()).collect(),
+            restart,
+        },
         ("extensions", []) => Action::Extensions,
         ("clock", []) => Action::Clock,
         ("boot", []) => Action::Boot,
@@ -282,6 +307,13 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
             ));
         }
     }
+    if options.contains_key("--device")
+        && matches!(command.as_str(), "mount" | "unmount" | "install")
+    {
+        return Err(format!(
+            "{command} takes no --device. Connect one iPod only"
+        ));
+    }
     Ok(Args {
         action,
         selector: options
@@ -289,6 +321,7 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
             .map(|s| parse_selector(s))
             .transpose()?,
         symbols,
+        volume: options.get("--volume").map(|s| s.to_string()),
     })
 }
 
@@ -516,7 +549,114 @@ fn print_screen(screen: &Screen, json: bool) -> CliResult<()> {
     }
 }
 
+/// The iPod's volume. An unmounted iPod is asked for one mount.
+fn mount(args: &Args) -> CliResult<PathBuf> {
+    let chosen = args.volume.as_deref();
+    if let Some(path) = volume::find(chosen)? {
+        return Ok(path);
+    }
+    Debugger::open(None)?.mount_once()?;
+    volume::wait(chosen)
+}
+
+/// Eject the volume and open the iPod once it has its disk back. None when
+/// the iPod answers no debug requests, as with Debugging off.
+fn unmount(path: &Path) -> CliResult<Option<Debugger>> {
+    let answers = Debugger::open(None).is_ok();
+    volume::eject(path)?;
+    if !answers {
+        return Ok(None);
+    }
+    eprintln!("Waiting for the iPod to load its library");
+    Ok(Some(Debugger::wait_disk_back(None, DISK_BACK_TIMEOUT)?))
+}
+
+/// Eject an iPod that this computer unmounted without an eject.
+fn eject_unmounted() -> CliResult<()> {
+    let taken = Debugger::open(None).is_ok_and(|debugger| debugger.info().disk_busy == Some(true));
+    if !taken || !volume::eject_unmounted()? {
+        return Err("No iPod is mounted".into());
+    }
+    Debugger::wait_disk_back(None, DISK_BACK_TIMEOUT)?;
+    Ok(())
+}
+
+fn install(args: &Args, files: &[String], restart: bool, json: bool) -> CliResult<()> {
+    let items = volume::read_items(files)?;
+    let path = mount(args)?;
+    volume::install(&path, &items)?;
+    let paths: Vec<_> = items.iter().map(volume::Item::path).collect();
+    let mut out = io::stdout().lock();
+    if !json {
+        for path in &paths {
+            writeln!(out, "Installed {path}")?;
+        }
+        out.flush()?;
+    }
+    let debugger = unmount(&path)?;
+    let needed = items.iter().any(volume::Item::needs_restart);
+    let boot = match debugger {
+        Some(mut debugger) if needed && restart => {
+            debugger.reset()?;
+            let mut debugger = debugger.reconnect(RECONNECT_TIMEOUT)?;
+            Some((debugger.boot_times()?, debugger.info().clock_hz))
+        }
+        _ => None,
+    };
+    if json {
+        drop(out);
+        print_json(&serde_json::json!({
+            "installed": paths,
+            "restarted": boot.is_some(),
+            "restart_needed": needed && boot.is_none(),
+            "boot": boot.as_ref().map(|(boot, _)| boot),
+            "hz": boot.as_ref().map(|(_, hz)| hz),
+        }))?;
+    } else if let Some((boot, hz)) = &boot {
+        print_boot(boot, *hz, false, &mut out)?;
+    } else if needed {
+        writeln!(out, "Restart the iPod to use the new files")?;
+    }
+    Ok(())
+}
+
+/// The commands that also work while the iPod is mounted.
+fn run_volume(args: &Args, json: bool) -> CliResult<()> {
+    volume::supported()?;
+    if Debugger::connected()? > 1 {
+        return Err("Several iPods are connected. Connect one iPod only".into());
+    }
+    match &args.action {
+        Action::Install { files, restart } => install(args, files, *restart, json)?,
+        Action::Mount => {
+            let path = mount(args)?;
+            if json {
+                print_json(&serde_json::json!({"volume": path}))?;
+            } else {
+                writeln!(io::stdout().lock(), "{}", path.display())?;
+            }
+        }
+        _ => {
+            let path = volume::find(args.volume.as_deref())?;
+            match &path {
+                Some(path) => drop(unmount(path)?),
+                None => eject_unmounted()?,
+            }
+            if json {
+                print_json(&serde_json::json!({"ejected": path}))?;
+            } else {
+                let path = path.as_deref().unwrap_or(Path::new("the iPod"));
+                writeln!(io::stdout().lock(), "Ejected {}", path.display())?;
+            }
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
+    if let Action::Mount | Action::Unmount | Action::Install { .. } = args.action {
+        return run_volume(&args, json).map(|()| 0);
+    }
     let symbols = load_symbols(&args.symbols)?;
     if let Action::Screenshot { output }
     | Action::Peek {
@@ -788,8 +928,7 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
         }
         Action::Reset => {
             debugger.reset()?;
-            drop(debugger);
-            let mut debugger = Debugger::reconnect(None, RECONNECT_TIMEOUT)?;
+            let mut debugger = debugger.reconnect(RECONNECT_TIMEOUT)?;
             let boot = debugger.boot_times()?;
             let hz = debugger.info().clock_hz;
             print_boot(&boot, hz, json, &mut out)?;
@@ -810,8 +949,7 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
         } => {
             let before = debugger.boot_times()?.flush_written;
             debugger.flush(Some(delay))?;
-            drop(debugger);
-            let mut debugger = Debugger::reconnect(None, RECONNECT_TIMEOUT)?;
+            let mut debugger = debugger.reconnect(RECONNECT_TIMEOUT)?;
             let found = debugger.boot_times()?.flush_at_boot;
             let survived = if found == before + 1 {
                 "newest"
@@ -989,6 +1127,7 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 writeln!(out, "Disk Mode {}", if on { "on" } else { "off" })?;
             }
         }
+        Action::Mount | Action::Unmount | Action::Install { .. } => unreachable!(),
         Action::Extensions => {
             let heap = debugger.heap()?;
             if json {
@@ -1134,6 +1273,19 @@ mod tests {
             parse_line("disk-mode on").unwrap().action,
             Action::DiskMode(true)
         );
+        let mount = parse_line("mount --volume /Volumes/iPod").unwrap();
+        assert_eq!(mount.action, Action::Mount);
+        assert_eq!(mount.volume.as_deref(), Some("/Volumes/iPod"));
+        assert_eq!(parse_line("unmount").unwrap().action, Action::Unmount);
+        assert_eq!(
+            parse_line("install --no-restart reprise.bin flac.rvx")
+                .unwrap()
+                .action,
+            Action::Install {
+                files: vec!["reprise.bin".into(), "flac.rvx".into()],
+                restart: false,
+            }
+        );
         assert_eq!(
             parse_line("events --entries 64").unwrap().action,
             Action::Events {
@@ -1173,6 +1325,13 @@ mod tests {
             "time-site a b c d e f g h i",
             "hold sideways",
             "disk-mode maybe",
+            "disk-mode on --volume x",
+            "mount now",
+            "mount --no-restart",
+            "mount --device 1:2",
+            "install",
+            "install --no-restart",
+            "install a.rvx --no-restart --no-restart",
             "flush --reset-after 6553600",
             "stack deep",
             "fault prefetch",

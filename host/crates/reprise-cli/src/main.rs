@@ -10,6 +10,7 @@ mod decrypt;
 mod firmware;
 mod progress;
 mod upload;
+mod volume;
 use progress::Progress;
 use serde::Serialize;
 use std::{
@@ -81,6 +82,8 @@ Usage:
     events arm [--entries N] | events drain
     hold on|off|release
     disk-mode on|off
+    mount [--volume PATH] | unmount [--volume PATH]
+    install FILE... [--no-restart] [--volume PATH]
     extensions
 
 upload sends every --input FILE --destination /PATH pair through one helper session, in order,
@@ -144,6 +147,15 @@ events arm leaves recording active on battery. After reconnecting, events drain 
 hold forces the hold switch on or off for buttons and the lock icon; release returns it.
 disk-mode sets Disk Mode in Settings > USB Debug. While it is on, a connected computer
 mounts the iPod. The iPod answers only while Debugging is on in the same menu.
+mount lets this computer mount the iPod once and prints the volume. unmount ejects it and
+waits until the iPod keeps its disk again. The Disk Mode setting stays as it is.
+The iPod loads its library after each eject. A large library takes over a minute.
+install mounts the iPod if needed, copies the files, compares them, ejects, restarts
+the iPod and prints boot. It takes reprise.bin, loader.bin, .rvx extensions and .rvt themes.
+A loader.bin must be built for this iPod.
+Themes alone need no restart. --no-restart leaves the restart to you.
+mount, unmount and install run on macOS and Linux. Linux needs udisksctl and busctl.
+Connect one iPod only.
 extensions lists the running extensions with their heap.
 
 --device uses decimal BUS:ADDRESS from `reprise devices`, not USB VID:PID.
