@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[1]
 
 
-def inventory_rows(data):
+def inventory_rows(data, offered=1):
     modules, sites = struct.unpack_from("<II", data, 44)
     offset = struct.unpack_from("<H", data, 62)[0]
     version = data[84 + modules * 8 + sites * 12 + offset :].split(b"\0")[0].decode()
@@ -24,11 +24,11 @@ def inventory_rows(data):
         f"1 renamed.rvx homebrew {version} {digest}",
         f"1 damaged.rvx   {damaged}",
         f"2 legacy.RVX homebrew {version} {digest}",
-        "end=3",
+        f"end=3 offered={offered}",
     }
 
 
-def inventory_files(data):
+def inventory_files(data, offered=None):
     return [
         ("/Reprise/Extensions/renamed.rvx", data),
         ("/Reprise/Extensions/damaged.rvx", data[:-1] + bytes([data[-1] ^ 1])),
@@ -38,6 +38,11 @@ def inventory_files(data):
             "/Reprise/Firmware/core-extensions-v1.done",
             b"RepriseOS core extensions v1\n",
         ),
+        *(
+            [("/Reprise/Firmware/default-extensions.done", offered)]
+            if offered is not None
+            else []
+        ),
     ]
 
 
@@ -46,7 +51,7 @@ INVENTORY_PRINT = r"""
         const struct extension_entry *entry = upload_extension_entry(i);
         assert(entry);
         if (!entry->folder || entry->folder == 3) {
-            printf("end=%u\n", entry->folder);
+            printf("end=%u offered=%u\n", entry->folder, entry->sdk);
             assert(!upload_extension_entry(i+1));
             break;
         }
@@ -526,6 +531,38 @@ extern struct storage_result test_storage;
                 [self.root / "file-test", "1", "2", "0", "21"], cwd=root, text=True
             )
             self.assertEqual(set(output.splitlines()), inventory_rows(data))
+
+    def test_inventory_tells_the_offered_defaults(self):
+        first = ("core-extensions-v1.done", b"RepriseOS core extensions v1\n")
+        text = b"RepriseOS default extensions "
+        cases = {
+            "end=0 offered=0": [],
+            "end=3 offered=1": [first],
+            "end=3 offered=2": [first, ("default-extensions.done", text + b"2\n")],
+            "end=3 offered=999": [first, ("default-extensions.done", text + b"999\n")],
+        }
+        for tail in (b"", b"2", b"\n", b"0\n", b"1000\n", b"2x\n", b"2\n\n"):
+            cases[f"refused {tail}"] = [first, ("default-extensions.done", text + tail)]
+        for expected, files in cases.items():
+            with (
+                self.subTest(expected),
+                tempfile.TemporaryDirectory(dir=self.root) as temporary,
+            ):
+                folder = Path(temporary) / "Reprise/Firmware"
+                folder.mkdir(parents=True)
+                for name, content in files:
+                    (folder / name).write_bytes(content)
+                result = subprocess.run(
+                    [self.root / "file-test", "1", "2", "0", "21"],
+                    cwd=temporary,
+                    capture_output=True,
+                    text=True,
+                )
+                if expected.startswith("refused"):
+                    self.assertNotEqual(result.returncode, 0)
+                else:
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.strip(), expected)
 
     def test_storage_inspection_is_read_only(self):
         self.run_file(12000000, 2, True, 0)

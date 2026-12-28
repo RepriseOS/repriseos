@@ -625,6 +625,9 @@ impl Session {
 #[derive(Debug, Serialize, Default)]
 pub struct ExtensionInventory {
     pub migrated: bool,
+    /// The generation of default extensions the installer offered last, 0 before the
+    /// first setup.
+    pub offered: u32,
     pub files: Vec<DiskExtension>,
 }
 

@@ -50,7 +50,7 @@ python3.11 tools/release.py --cross-prefix /path/to/bin/arm-elf-eabi- --jobs 8
 This writes `build/releases/classic/repriseos.zip` and the RVX SDK archive. It
 needs no Apple firmware. The bundle holds compiled patches, recipes, the
 bootloader installer and uninstaller, the USB helper and the list of default
-extensions. It needs RepriseOS Installer 0.4.0 or newer. RepriseOS Installer combines it with the
+extensions. It needs RepriseOS Installer 0.6.0 or newer. RepriseOS Installer combines it with the
 Apple firmware and the iPod's own NOR.
 
 Published releases carry a signed manifest. A local bundle is checked by hash and

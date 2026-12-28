@@ -263,9 +263,25 @@ pub struct Defaults {
     minimum_sdk: u32,
     firmware_id: u32,
     pub defaults: Vec<String>,
+    /// The generation of each default that joined after the first one.
+    #[serde(default)]
+    added: BTreeMap<String, u32>,
 }
 
 impl Defaults {
+    /// The newest generation of defaults.
+    pub fn generation(&self) -> u32 {
+        self.added.values().copied().max().unwrap_or(1)
+    }
+
+    /// The defaults that joined after generation `offered`.
+    pub fn since(&self, offered: u32) -> impl Iterator<Item = &String> {
+        self.added
+            .iter()
+            .filter(move |(_, generation)| **generation > offered)
+            .map(|(id, _)| id)
+    }
+
     pub fn required(&self, selected: &Selection<'_>) -> Result<BTreeSet<String>> {
         let mut packages = BTreeSet::new();
         for id in &self.defaults {
@@ -316,6 +332,10 @@ impl crate::VerifiedBundle {
             || unique.is_empty()
             || unique.len() > 200
             || unique.iter().any(|id| !valid_id(id))
+            || policy
+                .added
+                .iter()
+                .any(|(id, generation)| !unique.contains(id) || !(2..=999).contains(generation))
         {
             return Err(crate::invalid(
                 "Invalid extension defaults or RVX capability mismatch",
@@ -334,6 +354,21 @@ mod tests {
         json!({"version":v,"package":{"size":20,"sha256":sha,"url":format!("assets/{id}/{sha}/{id}.rvx")},
         "status":"available","channel":"stable","api":"2.12","firmware_id":"660eb6ff",
         "category":"system","requires":[],"rvx":{"sdk":sdk,"manifest_version":5,"imports":{},"exports":[]}})
+    }
+
+    #[test]
+    fn defaults_know_which_generation_they_joined() {
+        let policy =
+            json!({"api":1,"minimum_sdk":1,"firmware_id":1,"defaults":["old","new","newer"]});
+        let first: Defaults = serde_json::from_value(policy.clone()).unwrap();
+        assert_eq!((first.generation(), first.since(1).count()), (1, 0));
+        let mut policy = policy;
+        policy["added"] = json!({"new":2,"newer":3});
+        let later: Defaults = serde_json::from_value(policy).unwrap();
+        assert_eq!(later.generation(), 3);
+        assert_eq!(later.since(1).collect::<Vec<_>>(), ["new", "newer"]);
+        assert_eq!(later.since(2).collect::<Vec<_>>(), ["newer"]);
+        assert_eq!(later.since(3).count(), 0);
     }
 
     fn document(revision: u64) -> Value {
@@ -368,6 +403,7 @@ mod tests {
             api: target().api,
             minimum_sdk: target().floor,
             firmware_id: target().firmware,
+            added: BTreeMap::new(),
             defaults: vec!["app".into()],
         };
         let resolve = |doc: &Value| {

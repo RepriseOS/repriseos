@@ -543,12 +543,15 @@ extern struct storage_result test_storage;
         os.environ.get("REPRISE_TEST_RVX"), "requires a local homebrew RVX"
     )
     def test_extension_inventory_does_not_change_volume(self):
-        files = inventory_files(Path(os.environ["REPRISE_TEST_RVX"]).read_bytes())
+        files = inventory_files(
+            Path(os.environ["REPRISE_TEST_RVX"]).read_bytes(),
+            b"RepriseOS default extensions 12\n",
+        )
         self.assertEqual(
             self.helper("batch", files), [f"rc=0 {path}" for path, _ in files]
         )
         before = self.disk.read_bytes()
-        self.assertEqual(set(self.helper("inventory")), inventory_rows(files[0][1]))
+        self.assertEqual(set(self.helper("inventory")), inventory_rows(files[0][1], 12))
         self.assertEqual(self.disk.read_bytes(), before)
 
     def test_upload_creates_folders_and_reads_back(self):

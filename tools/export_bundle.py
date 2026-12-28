@@ -13,7 +13,7 @@ import core_extensions
 from recipe.segments import INTERFACE, fingerprint
 
 ROOT = Path(__file__).resolve().parents[1]
-MINIMUM_INSTALLER_VERSION = "0.4.0"
+MINIMUM_INSTALLER_VERSION = "0.6.0"
 
 
 def nor_descriptor(build_dir, image):
