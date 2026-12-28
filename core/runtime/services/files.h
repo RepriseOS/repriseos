@@ -4,8 +4,9 @@
 
 struct rvx_file {
     File *next;
-    void *handle; /* NULL for a file the boot holds, which `memory` starts */
+    void *handle; /* NULL for one in memory, which `memory` starts */
     const uint8_t *memory;
+    struct bitmap_cache *cache; /* the cache `memory` lies in, NULL for the boot's */
     u32 base, size, pos;
     int writable, bounded;
     int busy; /* a read of rvx_file_read_async is queued or running */

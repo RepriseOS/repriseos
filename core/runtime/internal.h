@@ -61,7 +61,7 @@ enum {
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
     RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 58,
+    RVX_API = (RVX_API_MAJOR << 16) | 59,
     /* 2.12 makes every descriptor text a text id: an image an older SDK packed
      * holds pointers there. */
     RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
@@ -196,6 +196,9 @@ void cfw_rvx_write(uintptr_t, u32);
 /* 1 for a flash adapter, 0 for a hard disk or when `identify` (the 256 words of
  * ATA IDENTIFY) is empty. */
 int rvx_storage_is_flash(const uint16_t *identify);
+/* The disk finished a transfer within the last second, is still held or counting
+ * down to standby, and disk mode is off. */
+int rvx_disk_running(void);
 /* Apple's memory policy, adjusted at boot (memory.c). */
 void rvx_memory_bind(void);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
@@ -286,10 +289,12 @@ int rvx_asset_open(Pkg *, const char *, File **);
 void *rvx_asset_load(Pkg *, const char *, u32 *);
 int rvx_asset_read(Pkg *, const char *, u32, void *, u32, u32 *);
 /* open_entry reads from the boot's memory when that has the entry, else from
- * the disk. open_held takes only the first, open_stored only the second. */
+ * the disk. open_held takes the first or the cache, open_stored only the disk. */
 int rvx_open_entry(Pkg *, const struct entry *, File **);
 int rvx_open_held(Pkg *, const struct entry *, File **);
 int rvx_open_stored(Pkg *, const struct entry *, File **);
+/* Module `i`, read from the file only while that is the one that runs. */
+int rvx_open_module(Pkg *, u32 i, File **);
 /* The package files the boot holds in memory (loader/boot_files.c). read: the
  * whole file, `bytes` long, from its start, checked against the hash of what
  * follows `header`. take: the start of the file in memory when it has the
@@ -468,8 +473,23 @@ int rvx_bmap_whole(const void *);
 uint32_t rvx_stock_view(uint32_t view);
 
 void rvx_preload_assets(Pkg *);
+/* The stored icons and modules in memory (loader/cache.c). find and take hold
+ * the cache in *held until rvx_cache_release, or leave it NULL and return NULL.
+ * tick: UI task only. */
+struct bitmap_cache;
+struct stored_bitmap;
 void rvx_cache_bitmaps(void);
+void rvx_cache_renew(void);
+void rvx_cache_tick(void);
 int rvx_trim_bitmaps(u32 request);
+const struct stored_bitmap *rvx_cache_find(const Pkg *, u32 name, int themed,
+                                           struct bitmap_cache **held);
+const uint8_t *rvx_cache_take(const Pkg *, const struct entry *,
+                              struct bitmap_cache **held);
+void rvx_cache_release(struct bitmap_cache *);
+/* The theme's bitmap for an asset (NULL package: the runtime's) and its bytes. */
+int rvx_replacement(const Pkg *, u32 name, struct entry *out);
+int rvx_replacement_read(const Pkg *, const struct entry *, void *out);
 
 void rvx_forget_provider(Pkg *, const void *, u32);
 void rvx_forget_colors(Pkg *, const void *, u32);

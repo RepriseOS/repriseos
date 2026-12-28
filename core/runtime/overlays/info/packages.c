@@ -39,6 +39,10 @@ _Static_assert(offsetof(struct theme, crc) == 8 && offsetof(struct theme, id) ==
 
 static const char *const folders[KINDS] = {NULL, "/Reprise/Themes", "/Reprise/Games",
                                            "/Reprise/Apps"};
+/* Where the installer keeps the licence, notice and licence text of a PodBox
+ * Arcade game, in a folder named after its id and with the file names of an eApp
+ * package. */
+#define CART_LICENCES "/Reprise/Data/Extensions/homebrew/licences/"
 
 struct package *info_packages;
 u32 info_package_count;
@@ -93,11 +97,26 @@ char *info_put(char *out, const char *end, const char *s)
 static void path_of(struct osos_path *path, u32 which, const char *name,
                     const char *suffix)
 {
-    char text_path[96], *out = text_path, *end = text_path + sizeof text_path;
+    char text_path[160], *out = text_path, *end = text_path + sizeof text_path;
     out = info_put(out, end, folders[which]);
     out = info_put(out, end, "/");
     out = info_put(out, end, name);
     info_put(out, end, suffix);
+    osos_path_init(path, text_path);
+}
+
+/* The file `leaf` that comes with a game or app of `info_kind`. */
+static void path_beside(struct osos_path *path, const struct package *package,
+                        const char *leaf)
+{
+    char text_path[96], *out = text_path, *end = text_path + sizeof text_path;
+    if (!package->cart[0]) {
+        path_of(path, info_kind, package->file, leaf);
+        return;
+    }
+    out = info_put(out, end, CART_LICENCES);
+    out = info_put(out, end, package->cart);
+    info_put(out, end, leaf);
     osos_path_init(path, text_path);
 }
 
@@ -348,16 +367,54 @@ static void plist_value(const char *plist, const char *key, char *out, u32 size)
     }
 }
 
-static int app_meta(u32 which, const char *folder, struct meta *m)
+/* Whether `plist` has `key`. */
+static int plist_has(const char *plist, const char *key)
+{
+    for (; *plist; plist++) {
+        u32 i = 0;
+        while (key[i] && plist[i] == key[i])
+            i++;
+        if (!key[i])
+            return 1;
+    }
+    return 0;
+}
+
+static int app_meta(const struct package *package, struct meta *m)
 {
     struct osos_path path;
     char *plist;
-    path_of(&path, which, folder, "/Manifest.plist");
-    if (!file_text(&path, &plist))
-        return 0;
-    plist_value(plist, "<key>Name</key>", m->name, sizeof m->name);
-    plist_value(plist, "<key>Version</key>", m->version, sizeof m->version);
-    plist_value(plist, "<key>Author</key>", m->author, sizeof m->author);
+    path_beside(&path, package, "/Manifest.plist");
+    if (package->cart[0]) {
+        struct osos_path cart;
+        void *file;
+        char id[INFO_CART_ID];
+        path_of(&cart, info_kind, package->file, "");
+        if (osos_file_open(&cart, 1, &file))
+            return 0;
+        int ok = info_cart_meta(file, m, id);
+        osos_file_close(file);
+        if (!ok)
+            return 0;
+        if (!m->name[0]) { /* the file name without its extension */
+            info_copy_field(m->name, sizeof m->name, package->file);
+            u32 n = 0;
+            while (package->file[n])
+                n++;
+            if (n - 4 < sizeof m->name)
+                m->name[n - 4] = 0;
+        }
+        /* A file the user copied has no licence beside it. */
+        if (!file_text(&path, &plist))
+            return 1;
+    } else {
+        if (!file_text(&path, &plist))
+            return 0;
+        plist_value(plist, "<key>Name</key>", m->name, sizeof m->name);
+        plist_value(plist, "<key>Version</key>", m->version, sizeof m->version);
+        plist_value(plist, "<key>Author</key>", m->author, sizeof m->author);
+        m->reprise_only = (uint8_t)plist_has(plist, "<key>RequiresRepriseOS</key>");
+    }
     plist_value(plist, "<key>License</key>", m->license, sizeof m->license);
     plist_value(plist, "<key>Repository</key>", m->repository, sizeof m->repository);
     rvx_free(NULL, plist);
@@ -369,13 +426,14 @@ static int app_meta(u32 which, const char *folder, struct meta *m)
 int info_meta_of(const struct package *package, struct meta *m)
 {
     m->name[0] = m->version[0] = m->author[0] = m->license[0] = m->repository[0] = 0;
+    m->reprise_only = 0;
     if (info_kind == EXTENSIONS) {
         extension_meta(package->pkg, m);
         return 1;
     }
     if (info_kind == THEMES)
         return theme_meta(package, m);
-    return app_meta(info_kind, package->file, m);
+    return app_meta(package, m);
 }
 
 int info_licence_of(const struct package *package)
@@ -396,7 +454,7 @@ int info_licence_of(const struct package *package)
     } else {
         struct osos_path path;
         u32 size = 0;
-        path_of(&path, info_kind, package->file, "/COPYING");
+        path_beside(&path, package, "/COPYING");
         if (osos_file_open(&path, 1, &handle))
             return 0;
         ok = !osos_file_size(handle, &size) && size;
@@ -412,7 +470,7 @@ int info_text_of(const struct package *package, int licence)
     if (info_kind == THEMES)
         return theme_text(package, licence ? "license" : "notice", &info_body);
     struct osos_path path;
-    path_of(&path, info_kind, package->file, licence ? "/COPYING" : "/NOTICE");
+    path_beside(&path, package, licence ? "/COPYING" : "/NOTICE");
     if (file_text(&path, &info_body) && !licence) {
         u32 n = 0;
         while (info_body[n])
@@ -450,20 +508,57 @@ static int theme_stem(const char *name, char *out, u32 size)
     return 1;
 }
 
-/* A theme file, game or app folder of `info_kind`: counted while
+/* Whether `name` ends in .pbg, in any case. */
+static int is_cart_name(const char *name)
+{
+    static const char extension[] = ".pbg";
+    u32 n = 0;
+    while (name[n])
+        n++;
+    if (n <= sizeof extension - 1)
+        return 0;
+    for (u32 i = 0; i < sizeof extension - 1; i++)
+        if (lower((uint8_t)name[n - (sizeof extension - 1) + i]) != extension[i])
+            return 0;
+    return 1;
+}
+
+/* The id of the .pbg file package->file; 0 for a file that is none and for a
+ * second copy of a game that is there already. */
+static int find_cart(struct package *package)
+{
+    struct osos_path path;
+    struct meta m;
+    void *file;
+    path_of(&path, info_kind, package->file, "");
+    if (osos_file_open(&path, 1, &file))
+        return 0;
+    int ok = info_cart_meta(file, &m, package->cart);
+    osos_file_close(file);
+    for (u32 i = 0; ok && i < info_package_count; i++) {
+        u32 k = 0;
+        while (k < INFO_CART_ID - 1 && info_packages[i].cart[k] == package->cart[k])
+            k++;
+        ok = k < INFO_CART_ID - 1;
+    }
+    return ok;
+}
+
+/* A theme file, or a folder or .pbg file of games or apps: counted while
  * info_packages is NULL, else added with its name when its metadata reads. A
- * folder name past the file field drops out. */
+ * name past the file field drops out. */
 static void scanned(const char *name, int is_folder, struct scan *s)
 {
     char stem[33];
     u32 n = 0;
+    const int cart = info_kind != THEMES && !is_folder;
     while (name[n])
         n++;
     if (info_kind == THEMES ? is_folder || !theme_stem(name, stem, sizeof stem)
-                            : !is_folder || name[0] == '.' || n >= sizeof stem)
+                            : name[0] == '.' ||
+                                  n >= sizeof ((struct package *)0)->file ||
+                                  (cart && !is_cart_name(name)))
         return;
-    if (info_kind != THEMES)
-        info_copy_field(stem, sizeof stem, name);
     if (!info_packages) {
         s->count++;
         return;
@@ -473,7 +568,11 @@ static void scanned(const char *name, int is_folder, struct scan *s)
     struct package *package = info_packages + info_package_count;
     struct meta m;
     package->pkg = NULL;
-    info_copy_field(package->file, sizeof package->file, stem);
+    package->cart[0] = 0;
+    info_copy_field(package->file, sizeof package->file,
+                    info_kind == THEMES ? stem : name);
+    if (cart && !find_cart(package))
+        return;
     if (info_meta_of(package, &m)) {
         info_copy_field(package->name, sizeof package->name, m.name);
         info_package_count++;
@@ -510,21 +609,13 @@ static int before(const struct package *a, const struct package *b)
     }
 }
 
-/* Swaps two packages field by field. */
 static void swap(struct package *a, struct package *b)
 {
-    Pkg *pkg = a->pkg;
-    a->pkg = b->pkg;
-    b->pkg = pkg;
-    for (u32 i = 0; i < sizeof a->file; i++) {
-        char c = a->file[i];
-        a->file[i] = b->file[i];
-        b->file[i] = c;
-    }
-    for (u32 i = 0; i < sizeof a->name; i++) {
-        char c = a->name[i];
-        a->name[i] = b->name[i];
-        b->name[i] = c;
+    char *x = (char *)a, *y = (char *)b;
+    for (u32 i = 0; i < sizeof *a; i++) {
+        char c = x[i];
+        x[i] = y[i];
+        y[i] = c;
     }
 }
 
@@ -551,6 +642,7 @@ void info_read_packages(u32 which)
         struct package *package = info_packages + info_package_count;
         struct meta m;
         package->pkg = classic;
+        package->cart[0] = 0;
         info_copy_field(package->file, sizeof package->file, "classic");
         if (theme_meta(package, &m)) {
             info_copy_field(package->name, sizeof package->name, m.name);
@@ -562,7 +654,7 @@ void info_read_packages(u32 which)
             continue;
         struct package *package = info_packages + info_package_count++;
         package->pkg = p;
-        package->file[0] = 0;
+        package->file[0] = package->cart[0] = 0;
         info_copy_field(package->name, sizeof package->name, manifest_field(p, 1));
     }
     /* By name, ignoring case. */
