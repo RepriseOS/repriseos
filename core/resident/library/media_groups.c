@@ -35,9 +35,9 @@ EMPTY_FILTER(SITE_MediaBrowser_ArtistFilterEmptyBranch_word, SITE_MediaBrowser_C
 EMPTY_FILTER(SITE_MediaBrowser_ComposerFilterEmptyBranch_word, SITE_MediaBrowser_AlbumFilter_state, SITE_MediaBrowser_AlbumFilter_field); /* composer to album */
 EMPTY_FILTER(SITE_MediaBrowser_AlbumFilterEmptyBranch_word, SITE_MediaBrowser_CompilationAlbums_state, SITE_MediaBrowser_CompilationAlbums_field); /* album to compilations */
 EMPTY_FILTER(SITE_MediaBrowser_CompilationAlbumsEmptyBranch_word, SITE_MediaBrowser_ExcludeCompilations_state, SITE_MediaBrowser_ExcludeCompilations_field); /* include to exclude compilations */
-EMPTY_FILTER(SITE_MediaBrowser_PodcastListBranch_word, SITE_MediaBrowser_Kind22List_state, SITE_MediaBrowser_Kind22List_field); /* podcast to second group kind */
+EMPTY_FILTER(SITE_MediaBrowser_PodcastListBranch_word, SITE_MediaBrowser_ITunesUList_state, SITE_MediaBrowser_ITunesUList_field); /* podcast to second group kind */
 EMPTY_FILTER(SITE_MediaBrowser_PodcastGroupFilterEmptyBranch_word, SITE_MediaBrowser_IncludeKinds_state, SITE_MediaBrowser_IncludeKinds_field); /* empty podcast group */
-EMPTY_FILTER(SITE_MediaBrowser_Kind22GroupFilterEmptyBranch_word, SITE_MediaBrowser_IncludeKinds_state, SITE_MediaBrowser_IncludeKinds_field); /* empty second group */
+EMPTY_FILTER(SITE_MediaBrowser_ITunesUGroupFilterEmptyBranch_word, SITE_MediaBrowser_IncludeKinds_state, SITE_MediaBrowser_IncludeKinds_field); /* empty second group */
 EMPTY_FILTER(SITE_MediaBrowser_IncludeKindsEmptyBranch_word, SITE_MediaBrowser_ExcludeKinds_state, SITE_MediaBrowser_ExcludeKinds_field); /* include to exclude media kinds */
 EMPTY_FILTER(SITE_MediaBrowser_ExcludeKindsEmptyBranch_word, SITE_MediaBrowser_SeriesNameFilter_state, SITE_MediaBrowser_SeriesNameFilter_field); /* excluded kinds to series */
 EMPTY_FILTER(SITE_MediaBrowser_SeriesNameFilterEmptyBranch_word, SITE_MediaBrowser_SeasonFilter_state, SITE_MediaBrowser_SeasonFilter_field); /* series to season */
