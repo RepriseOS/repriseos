@@ -81,3 +81,5 @@ installed = "%s Installed"
 version = "Version %s"
 version_by = "Version %s by %s"
 unknown = "unknown"
+# The same page of an app that does not start on Apple's own firmware
+reprise_only = "Runs only on RepriseOS."

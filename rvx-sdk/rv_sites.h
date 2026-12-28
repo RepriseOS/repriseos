@@ -346,16 +346,29 @@
 #define RV_SITE_KeyboardView_Draw_Well_call 0x54735f4e /* API 2.56 */
 /* Music after the queue read, before volume and voice mixing. */
 #define RV_SITE_AudioMixer_MixOutputBuffer_entry 0xa1bc940b /* API 2.57 */
+#define RV_SITE_GameLoader_ReadVerifyAndDecryptExecutable_call 0xc12d596b /* API 2.58 */
+#define RV_SITE_GameManifest_ReadWithOptionalSignature_entry 0xb424890c /* API 2.58 */
+#define RV_SITE_UI_TransitionToLayout_FinishRunningAnimations_call 0xf93b3bef /* API 2.59 */
+#define RV_SITE_UI_AnimateSharedInstance_HoldLinkedWindow_call 0x6415a5cb /* API 2.59 */
+#define RV_SITE_UI_AnimateSharedInstance_HoldWindow_call 0x397c0828 /* API 2.59 */
+#define RV_SITE_AnimationEndAction_Run_DeleteWindow_call 0xfeab2b19 /* API 2.59 */
+#define RV_SITE_Window_InvalidateRect_entry 0xe59b677a /* API 2.59 */
+#define RV_SITE_View_InvalidateRect_entry 0xadadcb5d /* API 2.59 */
+#define RV_SITE_View_RequestLayout_InvalidateRect_call 0x54752327 /* API 2.59 */
+#define RV_SITE_CompositeView_HandleChildLayoutRequest_InvalidateBounds_call 0x9a71186b /* API 2.59 */
+#define RV_SITE_BitmapShowcaseView_CreateStep_entry 0xb69ec7de /* API 2.60 */
+#define RV_SITE_RGB565_ToYuv420_entry 0xab094043 /* API 2.60 */
+#define RV_SITE_BGRA8888_ToYuv420_entry 0xdd6733d4 /* API 2.60 */
 /* The UI loop: the wait for its timer, and the timer's start after the wait. */
-#define RV_SITE_UI_RunMessageLoop_WaitTick_call 0x2f5cb8f0 /* API 2.58 */
-#define RV_SITE_UI_RunMessageLoop_StartTimer_call 0x18244323 /* API 2.58 */
+#define RV_SITE_UI_RunMessageLoop_WaitTick_call 0x2f5cb8f0 /* API 2.61 */
+#define RV_SITE_UI_RunMessageLoop_StartTimer_call 0x18244323 /* API 2.61 */
 /* A message on its way to an event queue. TimeManager_Run and a few others send
  * past it. The hook gets wait_for_node behind `next`. */
-#define RV_SITE_EventManager_ForwardMessage_entry 0x673a2b0c /* API 2.58 */
+#define RV_SITE_EventManager_ForwardMessage_entry 0x673a2b0c /* API 2.61 */
 /* An event for the power controller. The UI loop runs one in a pass. */
-#define RV_SITE_PowerController_PostEvent_entry 0x122ac5dc /* API 2.58 */
+#define RV_SITE_PowerController_PostEvent_entry 0x122ac5dc /* API 2.61 */
 /* A layer with a new picture. */
-#define RV_SITE_GraniteLayerManager_Update_Commit_call 0x50f752d6 /* API 2.58 */
+#define RV_SITE_GraniteLayerManager_Update_Commit_call 0x50f752d6 /* API 2.61 */
 /* The two views that count the passes of the UI loop. */
-#define RV_SITE_BitmapShowcaseView_BeforeFrame_slot 0x41f65c52 /* API 2.58 */
-#define RV_SITE_DaisyView_BeforeFrame_slot 0x52eaf900 /* API 2.58 */
+#define RV_SITE_BitmapShowcaseView_BeforeFrame_slot 0x41f65c52 /* API 2.61 */
+#define RV_SITE_DaisyView_BeforeFrame_slot 0x52eaf900 /* API 2.61 */
