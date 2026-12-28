@@ -68,7 +68,8 @@ static void hold(struct NativeString *string, const char *text)
     if (text && *text) {
         for (number = 1; strings[number]; number++)
             assert(number + 1 < STRINGS);
-        strings[number] = strdup(text);
+        strings[number] = malloc(strlen(text) + 1);
+        strcpy(strings[number], text);
         live++;
     }
     memcpy((uint8_t *)string + NativeString_data, &number, sizeof number);

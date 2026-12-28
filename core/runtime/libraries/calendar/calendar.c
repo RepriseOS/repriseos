@@ -16,7 +16,9 @@
 #include "rv_libc.h"
 
 /* Apple's calendar code is ARM; calls from here need no interworking care. */
+#ifdef __arm__
 #pragma GCC target("arm")
+#endif
 #pragma GCC optimize("no-optimize-sibling-calls")
 
 enum {

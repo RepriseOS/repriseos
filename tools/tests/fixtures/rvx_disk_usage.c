@@ -6,6 +6,9 @@
 #pragma GCC diagnostic ignored "-Wpointer-to-int-cast"
 #define _Static_assert(...)
 #include "../../../core/apple/osos.h"
+#include "../../../core/resident/patch.h"
+#undef PATCH_ARM
+#define PATCH_ARM
 static void *app_pointer;
 #undef ADDR_App
 #define ADDR_App (&app_pointer)
