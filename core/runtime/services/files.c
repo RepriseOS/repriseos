@@ -157,6 +157,14 @@ static int claim(const Pkg *p, File *f)
     return result;
 }
 
+/* The lock keeps the file's other fields written before `busy`. */
+static void let_go(File *f)
+{
+    u32 irq = cfw_rvx_lock();
+    f->busy = 0;
+    cfw_rvx_unlock(irq);
+}
+
 /* Disk mode closed the handle (rvx_files_detach). */
 static int gone(const File *f)
 {
@@ -219,7 +227,7 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
         result = read_disk(f, out, bytes, got);
     }
     f->pos += *got;
-    f->busy = 0;
+    let_go(f);
     return result;
 }
 
@@ -236,7 +244,7 @@ int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
     else if (gone(f) || osos_file_write(f->handle, data, bytes, &n) || n != bytes)
         result = RV_DISK_ERROR;
     f->pos += n;
-    f->busy = 0;
+    let_go(f);
     return result;
 }
 
@@ -253,7 +261,7 @@ int rvx_file_size(Pkg *p, File *f, u32 *bytes)
         *bytes = f->size;
     else if (osos_file_size(f->handle, bytes))
         result = RV_DISK_ERROR;
-    f->busy = 0;
+    let_go(f);
     return result;
 }
 
@@ -273,7 +281,7 @@ int rvx_file_seek(Pkg *p, File *f, u32 offset)
     }
     if (result == OK)
         f->pos = offset;
-    f->busy = 0;
+    let_go(f);
     return result;
 }
 
@@ -319,7 +327,7 @@ void rvx_files_detach(Pkg *p)
         if (f) {
             osos_file_close(f->handle);
             f->handle = NULL;
-            f->busy = 0;
+            let_go(f);
         } else if (waiting) {
             NATIVE_CALL(Scheduler_YieldOrDelay)(1);
         } else {

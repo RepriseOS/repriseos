@@ -397,6 +397,14 @@
 #define RV_SITE_DigitalAudio_ChooseRate_slot 0x74cf35b8
 #define RV_SITE_AudioMixer_SetOutputRate_literal 0x1837a5fe
 #define RV_SITE_AudioMixer_SetOutputRoute_literal 0x5b10fe0d
+/* The wheel of Cover Flow: (accumulator, motion, speed) with speed 0. The wheel event is
+ * the added value, see rv_hook_added. The result is the number of albums to move. */
 #define RV_SITE_CoverFlowController_HandleWheel_ConsumeMotion_call 0x77ee9152
+/* A wheel step gives a cover its new place: (cover, start_ms, delta). */
 #define RV_SITE_CoverFlowList_Scroll_Retarget_call 0x8416e42a
+/* A cover joins the row: (cover, neighbour, places). */
 #define RV_SITE_CoverFlowCover_InitializeBeside_entry 0x1f272b17
+/* A message with packets from an accessory in the dock connector or a car on USB, or a
+ * timer of a lingo: (thread, message), on the task that answers accessories. The handler
+ * may wait. */
+#define RV_SITE_IAPIncoming_HandleMessage_slot 0x86ec3968

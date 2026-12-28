@@ -1011,7 +1011,7 @@ enum rv_stock_setting {
     RV_STOCK_SETTING_AUDIOBOOK_SPEED, /* -1 Slower, 0 Normal, 1 Faster */
     RV_STOCK_SETTING_RADIO_REGION,    /* 0 Americas, 1 Asia, 2 Australia, 3 Europe, 4 Japan */
     RV_STOCK_SETTING_BACKLIGHT,       /* seconds: 0 Always Off, 2, 5, 10, 20, 30;
-                                         -1 Always On */
+                                         -1 Always On; a get can return 15 */
     RV_STOCK_SETTING_BRIGHTNESS,      /* 0 to 100 */
     RV_STOCK_SETTING_CLICKER,         /* 0 Off, 1 speaker, 2 headphones, 3 both */
     RV_STOCK_SETTING_CLOCK_24H,       /* 0 12-hour, 1 24-hour */

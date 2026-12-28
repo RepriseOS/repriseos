@@ -431,10 +431,6 @@ void *rvx_top_controller(void)
     return &page;
 }
 
-void rvx_guard_pops(void)
-{
-}
-
 void rvx_guard_previews(void)
 {
 }

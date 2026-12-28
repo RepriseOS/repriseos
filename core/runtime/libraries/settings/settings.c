@@ -19,8 +19,8 @@ static const struct {
     uint16_t id;
 } backlight[] = {
     {0, BacklightTimer_AlwaysOff}, {2, BacklightTimer_2s},   {5, BacklightTimer_5s},
-    {10, BacklightTimer_10s},      {20, BacklightTimer_20s}, {30, BacklightTimer_30s},
-    {-1, BacklightTimer_AlwaysOn},
+    {10, BacklightTimer_10s},      {15, BacklightTimer_15s}, {20, BacklightTimer_20s},
+    {30, BacklightTimer_30s},      {-1, BacklightTimer_AlwaysOn},
 };
 
 /* Clicker by where the click sounds: off, speaker, headphones, both. Apple's
@@ -300,8 +300,9 @@ static int rvx_stock_setting_set(u32 id, int32_t value)
         NATIVE_CALL(SettingsModel_NotifyVolumeLimit)(model);
         return OK;
     case RV_STOCK_SETTING_BACKLIGHT:
+        /* Settings > Backlight stops the firmware on a value without a row. */
         for (unsigned i = 0; i < sizeof backlight / sizeof *backlight; i++)
-            if (backlight[i].seconds == value) {
+            if (backlight[i].seconds == value && backlight[i].id != BacklightTimer_15s) {
                 NATIVE_CALL(SettingsModel_SetBacklightTimer)(model, backlight[i].id);
                 return OK;
             }

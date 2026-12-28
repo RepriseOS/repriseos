@@ -772,3 +772,5 @@
      0xe92d41fc, ENTRY, 1, 3, 0x0},
     {RV_SITE_CoverFlowController_HandleWheel_ConsumeMotion_call, SITE_CoverFlowController_HandleWheel_ConsumeMotion_call,
      0xeb0137b3, CALL, 1, 3, 0x40000},
+    {RV_SITE_IAPIncoming_HandleMessage_slot, SITE_IAPIncoming_HandleMessage_slot,
+     ADDR_IAPIncoming_HandleMessage, VTABLE, 1, 2, 0x0},

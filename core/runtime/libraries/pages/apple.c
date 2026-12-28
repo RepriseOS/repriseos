@@ -491,7 +491,6 @@ int apple_answer(struct frame *f, int (*events)(struct frame *f, void *argument)
 {
     void *top = rvx_top_controller(), *c = f->stock_controller;
     struct stand_in s;
-    rvx_guard_pops();
     u32 slides = rvx_slide_begin(1);
     apple_load_layout(c, apple_layout(c));
     struct page_wishes outer = swap_wishes((struct page_wishes){0});

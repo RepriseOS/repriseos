@@ -479,6 +479,7 @@ RVX_BOOT void rvx_install_menus(void)
     }
     if (claimed)
         rvx_stock_rows_bind();
+    rvx_pops_bind();
     if (!rvx_installed)
         return;
     for (struct installed *i = rvx_installed; i; i = i->next)

@@ -154,6 +154,31 @@ static void test_late_start(void)
     assert(fired == 1 && !late.armed);
 }
 
+/* A part ends right before the sleep, and its event waits in the queue. */
+static void test_part_ends(void)
+{
+    static struct rvx_ui_timer t = {.fired = count};
+    fired = 0;
+    rvx_ui_timer_start(&t, 3 * 60 * 60 * 1000);
+    now_us += PART_MS * 1000;
+    expire();
+    assert(native[find(t.native)].queued == 1);
+    sleep_for(2 * 60 * 60);
+    deliver();
+    pass(30 * 60 * 1000 - 1);
+    assert(!fired);
+    pass(1);
+    assert(fired == 1);
+
+    /* A deadline left from an earlier start does not lengthen the wait. */
+    rvx_ui_timer_start(&t, 1);
+    RV_FIELD(t.native, EventTimer_deadline_us, uint32_t) = now_us + 2000000000;
+    sleep_for(0);
+    pass(1);
+    assert(fired == 2);
+    rvx_ui_timer_forget(&t);
+}
+
 int main(void)
 {
     static struct rvx_ui_timer a = {.fired = count}, b = {.fired = count};
@@ -257,6 +282,7 @@ int main(void)
     assert(timers == &b && !b.next);
     rvx_ui_timer_forget(&b);
     assert(!timers);
+    test_part_ends();
     test_late_start();
     return 0;
 }

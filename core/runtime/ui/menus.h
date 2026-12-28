@@ -98,3 +98,5 @@ u32 rvx_selection_on_the_go(u32 app, u32 row, u32 browser, u32 save, const void 
 /* stock_rows.c: claims the stock Settings rows the screens of `p` list. */
 u32 rvx_stock_rows_claim(const Pkg *p, const struct rvx_descriptor *d);
 void rvx_stock_rows_bind(void);
+/* The pops of Apple's screens to a menu (stock_rows.c). */
+void rvx_pops_bind(void);

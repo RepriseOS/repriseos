@@ -206,19 +206,17 @@ static u32 pop_to_screen(u32 screen, u32 push_history, u32 skip_history,
 }
 
 /* NavigatorAction_PopToScreen_call and the lock screens' own call. */
-static const struct rvx_hook pop_hooks[] = {
+RVX_BOOT_DATA static const struct rvx_hook pop_hooks[] = {
     {RV_SITE_NavigatorAction_PopToScreen_call, (u32)pop_to_screen, INT16_MIN,
      RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_LockConfirmation_HandleMenu_PopToScreen_call, (u32)pop_to_screen,
      INT16_MIN, RV_HOOK_MODE_FILTER, 0},
 };
 
-void rvx_guard_pops(void)
+RVX_BOOT void rvx_pops_bind(void)
 {
-    static uint8_t bound[sizeof pop_hooks / sizeof *pop_hooks];
-    for (unsigned i = 0; i < sizeof bound; i++)
-        if (!bound[i])
-            bound[i] = rvx_bind_core(&pop_hooks[i]) == OK;
+    for (unsigned i = 0; i < sizeof pop_hooks / sizeof *pop_hooks; i++)
+        rvx_bind_core(&pop_hooks[i]);
 }
 
 RVX_BOOT void rvx_stock_rows_bind(void)
@@ -227,5 +225,4 @@ RVX_BOOT void rvx_stock_rows_bind(void)
                                             (u32)set_visible, INT16_MIN,
                                             RV_HOOK_MODE_FILTER, 0};
     rvx_bind_core(&visible);
-    rvx_guard_pops();
 }

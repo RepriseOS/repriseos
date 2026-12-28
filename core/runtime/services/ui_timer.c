@@ -100,14 +100,18 @@ static uint32_t part_left_ms(const struct rvx_ui_timer *t)
 
 /* A requested sleep starts the microsecond clock again at 0, and Apple moves
  * no deadline: a timer left running fires at once or late by all the time the
- * iPod was on. A timer that has expired keeps its event in the queue. */
+ * iPod was on. A timer that has expired keeps its event in the queue. One with a
+ * part to come is held too, for the time asleep to count. */
 void rvx_ui_timers_sleep(void)
 {
     slept_from = rvx_rtc_seconds();
     for (struct rvx_ui_timer *t = timers; t; t = t->next) {
-        if (!t->armed || !NATIVE_CALL(Timer_IsRunning)(t->native))
+        int running = NATIVE_CALL(Timer_IsRunning)(t->native);
+        if (!t->armed || (!running && !t->left_ms))
             continue;
-        t->left_ms += part_left_ms(t);
+        /* A task inside Timer_Start may not have written the deadline yet. */
+        uint32_t left = running ? part_left_ms(t) : 0;
+        t->left_ms += left < t->part_ms ? left : t->part_ms;
         t->held = 1;
         NATIVE_CALL(Timer_Stop)(t->native);
     }
