@@ -546,13 +546,72 @@ impl Debugger {
         }
     }
 
-    /// Open the iPod again once it is back after a reset.
-    pub fn reconnect(selector: Option<DeviceSelector>, timeout: Duration) -> Result<Self> {
-        // Let the old connection drop first.
-        sleep(Duration::from_secs(1));
+    /// Let a connected computer mount the iPod once. After the eject the iPod
+    /// keeps its disk again. The Disk Mode setting stays as it is.
+    pub fn mount_once(&mut self) -> Result<()> {
+        match self.out(DISK_MODE, DISK_MODE_ONCE, 0) {
+            Err(crate::Error::Usb {
+                source: rusb::Error::Pipe,
+                ..
+            }) => Err(invalid(
+                "The iPod refused a one-time mount. Install USB Debug 0.3.0 or newer, or use disk-mode on.",
+            )),
+            result => result,
+        }
+    }
+
+    /// How many iPods in normal mode are connected.
+    pub fn connected() -> Result<usize> {
+        Ok(candidates(&context()?)?
+            .iter()
+            .filter(|(_, info)| info.product_id == NORMAL_MODE)
+            .count())
+    }
+
+    /// Whether the iPod has its disk and its library after an eject. An older
+    /// USB Debug does not report it, and nothing waits for it.
+    fn disk_back(&self) -> bool {
+        self.info.disk_busy != Some(true)
+    }
+
+    /// Open the iPod once it has its disk back after an eject.
+    pub fn wait_disk_back(selector: Option<DeviceSelector>, timeout: Duration) -> Result<Self> {
         let deadline = Instant::now() + timeout;
         loop {
-            match Self::open(selector) {
+            let opened = Self::open(selector);
+            if opened.as_ref().is_ok_and(Self::disk_back) {
+                return opened;
+            }
+            if Instant::now() > deadline {
+                return Err(invalid(format!(
+                    "The iPod did not take its disk back within {} s{}",
+                    timeout.as_secs(),
+                    opened.err().map(|e| format!(": {e}")).unwrap_or_default()
+                )));
+            }
+            sleep(Duration::from_millis(500));
+        }
+    }
+
+    /// Wait until the reset has ended this connection. The iPod resets at a UI
+    /// timer tick. A busy UI, as after a library load, delays it by seconds.
+    fn wait_gone(&mut self, deadline: Instant) -> Result<()> {
+        while self.refresh().is_ok() {
+            if Instant::now() > deadline {
+                return Err(invalid("The iPod did not restart"));
+            }
+            sleep(Duration::from_millis(100));
+        }
+        Ok(())
+    }
+
+    /// After a requested reset: open the iPod again once it is back.
+    pub fn reconnect(mut self, timeout: Duration) -> Result<Self> {
+        let deadline = Instant::now() + timeout;
+        self.wait_gone(deadline)?;
+        drop(self);
+        loop {
+            match Self::open(None) {
                 Ok(debugger) => return Ok(debugger),
                 Err(e) if Instant::now() > deadline => {
                     return Err(invalid(format!(

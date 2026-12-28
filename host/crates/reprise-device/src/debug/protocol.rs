@@ -30,6 +30,8 @@ pub(crate) const EVENTS: u8 = 0xe3;
 pub(crate) const EVENT_LOG: u8 = 0xe4;
 pub(crate) const HOLD: u8 = 0xe5;
 pub(crate) const DISK_MODE: u8 = 0xe8;
+/// DISK_MODE's value for one mount.
+pub(crate) const DISK_MODE_ONCE: u16 = 2;
 /// EVENT_LOG: {count, dropped}, then {time, kind, argument} per event.
 pub const EVENT_HEADER: usize = 8;
 pub const EVENT_BYTES: usize = 12;
@@ -120,6 +122,9 @@ pub struct Info {
     pub clock_hz: u32,
     /// Whether Disk Mode lets a connected computer mount the iPod.
     pub disk_mode: bool,
+    /// Whether a one-time mount is open, or a computer has the disk, or the
+    /// iPod loads its library after. None before USB Debug 0.3.0.
+    pub disk_busy: Option<bool>,
 }
 
 /// INFO stalls or answers garbage while the extension or Debugging is off.
@@ -162,6 +167,7 @@ impl Info {
             },
             clock_hz: u32_at(b, 48),
             disk_mode: u32_at(b, 56) & 1 != 0,
+            disk_busy: (u32_at(b, 56) & 8 != 0).then(|| u32_at(b, 56) & 6 != 0),
         })
     }
 }

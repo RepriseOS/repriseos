@@ -19,6 +19,8 @@ struct Device {
     replies: Vec<(u8, Vec<u8>)>,
     requests: Vec<Request>,
     fail_requests: Vec<usize>,
+    /// OUT requests the device stalls.
+    stall: Vec<u8>,
 }
 
 #[derive(Clone, Default)]
@@ -132,6 +134,12 @@ impl Transport for Fake {
         if device.fail_requests.contains(&device.requests.len()) {
             return Err(invalid("injected write failure"));
         }
+        if device.stall.contains(&req) {
+            return Err(crate::Error::Usb {
+                operation: "debug request",
+                source: rusb::Error::Pipe,
+            });
+        }
         Ok(data.len())
     }
 }
@@ -180,6 +188,7 @@ fn info_reply_is_parsed_and_checked() {
             },
             clock_hz: 1_000_000,
             disk_mode: false,
+            disk_busy: None,
         }
     );
     put32(&mut b, 56, 1);
@@ -730,6 +739,51 @@ fn timing_session_returns_results_after_cleanup() {
     assert_eq!(inputs[1].3, 0);
     assert_eq!(result[0].site, 17);
     assert_eq!(fake.requests(TIME_SITE).last().unwrap().2, 0);
+}
+
+#[test]
+fn a_reset_is_done_when_the_old_connection_fails() {
+    let fake = Fake::new(encode::info(512));
+    let mut debugger = fake.debugger();
+    fake.0.borrow_mut().fail_requests = vec![3];
+    debugger
+        .wait_gone(Instant::now() + Duration::from_secs(5))
+        .unwrap();
+    assert_eq!(fake.requests(INFO).len(), 3);
+    assert!(debugger.wait_gone(Instant::now()).is_err());
+}
+
+#[test]
+fn a_mount_is_asked_for_once_and_an_older_extension_is_named() {
+    let fake = Fake::new(encode::info(512));
+    let mut debugger = fake.debugger();
+    debugger.mount_once().unwrap();
+    assert_eq!(fake.requests(DISK_MODE)[0].2, DISK_MODE_ONCE);
+    fake.0.borrow_mut().stall.push(DISK_MODE);
+    let error = debugger.mount_once().unwrap_err().to_string();
+    assert!(error.contains("0.3.0"), "{error}");
+}
+
+#[test]
+fn the_disk_is_back_when_no_mount_is_open() {
+    let fake = Fake::new(encode::info(512));
+    let mut debugger = fake.debugger();
+    // Bits: a computer may mount, one-time mount, the disk is taken, bits 1
+    // and 2 are reported.
+    for (flags, back) in [
+        (0, true),
+        (1, true),
+        (8, true),
+        (9, true),
+        (11, false),
+        (12, false),
+        (13, false),
+        (15, false),
+    ] {
+        put32(&mut fake.0.borrow_mut().info, 56, flags);
+        debugger.refresh().unwrap();
+        assert_eq!(debugger.disk_back(), back, "{flags}");
+    }
 }
 
 #[test]

@@ -47,7 +47,15 @@ control requests in normal mode. `reprise debug --help` lists the commands.
 Turn on Debugging in Settings > USB Debug first. The iPod does not answer while
 it is off. While Debugging is on, connecting USB does not enter disk mode. Disk
 Mode in Settings > USB Debug, or `reprise debug disk-mode on`, lets a computer
-mount the iPod. The wire protocol is in the extension's
+mount the iPod.
+
+`reprise debug mount` mounts the iPod once, and `reprise debug unmount` ejects it.
+The iPod keeps its disk after the eject, and Debugging goes on without a restart.
+`reprise debug install` copies `reprise.bin`, `loader.bin`, `.rvx` and `.rvt` files
+to the iPod and restarts it. Themes alone need no restart. These commands run on
+macOS and Linux, with one iPod connected. Linux needs `udisksctl` and `busctl`.
+
+The wire protocol is in the extension's
 [PROTOCOL.md](https://github.com/RepriseOS/extensions/blob/main/extensions/usb-debug/PROTOCOL.md).
 
 | Command | Limits |
