@@ -56,8 +56,8 @@ static u32 open_wait(void *drive, u32 ms, const void *next)
     return rvx_next(next, (u32)drive, ms, 0, 0, 0, 0);
 }
 
-/* 1 while the ATA driver has no open drive. ATA_Open writes Disk_Handle only on
- * success, so it holds the last drive opened or NULL. */
+/* 1 while the ATA driver has no open drive, 0 with the CE-ATA driver. ATA_Open
+ * writes Disk_Handle only on success, so it holds the last drive opened or NULL. */
 static int ata_drive_closed(void)
 {
     if (*(void *const *const volatile *)ADDR_Disk_Driver !=
@@ -108,7 +108,7 @@ static volatile u32 transferred_at;
 /* No client had the disk when the last transfer began or ended. */
 static volatile uint8_t unmanaged;
 
-/* The ATA clock stays on while the drive goes to standby. The disk manager orders
+/* The disk clock stays on while the drive goes to standby. The disk manager orders
  * standby when its last hold ends. After a transfer without a client that order
  * waits for the countdown. A pending client is no hold. */
 int rvx_disk_running(void)
@@ -192,6 +192,11 @@ RVX_BOOT void rvx_disk_bind(void)
         {RV_SITE_ATA_DriverTable_ReadSectors_slot, (u32)transfer, 0,
          RV_HOOK_MODE_FILTER, 0},
         {RV_SITE_ATA_DriverTable_WriteSectors_slot, (u32)transfer, 0,
+         RV_HOOK_MODE_FILTER, 0},
+        /* Disk_Driver is this table on the 2007 iPods with a CE-ATA drive. */
+        {RV_SITE_CEATA_DriverTable_ReadSectors_slot, (u32)transfer, 0,
+         RV_HOOK_MODE_FILTER, 0},
+        {RV_SITE_CEATA_DriverTable_WriteSectors_slot, (u32)transfer, 0,
          RV_HOOK_MODE_FILTER, 0},
     };
     rvx_bind_core(&wait_hook);
