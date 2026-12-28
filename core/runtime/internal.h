@@ -567,6 +567,8 @@ int rvx_library_step_stop(void);
 void rvx_forget_step(const Pkg *, const struct rvx_module *);
 void rvx_library_disk_mode(void);
 void rvx_library_reloading(Pkg *);
+/* The lock around the glyph work of Apple's fonts (font_lock.c). */
+void rvx_font_lock_bind(void);
 /* The core pool's and every extension's characters in every font. UI task. */
 void rvx_text_build(void);
 int rvx_decode(const uint8_t *, u32, uint8_t *, u32);
