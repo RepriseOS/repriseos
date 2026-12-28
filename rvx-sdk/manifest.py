@@ -17,7 +17,7 @@ manifest.toml:
     api = "2.12"                 # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
-                                 # codecs, system or other; Extensions lists a
+                                 # codecs, display, system or other; Extensions lists a
                                  # category it does not know under Other. Not for a library
     library = true               # optional: functions other extensions call, listed under
                                  # Libraries: one module, no sites or content, nothing
@@ -110,8 +110,15 @@ STABILITY = {"alpha": 1, "beta": 2, "stable": 3}  # flags bits 0-1
 LIBRARY = 1 << 2  # flags bit 2: RVX_MANIFEST_LIBRARY
 # enum reprise_extension_category. Values are never reused: 5 is how an SDK
 # before API 2.6 packed a library. A library has category 0.
-CATEGORIES = {"effects": 1, "media": 2, "codecs": 6, "system": 3, "other": 4}
-# The API whose cores read the library flag and the codecs category. Older
+CATEGORIES = {
+    "effects": 1,
+    "media": 2,
+    "codecs": 6,
+    "display": 7,
+    "system": 3,
+    "other": 4,
+}
+# The API whose cores read the library flag and the categories above 5. Older
 # cores refuse both as unreadable.
 LIBRARY_FLAG_API = 2 << 16 | 6
 # Magic, version, api, flags, module and site counts and string bytes; the offsets
@@ -306,11 +313,12 @@ def compile_manifest(document):
         raise ValueError(f"1 to {MAX_MODULES} modules")
     library = is_library(document)
     exports(document)
-    if (library or category(document) == "codecs") and api_word(
+    if (library or category(document) in ("codecs", "display")) and api_word(
         document["api"]
     ) < LIBRARY_FLAG_API:
         raise ValueError(
-            "a library or a codecs extension needs api 2.6 or newer: older cores refuse it"
+            "a library, a codecs or a display extension needs api 2.6 or newer:"
+            " older cores refuse it"
         )
     if library:
         if len(modules) != 1:
