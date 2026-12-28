@@ -31,6 +31,7 @@ struct list {
     void *controller;
     const uintptr_t *stock;
     uint8_t retiring;
+    uint8_t playlist; /* RV_MEDIA_LIST_PLAYLIST_CONTENTS */
     uintptr_t methods[PREFIX + METHODS];
 };
 static struct list *lists; /* the last call's is the first */
@@ -156,6 +157,76 @@ static int tick(void)
     return waiting;
 }
 
+/* Returns to Apple's Playlists or the screen in its place, as after Save and Clear
+ * there. 0 when none is below. */
+static int back_to_playlists(void)
+{
+    typedef void (*PopUntil)(void *, u32, u32);
+    for (void *c = rvx_top_controller(); c;
+         c = RV_FIELD(c, ScreenController_below, void *)) {
+        const struct frame *f = rvx_frame_of(c);
+        if ((f ? f->stock_screen : rvx_screen_id(c)) != RES_MediaLists_Playlists_Screen)
+            continue;
+        (*(PopUntil *)SITE_Navigator_PopUntilScreen_slot)(
+            NATIVE_CALL(Navigator_Get)(), RES_MediaLists_Playlists_Screen, 0);
+        return 1;
+    }
+    return 0;
+}
+
+/* 0 for no item, and for a song whose library gives it no id. */
+static uint64_t dbid_of(struct osos_media_item *item)
+{
+    uint64_t dbid = osos_media_item_valid(item)
+                        ? NATIVE_CALL(MediaItem_GetDbid)((struct MediaItem *)item)
+                        : 0;
+    NATIVE_CALL(MediaItem_Destroy)((struct MediaItem *)item);
+    return dbid;
+}
+
+/* MediaListController_RemoveFlashedRow for a list without a view, which cannot flash
+ * the row. As there, the song stops when it is the one that plays. */
+static void remove_song(struct list *l, void *model, int32_t row)
+{
+    struct osos_media_item item;
+    osos_media_item_init(&item);
+    osos_song_model_get_item(model, row, &item);
+    int valid = osos_media_item_valid(&item);
+    uint64_t removed = dbid_of(&item);
+    if (!valid)
+        return;
+    void *player = NATIVE_CALL(MediaPlayer_GetItemInterface)();
+    typedef int (*Method)(void *);
+    if (removed && !RV_METHOD(player, MediaPlayerItemInterface_is_stopped_method,
+                              Method)(player)) {
+        osos_media_item_init(&item);
+        osos_player_current_item(osos_player_get(), &item);
+        if (dbid_of(&item) == removed)
+            RV_METHOD(player, MediaPlayerItemInterface_stop_method, Method)(player);
+    }
+    NATIVE_CALL(App_RemoveOnTheGoEntry)(*(void **)ADDR_App, (u32)row);
+    NATIVE_CALL(MediaListController_InvalidateOnTheGoCounts)(l->controller);
+    NATIVE_CALL(MediaListSelection_NotifyPlaylists)();
+    /* Apple shows its page about an empty On-The-Go here, a layout of its list. */
+    if (rows_songs(model) || !back_to_playlists())
+        rvx_canvas_redraw(l->frame);
+}
+
+/* Add to On-The-Go, which is Remove from On-The-Go in that playlist. */
+static void add_or_remove(struct list *l)
+{
+    int32_t row = rvx_media_list.row;
+    void *model = NATIVE_CALL(LibraryModelRef_Get)((uint8_t *)l->controller +
+                                                   MediaListController_model);
+    if (l->playlist && rows_on_the_go(model)) {
+        remove_song(l, model, row);
+        return;
+    }
+    typedef void (*Add)(void *, int32_t);
+    ((Add)l->stock[MediaListController_add_to_on_the_go_method / 4])(l->controller,
+                                                                     row);
+}
+
 /* A context menu row chosen over the canvas `f`. */
 static int chosen(struct frame *f, void *event)
 {
@@ -174,9 +245,7 @@ static int chosen(struct frame *f, void *event)
     osos_controller_handle_event(f->ctx.controller, event);
     /* Apple's handler reads the row from the list on screen. */
     if (cfw_string_equal(row, "HandleAddToOTG"))
-        ((void (*)(void *,
-                   int32_t))l->stock[MediaListController_add_to_on_the_go_method / 4])(
-            l->controller, rvx_media_list.row);
+        add_or_remove(l);
     else
         run(l, &copy);
     osos_string_destroy(&copy);
@@ -321,6 +390,7 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     l->controller = c;
     l->frame = f;
     l->retiring = 0;
+    l->playlist = kind == RV_MEDIA_LIST_PLAYLIST_CONTENTS;
     l->stock = *(const uintptr_t **)c;
     for (unsigned i = 0; i < PREFIX + METHODS; i++)
         l->methods[i] = (l->stock - PREFIX)[i];
@@ -405,23 +475,6 @@ int rv_media_menu_open(rv_extension_handle self,
 static void dispatch(struct list *l, const char *action)
 {
     NATIVE_CALL(NestedPlaylists_DispatchAction)(l->controller, action, 0);
-}
-
-/* Returns to Apple's Playlists or the screen in its place, as after Save and Clear
- * there. 0 when none is below. */
-static int back_to_playlists(void)
-{
-    typedef void (*PopUntil)(void *, u32, u32);
-    for (void *c = rvx_top_controller(); c;
-         c = RV_FIELD(c, ScreenController_below, void *)) {
-        const struct frame *f = rvx_frame_of(c);
-        if ((f ? f->stock_screen : rvx_screen_id(c)) != RES_MediaLists_Playlists_Screen)
-            continue;
-        (*(PopUntil *)SITE_Navigator_PopUntilScreen_slot)(
-            NATIVE_CALL(Navigator_Get)(), RES_MediaLists_Playlists_Screen, 0);
-        return 1;
-    }
-    return 0;
 }
 
 /* Apple asks on another layout of its list, which a canvas does not have. */

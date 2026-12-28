@@ -40,6 +40,11 @@ int rows_ready(const struct rv_media_selection *selection);
 u32 rows_count(const struct rv_media_selection *selection);
 int32_t rows_leading(const struct rv_media_selection *selection);
 
+/* Whether On-The-Go is the playlist that is open on the model. */
+int rows_on_the_go(void *model);
+/* The number of songs of the playlist that is open on the model. */
+u32 rows_songs(void *model);
+
 /* The rows above the songs of On-The-Go. */
 enum rows_action { ROWS_ACTION_NONE, ROWS_SAVE, ROWS_CLEAR };
 enum rows_action rows_action(const struct rv_media_selection *selection, u32 index);

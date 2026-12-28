@@ -222,13 +222,24 @@ static uintptr_t row_value(u32 property, u32 row)
     return value;
 }
 
+int rows_on_the_go(void *model)
+{
+    struct view v = current_list(model);
+    return NATIVE_CALL(MediaListView_IsOnTheGo)(&v);
+}
+
+u32 rows_songs(void *model)
+{
+    struct view v = current_list(model);
+    return NATIVE_CALL(MediaListView_GetCount)(&v);
+}
+
 /* The action rows, which are items of the screen and no rows of the model. */
 static u32 actions(const struct rv_media_selection *selection)
 {
     if (list_kind(selection) != RV_MEDIA_LIST_PLAYLIST_CONTENTS)
         return 0;
-    struct view v = current_list(model_of(selection));
-    return NATIVE_CALL(MediaListView_IsOnTheGo)(&v) ? 2 : 0;
+    return rows_on_the_go(model_of(selection)) ? 2 : 0;
 }
 
 enum rows_action rows_action(const struct rv_media_selection *selection, u32 index)

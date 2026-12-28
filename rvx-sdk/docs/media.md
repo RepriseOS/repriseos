@@ -117,6 +117,8 @@ static int input(const struct rv_context *ctx, const struct rv_input *in)
 - The canvas must be on top. Do not make these calls from `.canvas.draw`, `.canvas.covered` or `.canvas.uncovered`.
 - Menu returns to the canvas from the context menu and from what Select opened.
 - Browse Album and Browse Artist leave for the main menu, and the canvas closes.
+- Remove from On-The-Go stops the song when it plays. After the last song Playlists shows.
+- The rows can change after `.canvas.uncovered`, as an action of the menu runs then. The canvas draws again. Read the count in the draw.
 - After `rv_media_row_select` on an album, the model's browser has that album selected.
 - An album's row of `rv_media_selection_model` is not checked: pass one the model has.
 - `ctx->controller` of an extension's row is Apple's list, which is not on screen. `rv_ui_push` opens above the canvas.

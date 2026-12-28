@@ -75,7 +75,7 @@ boot, or when the switch turns on, which reads the disk.
 | `events` | `rv_event_*`, and the events a manifest lists | 5,872 |
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,732 |
-| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_open`, `rv_media_row_select` | 5,012 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_open`, `rv_media_row_select` | 5,352 |
 | `pages` | `rv_ui_renderer_set`, `rv_page_*`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 8,492 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,780 |
