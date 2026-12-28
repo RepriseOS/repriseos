@@ -436,6 +436,7 @@ int CalendarEvent_OccursOn(void *event, const void *first_day, const void *day, 
 int CalendarEvent_Repeats(const void *event);
 void CalendarEvent_ToEventZone(void *event, const uint32_t range[4], uint32_t out[4]);
 void CalendarEvent_ToLocal(void *event, uint32_t range[4]);
+int CalendarRange_ContainsDay(const uint32_t range[4], const uint32_t *day);
 int CalendarRange_Overlaps(const uint32_t a[4], const uint32_t b[4]);
 void *CalendarService_Get(void);
 int CalendarService_IsLoading(void *service);
@@ -2939,6 +2940,7 @@ int SongRecord_GetTitleView(void *record, void **data, uint32_t *units);
 int SongRecord_IsInList(void *record, struct MediaList *list);
 void SongRecord_PostChanged(void *record, uint32_t unused, uint32_t mask_low, uint32_t mask_high);
 void SongRecord_ReleaseStrings(void *record);
+int SongRecord_SetTitle(void *record, const uint16_t *name);
 int SongRecord_StorePath(void *record, const char *path, int32_t bytes);
 int SongRecord_UpdateDerivedDisplayArtist(void *record);
 int SongText_CompareByWeight(uint32_t options, const uint16_t *left, uint32_t left_units, const uint16_t *right, uint32_t right_units, uint8_t *equal, int32_t *order);
@@ -2976,6 +2978,7 @@ void *StreamEngine_Get(void);
 int StreamEngine_GetStreamInfo(void *holder, uint32_t id, void *info);
 int StreamEngine_OpenStream(void *engine, const char *path, uint32_t *out_id, const void *params);
 int StreamEngine_WakeReadTask(void *engine);
+int StringCacheEntry_IsUsed(const void *entry);
 int StringCache_AcquireReadAccess(void *cache);
 void StringCache_Compact(void *cache, int force);
 int StringCache_CopyCountedUtf16(void *cache, uint32_t token, uint16_t *counted_out);
@@ -2992,12 +2995,14 @@ int StringCache_PeekTokenView(void *cache, uint32_t token, void **data, uint32_t
 int StringCache_ReadToken(void *cache, uint32_t token, void *destination, uint32_t *bytes, uint32_t maximum_bytes);
 int StringCache_ReleaseReadAccess(void *cache);
 int StringCache_ReleaseToken(void *cache, uint32_t token);
+int StringCache_ReplaceCountedUtf16(void *cache, const uint16_t *counted, uint32_t *token);
 int StringCache_ReplaceToken(void *cache, const void *data, uint32_t bytes, uint32_t *token);
 int StringCache_TrimData(void *cache);
 void StringInputStream_Destroy(void *stream, uint32_t flags, void *storage);
 void StringInputStream_Init(void *stream, void *string, uint32_t mode);
 int String_CompareCString(const char *left, const char *right);
 int String_CompareUtf8(const char *left, const char *right);
+int String_CompareUtf8IgnoreCase(const char *left, const char *right);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
 void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
@@ -4426,6 +4431,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_CalendarEvent_Repeats 0x08291c30
 #define ADDR_CalendarEvent_ToEventZone 0x082921b4
 #define ADDR_CalendarEvent_ToLocal 0x08292210
+#define ADDR_CalendarRange_ContainsDay 0x08292794
 #define ADDR_CalendarRange_Overlaps 0x082927b4
 #define ADDR_CalendarService_Get 0x0811cc70
 #define ADDR_CalendarService_IsLoading 0x0811bd14
@@ -7218,6 +7224,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongRecord_IsInList 0x0804ed9c
 #define ADDR_SongRecord_PostChanged 0x080524e8
 #define ADDR_SongRecord_ReleaseStrings 0x080bfb00
+#define ADDR_SongRecord_SetTitle 0x0805cdac
 #define ADDR_SongRecord_StorePath 0x080dc4c8
 #define ADDR_SongRecord_UpdateDerivedDisplayArtist 0x080d1c20
 #define ADDR_SongText_CompareByWeight 0x08060afc
@@ -7261,6 +7268,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StreamEngine_GetStreamInfo 0x082034f4
 #define ADDR_StreamEngine_OpenStream 0x081be33c
 #define ADDR_StreamEngine_WakeReadTask 0x081bdee8
+#define ADDR_StringCacheEntry_IsUsed 0x080a1334
 #define ADDR_StringCache_AcquireReadAccess 0x08083330
 #define ADDR_StringCache_Compact 0x0809b698
 #define ADDR_StringCache_CopyCountedUtf16 0x080b2a90
@@ -7277,12 +7285,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_StringCache_ReadToken 0x080a94ec
 #define ADDR_StringCache_ReleaseReadAccess 0x08094920
 #define ADDR_StringCache_ReleaseToken 0x080bb0c8
+#define ADDR_StringCache_ReplaceCountedUtf16 0x080b39e8
 #define ADDR_StringCache_ReplaceToken 0x080aa034
 #define ADDR_StringCache_TrimData 0x0806b270
 #define ADDR_StringInputStream_Destroy 0x0829e81c
 #define ADDR_StringInputStream_Init 0x0829e7b8
 #define ADDR_String_CompareCString 0x0838886c
 #define ADDR_String_CompareUtf8 0x0826d75c
+#define ADDR_String_CompareUtf8IgnoreCase 0x0826ca94
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
 #define ADDR_Surface_CopyRect 0x080e67e0
 #define ADDR_Surface_FillRect 0x08069a5c
@@ -8824,6 +8834,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_PowerStatusView_Refresh_slot 0x089929f8
 #define SITE_Power_EnterLightSleep_SignalUartInit_call 0x0805d234
 #define SITE_PreferencesService_SetTimeZone_entry 0x08165048
+#define SITE_PreferencesService_SyncFromFile_call 0x0810c10c
 #define SITE_Preferences_FlushIfDirty_call 0x0806392c
 #define SITE_Preferences_LoadFile_call 0x08058808
 #define SITE_ProgressBarStyle8_DrawMarkers_slot 0x0899acbc
@@ -10606,6 +10617,7 @@ extern const uint8_t tt_driver_class[];
 #define LanguageBanks_banks 0x10
 #define LanguageBanks_bytes 0x30
 #define LanguageResourceService_date_strings 0x48
+#define LanguageResourceService_time_format_24 0x4c8
 #define Layout_screen_list_record 0x4
 #define Layout_id 0x8
 #define Layout_instances 0x10
@@ -12073,6 +12085,9 @@ extern const uint8_t tt_driver_class[];
 #define StringCache_released_bytes 0x34
 #define StringCache_name 0x38
 #define StringCache_bytes 0x58
+#define StringCacheEntry_offset 0x0
+#define StringCacheEntry_length 0x4
+#define StringCacheEntry_bytes 0x8
 #define StringInputStream_next 0x24
 #define StringInputStream_end 0x28
 #define StringInputStream_bytes 0x7c
@@ -13238,6 +13253,7 @@ extern const uint8_t tt_driver_class[];
 #define Kernel_StackPaintWord 0x5da35da3
 #define LCD_BASE 0x38300000
 #define LanguageBankImages_bytes 0xcc8f0
+#define LanguageResource_TimeFormat24 0xa9
 #define LayoutKind_Clock 0x7
 #define LayoutKind_CoverFlow 0x2
 #define LayoutKind_FullScreen 0x8
@@ -13744,6 +13760,8 @@ extern const uint8_t tt_driver_class[];
 #define SourceDestination_Title 0x1
 #define StreamFrameFlags_AfterSeek 0x2
 #define StreamFrameFlags_GaplessEnd 0x1
+#define StringCacheEntry_Free 0x80000000
+#define StringCacheEntry_Released 0x80000001
 #define StringCacheFlags_Counted 0x1
 #define StringCacheFlags_HashIndex 0x4
 #define StringCacheFlags_ReadOnly 0x40
