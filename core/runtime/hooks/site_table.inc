@@ -497,6 +497,8 @@
      ADDR_CEATA_ReadSectors, VTABLE, 0, 4, 0x0},
     {RV_SITE_CEATA_DriverTable_WriteSectors_slot, SITE_CEATA_DriverTable_WriteSectors_slot,
      ADDR_CEATA_WriteSectors, VTABLE, 0, 4, 0x0},
+    {RV_SITE_Backlight_SetState_entry, SITE_Backlight_SetState_entry,
+     0xe3500001, ENTRY, 1, 1, 0x0},
     {RV_SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch, SITE_ScsiDiskMedia_HandlePowerEvent_InitAndOpen_branch,
      0xea060aa7, BRANCH, 0, 2, 0x0},
     {RV_SITE_PowerStatusView_Draw_slot, SITE_PowerStatusView_DrawClipped_slot,

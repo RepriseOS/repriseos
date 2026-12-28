@@ -54,7 +54,7 @@ The location of a track in the iTunesDB has `:` between its parts, as in `:iPod_
 
 ## Reads that keep the screen running
 
-A hard disk sleeps a few seconds after its last access. The next read waits about 2 s while the disk spins up, and `rv_file_read` holds the UI for that time. `rv_file_read_async` reads on a task of its own, so the screen keeps drawing and taking input. `done` runs on the UI task once the data is in the buffer, with the result and the bytes read.
+Flash storage stays on while the backlight is on, for up to 30 s after the last input. A read that wakes it takes about half a second. A hard disk sleeps a few seconds after its last access. The next read waits about 2 s while the disk spins up, and `rv_file_read` holds the UI for that time. `rv_file_read_async` reads on a task of its own, so the screen keeps drawing and taking input. `done` runs on the UI task once the data is in the buffer, with the result and the bytes read.
 
 - The buffer, callback context and handle stay in use until `done` runs. One read runs per handle; other calls on the handle return `RV_CONFLICT` meanwhile.
 - `rv_file_close` drops a queued read without its callback. It waits for a read already on the disk.
