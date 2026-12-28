@@ -359,6 +359,7 @@ RVX_BOOT static void boot(const void *preferences)
     const struct rvx_trial_calls *trial;
     rvx_note_ui_task();
     rvx_text_boot(preferences);
+    rvx_font_lock_bind();
     rvx_memory_bind();
     rvx_artwork_bind();
     rvx_disk_bind();

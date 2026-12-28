@@ -8,6 +8,7 @@ host/crates/*/src/*/tests.rs
 
 # Generated hook IDs and debug symbols
 rvx-sdk/rv_sites.h
+core/runtime/hooks/core_sites.h
 host/crates/reprise-device/src/debug/symbols.rs
 
 # Address headers of the companion and the USB helper

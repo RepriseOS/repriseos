@@ -665,6 +665,8 @@ void rvx_library_disk_mode(void);
 void rvx_library_reloading(Pkg *);
 /* The songs a menu's selection holds go: for a new menu, or when their records end. */
 void rvx_selection_reset(void); /* ui/selection.c */
+/* The lock around the glyph work of Apple's fonts (font_lock.c). */
+void rvx_font_lock_bind(void);
 /* The core pool's and every extension's characters in every font. UI task. */
 void rvx_text_build(void);
 int rvx_decode(const uint8_t *, u32, uint8_t *, u32);
