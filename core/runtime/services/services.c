@@ -7,6 +7,7 @@
 #include "rv_debug.h"
 #include "runtime/runtime.h"
 #include "runtime/host.h"
+#include "ui_timer.h"
 
 /* A block an extension holds: linked both ways on its owner's list, so a free
  * unlinks it without a walk, 16 bytes so the data stays 8-byte aligned. */
@@ -102,152 +103,13 @@ void rvx_free(Pkg *p, void *data)
     osos_import_free(b);
 }
 
-/* Extension timers: each is its own recipient, a native timer and the
- * callback. A stopped timer stays allocated for two grace ticks, because an
- * event it posted before the stop may still be in the queue; the grace timer
- * also handles deferred disk standby. */
-struct rvx_timer {
-    const void *vtable; /* the recipient's: only the event slot */
-    u32 native[EventTimer_bytes / 4];
-    struct rvx_timer *next;
-    Pkg *pkg;
-    void (*callback)(void *); /* NULL once stopped */
-    void *arg;
-    uint8_t repeat, retiring; /* grace ticks left before it is freed */
-};
-
-typedef void (*TimerOp)(void *);
-typedef void (*TimerInit)(void *, void *, u32, void *);
-
-enum { GRACE_MS = 1000 };
-static struct {
-    const void *vtable;
-} grace;
-static u32 grace_timer[EventTimer_bytes / 4];
-static uint8_t grace_ready, grace_armed;
-
-static void arm_grace(void)
-{
-    if (!grace_ready) {
-        ((TimerInit)ADDR_UI_InitializeEventTimer)(&grace, grace_timer, GRACE_MS, NULL);
-        ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(grace_timer, GRACE_MS);
-        grace_ready = 1;
-    }
-    if (!grace_armed) {
-        ((TimerOp)ADDR_Timer_Start)(grace_timer);
-        grace_armed = 1;
-    }
-}
-
-static PATCH_ARM u32 grace_event(void *self, const uint8_t *event)
-{
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
-    int waiting = rvx_disk_idle_tick();
-    grace_armed = 0;
-    for (Pkg *p = rvx_packages; p; p = p->next)
-        for (struct rvx_timer **link = &p->timers; *link;) {
-            struct rvx_timer *t = *link;
-            if (t->retiring && --t->retiring == 0) {
-                *link = t->next;
-                rvx_count_free(p, sizeof *t);
-                osos_import_free(t);
-                continue;
-            }
-            waiting |= t->retiring != 0;
-            link = &t->next;
-        }
-    if (rvx_retire_frames())
-        waiting = 1;
-    rvx_unload_pending();
-    if (waiting)
-        arm_grace();
-    return 1;
-}
-
-static const void *const grace_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = grace_event};
-
-void rvx_retire_later(void)
-{
-    grace.vtable = grace_vtable;
-    arm_grace();
-}
-
-static void stop(Pkg *p, struct rvx_timer *t)
-{
-    if (!t)
-        return;
-    struct rvx_timer *it = p->timers;
-    while (it && it != t)
-        it = it->next;
-    if (!it || t->retiring)
-        return;
-    ((TimerOp)ADDR_Timer_Stop)(t->native);
-    t->callback = NULL;
-    t->retiring = 2;
-    rvx_retire_later();
-}
-
-/* A repeating timer is armed again before its callback runs, so the period
- * does not drift by the callback's time. */
-static PATCH_ARM u32 event(struct rvx_timer *t, const uint8_t *event)
-{
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
-    void (*callback)(void *) = t->callback;
-    if (callback && t->repeat)
-        ((TimerOp)ADDR_Timer_Start)(t->native);
-    else if (!t->retiring)
-        stop(t->pkg, t);
-    if (callback)
-        callback(t->arg);
-    return 1;
-}
-
-static const void *const timer_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = event};
-
-static struct rvx_timer *timer_start(Pkg *p, u32 ms, int repeat, void (*cb)(void *),
-                                     void *arg)
-{
-    if (!ms || !cb)
-        return NULL;
-    struct rvx_timer *t = osos_import_alloc(sizeof *t);
-    if (!t)
-        return NULL;
-    rvx_count_alloc(p, sizeof *t);
-    t->vtable = timer_vtable;
-    t->pkg = p;
-    t->callback = cb;
-    t->arg = arg;
-    t->repeat = repeat != 0;
-    t->retiring = 0;
-    t->next = p->timers;
-    p->timers = t;
-    ((TimerInit)ADDR_UI_InitializeEventTimer)(t, t->native, ms, NULL);
-    ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(t->native, ms);
-    ((TimerOp)ADDR_Timer_Start)(t->native);
-    return t;
-}
-
-void rvx_stop_timers(Pkg *p, const struct rvx_module *m)
-{
-    for (struct rvx_timer *t = p->timers, *next; t; t = next) {
-        next = t->next;
-        if (t->callback &&
-            (!m || (uintptr_t)t->callback - (uintptr_t)m->image < m->text))
-            stop(p, t);
-    }
-}
-
 /* Calls for the UI task (rv_ui_post). The queue and `post_armed` change under
  * cfw_rvx_lock. The task that sets `post_armed` starts the timer, and the
  * flag stays set until the timer's event has run the calls, so one task at a
- * time is in Timer_Start: TimeManager_Arm tests the timer's armed flag before
- * it takes its lock. Timer_Start takes Apple's timer locks with Lock_Acquire,
- * which may wait: any task, no interrupt handler. */
+ * time is in Timer_Start, apart from a sleep (ui_timer.c): TimeManager_Arm
+ * tests the timer's armed flag before it takes its lock. Timer_Start takes
+ * Apple's timer locks with Lock_Acquire, which may wait: any task, no
+ * interrupt handler. */
 enum { POSTS = 8, POST_MS = 1 };
 static struct post {
     Pkg *pkg;
@@ -256,19 +118,12 @@ static struct post {
 } posts[POSTS];
 static u32 post_count;
 static uint8_t post_armed;
-static struct {
-    const void *vtable;
-} poster;
-static u32 post_timer[EventTimer_bytes / 4];
 
 /* Runs the calls that waited when the event arrived, the oldest first, each
  * out of the queue and outside the lock: a call may post again, itself too,
  * and that call runs on the next event. */
-static PATCH_ARM u32 post_event(void *self, const uint8_t *event)
+static void post_event(struct rvx_ui_timer *timer)
 {
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
     u32 left = post_count;
     int more;
     for (;;) {
@@ -295,20 +150,16 @@ static PATCH_ARM u32 post_event(void *self, const uint8_t *event)
         rvx_leave(outer);
     }
     if (more)
-        ((TimerOp)ADDR_Timer_Start)(post_timer);
-    return 1;
+        rvx_ui_timer_start(timer, POST_MS);
 }
 
-static const void *const post_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = post_event};
+static struct rvx_ui_timer post_timer = {.fired = post_event};
 
 /* Binds the timer to the calling task's event queue: on the UI task, at boot,
  * where the extensions' own timers start too. */
 RVX_BOOT void rvx_posts_bind(void)
 {
-    poster.vtable = post_vtable;
-    ((TimerInit)ADDR_UI_InitializeEventTimer)(&poster, post_timer, POST_MS, NULL);
-    ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(post_timer, POST_MS);
+    rvx_ui_timer_init(&post_timer);
 }
 
 int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
@@ -330,7 +181,7 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
         start = post_armed = 1;
     cfw_rvx_unlock(irq);
     if (start)
-        ((TimerOp)ADDR_Timer_Start)(post_timer);
+        rvx_ui_timer_start(&post_timer, POST_MS);
     return result;
 }
 
@@ -726,17 +577,6 @@ const void *rv_module_service(rv_extension_handle self, uint32_t module)
 const void *rv_extension_service(const char *id)
 {
     return rvx_extension_service(id);
-}
-
-struct rv_timer *rv_timer_start(rv_extension_handle self, uint32_t ms, int repeat,
-                                void (*callback)(void *arg), void *arg)
-{
-    return (struct rv_timer *)timer_start(PKG, ms, repeat, callback, arg);
-}
-
-void rv_timer_stop(rv_extension_handle self, struct rv_timer *timer)
-{
-    stop(PKG, (struct rvx_timer *)timer);
 }
 
 int rv_ui_push(rv_extension_handle self, const char *screen, void *arg)

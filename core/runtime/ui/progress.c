@@ -17,20 +17,14 @@
  * action does. */
 
 #include "runtime/ui/native/native_ui.h"
+#include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "resident/patch.h"
 
 enum { FRAME_MS = 250 };
 
-typedef void (*TimerOp)(void *);
-typedef void (*TimerInit)(void *, void *, u32, void *);
-
-static struct {
-    const void *vtable;
-} ticker;
-
-static u32 tick_timer[EventTimer_bytes / 4];
-static uint8_t tick_ready, tick_armed;
+static void tick(struct rvx_ui_timer *);
+static struct rvx_ui_timer tick_timer = {.fired = tick};
 
 static struct frame *frame_of(void *controller)
 {
@@ -80,31 +74,14 @@ void rvx_follow_bar(struct frame *f)
         f->ctx.controller, f->native->id + (bar ? CORE_PROGRESS_BAR_LAYOUT : 1), 0, 1);
 }
 
-static void arm(void)
-{
-    if (!tick_ready) {
-        ((TimerInit)ADDR_UI_InitializeEventTimer)(&ticker, tick_timer, FRAME_MS, NULL);
-        ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(tick_timer, FRAME_MS);
-        tick_ready = 1;
-    }
-    if (!tick_armed) {
-        ((TimerOp)ADDR_Timer_Start)(tick_timer);
-        tick_armed = 1;
-    }
-}
-
 /* One frame of the spinner; the timer stays off once no progress screen is
  * open. */
-static PATCH_ARM u32 tick(void *self, const uint8_t *event)
+static void tick(struct rvx_ui_timer *timer)
 {
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
-    tick_armed = 0;
     struct frame *f = top_progress();
     if (!f)
-        return 1;
-    arm();
+        return;
+    rvx_ui_timer_arm(timer, FRAME_MS);
     void *nav = NATIVE_CALL(Navigator_Get)();
     void *top = nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
     /* Every open screen with keep_awake holds the idle timer, a covered one
@@ -130,12 +107,12 @@ static PATCH_ARM u32 tick(void *self, const uint8_t *event)
     }
     /* A covered screen leaves the sync arrows to the screen over it. */
     if (!top || top != f->ctx.controller)
-        return 1;
+        return;
     const struct screen *d = f->screen;
     if (d->kind == RV_SCREEN_KIND_STATUS) {
         if (CORE_PROGRESS_DETAIL(d) && d->status.bar)
             rvx_follow_bar(f);
-        return 1;
+        return;
     }
     void *model = *(void **)ADDR_DiskModeModel_Instance;
     if (model)
@@ -144,11 +121,7 @@ static PATCH_ARM u32 tick(void *self, const uint8_t *event)
         rvx_follow_bar(f);
     if (d->progress.bar)
         rvx_native_notify(CORE_SCREEN_ROWS(f->native) + 2);
-    return 1;
 }
-
-static const void *const tick_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = tick};
 
 static PATCH_ARM int event(void *controller, void *e)
 {
@@ -173,6 +146,5 @@ void rvx_progress_attach(struct frame *f)
 {
     if (f->screen->kind == RV_SCREEN_KIND_PROGRESS)
         f->stock_methods[3 + ScreenController_event_method / 4] = (uintptr_t)event;
-    ticker.vtable = tick_vtable;
-    arm();
+    rvx_ui_timer_arm(&tick_timer, FRAME_MS);
 }

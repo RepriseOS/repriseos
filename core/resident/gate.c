@@ -96,6 +96,18 @@ void cfw_rvx_register_ui(void *bank)
         host->register_ui(bank);
 }
 
+void cfw_rvx_sleep(void)
+{
+    if (host)
+        host->sleep();
+}
+
+void cfw_rvx_wake(void)
+{
+    if (host)
+        host->wake();
+}
+
 void cfw_rvx_flush(void)
 {
     if (host)

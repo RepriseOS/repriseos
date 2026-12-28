@@ -194,19 +194,17 @@ void Semaphore_Post(void *sem)
     posts++;
 }
 
-void UI_InitializeEventTimer(void *recipient, void *timer, u32 ms, void *queue)
+void rvx_ui_timer_arm(struct rvx_ui_timer *timer, u32 ms)
 {
-    (void)recipient, (void)timer, (void)ms, (void)queue;
+    assert(timer == &read_timer && ms);
+    timer->armed = 1;
 }
 
-void Timer_Start(void *timer)
+/* The core clears `armed` before the call. */
+static void fire(void)
 {
-    (void)timer;
-}
-
-void Timer_SetPeriod(void *timer, u32 ms)
-{
-    (void)timer, (void)ms;
+    read_timer.armed = 0;
+    read_timer.fired(&read_timer);
 }
 
 static void run_reader(void);
@@ -239,12 +237,6 @@ static void done(void *arg, int result, u32 got)
     results++;
     last = result;
     last_got = got;
-}
-
-static void deliver(void)
-{
-    u32 event[] = {0, Event_Timer};
-    read_event(NULL, (uint8_t *)event);
 }
 
 int main(void)
@@ -294,11 +286,11 @@ int main(void)
     assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK && !calls);
     run_reader();
     assert(opened == 2 && opened_on_reader);
-    deliver();
+    fire();
     assert(results == 1 && last == OK && last_got == 4 && out[0] == BASE + 5);
     assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK);
     run_reader();
-    deliver();
+    fire();
     assert(results == 2 && out[0] == BASE + 9 && opened == 2);
     rvx_file_close(p, f);
     assert(closed == 2);
@@ -309,7 +301,7 @@ int main(void)
     assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK);
     rvx_file_close(p, f);
     run_reader();
-    deliver();
+    fire();
     assert(!calls && results == 2);
 
     /* A failed open or seek fails the read and leaves no file open. The next
@@ -319,7 +311,7 @@ int main(void)
     assert(rvx_file_read(p, f, out, 4, &got) == NOT_FOUND && !got);
     assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK);
     run_reader();
-    deliver();
+    fire();
     assert(results == 3 && last == NOT_FOUND && !last_got && opened == closed);
     fail_open = 0;
     fail_seek = 1;
@@ -339,14 +331,14 @@ int main(void)
     assert(!yields && !results && f->busy && opened == closed);
     /* Again right before the volume goes. */
     rvx_finish_reads();
-    deliver();
+    fire();
     assert(results == 1 && last == OK && last_got == 4 && out[0] == BASE);
     calls = 0;
     assert(rvx_file_read(p, f, out, 4, &got) == NOT_FOUND && !got);
     assert(rvx_file_seek(p, f, 0) == NOT_FOUND);
     assert(rvx_file_read_async(p, f, out, 4, done, NULL) == OK);
     run_reader();
-    deliver();
+    fire();
     assert(results == 2 && last == NOT_FOUND && !last_got);
     f->bounded = 0;
     f->writable = 1;
@@ -397,7 +389,7 @@ int main(void)
     assert(opened == closed + 1);
     rvx_files_detach(p);
     assert(opened == closed && f->busy == FILE_READING);
-    deliver();
+    fire();
     assert(results == 1 && last == OK && last_got == 4 && !f->busy);
     /* A file in memory and one that never opened stay usable. */
     File *memory, *unopened;

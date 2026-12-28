@@ -2,6 +2,7 @@
 /* Opens, shows and closes the screens of extensions and of the core. */
 
 #include "screens.h"
+#include "runtime/services/ui_timer.h"
 #include "resident/cfw.h"
 #include "osos.h"
 
@@ -433,29 +434,9 @@ int rvx_push(Pkg *p, const char *id, void *arg)
  * Navigator_PopControllers pass that enters it, as on backlight on, then pops
  * twice and faults. */
 enum { POP_POLL_MS = 250 };
-static struct {
-    const void *vtable;
-} popper;
-static u32 pop_timer[EventTimer_bytes / 4];
-static uint8_t pop_ready;
 
-static void arm_pop(void)
+static void pop_tick(struct rvx_ui_timer *timer)
 {
-    if (!pop_ready) {
-        typedef void (*TimerInit)(void *, void *, u32, void *);
-        ((TimerInit)ADDR_UI_InitializeEventTimer)(&popper, pop_timer, POP_POLL_MS, NULL);
-        ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(pop_timer, POP_POLL_MS);
-        pop_ready = 1;
-    }
-    if (!((int (*)(void *))ADDR_Timer_IsRunning)(pop_timer))
-        ((TimerOp)ADDR_Timer_Start)(pop_timer);
-}
-
-static PATCH_ARM u32 pop_tick(void *self, const uint8_t *event)
-{
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
     int waiting = 0;
     for (struct frame *f = rvx_top; f; f = f->parent)
         waiting |= f->pop_pending && !f->leaving;
@@ -465,12 +446,10 @@ static PATCH_ARM u32 pop_tick(void *self, const uint8_t *event)
         ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
     }
     if (waiting)
-        arm_pop();
-    return 1;
+        rvx_ui_timer_arm(timer, POP_POLL_MS);
 }
 
-static const void *const pop_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = pop_tick};
+static struct rvx_ui_timer pop_timer = {.fired = pop_tick};
 
 /* Closes `f`: at once when it is the shown screen, else once it is on top
  * again. */
@@ -483,8 +462,7 @@ void rvx_pop_frame(struct frame *f)
         return;
     }
     f->pop_pending = 1;
-    popper.vtable = pop_vtable;
-    arm_pop();
+    rvx_ui_timer_arm(&pop_timer, POP_POLL_MS);
 }
 
 void rvx_pop(Pkg *p)

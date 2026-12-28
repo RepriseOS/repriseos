@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/internal.h"
+#include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "resident/patch.h"
 #include "rv_usb.h"
@@ -98,16 +99,8 @@ int rvx_usb_connected(void)
            NATIVE_CALL(USBController_IsSessionValid)(RV_FIELD(usb, USBDevice_controller, void *));
 }
 
-static PATCH_ARM u32 restart_event(void *self, const uint8_t *event);
-static const void *const restart_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = restart_event};
-
-static struct {
-    const void *vtable;
-} restart_recipient = {restart_vtable};
-
-static u32 restart_timer[EventTimer_bytes / 4];
-static uint8_t restart_timer_ready;
+static void restart_event(struct rvx_ui_timer *);
+static struct rvx_ui_timer restart_timer = {.fired = restart_event};
 static volatile uint8_t restart_pending;
 /* The flag of the accessory session that asked for the restart. */
 static volatile uint8_t *volatile session_restarting;
@@ -151,26 +144,18 @@ void rvx_usb_start_connection(void)
     restart_pending = 0;
 }
 
-static PATCH_ARM u32 restart_event(void *self, const uint8_t *event)
+static void restart_event(struct rvx_ui_timer *timer)
 {
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
+    (void)timer;
     rvx_usb_start_connection();
-    return 1;
 }
 
 int rvx_usb_restart(volatile uint8_t *restarting)
 {
-    if (!restart_timer_ready) {
-        NATIVE_CALL(UI_InitializeEventTimer)(&restart_recipient, restart_timer,
-                                             RVX_USB_RESTART_MS, NULL);
-        NATIVE_CALL(Timer_SetPeriod)(restart_timer, RVX_USB_RESTART_MS);
-        restart_timer_ready = 1;
-    }
+    rvx_ui_timer_init(&restart_timer);
     if (!rvx_usb_stop_connection(restarting))
         return 0;
-    NATIVE_CALL(Timer_Start)(restart_timer);
+    rvx_ui_timer_start(&restart_timer, RVX_USB_RESTART_MS);
     return 1;
 }
 

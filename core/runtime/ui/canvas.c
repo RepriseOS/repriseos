@@ -4,6 +4,7 @@
 
 #include "screens.h"
 #include "canvas_clock.h"
+#include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "rv_sites.h"
 
@@ -48,11 +49,9 @@ void rvx_canvas_retiring(void)
 /* Canvas ticks: one timer for the canvas on top, armed for one period at a
  * time. A canvas that leaves the top gets no tick after the next fire. */
 enum { LCD_OFF_POLL_MS = 250 };
-static struct {
-    const void *vtable;
-} ticker;
-static u32 tick_timer[EventTimer_bytes / 4];
-static uint8_t tick_ready;
+
+static void canvas_tick(struct rvx_ui_timer *);
+static struct rvx_ui_timer tick_timer = {.fired = canvas_tick};
 static struct frame *ticking;
 static struct canvas_clock tick_clock;
 extern volatile u32 cfw_sleep_count;
@@ -68,63 +67,38 @@ static struct frame *tick_target(void)
     return f;
 }
 
-static void arm_tick(u32 ms)
+static void canvas_tick(struct rvx_ui_timer *timer)
 {
-    if (!tick_ready) {
-        typedef void (*TimerInit)(void *, void *, u32, void *);
-        ((TimerInit)ADDR_UI_InitializeEventTimer)(&ticker, tick_timer, ms, NULL);
-        tick_ready = 1;
-    }
-    if (((int (*)(void *))ADDR_Timer_IsRunning)(tick_timer))
-        ((TimerOp)ADDR_Timer_Stop)(tick_timer);
-    ((void (*)(void *, u32))ADDR_Timer_SetPeriod)(tick_timer, ms);
-    ((TimerOp)ADDR_Timer_Start)(tick_timer);
-}
-
-static PATCH_ARM u32 canvas_tick(void *self, const uint8_t *event)
-{
-    (void)self;
-    if (!event || RV_FIELD(event, Event_kind, u32) != Event_Timer)
-        return 0;
-    /* A fire queued before rvx_canvas_start_tick armed the timer again belongs
-     * to the old period. */
-    if (((int (*)(void *))ADDR_Timer_IsRunning)(tick_timer))
-        return 1;
     /* Resume outside activate: settled may itself push another screen. */
     struct frame *f = ticking;
     if (f && f->push_wait == PUSH_RESUME) {
         ticking = NULL;
         if (f == rvx_shown() && !f->leaving && !f->covered)
             rvx_advance_push(f, f->ctx.controller, PUSH_RESUME);
-        return 1;
+        return;
     }
     f = tick_target();
     if (!f) {
         ticking = NULL;
-        return 1;
+        return;
     }
     int off = *(const volatile u32 *)ADDR_Lcd_powered_off != 0;
     u32 elapsed;
     int deliver = canvas_elapsed(&tick_clock, NATIVE_CALL(Clock_GetMicroseconds)(),
                                  cfw_sleep_count, off, &elapsed);
-    arm_tick(off ? LCD_OFF_POLL_MS : f->screen->canvas.tick_ms);
+    rvx_ui_timer_start(timer, off ? LCD_OFF_POLL_MS : f->screen->canvas.tick_ms);
     if (deliver)
         f->screen->canvas.tick(&f->ctx, elapsed);
-    return 1;
 }
-
-static const void *const tick_vtable[EventRecipient_event_method / 4 + 1] = {
-    [EventRecipient_event_method / 4] = canvas_tick};
 
 void rvx_canvas_start_tick(struct frame *f)
 {
     if (!f->screen->canvas.tick || !f->screen->canvas.tick_ms)
         return;
-    ticker.vtable = tick_vtable;
     ticking = f;
     tick_clock = (struct canvas_clock){NATIVE_CALL(Clock_GetMicroseconds)(),
                                        cfw_sleep_count, 0};
-    arm_tick(f->screen->canvas.tick_ms);
+    rvx_ui_timer_start(&tick_timer, f->screen->canvas.tick_ms);
 }
 
 void rvx_canvas_stop_tick(const struct frame *f)
@@ -290,9 +264,8 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
     if (rvx_frame_of(controller) != f || f->leaving || f->covered)
         return result;
     if (f->push_wait == PUSH_RESUME) {
-        ticker.vtable = tick_vtable;
         ticking = f;
-        arm_tick(1);
+        rvx_ui_timer_start(&tick_timer, 1);
     } else if (f->settled) {
         rvx_canvas_start_tick(f);
     }

@@ -36,10 +36,15 @@ void cfw_settings_save(void)
     cfw_settings_flush(native_preferences);
 }
 
-void cfw_settings_sleep(void)
+/* The save comes before the native sleep powers the disk down. */
+PATCH_ARM uint32_t cfw_sleep(int mode)
 {
     cfw_sleep_count++;
     cfw_settings_save();
+    cfw_rvx_sleep();
+    uint32_t result = ((uint32_t (*)(int))ADDR_Power_EnterLightSleep)(mode);
+    cfw_rvx_wake();
+    return result;
 }
 
 PATCH_ARM void cfw_settings_reset(void *model)
