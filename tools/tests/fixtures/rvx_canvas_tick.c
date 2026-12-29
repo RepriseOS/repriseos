@@ -82,6 +82,8 @@ int rvx_build_wanted_glyphs(void) { return 0; }
 uint32_t core_canvas_template(int slot) { (void)slot; return 0; }
 uint32_t core_canvas_built(int slot) { (void)slot; return 0; }
 
+static int moving;
+int rvx_layers_run(void) { return moving; }
 static int ticks, set_in_tick = -1;
 static uint32_t elapsed_ms;
 static struct input last;
@@ -158,6 +160,17 @@ int main(void)
     assert(ticks == 3 && elapsed_ms == 16);
     own.smooth_motion = REPRISE_SWITCH_ON;
     assert(rv_ui_smooth_motion_active());
+
+    /* A move between canvases has the fast rhythm without the switch, in the light. */
+    own.smooth_motion = REPRISE_SWITCH_OFF;
+    assert(!rv_ui_smooth_motion_active());
+    moving = 1;
+    assert(rv_ui_smooth_motion_active());
+    backlight = BacklightState_Off;
+    assert(!rv_ui_smooth_motion_active());
+    backlight = BacklightState_On;
+    moving = 0;
+    own.smooth_motion = REPRISE_SWITCH_ON;
 
     /* 0 stops it. The event under way brings no tick and does not start again. */
     assert(rv_ui_tick_set(OWN, 0) == RV_OK && !rv_ui_smooth_motion_active());

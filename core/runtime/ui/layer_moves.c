@@ -14,7 +14,7 @@
 enum {
     APPLE_MS = 270,
     LONGEST_MS = 2000,
-    PASS_MS = 16, /* a picture shows about half a pass after its place is worked out */
+    PASS_MS = 16, /* a picture shows up to a pass after its place is worked out */
     COMMIT_MS = 50,
     BITMAP_MORE =
         4096, /* the records of a bitmap and its surface, with room to spare */

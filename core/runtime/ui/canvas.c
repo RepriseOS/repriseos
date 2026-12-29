@@ -97,10 +97,13 @@ enum { STOCK_PASS_MS = 33 };
 
 int rv_ui_smooth_motion_active(void)
 {
+    if (*(const volatile uint8_t *)ADDR_Backlight_state == BacklightState_Off)
+        return 0;
+    if (rvx_layers_run())
+        return 1; /* a move is short: it needs no switch */
     const struct frame *f = tick_target();
     return f && f->tick_ms < STOCK_PASS_MS &&
-           rvx_drawer(f)->smooth_motion == REPRISE_SWITCH_ON &&
-           *(const volatile uint8_t *)ADDR_Backlight_state != BacklightState_Off;
+           rvx_drawer(f)->smooth_motion == REPRISE_SWITCH_ON;
 }
 
 /* Draws rows `from` to `to` of the screen, those the window repaints of them. */

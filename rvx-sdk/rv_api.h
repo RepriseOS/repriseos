@@ -429,7 +429,7 @@ struct rv_move {
     uint8_t below_in_front; /* RV_TRANSITION_OFFSETS: 1 has the one below in front */
     struct rv_rect rect;    /* RV_TRANSITION_DRAWN: a place on the canvas for `draw`, as
                              * the cover rv_move_zoom grows from */
-    /* RV_TRANSITION_DRAWN: paints one picture, about 30 times a second, on the UI task.
+    /* RV_TRANSITION_DRAWN: paints one picture, up to 60 times a second, on the UI task.
      * A slow one shows fewer pictures in the same time. The rv_gfx drawing calls draw
      * nothing here; rv_gfx_color and rv_gfx_mix work. rv_transitions.h has ready ones. */
     void (*draw)(const struct rv_move_frame *frame);
@@ -1375,6 +1375,9 @@ struct rv_battery {
 int (rv_battery_get)(struct rv_battery *out);
 /* 1 while the canvas in front asks for the main loop's fast rhythm: its tick_ms is
  * under 33, the Smooth Motion switch of its extension is on and the backlight is on.
+ * With the backlight on it is 1 too while two canvases move by RV_TRANSITION_COVER or a
+ * later one, or by a slide with an edge, a curve or a time of its own. That needs no
+ * switch.
  * For the extension that times the main loop. UI task. */
 int (rv_ui_smooth_motion_active)(void);
 /* Changes `tick_ms` of the extension's canvas in front: 0 stops the tick, 1 to

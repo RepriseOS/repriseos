@@ -222,7 +222,8 @@ static void rows(const struct rv_move_frame *f)
 - `out` holds an old picture. Write every pixel.
 - The rows that stay still are not in the pictures. `top` is the number of them above `out` on a full-screen canvas.
 - A pixel is `0xffRRGGBB`. The rows are `stride` pixels apart.
-- It runs on the UI task, about 30 times a second. A slow one shows fewer pictures in the same time. Aim for less than 30 ms on an iPod.
+- It runs on the UI task. With Dynamic Frame Rate it runs up to 60 times a second, without it up to 30. The Smooth Motion switch does not matter here.
+- A slow function shows fewer pictures in the same time. Under 10 ms on an iPod keeps the full rate. Aim for less than 30 ms.
 - `rv_gfx_color` and `rv_gfx_mix` work in it. The other `rv_gfx` calls draw nothing.
 - Your function can call a ready one and paint over `out`.
 - The canvases do not redraw during the move.
