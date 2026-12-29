@@ -419,6 +419,8 @@ With `.canvas.menu_long_press = 1` a held Menu arrives in `input` as `RV_INPUT_K
 - Menu held for one and a half seconds goes to the Main menu from every canvas, also from one the long press opened.
 - No release follows a long press.
 
+Wheel motion and held Menu on a canvas follow RenewOS by Gabe Chantayan.
+
 ### Title bar
 
 A full-screen canvas has no title bar. `rv_gfx_title_bar` draws one like Apple's at its top.
