@@ -416,3 +416,16 @@
 /* The backlight goes on or off: (state), a BacklightState_* value, on the task that
  * asks for it. */
 #define RV_SITE_Backlight_SetState_entry 0x6442d099
+/* A screen opens over another one, or closes: (controller), the screen that goes out of
+ * view. It runs before the screen that comes into view gets its data. */
+#define RV_SITE_Navigator_Push_Cover_call 0xed8dc064
+#define RV_SITE_Navigator_PopControllers_Leave_call 0x400f2490
+/* A media list reads a value of its own, such as its row count or the row styles it
+ * builds: (selection, type, property, out). 0 is no answer. */
+#define RV_SITE_MediaListSelection_Property_slot 0x1acdecc6
+/* The cover source of a list of songs: the number of songs (provider), and the ArtworkDB
+ * id of a song's cover, 0 without one (provider, song). UI task. */
+#define RV_SITE_SongArtworkProvider_GetCount_slot 0x161f13ba
+#define RV_SITE_SongArtworkProvider_GetArtworkId_slot 0xc98878b8
+/* A slide or fade between two screens has ended. The arguments are Apple's. UI task. */
+#define RV_SITE_UI_FinishTransition_NotifyLayoutChanged_call 0x5817c48f
