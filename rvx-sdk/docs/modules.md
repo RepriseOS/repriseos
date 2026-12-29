@@ -166,7 +166,6 @@ Only `extension-management` can import `reprise_extension_startup_set` and `repr
 | `<module>_SOURCES` | C and assembly sources, built as Thumb |
 | `<module>_ARM_SOURCES` | sources built as ARM with `-marm -fno-optimize-sibling-calls` |
 | `EXTRA_CFLAGS` | more compiler flags; set before the include |
-| `EXTRA_CFLAGS := -DRV_LIBC_ARM` | `memcpy`, `memmove` and `memset` as ARM code that moves aligned runs four words at a time, about 440 bytes more; for a module that moves many bytes per second, such as an audio decoder |
 | `LIBRARY_PATH` | the directory holding the listed libraries' directories, each with its `manifest.toml` and header, except the libraries the SDK declares; `..` by default |
 | `ASSETS` | the asset files the package depends on; the manifest's by default |
 | `TRANSLATIONS` | `translations/*.toml`, see [Translations](translations.md); `rv_format` reads `%2$u` when there is a language besides English |

@@ -19,8 +19,8 @@ CROSS_COMPILE ?= arm-elf-eabi-
 OUT ?= build
 PYTHON ?= python3 -B
 include $(SDK)/rv_firmware.mk
-SDK_SOURCES := rv_libc.c rv_canvas.c
-SDK_OBJECTS := $(patsubst %.c,$(OUT)/%.o,$(SDK_SOURCES))
+SDK_SOURCES := rv_libc.c rv_canvas.c rv_memory.S rv_divide.S
+SDK_OBJECTS := $(addprefix $(OUT)/,$(addsuffix .o,$(basename $(SDK_SOURCES))))
 
 # The id, modules, libraries and assets, as the manifest says; not
 # read for `make clean`, which must work whatever the manifest holds.
@@ -124,12 +124,12 @@ $(foreach module,$(MODULES),$(eval $(call module_rules,$(module))))
 # The SDK's own sources go into every module, each function and object in its
 # own section, so --gc-sections keeps only those used.
 define sdk_rules
-$(OUT)/$(1).o: $(SDK)/$(1).c $(OPTIONAL_HEADER) $(TEXT_HEADER) | $(OUT)
+$(OUT)/$(basename $(1)).o: $(SDK)/$(1) $(OPTIONAL_HEADER) $(TEXT_HEADER) | $(OUT)
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections -fno-tree-loop-distribute-patterns \
 	    -MMD -MP -c $$< -o $$@
--include $(OUT)/$(1).d
+-include $(OUT)/$(basename $(1)).d
 endef
-$(foreach source,$(SDK_SOURCES),$(eval $(call sdk_rules,$(basename $(source)))))
+$(foreach source,$(SDK_SOURCES),$(eval $(call sdk_rules,$(source))))
 
 all: $(OUT)/$(ID).rvx
 
