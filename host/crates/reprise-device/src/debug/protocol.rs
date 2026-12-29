@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Vendor control requests of the USB Debug extension (device recipient).
+//! Vendor control requests of the Developer Tools extension (device recipient).
 
 use crate::{invalid, Result};
 use serde::Serialize;
@@ -123,13 +123,13 @@ pub struct Info {
     /// Whether Disk Mode lets a connected computer mount the iPod.
     pub disk_mode: bool,
     /// Whether a one-time mount is open, or a computer has the disk, or the
-    /// iPod loads its library after. None before USB Debug 0.3.0.
+    /// iPod loads its library after. None from USB Debug before 0.3.0.
     pub disk_busy: Option<bool>,
 }
 
 /// INFO stalls or answers garbage while the extension or Debugging is off.
 pub(crate) const NO_REPLY: &str =
-    "No USB Debug reply. Enable USB Debug and turn on Debugging in Settings > USB Debug.";
+    "No reply. Install Developer Tools and turn on Debugging in Settings > Developer > USB Debug.";
 
 impl Info {
     pub(crate) fn parse(b: &[u8]) -> Result<Self> {

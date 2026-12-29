@@ -761,7 +761,7 @@ fn a_mount_is_asked_for_once_and_an_older_extension_is_named() {
     assert_eq!(fake.requests(DISK_MODE)[0].2, DISK_MODE_ONCE);
     fake.0.borrow_mut().stall.push(DISK_MODE);
     let error = debugger.mount_once().unwrap_err().to_string();
-    assert!(error.contains("0.3.0"), "{error}");
+    assert!(error.contains("Install Developer Tools"), "{error}");
 }
 
 #[test]

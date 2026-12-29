@@ -28,7 +28,7 @@ The callback may select at once, for a fixed preference, or open a dialog and se
 
 ## Keeping the disk
 
-`rv_usb_hold_disk(self, 1)` keeps the disk on the iPod for every computer. USB Debug uses it for its Disk Mode switch. Apple posts no disk request while a holder keeps the disk, so a picker gets no `RV_USB_COMPUTER`. A hold that starts during a question makes `rv_usb_select` return `RV_CONFLICT` for `RV_USB_DISK` and `RV_USB_FUNCTION`. `rv_usb_hold_disk` returns `RV_ALREADY_BOUND` while another extension holds the disk. While a computer has the disk, `rv_usb_watch` and `rv_usb_hold_disk(self, 1)` return `RV_CONFLICT`.
+`rv_usb_hold_disk(self, 1)` keeps the disk on the iPod for every computer. Developer Tools uses it for its Disk Mode switch. Apple posts no disk request while a holder keeps the disk, so a picker gets no `RV_USB_COMPUTER`. A hold that starts during a question makes `rv_usb_select` return `RV_CONFLICT` for `RV_USB_DISK` and `RV_USB_FUNCTION`. `rv_usb_hold_disk` returns `RV_ALREADY_BOUND` while another extension holds the disk. While a computer has the disk, `rv_usb_watch` and `rv_usb_hold_disk(self, 1)` return `RV_CONFLICT`.
 
 ## Hosting a function
 
@@ -49,7 +49,7 @@ Apple's controller has fixed endpoint addresses:
 | `RV_USB_EP_02` | bulk, interrupt or isochronous OUT |
 | `RV_USB_EP_83` | bulk or interrupt IN |
 
-The core keeps endpoint 0. It answers the standard device requests, GET_STATUS, GET_INTERFACE and SET_INTERFACE. It stalls the other standard interface requests without a data stage. `control` gets the IN requests the core leaves (class, vendor, a HID report descriptor), the class and vendor requests without a data stage, and the class requests with a data stage to interface 0. A negative return stalls, and so does 0 for an IN request. IN requests and requests without a data stage stall before SET_CONFIGURATION. Vendor request 0x40 to the device (type 0x40) stays Apple's. A vendor read from the device (type 0xc0) that `control` refuses goes to Apple and USB Debug. Both `control` and `event` run on Apple's USB device task between the host's packets, and they return without waiting. The stack there is Apple's. Keep buffers static. Screens and the player belong to the UI task: `control`, `event` and a transfer's `done` hand that work over with [`rv_ui_post`](ui.md#timers).
+The core keeps endpoint 0. It answers the standard device requests, GET_STATUS, GET_INTERFACE and SET_INTERFACE. It stalls the other standard interface requests without a data stage. `control` gets the IN requests the core leaves (class, vendor, a HID report descriptor), the class and vendor requests without a data stage, and the class requests with a data stage to interface 0. A negative return stalls, and so does 0 for an IN request. IN requests and requests without a data stage stall before SET_CONFIGURATION. Vendor request 0x40 to the device (type 0x40) stays Apple's. A vendor read from the device (type 0xc0) that `control` refuses goes to Apple and Developer Tools. Both `control` and `event` run on Apple's USB device task between the host's packets, and they return without waiting. The stack there is Apple's. Keep buffers static. Screens and the player belong to the UI task: `control`, `event` and a transfer's `done` hand that work over with [`rv_ui_post`](ui.md#timers).
 
 | Limit | |
 |---|---|
