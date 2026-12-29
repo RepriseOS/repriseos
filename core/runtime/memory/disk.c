@@ -67,6 +67,32 @@ static int ata_drive_closed(void)
     return !handle || !*(volatile u32 *)(handle + ATADrive_open);
 }
 
+/* The CPU clock while the disk has power. Apple requests full speed from power-up to
+ * power-off. ATA_Open picks the drive's timing for the bus clock it finds, so the open
+ * and the transfers get full speed. A command without data may run slower. update_clock
+ * drops the request while flash waits, and each transfer makes it again. */
+enum { WAITING_US = 500 * 1000 };
+static volatile uint8_t disk_busy;
+static volatile u32 busy_until;
+
+static void request_full_speed(void)
+{
+    NATIVE_CALL(CpuSpeed_SetRequest)(1, CpuSpeedRequest_Disk);
+    NATIVE_CALL(CpuSpeed_Apply)();
+}
+
+static void begin_work(void)
+{
+    disk_busy = 1;
+    request_full_speed();
+}
+
+static void end_work(void)
+{
+    busy_until = NATIVE_CALL(Clock_GetMicroseconds)();
+    disk_busy = 0;
+}
+
 /* A transfer has ended since the drive last powered up. */
 static volatile uint8_t transferred;
 
@@ -78,6 +104,7 @@ static u32 init_and_open(u32 init_a, u32 init_b, const void *next)
     u32 result = 0;
     /* The drive spins up now. The next transfer ends once it runs. */
     transferred = 0;
+    begin_work();
     for (u32 attempt = 0; attempt < sizeof attempt_ms / sizeof attempt_ms[0];
          attempt++) {
         wake_limit_ms = attempt_ms[attempt];
@@ -86,6 +113,7 @@ static u32 init_and_open(u32 init_a, u32 init_b, const void *next)
             break;
     }
     wake_limit_ms = 0;
+    end_work();
     return result;
 }
 
@@ -133,7 +161,15 @@ static u32 transfer(u32 drive, u32 lba, u32 count, u32 buffer, const void *next)
 {
     int began = managed();
     idle_ticks = 0;
+    begin_work();
+    /* CpuSpeed_Apply changes the level under this lock. A task that worked out a lower
+     * level before the request may have set it by now, or waits for the transfer to end.
+     * With the request made and the clock up, the others return without the lock. */
+    NATIVE_CALL(Kernel_LockResource)(KernelResource_CpuSpeed);
+    request_full_speed();
     u32 result = rvx_next(next, drive, lba, count, buffer, 0, 0);
+    end_work();
+    NATIVE_CALL(Kernel_UnlockResource)(KernelResource_CpuSpeed);
     transferred_at = NATIVE_CALL(Clock_GetMicroseconds)();
     transferred = 1;
     int ended = managed();
@@ -171,6 +207,7 @@ static int wants_awake(void)
 static void end_awake(void)
 {
     awake_held = 0;
+    request_full_speed();
     NATIVE_CALL(TaskMessage_PostEndAfter)(TaskMessageClient_Unused, END_NOW);
 }
 
@@ -188,6 +225,16 @@ static void update_awake(void)
             return;
     }
     end_awake();
+}
+
+/* UI task. The governor lowers the clock in its next passes. */
+static void update_clock(void)
+{
+    u32 irq = rvx_lock();
+    if (awake_held && !disk_busy &&
+        NATIVE_CALL(Clock_GetMicroseconds)() - busy_until >= WAITING_US)
+        NATIVE_CALL(CpuSpeed_SetRequest)(0, CpuSpeedRequest_Disk);
+    rvx_unlock(irq);
 }
 
 /* Backlight_SetState: (state). PowerController_HandleEnteringSleep turns the
@@ -210,6 +257,7 @@ static u32 process_message(u32 wait, u32 quit, const void *next)
     rvx_cache_tick();
     rvx_canvas_drawn();
     update_awake();
+    update_clock();
     if (idle_ticks)
         rvx_retire_later();
     return result;
@@ -225,9 +273,11 @@ int rvx_disk_idle_tick(void)
     if (ticks != 1)
         return ticks != 0;
 
+    uint32_t powered = 0;
     void *app = *(void **)ADDR_App;
     void *power = *(void **)ADDR_PowerController_Instance;
-    if (managed() || !(*(volatile u32 *)ADDR_CpuSpeed_state & 2) || !app ||
+    NATIVE_CALL(Disk_GetPowerState)(&powered);
+    if (managed() || !powered || !app ||
         RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle || !power ||
         RV_FIELD(power, PowerController_awake, uint8_t) != 1)
         return 0;
