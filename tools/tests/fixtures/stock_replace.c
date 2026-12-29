@@ -315,9 +315,19 @@ int rvx_open_core(const struct screen *s, void *arg, void *controller, int stock
     return RV_OK;
 }
 
+static int may_open;
+
+int page_may_open(void)
+{
+    return may_open;
+}
+
+static u32 chosen_item;
+
 int page_choose_stock(u32 item)
 {
-    abort();
+    chosen_item = item;
+    return RV_OK;
 }
 
 const struct rvx_trial_calls *rvx_trial_library(int load)
@@ -826,6 +836,67 @@ static void test_locked_pop(void)
     assert(waits == 1 && own_opens == opens + 1);
 }
 
+/* A request goes on from the extension's last canvas, and Menu returns to it. */
+static void test_request(void)
+{
+    uintptr_t (*pop)(void *, uintptr_t, uintptr_t, const void *) =
+        (uintptr_t (*)(void *, uintptr_t, uintptr_t, const void *))pop_hook->value;
+    static const struct screen canvas = {.kind = RV_SCREEN_KIND_CANVAS};
+    static struct apple deep[17];
+    struct apple stock = {.screen = RES_MainMenus_Main_Screen};
+    struct apple own = {.screen = 1}, menu = {.screen = RES_ExtrasMenu_Screen};
+    struct frame f = {.ctx = {.self = &extension, .controller = &own},
+                      .screen = &canvas,
+                      .stock_screen = RES_MediaLists_Songs_Screen};
+    void *below = &stock;
+    memcpy(own.bytes + ScreenController_below, &below, sizeof below);
+    below = &own;
+    memcpy(menu.bytes + ScreenController_below, &below, sizeof below);
+    framed = &own;
+    frame_of_framed = &f;
+    replaced[RV_STOCK_SCREEN_MAIN_MENU].owner = NULL;
+
+    request = "SelectAlbum";
+    top = &menu;
+    chosen_item = 0;
+    pops_passed = controllers_popped = 0;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    assert(top == &own && controllers_popped == 1 && !pops_passed);
+    assert(chosen_item == RES_MainMenu_Music_Item);
+    /* Refresh: the new Genius playlist replaces the one on screen. */
+    f.stock_screen = RES_MediaLists_Genius_Screen;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    assert(!pops_passed);
+    request = "StartGenius";
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    assert(pops_passed == 1);
+    /* Without a request, over a drawn page or a canvas that
+     * closes, while nothing may open and on a deep stack
+     * Apple's Main menu shows. */
+    f.stock_screen = RES_MediaLists_Songs_Screen;
+    request = NULL;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    request = "SelectArtist";
+    f.page = &canvas;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    f.page = NULL;
+    f.pop_pending = 1;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    f.pop_pending = 0;
+    may_open = RV_NOT_READY;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    may_open = RV_OK;
+    for (unsigned i = 0; i < 17; i++) {
+        below = i ? (void *)&deep[i - 1] : &own;
+        memcpy(deep[i].bytes + ScreenController_below, &below, sizeof below);
+    }
+    top = &deep[16];
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    assert(pops_passed == 6);
+    request = NULL;
+    framed = frame_of_framed = NULL;
+}
+
 int main(void)
 {
     app[App_disk_mode_state] = DiskModeState_Idle;
@@ -838,5 +909,6 @@ int main(void)
     test_pop();
     test_locked_pop();
     test_pages();
+    test_request();
     return 0;
 }

@@ -198,22 +198,42 @@ void page_stand_in_closed(const struct frame *f)
         NATIVE_CALL(NowPlayingModel_AllowIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
 }
 
+static int asks_for(const char *name)
+{
+    struct osos_string key;
+    osos_string_init_text(&key, name);
+    int found =
+        NATIVE_CALL(NavigatorProperties_Has)((void *)ADDR_NavigatorProperties, &key);
+    osos_string_destroy(&key);
+    return found;
+}
+
 /* Browse Album, Browse Artist, Browse Compilation and Start Genius store what they
  * are for and return to the Main menu. MainMenu_Activate finds it and opens
  * Music hidden, which goes on from there. */
 static int requested(void)
 {
-    static const char keys[][20] = {"SelectAlbum", "SelectArtist", "SelectCompilation",
-                                    "StartGenius"};
-    int found = 0;
-    for (u32 i = 0; i < sizeof keys / sizeof *keys && !found; i++) {
-        struct osos_string key;
-        osos_string_init_text(&key, keys[i]);
-        found = NATIVE_CALL(NavigatorProperties_Has)((void *)ADDR_NavigatorProperties,
-                                                     &key);
-        osos_string_destroy(&key);
+    return asks_for("SelectAlbum") || asks_for("SelectArtist") ||
+           asks_for("SelectCompilation") || asks_for("StartGenius");
+}
+
+/* The canvas a request goes on from, so that Menu returns to it: the extension's last
+ * one. A new Genius playlist takes the place of the one on screen. NULL for the Main menu,
+ * also after many requests from the screens of others: each leaves its screens open. */
+static struct frame *request_from(void)
+{
+    enum { MOST_CONTROLLERS = 16 };
+    struct frame *from = NULL;
+    int controllers = 0, genius = asks_for("StartGenius");
+    for (void *c = rvx_top_controller(); c;
+         c = RV_FIELD(c, ScreenController_below, void *), controllers++) {
+        struct frame *f = rvx_frame_of(c);
+        if (!from && f && f->ctx.self && !f->page && !f->leaving && !f->ctx.leaving &&
+            !f->pop_pending && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
+            !(genius && f->stock_screen == RES_MediaLists_Genius_Screen))
+            from = f;
     }
-    return found;
+    return controllers > MOST_CONTROLLERS || page_may_open() != RV_OK ? NULL : from;
 }
 
 static void wait_main(struct rvx_ui_timer *timer);
@@ -244,7 +264,7 @@ static void open_main(void)
         rvx_ui_timer_arm(&main_timer, RETRY_MS);
 }
 
-/* The same from the extension's Main menu, which is on top. */
+/* The same from the canvas on top. */
 static void follow_request(void)
 {
     uint16_t *saved = rvx_saved_transition(), before = *saved;
@@ -258,11 +278,10 @@ static void follow_request(void)
 static void wait_main(struct rvx_ui_timer *timer)
 {
     (void)timer;
-    struct frame *f = main_frame();
-    if (!f)
-        open_main();
-    else if (f->ctx.controller == rvx_top_controller() && requested())
+    if (rvx_frame_of(rvx_top_controller()) && requested())
         follow_request();
+    else if (!main_frame())
+        open_main();
 }
 
 /* The screens at the end of a request. They take what it is for from the opener. */
@@ -289,9 +308,15 @@ static int replaces(u32 which, void *navigator, void *controller)
     return which != RV_STOCK_SCREEN_NOW_PLAYING || !plays_video();
 }
 
-/* Whether Apple opens its own `which` only to reach the screen of a request. */
+/* A request goes on from a canvas other than the Main menu. */
+static uint8_t over_canvas;
+
+/* Whether Apple opens its own `which` only to reach the screen of a request. Over a
+ * canvas that is every screen Apple opens hidden. */
 static int passes(u32 which)
 {
+    if (over_canvas && *rvx_saved_transition() == Transition_Hidden && requested())
+        return 1;
     return replaced[which].owner && which != RV_STOCK_SCREEN_NOW_PLAYING &&
            (*rvx_saved_transition() == Transition_Hidden ||
             (!ends_request(which) && requested()));
@@ -385,8 +410,11 @@ static u32 push(void *navigator, void *controller, u32 flags, const void *next)
     u32 list, which = shown_by(controller, &list);
     if (which == RV_STOCK_SCREEN_NONE && open_list(navigator, controller))
         return 0;
-    if (which == RV_STOCK_SCREEN_NONE)
+    if (which == RV_STOCK_SCREEN_NONE) {
+        if (passes(which))
+            hidden_top = controller;
         return rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
+    }
     if (which == RV_STOCK_SCREEN_MAIN_MENU) {
         u32 result = rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
         open_main();
@@ -453,6 +481,12 @@ static u32 on_pop_until(void *navigator, u32 screen, u32 count, const void *next
     int locks = screen == RES_MainMenus_Main_Screen && rvx_combination_needed();
     /* The slideshow asks for the album list, which can be closed. */
     struct frame *f = count || locks ? NULL : page_slideshow_below(screen);
+    if (screen == RES_MainMenus_Main_Screen)
+        over_canvas = 0;
+    if (!f && !count && !locks && screen == RES_MainMenus_Main_Screen && requested()) {
+        f = request_from();
+        over_canvas = f && !f->root;
+    }
     if (!f && !count && !locks)
         f = stand_in(screen);
     if (!f && !count && page_apple_runs() && !on_stack(screen)) {

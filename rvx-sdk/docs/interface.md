@@ -407,7 +407,9 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 - `count` and `get` of that selection answer for songs, episodes, audiobooks, movies, videos and the items of a playlist. Their index leaves out Refresh, Save Playlist and Clear Playlist. For the chapters they give the audiobook, as `selection->item` does. Other lists return `RV_UNSUPPORTED`.
 - One canvas can stand in for several lists. `info.list` says which one it shows.
 - Apple's screen opens when yours cannot: without memory, while the music library loads, for a list without a library and over a lock screen.
-- Browse Album, Browse Artist, Browse Compilation and Start Genius go back to the Main menu and open their screen from there. Menu returns to your Main menu. It leaves out the Music menu and the lists you replace.
+- Browse Album, Browse Artist, Browse Compilation and Start Genius open their screen over your last canvas. Menu returns to that canvas. It leaves out the Music menu and the lists you replace.
+- Refresh in Genius puts the new playlist in place of the one on screen.
+- With more than 16 screens open those four open their screen from the Main menu, and Menu returns there.
 - The first draw can come before `opened`. Allocate what it needs in [`prepare`](ui.md#preparing-a-screen). When `prepare` refuses, Apple's screen opens. The core asks for a Main menu again every 2 s.
 - `ctx->selection` is still set in `released`.
 - An event reaches the extension whatever is on screen. `rv_ui_screen_is_top(self, "player")` tells whether that screen of yours is in front.
@@ -450,7 +452,7 @@ A canvas in place of a picker reads the value and sets it. Apple's list below sh
 | `RV_STOCK_SCREEN_ALARM_DATE`, `_TIME` | `rv_alarm_chosen`, `rv_alarm_get` | `rv_alarm_set` |
 
 - The calls are on [Settings](settings.md) and [Alarms](alarms.md).
-- `rv_stock_setting_get` returns `RV_NOT_FOUND` while no time zone is chosen.
+- `rv_stock_setting_get` returns `RV_NOT_FOUND` until the user or a computer chose a time zone.
 - Keep the picked value in the canvas and set it once, as the user is done. Each set of the date or the zone moves the alarms on.
 
 ### Charging and the idle clock
