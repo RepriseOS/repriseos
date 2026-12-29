@@ -44,6 +44,9 @@ class CoverTests(unittest.TestCase):
     def test_photo_albums(self):
         self.run_core("test_photos.c")
 
+    def test_contact_photos(self):
+        self.run_core("test_contacts.c")
+
 
 if __name__ == "__main__":
     unittest.main()

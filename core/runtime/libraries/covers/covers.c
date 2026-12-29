@@ -1,9 +1,11 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Covers and photos for a canvas (rv_cover_get, rv_photo_picture_get).
+/* Covers and photos for a canvas (rv_cover_get, rv_photo_picture_get,
+ * rv_contact_photo_get).
  *
  * The iPod's ArtworkDB lists each cover as thumbnails of fixed sizes in large files. The
- * photo database does the same for photos. A photo is a `struct cover` here too.
+ * photo database does the same for photos. A photo is a `struct cover` here too, and so
+ * is the photo of a contact (contacts.c).
  * The UI task looks the thumbnail up and copies its path and place. The file task
  * reads and scales it, a few rows at a time, and never touches the database, which a
  * library load can free. One cover loads at a time, so the file work of extensions
@@ -12,12 +14,14 @@
  * closed nothing. */
 
 #include "covers.h"
+#include "runtime/libraries/pages/video.h"
 #include "runtime/loader/assets.h"
 #include "runtime/services/ui_timer.h"
 #include "runtime/ui/pages.h"
 #include "osos.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
+#include "rv_contacts.h"
 #include "rv_photos.h"
 
 enum {
@@ -29,6 +33,7 @@ enum {
 };
 
 enum { QUEUED, LOADING, READY, MISSING };
+enum { AWAIT_LIBRARY = 1, AWAIT_CONTACTS = 2 };
 
 static struct cover {
     struct cover *next;
@@ -48,7 +53,7 @@ static struct cover_job *job;
 static struct cover *loading;
 static uint8_t dropped; /* `loading` left the list */
 static uint8_t started, stale, waiting;
-static uint8_t awaited;     /* a canvas asked before the library was there */
+static uint8_t awaited;     /* what a canvas asked for before it was there */
 static struct frame *asker; /* the canvas in front that called last */
 static u32 held;            /* bytes of the pictures, without the empty covers */
 static u32 order, loads, last_redraw, last_pass;
@@ -124,7 +129,7 @@ static struct cover *find(struct cover_key key)
 {
     struct cover *c = covers;
     while (c && (c->key.id != key.id || c->key.size != key.size ||
-                 c->key.photo != key.photo))
+                 c->key.kind != key.kind))
         c = c->next;
     return c;
 }
@@ -260,16 +265,42 @@ static void lose(struct cover *c)
     }
 }
 
-/* The next cover of the latest draw, in the order it asked. */
+static void awaits(int what)
+{
+    awaited |= (uint8_t)what;
+    rvx_ui_timer_arm(&turn, RETRY_MS);
+}
+
+/* The next cover of the latest draw, in the order it asked. The contacts can load again
+ * at any time. Theirs wait then. */
 static struct cover *wanted(void)
 {
     struct cover *found = NULL;
     for (struct cover *c = covers; c; c = c->next)
-        if (c->state == QUEUED &&
+        if (c->state == QUEUED && c->key.kind == COVER_CONTACT && cover_contacts_load())
+            awaits(AWAIT_CONTACTS);
+        else if (c->state == QUEUED &&
             (!found || older(found, c) ||
              (c->pass == found->pass && (int32_t)(c->order - found->order) < 0)))
             found = c;
     return found;
+}
+
+static void free_text(void)
+{
+    if (!job->text)
+        return;
+    rvx_count_free(NULL, job->text_bytes);
+    osos_import_free(job->text);
+    job->text = NULL;
+}
+
+/* Room for the text of a contact's photo. 1 for every other picture. */
+static int take_text(void)
+{
+    if (job->text_bytes && (job->text = osos_import_alloc(job->text_bytes)))
+        rvx_count_alloc(NULL, job->text_bytes);
+    return !job->text_bytes || job->text;
 }
 
 static void free_job(void)
@@ -291,9 +322,15 @@ static void load_next(void)
     struct cover *c = browser ? wanted() : NULL;
     if (c && !job && (job = osos_import_alloc(sizeof *job)))
         rvx_count_alloc(NULL, sizeof *job);
+    if (job) {
+        job->text_bytes = 0;
+        job->text = NULL;
+    }
     while (c && job && !cover_find(browser, c->key, job)) {
-        lose(c);
-        stale = 1;
+        if (c->key.kind != COVER_CONTACT || !cover_contacts_load()) {
+            lose(c);
+            stale = 1;
+        }
         c = wanted();
     }
     if (!c) {
@@ -302,7 +339,9 @@ static void load_next(void)
     }
     if (job)
         job->out = (uint16_t *)(void *)((uint8_t *)c->bmap + BMap_payload);
-    if (!job || rvx_core_async(cover_load, loaded, job) != OK) {
+    if (!job || !take_text() || rvx_core_async(cover_load, loaded, job) != OK) {
+        if (job)
+            free_text();
         waiting = 1;
         rvx_ui_timer_arm(&turn, RETRY_MS);
         return;
@@ -331,11 +370,17 @@ static void loaded(void *arg, int result)
     if (dropped) {
         dropped = 0;
         discard(c); /* its room can be what a cover of the canvas lacked */
+    } else if (job->text && result == OK && plays_video()) {
+        c->state = QUEUED;
+        drop(c); /* a later draw asks again */
     } else {
+        if (job->text && result == OK)
+            result = cover_contact_decode(job);
         c->state = READY;
         if (result != OK)
             lose(c);
     }
+    free_text();
     stale = 1;
     load_next();
     redraw();
@@ -344,13 +389,14 @@ static void loaded(void *arg, int result)
 static void turn_fired(struct rvx_ui_timer *timer)
 {
     waiting = 0;
-    if (awaited && shows(asker) && !cover_browser()) {
+    int wait = 0;
+    if (shows(asker)) /* one that is covered draws when it returns */
+        wait = awaited & ((cover_browser() ? 0 : AWAIT_LIBRARY) |
+                          (cover_contacts_load() ? AWAIT_CONTACTS : 0));
+    stale |= awaited != wait;
+    awaited = (uint8_t)wait;
+    if (wait)
         rvx_ui_timer_start(timer, RETRY_MS);
-        return;
-    }
-    /* A canvas that is covered draws when it returns. */
-    stale |= awaited;
-    awaited = 0;
     load_next();
     redraw();
 }
@@ -424,12 +470,6 @@ static void begin(struct frame *f)
     drawn.clip = *clip;
 }
 
-static void awaits(void)
-{
-    awaited = 1;
-    rvx_ui_timer_arm(&turn, RETRY_MS);
-}
-
 /* The canvas of `p` that draws, NULL outside its draw callback. */
 static struct frame *asking(const Pkg *p)
 {
@@ -457,7 +497,7 @@ void cover_await(void)
 {
     struct frame *f = rvx_drawing ? asking(rvx_drawer(rvx_drawing)) : NULL;
     if (f && shows(f))
-        awaits();
+        awaits(AWAIT_LIBRARY);
 }
 
 /* The picture of `key` in *bitmap for RV_OK, which stays unchanged otherwise. */
@@ -468,7 +508,7 @@ static int picture(Pkg *p, const struct frame *f, struct cover_key key,
     void *browser = cover_browser();
     struct cover *c = find(key);
     if ((!c || c->state == QUEUED) && front && !browser) {
-        awaits();
+        awaits(AWAIT_LIBRARY);
     } else if (!c && front) {
         if (!cover_find(browser, key, NULL))
             result = RV_NOT_FOUND;
@@ -502,7 +542,7 @@ int rv_cover_get(rv_extension_handle self, uint32_t artwork, int size,
     struct frame *f = asking(p);
     if (!f)
         return RV_BAD_CONTEXT;
-    struct cover_key key = {artwork, (uint16_t)size, 0};
+    struct cover_key key = {artwork, (uint16_t)size, COVER_MUSIC};
     int result = artwork ? picture(p, f, key, bitmap) : RV_NOT_FOUND;
     if (result != RV_OK)
         *bitmap = empty(p, f, shows(f), (u32)size);
@@ -526,8 +566,42 @@ int rv_photo_picture_get(rv_extension_handle self, uint32_t album, uint32_t phot
         cover_await();
         return RV_NOT_READY;
     }
-    struct cover_key key = {cover_photo_id(browser, album, photo), (uint16_t)size, 1};
+    struct cover_key key = {cover_photo_id(browser, album, photo), (uint16_t)size,
+                            COVER_PHOTO};
     return key.id ? picture(p, f, key, bitmap) : RV_NOT_FOUND;
+}
+
+int rv_contact_photo_get(rv_extension_handle self, uint32_t contact, int size,
+                         const void **bitmap)
+{
+    Pkg *p = (Pkg *)self;
+    if (!bitmap)
+        return RV_BAD_ARGUMENT;
+    *bitmap = NULL;
+    if (!p || size < 1 || size > AREA_SIZE_MAX)
+        return RV_BAD_ARGUMENT;
+    struct frame *f = asking(p);
+    if (!f)
+        return RV_BAD_CONTEXT;
+    int wait = cover_browser() ? 0 : AWAIT_LIBRARY;
+    if (cover_contacts_load())
+        wait |= AWAIT_CONTACTS;
+    if (wait) {
+        if (shows(f))
+            awaits(wait);
+        return RV_NOT_READY;
+    }
+    struct cover_key key = {cover_contact_id(contact), (uint16_t)size, COVER_CONTACT};
+    /* The decoder is the one of MPEG-4 videos. */
+    if (key.id && !find(key) && plays_video())
+        return RV_NOT_READY;
+    int result = key.id ? picture(p, f, key, bitmap) : RV_NOT_FOUND;
+    if (result == RV_NOT_FOUND && cover_contacts_load()) { /* since a moment ago */
+        if (shows(f))
+            awaits(AWAIT_CONTACTS);
+        result = RV_NOT_READY;
+    }
+    return result;
 }
 
 static const struct rvx_covers_calls calls = {rest};

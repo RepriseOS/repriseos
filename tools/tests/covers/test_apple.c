@@ -61,6 +61,18 @@ static int native_StringCache_GetTokenView(void *cache, uint32_t token, void **d
     return token == 5 ? 0 : -50;
 }
 
+/* The photos of contacts have a test of their own. */
+int cover_contact_find(u32 id, struct cover_job *job)
+{
+    (void)job;
+    return id == 79;
+}
+
+int cover_contact_load(struct cover_job *job)
+{
+    return job->text ? OK : NOT_FOUND;
+}
+
 static uint32_t native_Clock_GetMicroseconds(void)
 {
     return 0;

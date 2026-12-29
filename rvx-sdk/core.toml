@@ -34,6 +34,7 @@ exports = [
     { name = "rv_sleep_timer_set", since = "3.0" },
     { name = "rv_contact_count", since = "3.0" },
     { name = "rv_contact_field", since = "3.0" },
+    { name = "rv_contact_photo_get", since = "3.0" },
     { name = "rv_stock_menu_item_get", since = "3.0" },
     { name = "rv_stock_menu_item_set", since = "3.0" },
     { name = "rv_stock_date_time_get", since = "3.0" },

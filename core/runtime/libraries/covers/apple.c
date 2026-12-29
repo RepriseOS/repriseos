@@ -48,15 +48,17 @@ static int closer(u32 side, u32 other, u32 size)
 
 static void *database_of(void *browser, struct cover_key key)
 {
-    return key.photo ? RV_FIELD(browser, MediaBrowser_photo_databases, void *)
-                     : RV_FIELD(browser, MediaBrowser_artwork_database, void *);
+    return key.kind == COVER_PHOTO
+               ? RV_FIELD(browser, MediaBrowser_photo_databases, void *)
+               : RV_FIELD(browser, MediaBrowser_artwork_database, void *);
 }
 
 static const uint8_t *thumbnail(void *database, struct cover_key key,
                                 const struct cover_source **source)
 {
-    const struct cover_source *first = key.photo ? photo_sources : sources,
-                              *end = first + (key.photo ? PHOTO_SOURCES : SOURCES);
+    int photo = key.kind == COVER_PHOTO;
+    const struct cover_source *first = photo ? photo_sources : sources,
+                              *end = first + (photo ? PHOTO_SOURCES : SOURCES);
     const uint8_t *image =
         database ? NATIVE_CALL(ArtworkDatabase_FindById)(database, key.id) : NULL;
     const uint8_t *found = NULL;
@@ -123,13 +125,18 @@ static void range(int from, int to, u32 side, u32 *start, u32 *length)
 
 int cover_find(void *browser, struct cover_key key, struct cover_job *job)
 {
+    if (key.kind == COVER_CONTACT) {
+        if (job)
+            job->size = key.size;
+        return cover_contact_find(key.id, job);
+    }
     void *database = database_of(browser, key);
     const struct cover_source *source = NULL;
     const uint8_t *thumb = thumbnail(database, key, &source);
     if (!thumb || !job)
         return thumb != NULL;
     u32 left = 0, top = 0, width = source->width, rows = source->height;
-    if (key.photo) { /* without the bars beside or above it */
+    if (key.kind == COVER_PHOTO) { /* without the bars beside or above it */
         range(RV_FIELD(thumb, ArtworkThumb_left, int16_t),
               RV_FIELD(thumb, ArtworkThumb_right, int16_t), source->width, &left, &width);
         range(RV_FIELD(thumb, ArtworkThumb_top, int16_t),
@@ -183,6 +190,8 @@ int cover_load(void *arg)
 {
     struct cover_job *job = arg;
     void *file;
+    if (job->text)
+        return cover_contact_load(job);
     if (osos_file_open_status(&job->path, 0, &file))
         return NOT_FOUND;
     if (job->size)

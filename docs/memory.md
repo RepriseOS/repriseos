@@ -153,25 +153,25 @@ interface ran.
 
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
-| `accessory` | `rv_accessory_*` | 11,328 |
-| `alarms` | `rv_alarm_*` | 1,940 |
+| `accessory` | `rv_accessory_*` | 11,336 |
+| `alarms` | `rv_alarm_*` | 2,036 |
 | `battery` | `rv_battery_get`, and the `battery` event | 1,576 |
 | `calendar` | `rv_calendar_*` | 3,608 |
-| `contacts` | `rv_contact_*` | 668 |
-| `covers` | `rv_cover_get`, `rv_photo_album_*`, `rv_photo_picture_get` | 5,132 |
-| `events` | `rv_event_*`, and the events a manifest lists | 5,916 |
+| `contacts` | `rv_contact_count`, `rv_contact_field` | 668 |
+| `covers` | `rv_cover_get`, `rv_photo_album_*`, `rv_photo_picture_get`, `rv_contact_photo_get` | 8,244 |
+| `events` | `rv_event_*`, and the events a manifest lists | 5,680 |
 | `indicators` | none: the indicators an extension declares | 2,452 |
-| `log` | none: the extension log | 2,724 |
-| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 9,156 |
+| `log` | none: the extension log | 2,728 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 9,172 |
 | `pager` | none: the library pager | 7,508 |
 | `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_recording_*`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace`, `rv_photo_slideshow_open` | 32,876 |
-| `pcm` | `rv_pcm_*` | 1,708 |
-| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,868 |
+| `pcm` | `rv_pcm_*` | 1,712 |
+| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,856 |
 | `radio` | `rv_radio_*` | 1,884 |
-| `settings` | `rv_stock_*` | 2,932 |
+| `settings` | `rv_stock_*` | 2,948 |
 | `titlebar` | `rv_gfx_title_bar` | 1,476 |
 | `transitions` | `rv_move_*` | 14,744 |
-| `trial` | none: the trial start of an interface | 1,640 |
+| `trial` | none: the trial start of an interface | 1,644 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 `covers` holds up to 384 KB of covers and photos while a canvas shows them, one empty cover
@@ -179,6 +179,10 @@ per size, and 21 KB more while it loads. Two seconds after another screen covere
 the canvas only the pictures on it stay, at most 150 KB for a screen where none
 overlap. They go too when less than 1 MB of the heap is free. After the canvas
 closed none stays.
+
+The photo of a contact takes its text beside that while it loads, at most 128 KB. For the
+moment it is decoded it takes up to 360 KB more, 170 KB for a square one, and about 70 KB for
+the tables of Apple's decoder. With less free it is decoded smaller.
 
 A drawn move between two canvases keeps a copy of one canvas and a second bitmap while it
 runs, 563 KB together with a title bar and 614 KB on full-screen canvases.

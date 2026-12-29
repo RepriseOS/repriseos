@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* rv_cover_get and rv_photo_picture_get with a file task and a library that this test
+/* rv_cover_get, rv_photo_picture_get and rv_contact_photo_get with a file task and a library that this test
  * plays: what loads, in which order, what stays and what goes. */
 #include <assert.h>
 #include <stdlib.h>
@@ -30,6 +30,13 @@ static void heap_free(void *data)
     blocks--;
     free(data);
 }
+
+/* A video in Now Playing. */
+static int video;
+#define plays_video apple_plays_video
+#include "../../../core/runtime/libraries/pages/video.h"
+#undef plays_video
+#define plays_video() video
 
 #include "../../../core/runtime/libraries/covers/covers.c"
 
@@ -130,14 +137,33 @@ u32 cover_photo_id(void *browser, u32 album, u32 photo)
     return album < 2 && photo < 1000 ? 1 + photo + album * 10 : 0;
 }
 
+/* The contacts from 0: 100 of them, every tenth without a photo. */
+static int contacts_loading, decodes;
+static int start_after; /* so many looks at it a load starts, on Apple's task */
+
+int cover_contacts_load(void)
+{
+    if (start_after && !--start_after)
+        return contacts_loading = 1;
+    return contacts_loading;
+}
+
+u32 cover_contact_id(u32 index)
+{
+    return !cover_contacts_load() && index < 100 && index % 10 != 9 ? 1 + index : 0;
+}
+
 int cover_find(void *browser, struct cover_key key, struct cover_job *j)
 {
     u32 artwork = key.id;
-    assert(browser && artwork && (key.size || key.photo));
+    assert(browser && artwork && (key.size || key.kind == COVER_PHOTO));
+    if (key.kind == COVER_CONTACT && cover_contacts_load())
+        return 0;
     if (artwork >= 9000 || (j && artwork >= 7000 && artwork < 8000))
         return 0;
     if (j) {
-        j->offset = artwork | (u32)key.photo << 16;
+        j->offset = artwork | (u32)key.kind << 16;
+        j->text_bytes = key.kind == COVER_CONTACT ? 100 : 0;
         j->size = key.size;
     }
     return 1;
@@ -153,9 +179,30 @@ int cover_load(void *arg)
     struct cover_job *j = arg;
     u32 pixels = j->size ? ((j->size + 1) & ~1u) * j->size : 320 * 240;
     asked_for[done_loads++ % 4096] = j->offset;
+    assert(!j->text == (j->offset >> 16 != COVER_CONTACT));
+    if (j->text) { /* contact 66 has a photo the iPod cannot show */
+        j->text[j->text_bytes - 1] = 1;
+        return j->offset == (67 | COVER_CONTACT << 16) ? NOT_FOUND : OK;
+    }
     for (u32 i = 0; i < pixels; i++)
         j->out[i] = color_of(j->offset);
     return (j->offset & 0xffff) >= 8000 ? NOT_FOUND : OK;
+}
+
+static struct {
+    int (*work)(void *);
+    void (*done)(void *, int);
+    void *arg;
+} pending;
+
+/* Never on the file task, nor for a picture that left the list. */
+int cover_contact_decode(struct cover_job *j)
+{
+    assert(!pending.work && !video && j->text[j->text_bytes - 1] == 1);
+    decodes++;
+    for (u32 i = 0; i < ((j->size + 1u) & ~1u) * j->size; i++)
+        j->out[i] = color_of(j->offset);
+    return j->offset == (68 | COVER_CONTACT << 16) ? NOT_FOUND : OK;
 }
 
 const uint16_t *cover_proxy(u32 *side, u32 *pitch)
@@ -168,12 +215,6 @@ u32 cover_clock(void)
 {
     return now_us;
 }
-
-static struct {
-    int (*work)(void *);
-    void (*done)(void *, int);
-    void *arg;
-} pending;
 
 int rvx_core_async(int (*work)(void *), void (*done)(void *, int), void *arg)
 {
@@ -323,6 +364,133 @@ static void nothing_left(void)
     waiting = awaited = stale = 0;
     dirty = 0;
     done_loads = 0;
+}
+
+static int contact(struct frame *f, u32 index, int size, const void **bitmap)
+{
+    return rv_contact_photo_get((rv_extension_handle)f->ctx.self, index, size, bitmap);
+}
+
+/* One draw with one contact. */
+static int draw_contact(struct frame *f, u32 index, int size, const void **bitmap)
+{
+    dirty = 0;
+    rvx_drawing = f;
+    clip_now = full;
+    int result = contact(f, index, size, bitmap);
+    assert(!*bitmap == (result != RV_OK));
+    if (result == RV_OK)
+        assert(pixel(*bitmap) == color_of((1 + index) | COVER_CONTACT << 16));
+    rvx_drawing = NULL;
+    rvx_ui_pass++;
+    return result;
+}
+
+static void test_contacts(struct frame *f)
+{
+    const void *picture = f;
+    open_canvas(f, &one);
+    assert(contact(f, 0, 40, &picture) == RV_BAD_CONTEXT && !picture);
+    assert(contact(f, 0, 40, NULL) == RV_BAD_ARGUMENT);
+    assert(contact(f, 0, 0, &picture) == RV_BAD_ARGUMENT);
+    assert(contact(f, 0, 241, &picture) == RV_BAD_ARGUMENT);
+
+    assert(draw_contact(f, 3, 40, &picture) == RV_NOT_READY);
+    assert(load() && dirty && decodes == 1);
+    assert(draw_contact(f, 3, 40, &picture) == RV_OK && !pending.work);
+    assert(draw_contact(f, 9, 40, &picture) == RV_NOT_FOUND);
+    assert(draw_contact(f, 100, 40, &picture) == RV_NOT_FOUND && !pending.work);
+
+    /* Files the iPod cannot show, found on either task: no second try. */
+    for (u32 index = 66; index < 68; index++) {
+        assert(draw_contact(f, index, 40, &picture) == RV_NOT_READY);
+        assert(load() && dirty);
+        assert(draw_contact(f, index, 40, &picture) == RV_NOT_FOUND && !pending.work);
+    }
+
+    /* The iPod reads the contacts: the canvas draws once they are there. */
+    contacts_loading = 1;
+    assert(draw_contact(f, 4, 40, &picture) == RV_NOT_READY && !pending.work);
+    fire(&turn);
+    assert(!dirty && turn.armed);
+    contacts_loading = 0;
+    fire(&turn);
+    assert(dirty);
+    assert(draw_contact(f, 4, 40, &picture) == RV_NOT_READY);
+    load();
+
+    /* They start to load while one waits behind another. */
+    rvx_drawing = f;
+    clip_now = full;
+    assert(contact(f, 5, 40, &picture) == RV_NOT_READY);
+    assert(contact(f, 6, 40, &picture) == RV_NOT_READY);
+    rvx_drawing = NULL;
+    rvx_ui_pass++;
+    contacts_loading = 1;
+    assert(load() && !pending.work && dirty);
+    assert(draw_contact(f, 6, 40, &picture) == RV_NOT_READY && turn.armed);
+    contacts_loading = 0;
+    fire(&turn);
+    assert(draw_contact(f, 6, 40, &picture) == RV_NOT_READY && load());
+    assert(draw_contact(f, 6, 40, &picture) == RV_OK);
+
+    /* They start to load between any two steps of a draw. */
+    for (int n = 1; n < 9; n++) {
+        u32 index = 10 + (u32)n;
+        start_after = n;
+        int result = draw_contact(f, index, 40, &picture);
+        assert(result == RV_NOT_READY);
+        start_after = 0;
+        for (int i = 0; i < 4 && result != RV_OK; i++) {
+            contacts_loading = 0;
+            assert(load() || fire(&turn));
+            result = draw_contact(f, index, 40, &picture);
+        }
+        assert(result == RV_OK);
+        load();
+        fire(&turn);
+    }
+
+    /* A cover does not wait for the contacts, whether the library is there or not. */
+    for (int there = 0; there < 2; there++) {
+        library = there;
+        contacts_loading = 1;
+        assert(draw_contact(f, 20, 40, &picture) == RV_NOT_READY);
+        rvx_drawing = f;
+        assert(rv_cover_get((rv_extension_handle)f->ctx.self, 30 + (u32)there, 40,
+                            &picture) == RV_NOT_READY);
+        rvx_drawing = NULL;
+        rvx_ui_pass++;
+        dirty = 0;
+        library = 1;
+        assert(there ? load() : fire(&turn));
+        assert(dirty && turn.armed);
+        dirty = contacts_loading = 0;
+        assert(fire(&turn) && dirty);
+        load();
+    }
+
+    /* A video has the decoder. What is there stays. */
+    video = 1;
+    assert(draw_contact(f, 6, 40, &picture) == RV_OK);
+    assert(draw_contact(f, 7, 40, &picture) == RV_NOT_READY && !pending.work);
+    video = 0;
+    int before = decodes;
+    assert(draw_contact(f, 7, 40, &picture) == RV_NOT_READY && pending.work);
+    video = 1;
+    assert(load() && decodes == before && dirty);
+    assert(draw_contact(f, 7, 40, &picture) == RV_NOT_READY && !pending.work);
+    fire(&turn);
+    assert(!dirty && !pending.work);
+    video = 0;
+
+    /* The canvas closes while one loads: nothing is decoded. */
+    assert(draw_contact(f, 8, 40, &picture) == RV_NOT_READY && pending.work);
+    close_canvas();
+    fire(&resting);
+    before = decodes;
+    assert(load() && decodes == before);
+    nothing_left();
 }
 
 static void all(int count, int want)
@@ -658,6 +826,8 @@ int main(void)
     close_canvas();
     nothing_left();
 
+    test_contacts(&a);
+
     /* Anything in any order. */
     srand(7);
     struct frame frames[4];
@@ -666,6 +836,8 @@ int main(void)
         int what = rand() % 40;
         no_memory = rand() % 50 == 0;
         library = rand() % 60 != 0;
+        contacts_loading = rand() % 60 == 0;
+        video = rand() % 60 == 0;
         if (what == 0 && depth < 4)
             open_canvas(frames + depth++, rand() % 2 ? &one : &two);
         else if (what == 1 && depth)
@@ -697,6 +869,16 @@ int main(void)
                         assert(pixel(shown[i]) == color_of((1 + index) | 1u << 16));
                     continue;
                 }
+                if (rand() % 3 == 0) {
+                    u32 index = (u32)rand() % 110;
+                    got[i] = contact(f, index, size, shown + i);
+                    assert(got[i] != RV_BAD_ARGUMENT && got[i] != RV_BAD_CONTEXT &&
+                           !shown[i] == (got[i] != RV_OK));
+                    if (got[i] == RV_OK)
+                        assert(pixel(shown[i]) ==
+                               color_of((1 + index) | COVER_CONTACT << 16));
+                    continue;
+                }
                 got[i] =
                     rv_cover_get((rv_extension_handle)f->ctx.self, id, size, shown + i);
                 assert(got[i] != RV_BAD_ARGUMENT && got[i] != RV_BAD_CONTEXT);
@@ -710,7 +892,7 @@ int main(void)
         }
         assert(held <= BUDGET);
     }
-    no_memory = 0;
+    no_memory = contacts_loading = video = 0;
     library = 1;
     while (depth--)
         close_canvas();

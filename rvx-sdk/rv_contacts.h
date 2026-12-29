@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Apple's contacts, in the order of Extras > Contacts, see docs/contacts.md. The first
- * call after the iPod read them sorts them. No call reads the disk. The contact that is
- * open on Apple's screens stays open. UI task.
+ * call after the iPod read them sorts them. The contact that is open on Apple's screens
+ * stays open. UI task.
  *
  * RV_NOT_READY while the iPod reads the contacts: after the start and after a computer was
  * connected. Try again in a tick. */
@@ -43,5 +43,25 @@ int (rv_contact_count)(uint32_t *count);
  * returns. RV_NOT_FOUND for a contact past the last one too. RV_BAD_ARGUMENT for a small
  * `size`. */
 int (rv_contact_field)(uint32_t contact, uint32_t index, struct rv_contact_field *field);
+
+/* The largest square of rv_contact_photo_get, in pixels. */
+#define RV_CONTACT_PHOTO_SIDE_MAX 240
+
+/* The photo of a contact for rv_gfx_bitmap: the square in its middle as `size` by `size`
+ * pixels, 1 to RV_CONTACT_PHOTO_SIDE_MAX. It works like rv_cover_get: call it in the draw
+ * callback for each photo on screen. It never waits for the disk, and the picture stays
+ * until the draw callback returns. It shares 384 KB with the covers and photos.
+ *
+ * RV_OK: *bitmap is the photo. It is NULL with every other result.
+ * RV_NOT_READY: it loads, or the iPod reads the contacts or the library. The canvas draws
+ * again when that changes. Also while a video plays or is paused in Now Playing. The canvas
+ * does not draw again for that.
+ * RV_NOT_FOUND: there is no such contact, it has no photo, or the iPod cannot show it.
+ * RV_NO_MEMORY: no room beside the other pictures of this draw, or on the heap. The canvas
+ * does not draw again for it.
+ * RV_BAD_CONTEXT: outside a draw callback of the extension.
+ * RV_BAD_ARGUMENT: a wrong size. */
+int (rv_contact_photo_get)(rv_extension_handle self, uint32_t contact, int size,
+                           const void **bitmap);
 
 #endif
