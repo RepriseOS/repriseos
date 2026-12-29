@@ -170,6 +170,7 @@ interface ran.
 | `radio` | `rv_radio_*` | 1,884 |
 | `settings` | `rv_stock_*` | 2,932 |
 | `titlebar` | `rv_gfx_title_bar` | 1,476 |
+| `transitions` | `rv_move_*` | 15,400 |
 | `trial` | none: the trial start of an interface | 1,640 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
@@ -178,6 +179,9 @@ per size, and 21 KB more while it loads. Two seconds after another screen covere
 the canvas only the pictures on it stay, at most 150 KB for a screen where none
 overlap. They go too when less than 1 MB of the heap is free. After the canvas
 closed none stays.
+
+A drawn move between two canvases keeps a copy of one canvas and a second bitmap while it
+runs, 563 KB together with a title bar and 614 KB on full-screen canvases.
 
 With none of them loaded the runtime keeps about 76 KB off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,

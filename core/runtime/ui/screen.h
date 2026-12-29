@@ -182,7 +182,8 @@ struct screen {
     void (*settled)(const struct context *);
     const struct context_row *context_rows;
     u32 context_count;
-    int (*transition_over)(const struct context *, const char *below);
+    const struct rv_move *move;
+    int (*transition_over)(const struct context *, const char *below, struct rv_move *);
     int (*prepare)(const struct context *);
 };
 
@@ -222,8 +223,9 @@ struct frame {
     uint8_t settled;        /* a canvas whose open transition ended */
     uint8_t covered;        /* a canvas another screen covers */
     uint8_t reads_rows;     /* a canvas that read rows of Apple's menus or indicators */
-    uint8_t move;           /* a canvas's rv_transition, chosen at its push */
+    uint8_t transition;     /* a canvas's rv_transition, chosen at its push */
     uint16_t tick_ms;       /* a canvas's, until rv_ui_tick_set */
+    struct rv_move move;    /* of `transition`, over another canvas */
     uint8_t stock_look;     /* never a drawn page */
     uint8_t stock_above;    /* a screen that opened Apple's screen above it: */
     uint8_t menu_kept;      /* the page took the held Menu */

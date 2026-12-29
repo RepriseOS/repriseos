@@ -358,14 +358,15 @@ static void uncovered(const struct context *ctx)
 }
 
 /* The page is not started: it has no rows and no controller. */
-static int transition_over(const struct context *ctx, const char *below)
+static int transition_over(const struct context *ctx, const char *below,
+                           struct rv_move *move)
 {
     struct frame *f = frame_of(ctx);
     struct context own = {.self = f->drawer, .arg = &f->drawn->page, .row = -1};
     u32 outer = rvx_enter(f->drawer);
-    int move = f->drawn->skin->transition_over(&own, below);
+    int chosen = f->drawn->skin->transition_over(&own, below, move);
     rvx_leave(outer);
-    return move;
+    return chosen;
 }
 
 static void tick(const struct context *ctx, u32 elapsed)
@@ -427,6 +428,7 @@ static void wrap(struct frame *f)
                                 .transition = skin->transition > RV_TRANSITION_REVEAL
                                                   ? skin->transition
                                                   : RV_TRANSITION_SLIDE,
+                                .move = skin->move,
                                 .transition_over = skin->transition_over ? transition_over : NULL,
                                 .canvas = {.draw = draw,
                                            .input = input,

@@ -71,7 +71,7 @@ The interface's `input` sees every event first and returns 1 for the ones it use
 
 A status screen's own `input` runs before the interface's.
 
-`wheel_motion`, `menu_long_press`, `fixed_top`, `fixed_bottom`, `.transition_over` and the transitions `RV_TRANSITION_INSTANT`, `RV_TRANSITION_COVER` and `RV_TRANSITION_RISE` of your page canvas apply to the pages it draws. `.transition_over` gets the page as `ctx->arg`. The page has no rows yet. With the `fixed_top` of your own screens your bar stays still when a page opens. A status screen's own `input` does not get the events these add. A progress page keeps a held Menu.
+`wheel_motion`, `menu_long_press`, `fixed_top`, `fixed_bottom`, `.move`, `.transition_over`, `RV_TRANSITION_INSTANT` and the [transitions between canvases](ui.md#a-canvas-over-a-canvas) of your page canvas apply to the pages it draws. `.transition_over` gets the page as `ctx->arg`. The page has no rows yet. With the `fixed_top` of your own screens your bar stays still when a page opens. A status screen's own `input` does not get the events these add. A progress page keeps a held Menu.
 
 `rv_ui_tick_set` changes the tick of the page in front. The next page starts with the `tick_ms` of your page canvas.
 

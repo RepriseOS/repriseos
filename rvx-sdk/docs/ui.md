@@ -73,6 +73,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.layout` | `RV_LAYOUT_FULL` or `RV_LAYOUT_SPLIT` for a list kind; `RV_LAYOUT_AUTO` follows the screen it opens from |
 | `.list.available = fn` | on a list: `fn(ctx, row)` decides whether row `row` of `rows` shows, asked each time the screen opens and on `rv_ui_refresh`; a hidden row keeps its index, pane and `.id`, and rows hosted after it take its place |
 | `.transition` | how a slider or canvas opens; see the table below |
+| `.move` | for a canvas: the edge, the time and the rest of its transition, see [A canvas over a canvas](#a-canvas-over-a-canvas) |
 | `.transition_over` | for a canvas: picks the transition at each push, see [A canvas over a canvas](#a-canvas-over-a-canvas) |
 | `.canvas.background` | for a canvas, what shows behind its drawing and the title bar: `RV_BACKGROUND_ROLE(role)`, `RV_BACKGROUND_BITMAP("asset")` or `RV_BACKGROUND_ABOUT`; NULL is `RV_COLOR_ROLE_BACKGROUND` |
 | `.canvas.full_screen` | 1 for a canvas with no title bar. It fills the screen, 320 x 240. Over a screen of Apple's or one with a title bar the whole screen slides, as Extras > Games opens a game. With `RV_TRANSITION_REVEAL` it opens as Music > Cover Flow, and no title bar drops in. Its `.released` runs up to 2 s after it closes. |
@@ -95,11 +96,17 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `RV_TRANSITION_SLIDE` | as Settings > About |
 | `RV_TRANSITION_FROM_PANE` | from a split list, as Extras > Stopwatch; from anywhere else as `RV_TRANSITION_SLIDE`; closes as Settings > About |
 | `RV_TRANSITION_REVEAL` | over the Main, Music and Videos menus, as Music > Cover Flow; over any other screen as `RV_TRANSITION_SLIDE` |
-| `RV_TRANSITION_COVER` | over a canvas of the same kind: from the right, the screen below stays still; else as `RV_TRANSITION_SLIDE` |
-| `RV_TRANSITION_RISE` | over a canvas of the same kind: from the bottom, the screen below stays still; else as `RV_TRANSITION_SLIDE` |
 | `RV_TRANSITION_INSTANT` | at once, and closes at once. A screen that opens over it uses its own transition. Apple's screens slide |
 
-Two canvases are of the same kind when both have a title bar or both are full-screen.
+The next ones are for a canvas over another one of the same kind. Two canvases are of the same kind when both have a title bar or both are full-screen. Over any other screen they open as `RV_TRANSITION_SLIDE`.
+
+| `.transition` | The canvas |
+|---|---|
+| `RV_TRANSITION_COVER` | moves over the one below, which stays still |
+| `RV_TRANSITION_UNCOVER` | stays still, the one below moves away |
+| `RV_TRANSITION_PARALLAX` | moves over the one below, which moves a third of the way |
+| `RV_TRANSITION_OFFSETS` | moves as you declare, see [Moves of your own](#moves-of-your-own) |
+| `RV_TRANSITION_DRAWN` | is painted picture by picture, see [Drawn moves](#drawn-moves) |
 
 ### Preparing a screen
 
@@ -130,18 +137,100 @@ The content slides and the title bar stays still. Its title changes when the sli
 
 A full-screen canvas draws its own bar. `.canvas.fixed_top` gives the bar's height and `.canvas.fixed_bottom` that of a bar at the bottom. An edge stays still when both canvases give the same number. Else its rows move with their screen. Between a full-screen canvas and one with Apple's title bar the whole screen slides.
 
-`.transition_over(ctx, below)` returns the transition for this push. `below` is the id of your screen under the new one, NULL for any other screen and for a page. `RV_TRANSITION_REVEAL` is an answer only for a screen whose `.transition` it is. Return `RV_TRANSITION_INSTANT` there when your setting turns motion off:
+`.move` changes the direction and the time. It works with `RV_TRANSITION_SLIDE` too:
 
 ```c
-static enum rv_transition moves(const struct rv_context *ctx, const char *below)
+RV_SCREEN_CANVAS("player", RV_TEXT(player), draw, input,
+                 .transition = RV_TRANSITION_COVER,
+                 .move = RV_MOVE(.from = RV_EDGE_BOTTOM, .ms = 400)),
+```
+
+| `struct rv_move` | |
+|---|---|
+| `.from` | the edge the canvas comes from: `RV_EDGE_RIGHT` (the default), `RV_EDGE_LEFT`, `RV_EDGE_BOTTOM` or `RV_EDGE_TOP`. Menu sends it back there |
+| `.ms` | how long the move takes, at most 2000. 0 is 270, as Apple's screens |
+| `.curve` | `RV_CURVE_EASE_OUT` (the default) starts fast and slows down, as Apple's screens. `RV_CURVE_EASE_IN_OUT` starts slowly and slows down. `RV_CURVE_EASE_IN` starts slowly and ends fast. `RV_CURVE_LINEAR` keeps one speed |
+
+`.transition_over(ctx, below, move)` returns the transition for this push. `*move` holds what `.move` declares, or zeros. Change it there for this push. `below` is the id of your screen under the new one, NULL for any other screen and for a page. `RV_TRANSITION_REVEAL` is an answer only for a screen whose `.transition` it is. Return `RV_TRANSITION_INSTANT` there when your setting turns motion off:
+
+```c
+static enum rv_transition moves(const struct rv_context *ctx, const char *below,
+                                struct rv_move *move)
 {
     if (!rv_setting_int_get(ctx->self, MOTION))
         return RV_TRANSITION_INSTANT;
-    return below && !strcmp(below, "player") ? RV_TRANSITION_COVER : RV_TRANSITION_SLIDE;
+    if (!below || strcmp(below, "player"))
+        return RV_TRANSITION_SLIDE;
+    move->from = RV_EDGE_BOTTOM;
+    return RV_TRANSITION_COVER;
 }
 ```
 
 A canvas can open over itself. Give each copy its own `arg`: two copies are on screen during the move.
+
+#### Moves of your own
+
+`RV_TRANSITION_OFFSETS` moves both canvases between two places. `.above` is where the canvas that opens starts. `.below` is where the one below it ends. Both are in percent of the canvas, from -100 to 100. `{100, 0}` is just off the right edge and `{0, -100}` just off the top. `.below_in_front = 1` has the one below in front.
+
+```c
+.transition = RV_TRANSITION_OFFSETS,
+.move = RV_MOVE(.above = {100, 0}, .below = {-50, 0}, .ms = 350),
+```
+
+What neither canvas covers is black.
+
+#### Drawn moves
+
+`RV_TRANSITION_DRAWN` has a function paint every picture of the move. `rv_transitions.h` has ready ones:
+
+| `.draw` | The move | Uses `.from` |
+|---|---|---|
+| `rv_move_card` | the canvas below steps back and dims, the one above slides over it with a shadow | yes |
+| `rv_move_flip` | the two sides of a card that turns | yes |
+| `rv_move_cube` | two sides of a cube that turns | yes |
+| `rv_move_page_turn` | the canvas below turns over like a page | yes |
+| `rv_move_wipe` | a soft edge runs across | yes |
+| `rv_move_blinds` | slats open | yes |
+| `rv_move_cross_fade` | one canvas turns into the other | |
+| `rv_move_fade_through` | the canvas below fades to the background color of the theme, then the one above comes from it | |
+| `rv_move_zoom` | the canvas above grows and fades in. With `.rect` it grows from that place on the canvas, such as a cover | |
+| `rv_move_zoom_through` | both grow, the one below fades away in front | |
+| `rv_move_iris` | a circle opens from the middle | |
+| `rv_move_dissolve` | small squares change one after another | |
+
+```c
+#include "rv_transitions.h"
+
+.transition = RV_TRANSITION_DRAWN,
+.move = RV_MOVE(.draw = rv_move_flip, .from = RV_EDGE_LEFT, .ms = 400),
+```
+
+A function of your own gets the pictures of both canvases and how far the move is:
+
+```c
+/* The canvas above comes in row by row. */
+static void rows(const struct rv_move_frame *f)
+{
+    int shown = f->height * f->progress / 1024;
+    for (int y = 0; y < f->height; y++)
+        memcpy(f->out + y * f->stride, (y < shown ? f->above : f->below) + y * f->stride,
+               f->width * 4);
+}
+```
+
+- `progress` goes from 0 to 1024 when the canvas opens and back to 0 when it closes. The curve is in it.
+- `out` holds an old picture. Write every pixel.
+- The rows that stay still are not in the pictures. `top` is the number of them above `out` on a full-screen canvas.
+- A pixel is `0xffRRGGBB`. The rows are `stride` pixels apart.
+- It runs on the UI task, about 30 times a second. A slow one shows fewer pictures in the same time. Aim for less than 30 ms on an iPod.
+- `rv_gfx_color` and `rv_gfx_mix` work in it. The other `rv_gfx` calls draw nothing.
+- Your function can call a ready one and paint over `out`.
+- The canvases do not redraw during the move.
+- Open and close no screen in it. `rv_ui_push` returns `RV_BAD_CONTEXT` there, and `rv_ui_pop` waits.
+- `.released` of a canvas that closes runs after the move.
+- A drawn move takes about 600 KB of the heap while it runs. Without it the canvas opens at once.
+
+### Rows, ids and closing
 
 A row's `.text`, when set, gives the label each time the row is drawn, for a value that changes. It returns `const char *`: the text of an id comes from `rv_text(self, id)`.
 

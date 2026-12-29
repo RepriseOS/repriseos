@@ -356,11 +356,25 @@ enum rv_transition {
                              other screen it opens as RV_TRANSITION_SLIDE */
     RV_TRANSITION_INSTANT,   /* opens and closes at once, nothing slides. A screen that opens
                              over it uses its own transition */
-    RV_TRANSITION_COVER,     /* comes from the right over the screen below, which stays still */
-    RV_TRANSITION_RISE,      /* comes up from the bottom over the screen below, which stays
-                             still. RV_TRANSITION_COVER and RV_TRANSITION_RISE are for two
-                             canvases with a title bar or two full-screen ones. Any other
-                             pair opens as RV_TRANSITION_SLIDE */
+    /* The next ones are for two canvases with a title bar or two full-screen ones. Any
+     * other pair opens as RV_TRANSITION_SLIDE. */
+    RV_TRANSITION_COVER,    /* moves over the screen below, which stays still */
+    RV_TRANSITION_UNCOVER,  /* the screen below moves away and uncovers it */
+    RV_TRANSITION_PARALLAX, /* moves over the screen below, which moves a third of the way */
+    RV_TRANSITION_OFFSETS,  /* both move as `above` and `below` of the rv_move say */
+    RV_TRANSITION_DRAWN,    /* `draw` of the rv_move paints every picture. Without one it
+                             opens as RV_TRANSITION_SLIDE */
+};
+
+/* The edge a canvas comes from. Menu sends it back there. */
+enum rv_edge { RV_EDGE_RIGHT, RV_EDGE_LEFT, RV_EDGE_BOTTOM, RV_EDGE_TOP };
+
+/* The speed over the time of a move, on the way in and on the way back. */
+enum rv_curve {
+    RV_CURVE_EASE_OUT,    /* starts fast and slows down, as Apple's screens */
+    RV_CURVE_EASE_IN_OUT, /* starts slowly and slows down */
+    RV_CURVE_EASE_IN,     /* starts slowly and ends fast */
+    RV_CURVE_LINEAR,      /* one speed */
 };
 
 /* A bitmap asset of the extension by name, from a PNG in manifest.toml:
@@ -383,6 +397,45 @@ struct rv_rect {
 };
 
 typedef uint32_t rv_color; /* 0xAARRGGBB */
+
+struct rv_move;
+
+/* One picture of an RV_TRANSITION_DRAWN move. `below` and `above` are the pictures of the
+ * two canvases between the rows that stay still, `out` is what shows next. A row starts
+ * `stride` pixels after the one before. A pixel is 0xffRRGGBB. */
+struct rv_move_frame {
+    uint32_t *out; /* it holds an old picture: write every pixel */
+    const uint32_t *below, *above;
+    int width, height, stride;
+    int top;      /* the row of the canvas that row 0 is: its `fixed_top`, else 0 */
+    int progress; /* 0: `below` shows, 1024: `above` shows. The curve is in it. It goes
+                   * back to 0 when the canvas closes */
+    const struct rv_move *move; /* the one of this push */
+};
+
+/* How a canvas moves over another one, for RV_TRANSITION_SLIDE and the ones from
+ * RV_TRANSITION_COVER on. The way back is the same in reverse. All 0 is a move from the
+ * right in the time and with the curve of Apple's screens. */
+struct rv_move {
+    uint8_t from;  /* rv_edge. Not for RV_TRANSITION_OFFSETS */
+    uint8_t curve; /* rv_curve */
+    uint16_t ms;   /* how long it takes, at most 2000. 0: 270, as Apple's screens */
+    /* RV_TRANSITION_OFFSETS: where the canvas above starts and where the one below ends,
+     * in percent of the canvas's width and height, -100 to 100. {100, 0} is just off the
+     * right edge, {0, -100} just off the top. */
+    struct {
+        int8_t x, y;
+    } above, below;
+    uint8_t below_in_front; /* RV_TRANSITION_OFFSETS: 1 has the one below in front */
+    struct rv_rect rect;    /* RV_TRANSITION_DRAWN: a place on the canvas for `draw`, as
+                             * the cover rv_move_zoom grows from */
+    /* RV_TRANSITION_DRAWN: paints one picture, about 30 times a second, on the UI task.
+     * A slow one shows fewer pictures in the same time. The rv_gfx drawing calls draw
+     * nothing here; rv_gfx_color and rv_gfx_mix work. rv_transitions.h has ready ones. */
+    void (*draw)(const struct rv_move_frame *frame);
+};
+/* `.move = RV_MOVE(.from = RV_EDGE_BOTTOM, .ms = 400)` */
+#define RV_MOVE(...) (&(const struct rv_move){__VA_ARGS__})
 
 /* The stock colours of the list screens; a theme may change what a role is. */
 enum rv_color_role {
@@ -835,14 +888,18 @@ struct rv_screen {
      * at most 16, before the system's Cancel row. */
     const struct rv_context_row *context;
     uint32_t context_count;
+    /* Canvas screens: the edge, the time and the rest of `transition` over another
+     * canvas. NULL: from the right, as Apple's screens. */
+    const struct rv_move *move;
     /* Canvas screens: how this one opens now, in place of `transition`. Asked
      * once per push. `below` is the id of the extension's own screen under it,
      * NULL when that is another screen or a page. The pop is the push in reverse.
      * RV_TRANSITION_REVEAL is an answer only for a screen whose `transition` it is.
      * A canvas that draws pages (rv_interface.h) answers for each page, with the page as
-     * ctx->arg. The page has no rows yet. May be NULL. */
-    enum rv_transition (*transition_over)(const struct rv_context *ctx,
-                                          const char *below);
+     * ctx->arg. The page has no rows yet. `*move` holds what `.move` declares, or zeros:
+     * change it for this push. May be NULL. */
+    enum rv_transition (*transition_over)(const struct rv_context *ctx, const char *below,
+                                          struct rv_move *move);
     /* Before the push, so before the first draw, row or text callback:
      * allocate and load what the screen shows here. RV_OK opens the screen.
      * Another rv_result keeps it closed, and rv_ui_push returns that result. No

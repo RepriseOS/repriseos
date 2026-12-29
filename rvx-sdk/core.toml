@@ -221,4 +221,17 @@ exports = [
     { name = "rv_gfx_title_bar", since = "3.0" },
     { name = "rv_gfx_clip", since = "3.0" },
     { name = "rv_gfx_read", since = "3.0" },
+    # Drawn moves between canvases, for `.draw` of an rv_move
+    { name = "rv_move_card", since = "3.0" },
+    { name = "rv_move_flip", since = "3.0" },
+    { name = "rv_move_cube", since = "3.0" },
+    { name = "rv_move_page_turn", since = "3.0" },
+    { name = "rv_move_wipe", since = "3.0" },
+    { name = "rv_move_blinds", since = "3.0" },
+    { name = "rv_move_cross_fade", since = "3.0" },
+    { name = "rv_move_fade_through", since = "3.0" },
+    { name = "rv_move_zoom", since = "3.0" },
+    { name = "rv_move_zoom_through", since = "3.0" },
+    { name = "rv_move_iris", since = "3.0" },
+    { name = "rv_move_dissolve", since = "3.0" },
 ]

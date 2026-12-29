@@ -53,6 +53,8 @@ class PayloadTests(unittest.TestCase):
                 "rvx_pop_to",
                 "rvx_screen_input",
                 "rvx_page_input",
+                "rvx_layer_moves",
+                "rvx_drawn_moves",
                 "rvx_apple_pages",
                 "rvx_contact_page",
                 "rvx_note_pages",

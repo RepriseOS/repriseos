@@ -74,6 +74,34 @@ int rvx_canvas_shows(const struct frame *f, u32 layout);
 PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering,
                                       int pushes, u32 reason);
 
+/* layer_moves.c */
+enum { RVX_FRONT_LAYER = 1 }; /* in a move. The other canvas is in the next one */
+/* The window of a layer, the root window for 0. NULL without one. */
+uint8_t *rvx_layer_window(u32 layer);
+/* The bitmap of a window's two that the next frame does not draw into. A window made
+ * for a move has one. */
+uint8_t *rvx_shown_bitmap(uint8_t *window);
+/* Waits until the display shows the last commit of the layer manager. */
+void rvx_display_wait(const void *layers);
+/* Whether the core moves the layers of `transition`, not Apple's slide. */
+int rvx_layers_move(uint8_t transition, const struct rv_move *move);
+/* Starts the move of `opened`, which enters or leaves: the templates of the canvas
+ * above and the one below, and the rows between those that stay still. */
+void rvx_layers_begin(const struct frame *opened, int entering, u32 above, u32 below,
+                      int rows);
+/* Each pass of the UI loop, before it commits the layers. `starts` until the root
+ * window has the first picture of the move. */
+void rvx_layers_pass(const void *layers, int starts, int fixed_top, int fixed_bottom);
+/* Whether `to` are the pixels a drawn move paints next. */
+int rvx_layers_paint(u32 to);
+/* Whether a move runs: a canvas that closed is still on the screen. */
+int rvx_layers_run(void);
+/* Whether the `draw` of a move runs: no screen opens or closes, which would end the move
+ * and free its pictures. */
+int rvx_layers_painting(void);
+/* The move is over or another one interrupts it. */
+void rvx_layers_end(void);
+
 /* canvas.c */
 /* Ticks canvas `f`, when it has a tick, counting from this moment. */
 void rvx_canvas_start_tick(struct frame *f);

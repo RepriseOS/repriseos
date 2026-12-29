@@ -58,6 +58,7 @@ _Static_assert(offsetof(struct screen, canvas.fixed_top) ==
                        offsetof(struct rv_screen, canvas.fixed_top) &&
                    offsetof(struct screen, canvas.fixed_bottom) ==
                        offsetof(struct rv_screen, canvas.fixed_bottom) &&
+                   offsetof(struct screen, move) == offsetof(struct rv_screen, move) &&
                    offsetof(struct screen, transition_over) ==
                        offsetof(struct rv_screen, transition_over),
                "RVX canvas transition ABI");

@@ -73,7 +73,7 @@ static int slide_in(struct frame *f, u32 screen, u32 *layout,
     int full =
         f->screen->kind == RV_SCREEN_KIND_CANVAS && f->screen->canvas.full_screen;
     u32 t = core_template(template);
-    uint8_t transition = f->move;
+    uint8_t transition = f->transition;
     u32 shown = RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32);
     int slot = template == CORE_TEMPLATE_CANVAS ? core_canvas_slot(shown) : -1;
     const struct frame *under = slot >= 0 ? rvx_canvases.in[slot] : NULL;
@@ -294,20 +294,24 @@ static void choose_move(struct frame *f, void *parent)
     const struct frame *below = f->parent;
     if (below && below->ctx.controller != parent)
         below = NULL;
-    f->move = f->screen->transition;
     if (rvx_power_screen(f->stock_screen)) {
-        f->move = RV_TRANSITION_INSTANT;
+        f->transition = RV_TRANSITION_INSTANT;
         return;
     }
-    if (!f->screen->transition_over)
-        return;
-    int own = below && below->ctx.self == rvx_drawer(f) && !below->page;
-    int move = f->screen->transition_over(&f->ctx, own ? below->screen->id : NULL);
+    int chosen = f->screen->transition;
+    if (f->screen->move)
+        f->move = *f->screen->move;
+    if (f->screen->transition_over) {
+        int own = below && below->ctx.self == rvx_drawer(f) && !below->page;
+        chosen = f->screen->transition_over(&f->ctx, own ? below->screen->id : NULL,
+                                            &f->move);
+    }
     /* Only a screen that declares RV_TRANSITION_REVEAL has the layout for it. */
-    if (move < 0 || move > RV_TRANSITION_RISE ||
-        (move == RV_TRANSITION_REVEAL && f->screen->transition != move))
-        move = RV_TRANSITION_SLIDE;
-    f->move = (uint8_t)move;
+    if (chosen < 0 || chosen > RV_TRANSITION_DRAWN ||
+        (chosen == RV_TRANSITION_REVEAL && f->screen->transition != chosen) ||
+        (chosen == RV_TRANSITION_DRAWN && !f->move.draw))
+        chosen = RV_TRANSITION_SLIDE;
+    f->transition = (uint8_t)chosen;
 }
 
 /* Apple's lists, questions and texts are read by the pages library and show only
@@ -386,7 +390,7 @@ static int present(struct frame *f, void *parent)
                              : f->split ? Transition_Standard
                                         : Transition_ScreenPush;
             u32 opens_on = layout;
-            f->move = f->screen->transition;
+            f->transition = f->screen->transition;
             if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
                 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_SLIDER, from);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
@@ -612,7 +616,7 @@ int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
 
 int rvx_push(Pkg *p, const char *id, void *arg)
 {
-    if (rvx_drawing)
+    if (rvx_drawing || rvx_layers_painting())
         return RV_BAD_CONTEXT;
     if (!rvx_top_controller() || rvx_locked())
         return RV_NOT_READY;
@@ -670,7 +674,7 @@ void rvx_pop_frame(struct frame *f)
     if (!f || f->leaving || f->root)
         return;
     if (f->ctx.controller == rvx_top_controller() && f == rvx_shown() &&
-        !rvx_stand_in.opening) {
+        !rvx_stand_in.opening && !rvx_layers_painting()) {
         ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
         return;
     }
@@ -863,8 +867,10 @@ int rvx_retire_frames(void)
     const struct rvx_media_list_calls *media = rvx_media_list_library();
     if (media && media->tick())
         waiting = 1;
+    /* The canvas that closed and its module stay until its move is over. */
+    int moves = rvx_layers_run();
     for (struct frame *f = rvx_closing; f; f = f->parent)
-        if (f->retiring && --f->retiring)
+        if (f->retiring && (moves || --f->retiring))
             waiting = 1;
     /* `released` can open and close screens, so each search starts again. The
      * frame keeps its module loaded until the callback returned. */

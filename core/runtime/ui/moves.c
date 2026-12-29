@@ -30,8 +30,6 @@ void rvx_canvas_forget(const struct frame *f)
             rvx_canvases.in[i] = NULL;
 }
 
-enum { MOVE_MS = 270, FRONT_LAYER = 1, COMMIT_MS = 50 };
-
 /* The display changes layers at a refresh. At the start of a move the body of the root
  * window's picture turns transparent, and the two canvases show in layers below it.
  * Window_SwapBuffers then copies that picture into the buffer still on display, before
@@ -47,23 +45,6 @@ static struct {
     uint8_t runs;
 } move_now;
 
-static uint8_t *layer_window(u32 layer)
-{
-    uint8_t *root = NATIVE_CALL(UI_GetRootView)();
-    return NATIVE_CALL(UI_GetCompositorLayer)(
-        RV_FIELD(root, RootView_compositor, void *), layer);
-}
-
-/* The bitmap of a window's two that the next frame does not draw into. A window made
- * for a move has one. */
-static uint8_t *shown_bitmap(uint8_t *window)
-{
-    uint8_t *first = RV_FIELD(window, Window_bitmap, uint8_t *),
-            *second = RV_FIELD(window, Window_back_bitmap, uint8_t *);
-    return second && RV_FIELD(window, Window_draw_bitmap, uint8_t *) == first ? second
-                                                                              : first;
-}
-
 static struct {
     void *to;
     const void *from;
@@ -72,7 +53,9 @@ static struct {
 
 static u32 copy_frame(u32 to, u32 from, u32 bytes, const void *next)
 {
-    uint8_t *window = starts ? layer_window(0) : NULL;
+    if (rvx_layers_paint(to))
+        return to; /* the next picture replaces every pixel */
+    uint8_t *window = starts ? rvx_layer_window(0) : NULL;
     uint8_t *drawn = window ? RV_FIELD(window, Window_draw_bitmap, uint8_t *) : NULL;
     if (!drawn || RV_FIELD(drawn, Bitmap_pixels, u32) != to)
         return rvx_next(next, to, from, bytes, 0, 0, 0);
@@ -95,13 +78,12 @@ static __attribute__((noinline)) PATCH_ARM void copy_late(void)
  * display shows the change. */
 static u32 commit(u32 layers, const void *next)
 {
+    rvx_layers_pass((const void *)layers, starts, move_now.fixed_top,
+                    move_now.fixed_bottom);
     u32 result = rvx_next(next, layers, 0, 0, 0, 0, 0);
     if (!late_copy.bytes)
         return result;
-    const volatile uint8_t *committed =
-        (const volatile uint8_t *)layers + GraniteLayerManager_committed;
-    for (u32 ms = 0; ms < COMMIT_MS && *committed; ms++)
-        NATIVE_CALL(Scheduler_YieldOrDelay)(1);
+    rvx_display_wait((const void *)layers);
     copy_late();
     return result;
 }
@@ -117,6 +99,22 @@ void rvx_moves_bind(void)
     };
     for (u32 i = 0; i < sizeof hooks / sizeof *hooks; i++)
         rvx_bind_core(&hooks[i]);
+}
+
+/* The shadow of Apple's title bar lies over the first rows of the canvas. */
+enum { BAR_SHADOW = 4 };
+
+/* Puts `in` below what `out` has: black with an alpha, or nothing. */
+static void copy_under(u32 *out, const u32 *in, int width)
+{
+    for (int x = 0; x < width; x++) {
+        u32 shadow = out[x] >> 24, c = in[x];
+        if (!shadow)
+            out[x] = c;
+        else if (shadow < 255) /* rounded as Apple's own drawing of the shadow */
+            out[x] = (c | 0xff000000) - (((c & 0xff00ff) * shadow >> 8) & 0xff00ff) -
+                     (((c & 0xff00) * shadow >> 8) & 0xff00);
+    }
 }
 
 /* The end of a move deletes the windows of the two canvases, and their layers go off
@@ -135,9 +133,9 @@ static void keep_picture(void)
     void *view =
         NATIVE_CALL(UI_ResolveTemplateView)(manager, core_canvas_template(slot), NULL);
     uint8_t *window = view ? NATIVE_CALL(View_GetWindow)(view) : NULL,
-            *root = layer_window(0);
-    uint8_t *from = window && window != root ? shown_bitmap(window) : NULL,
-            *to = root ? shown_bitmap(root) : NULL;
+            *root = rvx_layer_window(0);
+    uint8_t *from = window && window != root ? rvx_shown_bitmap(window) : NULL,
+            *to = root ? rvx_shown_bitmap(root) : NULL;
     if (!from || !to || RV_FIELD(from, Bitmap_bits_per_pixel, u32) != 32 ||
         RV_FIELD(to, Bitmap_bits_per_pixel, u32) != 32)
         return;
@@ -153,16 +151,19 @@ static void keep_picture(void)
             continue;
         uint8_t *out = RV_FIELD(to, Bitmap_pixels, uint8_t *) +
                        (u32)(y + row) * RV_FIELD(to, Bitmap_stride, u32);
-        __builtin_memcpy(out,
-                         RV_FIELD(from, Bitmap_pixels, const uint8_t *) +
-                             (u32)row * RV_FIELD(from, Bitmap_stride, u32),
-                         (u32)width * 4);
+        const u32 *in = (const u32 *)(RV_FIELD(from, Bitmap_pixels, const uint8_t *) +
+                                      (u32)row * RV_FIELD(from, Bitmap_stride, u32));
+        if (y + row < move_now.fixed_top + BAR_SHADOW)
+            copy_under((u32 *)out, in, width);
+        else
+            __builtin_memcpy(out, in, (u32)width * 4);
         NATIVE_CALL(DataCache_CleanRange)(out, (u32)width * 4);
     }
 }
 
 static PATCH_ARM void move_ends(u32 id)
 {
+    rvx_layers_end();
     keep_picture();
     NATIVE_CALL(UI_RunAnimationEndAction)(id);
 }
@@ -181,39 +182,6 @@ static void watch_ends(void)
                              ADDR_UI_RunAnimationEndAction)
             RV_FIELD(animation, Animation_end_function, u32) = (u32)move_ends;
     }
-}
-
-/* Moves the canvas view of `template` in the layer in front of the other's,
- * which stays still: in from (x, y), or out to it. What UI_SlideLayerIn and
- * UI_SlideLayerOut do, for any direction. Without memory for the layer the view
- * shows or hides at once. */
-static void move_front(u32 template, int in, int x, int y)
-{
-    void *manager = NATIVE_CALL(UI_GetLayoutManager)();
-    void *view = NATIVE_CALL(UI_ResolveTemplateView)(manager, template, NULL);
-    ((void (*)(void *, void *, u32, int, int))ADDR_UI_MoveViewToLayer)(
-        manager, view, FRONT_LAYER, in, 0);
-    void *window = layer_window(FRONT_LAYER);
-    if (!window)
-        return;
-    int32_t away[2] = {x, y}, home[2] = {0, 0};
-    if (in)
-        NATIVE_CALL(Window_SetOrigin)(window, away);
-    void *moves =
-        NATIVE_CALL(UI_CreateTransitionAnimation)(manager, NULL, window, MOVE_MS, 0, 1);
-    u32 id = RV_FIELD(moves, Animation_id, u32);
-    /* Adds the way from the window's origin to a point. */
-    ((void (*)(void *, void *, void *, const int32_t *, int))ADDR_UI_AddWindowMove)(
-        manager, moves, window, in ? home : away, 0);
-    NATIVE_CALL(AnimationEndAction_ConstructWithWindow)(
-        NATIVE_CALL(Runtime_OperatorNew)(AnimationEndAction_bytes), id, view, window,
-        in ? AnimationEndKind_DeleteWindow : AnimationEndKind_DeleteWindowAndHide);
-    void *scheduler = NATIVE_CALL(AnimationScheduler_Get)();
-    ((void (*)(void *, void *))ADDR_AnimationScheduler_Add)(scheduler, moves);
-    ((void (*)(void *, u32, u32))ADDR_AnimationScheduler_SetEndFunction)(
-        scheduler, id, ADDR_UI_RunAnimationEndAction);
-    ((void (*)(void *, const u32 *))ADDR_U32Vector_Append)(
-        (uint8_t *)manager + LayoutManager_pending_animations, &id);
 }
 
 /* A canvas shows its layout. Over another canvas, on a push and on a pop, it
@@ -253,8 +221,8 @@ PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering
     int moves = old && !bare && before != old->native->id + CORE_REVEAL_LAYOUT &&
                 (!*saved || *saved == Transition_ScreenPush) &&
                 !old->screen->canvas.full_screen == !f->screen->canvas.full_screen;
-    int move = entering ? f->move : old ? old->move : 0;
-    if (!moves || move == RV_TRANSITION_INSTANT) {
+    const struct frame *opened = entering ? f : old;
+    if (!moves || opened->transition == RV_TRANSITION_INSTANT) {
         if (moves)
             *saved = Transition_Instant;
         stock(controller, layout, entering, pushes, reason);
@@ -275,13 +243,10 @@ PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering
      * 1, the old in layer 2. */
     int16_t old_styles[2] = {-1, InstanceStyle_ListSlide},
             new_styles[2] = {InstanceStyle_ListSlide, -1};
-    int over = move == RV_TRANSITION_COVER || move == RV_TRANSITION_RISE;
-    if (over && entering) {
-        old_styles[1] = InstanceStyle_StillLayer2;
-        new_styles[0] = InstanceStyle_InPlace;
-    } else if (over) {
+    int layers = rvx_layers_move(opened->transition, &opened->move);
+    if (layers) {
         old_styles[1] = InstanceStyle_InPlaceAfterSlides;
-        new_styles[0] = InstanceStyle_StillLayer2;
+        new_styles[0] = InstanceStyle_InPlace;
     }
     u32 old_view = core_canvas_template(from), new_view = core_canvas_template(to);
     core_clone_swap_styles(before, old_view, old_styles);
@@ -302,10 +267,11 @@ PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering
         rvx_canvas_leaves();
         return;
     }
-    if (over)
-        move_front(entering ? new_view : old_view, entering,
-                   move == RV_TRANSITION_COVER ? RVX_SCREEN_WIDTH : 0,
-                   move == RV_TRANSITION_COVER ? 0 : RVX_SCREEN_HEIGHT);
+    if (layers)
+        rvx_layers_begin(opened, entering, entering ? new_view : old_view,
+                         entering ? old_view : new_view,
+                         RVX_SCREEN_HEIGHT - rvx_canvases.fixed_top -
+                             rvx_canvases.fixed_bottom);
     starts = move_now.runs = 1;
     move_now.fixed_top = rvx_canvases.fixed_top;
     move_now.fixed_bottom = rvx_canvases.fixed_bottom;

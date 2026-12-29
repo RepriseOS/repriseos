@@ -89,6 +89,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | `rv_photos.h` | [Photos](photos.md): the photo albums, their pictures and the slideshow |
 | `rv_calendar.h` | [Calendars](calendar.md): the events between two times, the To Do's and their texts |
 | `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
+| `rv_transitions.h` | The [drawn moves](ui.md#drawn-moves) between two canvases |
 | `rv_contacts.h` | [Contacts](contacts.md): the number of contacts and the fields of one |
 | `rv_system.h` | [System](system.md): the clock, the wait, disk mode and Apple's pictures |
 | `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio, reconnect, accessory supply |

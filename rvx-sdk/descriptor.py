@@ -34,7 +34,7 @@ SIZES = {
     "rv_setting": 44,
     "rv_row": 28,
     "rv_context_row": 32,
-    "rv_screen": 92,
+    "rv_screen": 96,
     "rv_menu_entry": 68,
 }
 OFFSETS = {

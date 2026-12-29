@@ -135,6 +135,14 @@ static int status_input(const struct context *ctx, const struct input *in)
     return 0;
 }
 
+static int slower(const struct context *ctx, const char *below, struct rv_move *move)
+{
+    const struct rv_page *page = ctx->arg;
+    assert(!__builtin_strcmp(page->screen, "list") && !__builtin_strcmp(below, "below"));
+    move->ms *= 2;
+    return RV_TRANSITION_PARALLAX;
+}
+
 static struct screen skins[] = {{.id = "page",
                                  .kind = RV_SCREEN_KIND_CANVAS,
                                  .transition = RV_TRANSITION_INSTANT,
@@ -265,6 +273,18 @@ int main(void)
     skins[0].transition = RV_TRANSITION_REVEAL;
     open_page(&f, &list);
     assert(f.screen->transition == RV_TRANSITION_SLIDE);
+    free_page(&f);
+
+    /* A page moves as the page canvas declares, or as it answers for the page. */
+    static const struct rv_move cover = {.from = RV_EDGE_LEFT, .ms = 400};
+    skins[0].transition = RV_TRANSITION_COVER;
+    skins[0].move = &cover;
+    skins[0].transition_over = slower;
+    open_page(&f, &list);
+    assert(f.screen->transition == RV_TRANSITION_COVER && f.screen->move == &cover);
+    struct rv_move move = cover;
+    assert(f.screen->transition_over(&f.ctx, "below", &move) == RV_TRANSITION_PARALLAX);
+    assert(move.from == RV_EDGE_LEFT && move.ms == 800);
     free_page(&f);
     return 0;
 }
