@@ -253,7 +253,7 @@ static PATCH_ARM u32 read_request(uint8_t *usb, u32 *length, const void *next)
         bytes = 1;
     } else if (usb_function.configured && (s->type & 0x7f) != 0) {
         bytes = control(s, buf);
-        /* USB Debug and Apple answer the vendor reads the function leaves. */
+        /* Developer Tools and Apple answer the vendor reads the function leaves. */
         if (bytes < 0 && s->type == 0xc0)
             return rvx_next(next, (u32)usb, (u32)length, 0, 0, 0, 0);
         if (bytes > RV_USB_CONTROL_IN_BYTES)

@@ -530,7 +530,11 @@ fn print_boot(boot: &BootTimes, hz: u32, json: bool, out: &mut impl Write) -> Cl
             format!("{:.3} s", seconds(ticks, hz))
         }
     };
-    writeln!(out, "Clock at usb-debug's entry: {}", point(boot.entry))?;
+    writeln!(
+        out,
+        "Clock at Developer Tools' start: {}",
+        point(boot.entry)
+    )?;
     writeln!(out, "First main menu: {}", point(boot.main_menu))?;
     writeln!(out, "First UI timer tick: {}", point(boot.first_idle))?;
     writeln!(

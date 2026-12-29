@@ -42,11 +42,11 @@ unprotected between commands and while it enters DFU, so run
 done. Only one holder exists at a time; DFU commands refuse to run while the
 desktop installer holds the keys.
 
-`reprise debug` talks to an iPod running the USB Debug extension, over vendor
+`reprise debug` talks to an iPod running the Developer Tools extension, over vendor
 control requests in normal mode. `reprise debug --help` lists the commands.
-Turn on Debugging in Settings > USB Debug first. The iPod does not answer while
+Turn on Debugging in Settings > Developer > USB Debug first. The iPod does not answer while
 it is off. While Debugging is on, connecting USB does not enter disk mode. Disk
-Mode in Settings > USB Debug, or `reprise debug disk-mode on`, lets a computer
+Mode in Settings > Developer > USB Debug, or `reprise debug disk-mode on`, lets a computer
 mount the iPod.
 
 `reprise debug mount` mounts the iPod once, and `reprise debug unmount` ejects it.
@@ -56,7 +56,7 @@ to the iPod and restarts it. Themes alone need no restart. These commands run on
 macOS and Linux, with one iPod connected. Linux needs `udisksctl` and `busctl`.
 
 The wire protocol is in the extension's
-[PROTOCOL.md](https://github.com/RepriseOS/extensions/blob/main/extensions/usb-debug/PROTOCOL.md).
+[PROTOCOL.md](https://github.com/RepriseOS/extensions/blob/main/extensions/developer-tools/PROTOCOL.md).
 
 | Command | Limits |
 |---|---|
