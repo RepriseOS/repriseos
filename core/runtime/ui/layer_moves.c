@@ -132,6 +132,29 @@ void rvx_layers_end(void)
     now.above = NULL;
 }
 
+void rvx_layers_complete_text(uint8_t *window, int top, int bottom)
+{
+    if (!rvx_build_wanted_glyphs())
+        return;
+    uint8_t *bitmap = window && window != rvx_layer_window(0)
+                          ? RV_FIELD(window, Window_draw_bitmap, uint8_t *)
+                          : NULL;
+    if (!bitmap) {
+        osos_ui_invalidate();
+        return;
+    }
+    const int32_t *bounds = &RV_FIELD(bitmap, Bitmap_bounds, const int32_t);
+    NATIVE_CALL(Window_Redraw)(window, bounds);
+    NATIVE_CALL(DataCache_CleanRange)(pixels(bitmap),
+                                      (u32)(bounds[2] - bounds[0]) *
+                                          RV_FIELD(bitmap, Bitmap_stride, u32));
+    if (top)
+        osos_ui_invalidate_rect((const int32_t[]){0, 0, top, RVX_SCREEN_WIDTH});
+    if (bottom)
+        osos_ui_invalidate_rect((const int32_t[]){RVX_SCREEN_HEIGHT - bottom, 0,
+                                                  RVX_SCREEN_HEIGHT, RVX_SCREEN_WIDTH});
+}
+
 static u32 duration(const struct rv_move *move)
 {
     return !move->ms ? APPLE_MS : move->ms > LONGEST_MS ? LONGEST_MS : move->ms;

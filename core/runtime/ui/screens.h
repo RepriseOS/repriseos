@@ -92,6 +92,11 @@ void rvx_layers_begin(const struct frame *opened, int entering, u32 above, u32 b
 /* Each pass of the UI loop, before it commits the layers. `starts` until the root
  * window has the first picture of the move. */
 void rvx_layers_pass(const void *layers, int starts, int fixed_top, int fixed_bottom);
+/* Before the first picture of a move: builds the characters the canvases asked for and
+ * draws the canvas in `window` again with them. The root window has its `top` and
+ * `bottom` rows that stay still and draws them in the next pass. Without a layer for the
+ * canvas the whole root window does. */
+void rvx_layers_complete_text(uint8_t *window, int top, int bottom);
 /* Whether `to` are the pixels a drawn move paints next. */
 int rvx_layers_paint(u32 to);
 /* Whether a move runs: a canvas that closed is still on the screen. */

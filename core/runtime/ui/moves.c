@@ -38,6 +38,8 @@ void rvx_canvas_forget(const struct frame *f)
  * first copy of a move waits until the UI task has committed the layers after the frame
  * and the display shows them. */
 static uint8_t starts;
+/* The canvas that comes in may have drawn text without its new characters. */
+static uint8_t first_text;
 
 /* The move on screen. The next one sets rvx_canvases before this one ends. */
 static struct {
@@ -74,10 +76,27 @@ static __attribute__((noinline)) PATCH_ARM void copy_late(void)
     late_copy.bytes = 0;
 }
 
+/* The window of the canvas that stays. */
+static uint8_t *canvas_window(void)
+{
+    void *manager = NATIVE_CALL(UI_GetLayoutManager)();
+    void *view = NATIVE_CALL(UI_ResolveTemplateView)(
+        manager, core_canvas_template(rvx_canvases.shown), NULL);
+    return view ? NATIVE_CALL(View_GetWindow)(view) : NULL;
+}
+
 /* GraniteLayerManager_Update sets `committed` when a layer changed. It goes when the
  * display shows the change. */
 static u32 commit(u32 layers, const void *next)
 {
+    if (first_text) {
+        first_text = starts;
+        /* Behind Apple's title bar a canvas has no text. */
+        const struct frame *f = rvx_canvases.in[rvx_canvases.shown];
+        int own = f && f->screen->canvas.full_screen;
+        rvx_layers_complete_text(canvas_window(), own ? move_now.fixed_top : 0,
+                                 own ? move_now.fixed_bottom : 0);
+    }
     rvx_layers_pass((const void *)layers, starts, move_now.fixed_top,
                     move_now.fixed_bottom);
     u32 result = rvx_next(next, layers, 0, 0, 0, 0, 0);
@@ -272,7 +291,7 @@ PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering
                          entering ? old_view : new_view,
                          RVX_SCREEN_HEIGHT - rvx_canvases.fixed_top -
                              rvx_canvases.fixed_bottom);
-    starts = move_now.runs = 1;
+    starts = first_text = move_now.runs = 1;
     move_now.fixed_top = rvx_canvases.fixed_top;
     move_now.fixed_bottom = rvx_canvases.fixed_bottom;
     watch_ends();

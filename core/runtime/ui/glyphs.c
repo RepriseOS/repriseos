@@ -5,8 +5,9 @@
  * A font draws only characters that were built for it. Apple builds those of a contact
  * or an event for the fonts of its own screens, and a canvas can draw the text in
  * another one. A text with a character that its font was not asked for since Apple last
- * freed strikes asks for it. A draw may not build, so rvx_canvas_drawn does, and the
- * screen draws again with the new characters.
+ * freed strikes asks for it. A draw may not build. rvx_canvas_drawn does, and
+ * rvx_layers_complete_text at the start of a move. The screen then draws again with the
+ * new characters.
  *
  * Apple's preload collects the characters of all screens in many steps and then builds
  * font by font. A build in between would take what it has collected so far. */

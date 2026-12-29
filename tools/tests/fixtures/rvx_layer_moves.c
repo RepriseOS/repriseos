@@ -182,6 +182,33 @@ void rvx_leave(u32 outer)
     assert(outer == 7);
 }
 
+static int wanted, all_redrawn;
+static void *redrawn;
+static int32_t redrawn_top, redrawn_rows, still[4];
+static int stills;
+
+int rvx_build_wanted_glyphs(void)
+{
+    int built = wanted;
+    wanted = 0;
+    return built;
+}
+
+static void fake_Window_Redraw(void *window, const int32_t *rect)
+{
+    redrawn = window;
+    redrawn_top = rect[0];
+    redrawn_rows = rect[2] - rect[0];
+}
+
+static void invalidate_rect(const int32_t *rect)
+{
+    memcpy(still, rect, sizeof still);
+    stills++;
+}
+
+#define osos_ui_invalidate() (void)all_redrawn++
+#define osos_ui_invalidate_rect invalidate_rect
 #include "../../../core/runtime/ui/layer_moves.c"
 
 enum { ABOVE = 11, BELOW = 22 };
@@ -285,6 +312,30 @@ int main(void)
         pass(0);
         assert(is_at(ABOVE, halfway[curve], 0));
     }
+
+    /* New characters: the given window draws again, once, and the rows of the root that
+     * stay still. Without a layer the whole root does. */
+    rvx_layers_complete_text(windows[0].bytes, 0, 0);
+    assert(!redrawn && !all_redrawn);
+    wanted = 1;
+    rvx_layers_complete_text(windows[0].bytes, 0, 0);
+    assert(redrawn == windows[0].bytes && redrawn_top == TOP && redrawn_rows == ROWS);
+    assert(!all_redrawn && !stills);
+    redrawn = NULL;
+    rvx_layers_complete_text(windows[0].bytes, TOP, 24);
+    assert(!redrawn && !stills);
+    wanted = 1;
+    rvx_layers_complete_text(windows[0].bytes, TOP, 0);
+    assert(redrawn && stills == 1 && !still[0] && still[2] == TOP && still[3] == 320);
+    wanted = 1;
+    rvx_layers_complete_text(windows[0].bytes, 0, 24);
+    assert(stills == 2 && still[0] == 240 - 24 && still[2] == 240);
+    redrawn = NULL;
+    wanted = 1;
+    rvx_layers_complete_text(root.bytes, TOP, 0);
+    wanted = 1;
+    rvx_layers_complete_text(NULL, TOP, 0);
+    assert(!redrawn && all_redrawn == 2 && stills == 2);
 
     /* A drawn move: outside until the first picture, then one bitmap after the other. */
     const struct rv_move drawn = {.draw = draw, .ms = 1000};
