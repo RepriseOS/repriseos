@@ -119,6 +119,38 @@ int main(void)
     assert(send(InputEvent_ButtonPressAndHold, UIKey_Menu, 0, 0, NULL) == 1 && calls == 1);
     frame.root = 0;
 
+    /* A release whose press went to another screen. */
+    static const uint32_t keys[] = {UIKey_Center, UIKey_Play, UIKey_Previous, UIKey_Next};
+    for (unsigned i = 0; i < 4; i++)
+        for (answer = 0; answer < 2; answer++) {
+            assert(send(InputEvent_ButtonUp, keys[i], 0, 0, NULL) == 1 && !calls);
+            assert(send(InputEvent_ButtonDown, keys[i], 0, 0, NULL) == answer && calls == 1);
+            assert(send(InputEvent_ButtonUp, keys[i], 0, 0, NULL) == answer && calls == 1);
+            assert(last.kind == RV_INPUT_KIND_RELEASE);
+            assert(send(InputEvent_ButtonDown, keys[i], 0, 0, NULL) == answer && calls == 1);
+            assert(send(InputEvent_ButtonPressAndHold, keys[i], 0, 0, NULL) == answer);
+            assert(calls == 1);
+            /* Another screen took the button meanwhile. */
+            struct frame above = {.screen = &canvas, .ctx.controller = &above};
+            open_frame = &above;
+            assert(rvx_screen_input(&above, InputEvent_ButtonDown,
+                                    (uint32_t[8]){[7] = keys[i]}) == answer);
+            open_frame = &frame;
+            assert(send(InputEvent_ButtonUp, keys[i], 0, 0, NULL) == 1 && !calls);
+        }
+    answer = 0;
+    assert(!send(InputEvent_ButtonUp, UIKey_Menu, 0, 0, NULL) && calls == 1);
+    /* Apple's volume stops with it. */
+    assert(!send(InputEvent_ButtonUp, UIKey_RemoteVolumeUp, 0, 0, NULL) && !calls);
+    assert(!send(InputEvent_ButtonUp, UIKey_AudioVolumeDown, 0, 0, NULL) && !calls);
+    /* No release followed the long press, and one of Apple's screens is no frame. */
+    send(InputEvent_ButtonDown, UIKey_Center, 0, 0, NULL);
+    send(InputEvent_ButtonPressAndHold, UIKey_Center, 0, 0, NULL);
+    assert(send(InputEvent_ButtonUp, UIKey_Center, 0, 0, NULL) == 1 && !calls);
+    send(InputEvent_ButtonDown, UIKey_Center, 0, 0, NULL);
+    rvx_input_covered(&frame);
+    assert(send(InputEvent_ButtonUp, UIKey_Center, 0, 0, NULL) == 1 && !calls);
+
     /* A drawn progress page keeps its buttons. */
     static const struct screen progress = {.kind = RV_SCREEN_KIND_PROGRESS};
     frame.page = &progress;

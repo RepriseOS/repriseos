@@ -10,9 +10,9 @@
  * raises the multiplier ceiling to 32. */
 enum { WHEEL_THRESHOLD = 4, WHEEL_INTERVAL = 350, WHEEL_MAX_MULTIPLIER = 32 };
 static u32 wheel[WheelAccumulator_bytes / 4];
-/* The buttons whose press the screen on top consumed, so their release is its
- * too, and the screen that saw them. */
-static uint8_t pressed;
+/* The buttons whose press the screen on top saw and those of them it consumed, so
+ * their release is its too, and the screen. */
+static uint8_t seen, pressed;
 static const struct frame *pressed_frame;
 /* The canvas the last button event went to, and when. NULL for Menu: a held Menu
  * makes Apple's Navigator_PopToMainScreen push a controller over the Main menu,
@@ -52,6 +52,8 @@ void rvx_input_covered(const struct frame *f)
     if (p && button_frame == f &&
         NATIVE_CALL(Clock_GetMicroseconds)() - button_us < OPENED_BY_BUTTON_US)
         p->used = 1;
+    if (pressed_frame == f)
+        pressed_frame = NULL;
 }
 
 static int key_of(u32 key)
@@ -161,6 +163,21 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
             RV_FIELD(e, InputEvent_kind, u32) = InputEvent_ButtonPressAndHold;
         return 0;
     }
+    uint8_t bit = (uint8_t)(1u << in.button);
+    if (in.kind != RV_INPUT_KIND_WHEEL && f != pressed_frame) {
+        seen = pressed = 0;
+        pressed_frame = f;
+    }
+    int unseen = !(seen & bit);
+    if (in.kind == RV_INPUT_KIND_PRESS)
+        seen |= bit;
+    else if (in.kind != RV_INPUT_KIND_WHEEL)
+        seen &= ~bit; /* no release follows a long press */
+    /* The press went to another screen. Apple's volume moves until it gets the
+     * release. */
+    if (in.kind == RV_INPUT_KIND_RELEASE && unseen && in.button != RV_BUTTON_MENU &&
+        in.button != RV_BUTTON_REMOTE_CENTER)
+        return in.button != RV_BUTTON_VOLUME_UP && in.button != RV_BUTTON_VOLUME_DOWN;
     void *controller = f->ctx.controller;
     int consumed = s->kind == RV_SCREEN_KIND_STATUS ?
                    s->status.input && s->status.input(&f->ctx, &in) :
@@ -176,11 +193,6 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
         in.button == RV_BUTTON_REMOTE_CENTER)
         return consumed;
     int kept = f->root && in.button == RV_BUTTON_MENU;
-    uint8_t bit = (uint8_t)(1u << in.button);
-    if (f != pressed_frame) {
-        pressed = 0;
-        pressed_frame = f;
-    }
     if (in.kind == RV_INPUT_KIND_PRESS) {
         pressed = consumed ? pressed | bit : pressed & ~bit;
         return consumed || kept;
