@@ -100,6 +100,10 @@ int core_templates_coverless(uint32_t layout)
  *   Cover Flow it leaves and returns in place with the list.
  * - Cover Flow stays on screen until the menu without covers slid back, by
  *   its style for the menu with covers.
+ *
+ * The full-screen background holds still for a full screen, and stays under one that has
+ * none. It hides after the slide here: the photos of the slideshow show in a display
+ * layer below the window.
  */
 static void restyle_templates(void)
 {
@@ -107,6 +111,10 @@ static void restyle_templates(void)
     const uint8_t *covers = template_view(RES_MenuPreview_Artwork_Template);
     uint8_t *background = template_view(RES_Background_Template);
     uint8_t *flow = template_view(RES_CoverFlow_Template);
+    uint8_t *full = template_view(RES_FullScreenImage_Template);
+    if (full)
+        full[TemplateView_leave_styles + LayoutKind_FullScreen] =
+            InstanceStyle_InPlaceAfterSlides;
     if (settings && covers && background && flow) {
         for (uint32_t i = 0; i < sizeof coverless_panes / sizeof coverless_panes[0];
              i++) {
@@ -159,7 +167,7 @@ void core_templates_register(void)
  * bank's copy is changed in place, before the template is built from it.
  *
  * It hides for another full screen. The canvas's template is a copy of the
- * full-screen background's, which stays on screen for one. */
+ * full-screen background's, which holds still for one. */
 static void slide_like_brightness(uint32_t id)
 {
     static const uint8_t kinds[] = {LayoutKind_Menu, LayoutKind_SplitList,
