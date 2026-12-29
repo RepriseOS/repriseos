@@ -337,11 +337,16 @@ RVX_BOOT static void load_extensions(void)
             rvx_text_load(p);
             p->failure = RVX_FAIL_DISABLED;
         }
+    u32 total = 0, done = 0;
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        total++;
     /* A library starts with the first extension that lists it, and stops
      * again when every such extension failed. */
-    for (Pkg *p = rvx_packages; p; p = p->next)
+    for (Pkg *p = rvx_packages; p; p = p->next) {
         if (!rvx_is_library(p->manifest))
             start(p);
+        rvx_boot_progress_extensions(++done, total);
+    }
     for (Pkg *p = rvx_packages; p; p = p->next)
         if (p->state == 2 && rvx_is_library(p->manifest) && !in_use(p)) {
             stop(p);
@@ -359,6 +364,7 @@ RVX_BOOT static void boot(const void *preferences)
     const struct rvx_trial_calls *trial;
     rvx_note_ui_task();
     rvx_text_boot(preferences);
+    rvx_boot_progress_bind();
     rvx_font_lock_bind();
     rvx_memory_bind();
     rvx_artwork_bind();
@@ -383,6 +389,9 @@ RVX_BOOT static void boot(const void *preferences)
     rvx_boot_files_end();
 }
 
+/* The start-up code is in memory. */
+static uint8_t boot_code;
+
 void rvx_boot(const void *preferences)
 {
     static int booted;
@@ -390,6 +399,16 @@ void rvx_boot(const void *preferences)
         return;
     booted = 1;
     boot(preferences);
+    boot_code = 1;
+}
+
+/* At the UI task's first message, after the start. */
+void rvx_boot_end(void)
+{
+    if (!boot_code)
+        return;
+    boot_code = 0;
+    rvx_boot_progress_end();
     /* gate.c rounds the image up to 8 bytes, as Apple's heap already does. */
     osos_import_shrink((void *)&rvx_exports, rvx_kept_bytes());
 }

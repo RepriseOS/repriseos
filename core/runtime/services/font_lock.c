@@ -68,6 +68,7 @@ static u32 build_glyphs(u32 font, u32 kind, u32 count, const void *next)
 static u32 preload_layout(u32 layout, u32 screen, const void *next)
 {
     run_below_ui();
+    rvx_boot_progress_layout();
     return locked(next, layout, screen, 0);
 }
 

@@ -12,6 +12,14 @@ Buttons held at startup select the system:
 The patched Rockbox bootloader reads the first three; RepriseOS reads Previous
 once it has started.
 
+While RepriseOS starts, a progress bar fills under the Apple logo. It moves as
+extensions load, as the library loads and as the menus are prepared. The library's
+share grows with the size of the library. A step that reports no progress moves
+the bar by the time it should take, whenever it reads the disk. The bar stands
+still while such a step only computes. It is full a few seconds before the menu
+appears. The bar uses the artwork of Apple's Disk Mode screen from the iPod's own
+firmware. `core/runtime/ui/boot_progress.c` draws it.
+
 ## After a crash
 
 RepriseOS shows "We ran into an error" and the path of a crash report. Press
