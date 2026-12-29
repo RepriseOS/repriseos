@@ -30,6 +30,7 @@ static u32 loop_starts(void *timer, u32 period_ms, const void *next)
         d->ready();
         rvx_leave(outer);
     }
+    rvx_menus_ask(NULL);
     return result;
 }
 

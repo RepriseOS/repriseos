@@ -206,8 +206,8 @@ enum rv_row_kind {
 /* What every UI callback receives: where it runs. `controller` is the Apple
  * controller of the screen or menu, for Apple calls. `arg` is what rv_ui_push
  * passed for this screen, or the `data` of the row that opened it. `data` is
- * the row's own in its `action` and `text` and in the `available` of a list or
- * a context menu. It is NULL elsewhere. In a context menu's
+ * the row's own in its `action`, `text` and `available`. A list's `available`
+ * gets that of the row it is asked about. It is NULL elsewhere. In a context menu's
  * callbacks, `selection` is what the menu opened on, `row` the model row (-1
  * for an album or artist list's "All" row) and `list` the controller of the
  * list it opened on (NULL for Now Playing). A screen the menu's row or action
@@ -857,7 +857,7 @@ enum rv_preview {
  * neither `pane` nor `extra` shows the stock pane of its kind instead
  * (rv_preview). With `shown_by`, the key of a declared bool setting, the row
  * shows while that setting is on; under Main and Music, Settings > Main Menu
- * and Music Menu list the row and flip it. Without, the row always shows. */
+ * and Music Menu list the row and flip it. */
 struct rv_menu_entry {
     uint32_t menus;    /* RV_MENU_BIT of each rv_menu */
     uint32_t after;
@@ -866,8 +866,11 @@ struct rv_menu_entry {
     struct rv_row row;
     const struct rv_pane *pane;
     const struct rv_pane_extra *extra;
-    /* Context menus: asked each time the menu opens, with the item and row it
-     * opened on; 0 leaves the row out. NULL always shows it. */
+    /* Whether the row shows; NULL always shows it. A context menu asks each time it
+     * opens, with the item and row it opened on. A row of any other menu is asked with
+     * only ctx->self and ctx->data set: once the iPod has started, after a setting of
+     * the extension changed and on rv_ui_refresh(self, NULL). It must not call
+     * rv_ui_refresh or change a setting. With `shown_by` too, both must agree. */
     int (*available)(const struct rv_context *ctx);
     /* Main rows only: the stock pane the row shows without a pane of its own.
      * A Music or Videos row has its menu's. */
@@ -877,7 +880,7 @@ struct rv_menu_entry {
      * is in its main module's list screen `host_screen`, after the row whose
      * id is `host_after` (NULL: after the last row); otherwise in the menus
      * after `after`. `menus` may then be 0 (no row while the host is off) or
-     * one menu. The pane and shown_by apply in both places.
+     * one menu. The pane, shown_by and available apply in both places.
      * NULL `host` for a row of the menus alone. */
     const char *host;
     const char *host_screen;
@@ -1260,7 +1263,8 @@ int (rv_ui_popup_should_wait)(void);
  * keeps the highlighted position when rows come or go. NULL reads every open
  * screen of the extension again, the panes that last showed a row of it
  * (caption_text, line_text, number_text, bitmap_for, badge_for and
- * caption_setting) and its status indicators. */
+ * caption_setting) and its status indicators. It also asks the `available` of
+ * its menu rows. */
 void (rv_ui_refresh)(rv_extension_handle self, const char *screen);
 /* Highlight a dynamic-list row, clamped to its current count. If covered
  * by another screen, apply on return. An empty list has no selection. */

@@ -715,4 +715,8 @@ static inline void rvx_trace(u32 kind, u32 argument)
 }
 
 void rvx_setting_updated(Pkg *, uint16_t);
+/* Asks the `available` of the menu rows of `p`, NULL for every extension, and shows or
+ * hides the rows whose answer changed. ready.c asks every extension first; a call for
+ * one extension before that does nothing. */
+void rvx_menus_ask(Pkg *);
 void rvx_menus_settings_reset(void);

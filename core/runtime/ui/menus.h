@@ -26,7 +26,14 @@ struct installed {
     const struct screen *host_screen;
     u32 host_index;
     void *host_row;
+    uint8_t off; /* the last answer of a menu row's `available` was 0 */
 };
+
+/* Whether a menu row shows. A context menu asks `available` itself. */
+static inline int rvx_entry_on(const struct installed *i)
+{
+    return !i->off && (!i->entry->shown || rvx_get_int(i->pkg, i->entry->shown));
+}
 
 enum {
     MENU_MAIN = 1u << RV_MENU_MAIN,

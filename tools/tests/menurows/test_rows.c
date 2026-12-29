@@ -305,10 +305,10 @@ int main(void)
          .row = {"c", RV_ROW_KIND_PUSH, 0}},
         {.menus = M, .label = "hosted", .row = {"d", RV_ROW_KIND_PUSH, 0}},
     };
-    struct installed i[4] = {{&i[1], &e[0], &p, 100, NULL},
-                             {&i[2], &e[1], &p, 103, NULL},
-                             {&i[3], &e[2], NULL, 106, NULL},
-                             {NULL, &e[3], &p, 109, &p}};
+    struct installed i[4] = {{&i[1], &e[0], &p, 100, NULL, 0},
+                             {&i[2], &e[1], &p, 103, NULL, 0},
+                             {&i[3], &e[2], NULL, 106, NULL, 0},
+                             {NULL, &e[3], &p, 109, &p, 0}};
     rvx_installed = i;
 
     order(self, RV_MENU_MAIN,
@@ -316,6 +316,11 @@ int main(void)
     settings[1] = 1;
     order(self, RV_MENU_MAIN,
           (u32[]){RES_MainMenu_Music_Item, 103, RES_MainMenu_Sleep_Item, 100, 106, 0});
+    i[2].off = 1;
+    order(self, RV_MENU_MAIN,
+          (u32[]){RES_MainMenu_Music_Item, 103, RES_MainMenu_Sleep_Item, 100, 0});
+    assert(rv_menu_row_select(self, 106) == RV_NOT_FOUND);
+    i[2].off = 0;
     order(self, RV_MENU_EXTRAS, (u32[]){RES_ExtrasMenu_Clocks_Item, 100, 0});
     order(self, RV_MENU_MUSIC, (u32[]){0});
 

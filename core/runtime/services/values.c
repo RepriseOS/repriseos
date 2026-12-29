@@ -186,6 +186,7 @@ static int store(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
         d->changed(key);
         rvx_leave(outer);
     }
+    rvx_menus_ask(p);
     return OK;
 }
 
@@ -406,4 +407,5 @@ void rvx_reset(void)
             rvx_leave(outer);
         }
     }
+    rvx_menus_ask(NULL);
 }

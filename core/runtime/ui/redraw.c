@@ -95,6 +95,7 @@ void rv_ui_refresh(rv_extension_handle self, const char *s)
             rvx_native_refresh(f);
         }
     if (!s) {
+        rvx_menus_ask(p);
         rvx_refresh_pane(p);
         rvx_indicators_refresh(p);
         if (rvx_pages_library())

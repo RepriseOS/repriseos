@@ -43,6 +43,34 @@ An Extras item on Main works the same way with matching anchors, such as `RV_EXT
 
 `RV_MENU_PHOTOS` places a row in Main > Photos after Settings, before the albums. `RV_PHOTOS_SETTINGS` and 0 are its only anchors. The row keeps Apple's photo pane beside the list. The Photos menu shows while the library has photos. With no photos, Apple shows its own screen with Settings alone, and the row does not appear.
 
+## Rows that come and go
+
+`.available` decides whether an entry's row shows. 0 hides it.
+
+```c
+static int in_december(const struct rv_context *ctx)
+{
+    struct rv_date_time now;
+    (void)ctx;
+    return rv_stock_date_time_get(&now) == RV_OK && now.month == 12;
+}
+
+static const struct rv_menu_entry entries[] = {
+    RV_MENU_ENTRY(RV_MENU_MAIN, 0, RV_ROW_PUSH(RV_TEXT(recap), "recap"),
+                  .available = in_december),
+};
+```
+
+A context menu asks each time it opens. The core asks for a row of any other menu, and for a hosted row:
+
+- once the iPod has started, after `ready`;
+- after a setting of the extension changed and `setting_changed` returned;
+- on `rv_ui_refresh(self, NULL)`. Call it when the answer changes for another reason, for example from an event.
+
+There `ctx` has `self` and `data` only. The callback must not call `rv_ui_refresh` or change a setting.
+
+`.shown_by` lets the user hide the row. Settings > Main Menu and Music Menu list it. A row with both shows when the setting is on and `.available` answers 1.
+
 ## Apple's screen ids
 
 `osos-2.0.5.h` names the screens, layouts and row tables of the stock menus as `RES_*`. Photos is `RES_PhotosMenu_Screen` with `RES_PhotosMenu_Layout` and the row table `RES_PhotosMenu_Items`. With no photos it is `RES_No_Photos_Screen`. Podcasts is `RES_MediaLists_Podcasts_Screen` with `RES_MediaLists_Podcasts_WithEpisodeCount_Layout`. Podcasts is a media list and has no row table.
@@ -151,7 +179,7 @@ RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_EQ, RV_ROW_SETTING(RV_TEXT(crossfeed
 - The screen must be one of the host's main module.
 - An extension that names itself as host fails to load. Its own rows go into its own screen.
 - A host row that `.list.available` hides keeps its anchor. Guests after it take its place.
-- In both places the row behaves as a menu row. `.shown_by` applies, and `RV_ROW_SETTING` shows its value inline.
+- In both places the row behaves as a menu row. `.shown_by` and `.available` apply, and `RV_ROW_SETTING` shows its value inline.
 - A host list declared with `RV_SCREEN_LIST_PANES` shows the guest's `.pane` caption and icon beside it, like its own rows'. The box is left out for a guest whose pane has `.plain_icon` or no bitmap.
 - A host list with one pane of its own keeps that pane.
 

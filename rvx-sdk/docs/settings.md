@@ -93,8 +93,8 @@ A setting read in the main module's entry gets no fallback, because the declarat
 | To hide | Use |
 |---|---|
 | a row of the extension's list screen | the screen's `.list.available` |
-| an entry in Apple's menus, or a hosted row | `.shown_by`, a bool setting the user or the extension sets; the row shows while it is on |
-| a context menu row | its `.available` |
+| an entry in Apple's menus, or a hosted row, by the user's choice | `.shown_by`, a bool setting; the row shows while it is on. Settings > Main Menu and Music Menu list it |
+| an entry in Apple's menus, a hosted row or a context menu row, by your code | its `.available`, see [Rows that come and go](menus.md#rows-that-come-and-go) |
 | a value of a labelled setting | the setting's `.available` |
 | a dynamic list row | the `count` and `row` callbacks |
 

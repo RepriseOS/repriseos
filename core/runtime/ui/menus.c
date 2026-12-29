@@ -151,11 +151,6 @@ static unsigned menu_events(const struct installed *i, unsigned slot, uint8_t *b
     return w.at;
 }
 
-static int setting_on(const struct installed *i)
-{
-    return !i->entry->shown || rvx_get_int(i->pkg, i->entry->shown);
-}
-
 /* Whether `i` is hosted by the list screen `s`. */
 static int guest_of(const struct installed *i, const struct core_screen *s)
 {
@@ -249,7 +244,7 @@ const struct installed *rvx_guest_at(const struct core_screen *s,
          * row is not in the table yet. */
         for (const struct installed *i = rvx_installed; i; i = i->next)
             if (guest_of(i, s) && i->host_index == *index && i->host_row &&
-                setting_on(i) && position-- == 0)
+                rvx_entry_on(i) && position-- == 0)
                 return i;
     }
     return NULL;
@@ -259,7 +254,7 @@ u32 rvx_guest_count(const struct core_screen *s)
 {
     u32 n = 0;
     for (const struct installed *i = rvx_installed; i; i = i->next)
-        n += guest_of(i, s) && i->host_row && setting_on(i);
+        n += guest_of(i, s) && i->host_row && rvx_entry_on(i);
     return n;
 }
 
@@ -520,7 +515,7 @@ static void host_rows(void *list, u32 table, u32 item, u32 metadata)
             u32 *words = (void *)copy;
             words[MenuRow_id / 4] = i->item;
             words[MenuRow_title / 4] = i->source_id;
-            words[MenuRow_visible / 4] = setting_on(i);
+            words[MenuRow_visible / 4] = rvx_entry_on(i);
             copy[MenuRow_title_from_model] = 1;
             i->host_row = copy;
         }
@@ -563,7 +558,7 @@ void rvx_append_menu_row(void *list, u32 table, u32 item, const void *row, u32 b
             u32 *words = (void *)copy;
             words[MenuRow_id / 4] = i->item;
             words[MenuRow_title / 4] = i->source_id;
-            words[MenuRow_visible / 4] = !e->shown || rvx_get_int(i->pkg, e->shown);
+            words[MenuRow_visible / 4] = rvx_entry_on(i);
             copy[MenuRow_title_from_model] = 1;
             i->row[slot] = copy;
         }
@@ -692,6 +687,55 @@ static int guest_highlighted(Pkg *p)
     return i && i->pkg == p;
 }
 
+/* Apple's menu registry was built before the row existed, so MenuItem_SetVisible
+ * cannot reach it: the row's own data carries the visibility on every table menu, and
+ * an open list rebuilds on the item notification. */
+static void show_row(const struct installed *i)
+{
+    u32 visible = rvx_entry_on(i) != 0;
+    int built = 0;
+    for (unsigned slot = 0; slot < MENU_SLOTS; slot++)
+        if (i->row[slot]) {
+            ((u32 *)i->row[slot])[MenuRow_visible / 4] = visible;
+            built = 1;
+        }
+    if (i->host_row) {
+        ((u32 *)i->host_row)[MenuRow_visible / 4] = visible;
+        built = 1;
+    }
+    if (built)
+        rvx_notify_item(i->item);
+}
+
+void rvx_menus_ask(Pkg *p)
+{
+    static uint8_t started;
+    int changed = 0;
+    if (!p)
+        started = 1;
+    for (struct installed *i = rvx_installed; started && i; i = i->next) {
+        const struct menu_entry *e = i->entry;
+        if (!e->available || (p && i->pkg != p) || !(e->host || (e->menus & MENU_TABLES)))
+            continue;
+        struct context ctx = {.self = i->pkg, .row = -1, .data = e->row.data};
+        u32 outer = rvx_enter(i->pkg);
+        uint8_t off = !e->available(&ctx);
+        rvx_leave(outer);
+        if (off == i->off)
+            continue;
+        i->off = off;
+        show_row(i);
+        changed = 1;
+    }
+    if (!changed)
+        return;
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        if (f->page || f == rvx_top) /* the pane of a list with a hosted row */
+            rvx_native_refresh(f);
+    if (rvx_pages_library())
+        rvx_pages_library()->rows_changed();
+}
+
 void rvx_setting_updated(Pkg *p, uint16_t key)
 {
     /* Every open screen of the extension shows the value; a screen under
@@ -705,26 +749,8 @@ void rvx_setting_updated(Pkg *p, uint16_t key)
             row |=
                 key == i->entry->shown ||
                 (i->entry->row.kind == RV_ROW_KIND_SETTING && i->entry->row.key == key);
-            if (key == i->entry->shown &&
-                ((i->entry->menus & MENU_TABLES) || i->host_row)) {
-                /* Apple's menu registry was built before the row existed, so
-                 * MenuItem_SetVisible cannot reach it: the row's own data
-                 * carries the visibility on every table menu, and an open
-                 * list rebuilds on the item notification. */
-                u32 visible = rvx_get_int(p, key) != 0;
-                int built = 0;
-                for (unsigned slot = 0; slot < MENU_SLOTS; slot++)
-                    if (i->row[slot]) {
-                        ((u32 *)i->row[slot])[MenuRow_visible / 4] = visible;
-                        built = 1;
-                    }
-                if (i->host_row) {
-                    ((u32 *)i->host_row)[MenuRow_visible / 4] = visible;
-                    built = 1;
-                }
-                if (built)
-                    rvx_notify_item(i->item);
-            }
+            if (key == i->entry->shown)
+                show_row(i);
             if (i->entry->row.kind == RV_ROW_KIND_SETTING && i->entry->row.key == key &&
                 (i->host || (i->entry->menus & MENU_SETTINGS))) {
                 void *model = ((void *(*)(void))ADDR_SettingsModel_GetInstance)();

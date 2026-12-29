@@ -27,8 +27,7 @@ void page_read_rows(struct frame *f)
                     : !d->list.available || d->list.available(&own, k))
                 p->entries[n++] = (struct page_row){NULL, k};
             for (const struct installed *i = rvx_installed; i; i = i->next)
-                if (hosts(f, i) && i->host_index == k &&
-                    (!i->entry->shown || rvx_get_int(i->pkg, i->entry->shown)))
+                if (hosts(f, i) && i->host_index == k && rvx_entry_on(i))
                     p->entries[n++] = (struct page_row){i, k};
         }
     }

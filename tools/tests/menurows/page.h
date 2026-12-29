@@ -47,7 +47,14 @@ struct installed {
     Pkg *pkg;
     u32 item;
     Pkg *host;
+    uint8_t off;
 };
+
+int rvx_get_int(Pkg *, u32);
+static inline int rvx_entry_on(const struct installed *i)
+{
+    return !i->off && (!i->entry->shown || rvx_get_int(i->pkg, i->entry->shown));
+}
 
 struct screen {
     uint8_t kind;

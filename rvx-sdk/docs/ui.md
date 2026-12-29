@@ -14,7 +14,7 @@ An extension declares its UI in the descriptor and the core draws it as stock sc
 
 Every row macro takes `.id = "name"` after its arguments. Other extensions anchor [hosted entries](menus.md#hosted-entries) on that name.
 
-`.data = &thing` tells rows apart that share a function. The row's `action` and `text` get it as `ctx->data`. So does the `available` of a list or a context menu. A screen the row opens gets it as `ctx->arg`. The core never frees it.
+`.data = &thing` tells rows apart that share a function. The row's `action` and `text` get it as `ctx->data`. So does the `available` of a list, a context menu or a menu entry. A screen the row opens gets it as `ctx->arg`. The core never frees it.
 
 ```c
 static void play(const struct rv_context *ctx)
@@ -158,7 +158,7 @@ The menus are `RV_MENU_MAIN`, `RV_MENU_MUSIC`, `RV_MENU_EXTRAS`, `RV_MENU_SETTIN
 | `.pane`, `.extra` | the menu pane's content, an `RV_PANE(...)` and an `RV_PANE_EXTRA(...)`, see [Menu placement](menus.md#the-pane) |
 | `.preview` | on a Main row, `RV_PREVIEW_MUSIC` or `RV_PREVIEW_VIDEOS`: without a pane, the row shows the stock Music or Videos pane |
 | `.shown_by` | a bool setting that shows the row; Settings > Main Menu and Music Menu flip it |
-| `.available` | decides whether a context menu offers the row, each time it opens |
+| `.available` | decides whether the row shows, see [Rows that come and go](menus.md#rows-that-come-and-go) |
 | `.host`, `.host_screen`, `.host_after` | an extension's manifest id, one of its list screens and a row id in it: the row goes after that row while that extension runs, into the entry's menu otherwise; see [Hosted entries](menus.md#hosted-entries) |
 
 ## Callbacks and `rv_context`
@@ -170,7 +170,7 @@ Every UI callback receives a `struct rv_context`.
 | `self` | the extension's handle |
 | `controller` | the Apple controller of the screen or menu, for Apple calls |
 | `arg` | what `rv_ui_push` passed, or the `.data` of the row that opened the screen |
-| `data` | the row's `.data` in its `action` and `text` and in the `available` of a list or a context menu; NULL elsewhere |
+| `data` | the row's `.data` in its `action`, `text` and `available`; NULL elsewhere |
 | `selection`, `row`, `list` | in a context menu's action: what the menu opened on, as a [selection](media.md#selections), the model row (-1 on an "All" row) and the list controller (NULL for Now Playing). A screen the context row opens, by push or from its action, keeps all three until it closes. So does any screen opened above it. The songs of an album or artist end when the next context menu opens. A screen in place of one of Apple's lists has that list's rows in `selection`, until its `released` returns. Elsewhere `selection` and `list` are NULL and `row` is -1 |
 
 ## Dynamic lists
@@ -190,7 +190,7 @@ An empty list has no selection.
 
 ## Redraws
 
-`rv_ui_refresh(self, NULL)` re-reads every open screen of the extension. It also re-reads the panes that last showed one of its rows, its list screens' per-row panes and its [status indicators](indicators.md).
+`rv_ui_refresh(self, NULL)` re-reads every open screen of the extension. It also asks the `.available` of its menu rows again. It re-reads the panes that last showed one of its rows, its list screens' per-row panes and its [status indicators](indicators.md).
 
 `rv_ui_redraw(self)` redraws everything on screen, after a colour or artwork change. `rv_ui_redraw_count()` counts those redraws. An extension that keeps something made from the colours or the stock artwork makes it again when the count changes.
 

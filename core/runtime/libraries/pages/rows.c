@@ -56,16 +56,11 @@ static uint8_t *apple_row(u32 item)
     return NULL;
 }
 
-static int shown(const struct installed *i)
-{
-    return !i->entry->shown || rvx_get_int(i->pkg, i->entry->shown);
-}
-
 static int follows(const struct installed *i, unsigned slot, u32 item)
 {
     const struct menu_entry *e = i->entry;
     return !i->host && (e->menus & SLOT_BIT(slot)) &&
-           (e->after ? e->after : rvx_menu_anchor(slot)) == item && shown(i);
+           (e->after ? e->after : rvx_menu_anchor(slot)) == item && rvx_entry_on(i);
 }
 
 /* All Photos and the albums work by their position in Apple's list. */
@@ -257,7 +252,7 @@ int rv_menu_row_select(rv_extension_handle self, uint32_t item)
         return RV_CONFLICT;
     for (const struct installed *i = rvx_installed; i; i = i->next)
         if (i->item == item) {
-            if (i->host || !(i->entry->menus & MENU_TABLES) || !shown(i))
+            if (i->host || !(i->entry->menus & MENU_TABLES) || !rvx_entry_on(i))
                 return RV_NOT_FOUND;
             rvx_leave_game();
             return act(i);

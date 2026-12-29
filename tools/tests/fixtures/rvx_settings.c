@@ -200,6 +200,9 @@ void rvx_reset_startup(void)
 {
 }
 
+/* `available` reads what setting_changed built. */
+static unsigned asked, asked_after;
+void rvx_menus_ask(Pkg *p) { (void)p, asked++, asked_after = changed_key; }
 void rvx_menus_settings_reset(void)
 {
 }
@@ -309,7 +312,9 @@ int main(void)
     assert(!opens && !blocks && !counted);
 
     /* A first write makes the record; the flush makes its file. */
+    asked = 0;
     assert(rvx_set_int(p, 4, 6) == OK && changed_key == 4);
+    assert(asked == 1 && asked_after == 4);
     assert(!opens && rvx_get_int(p, 4) == 6);
     assert(rvx_write_setting(p, 0x77, 4, blob, sizeof blob) == OK);
     rvx_flush();
@@ -406,6 +411,7 @@ int main(void)
     for (unsigned i = 0; i < 16; i++)
         assert(!files[i].exists);
     assert(!blocks && !counted && changed_key == 0xffff);
+    assert(asked_after == 0xffff);
     opens = 0;
     assert(rvx_get_int(p, 4) == 3 && !opens);
 
