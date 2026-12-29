@@ -5,7 +5,8 @@
     "patches": [
       "boot/rockbox/0001-cfw-file-boot.patch",
       "boot/rockbox/0002-nested-fat32.patch",
-      "boot/rockbox/0003-classic-dualboot-arrays.patch"
+      "boot/rockbox/0003-classic-dualboot-arrays.patch",
+      "boot/rockbox/0004-ipod6g-drive-fixes.patch"
     ]
   }
 }

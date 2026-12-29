@@ -10,7 +10,8 @@ use super::{
 use crate::{exact, invalid, usb::usb_error, DeviceInfo, Error, Result};
 use rusb::{Context, DeviceHandle, UsbContext};
 use std::time::{Duration, Instant};
-const TIMEOUT: Duration = Duration::from_secs(15);
+/// The helper answers between steps. One step can flush a slow disk four times.
+const TIMEOUT: Duration = Duration::from_secs(45);
 
 pub(super) struct Bulk {
     handle: DeviceHandle<Context>,

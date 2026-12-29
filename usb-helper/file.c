@@ -18,7 +18,7 @@ UPLOAD_CONFIG_QUALIFIER struct upload_config upload_config = {.tag = "REPRISE-UP
 /* The file being handled: the image config first, then each NEXT request. */
 static struct upload_config current;
 static int fd = -1;
-static bool hfs, mounted, writes_enabled, closed, more;
+static bool hfs, mounted, writes_enabled, wrote, closed, more;
 
 /* HFS+ files staged since the last publish, read back after it. */
 static struct {
@@ -40,6 +40,7 @@ int upload_write_allowed(uint64_t sector, int count)
         UPLOAD_RESULT->rejected++;
         return 0;
     }
+    wrote = true;
     return 1;
 }
 
@@ -99,6 +100,8 @@ void upload_close(void)
             upload_fail(-320);
     }
     unmount_volume();
+    if (ata_flush() && wrote)
+        upload_fail(-327);
     ata_sleepnow();
 }
 

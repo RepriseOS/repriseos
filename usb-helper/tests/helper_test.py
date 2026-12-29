@@ -138,7 +138,7 @@ uint8_t test_buffer[65536] __attribute__((aligned(32)));
 struct upload_result test_result;
 struct storage_result test_storage;
 static int fault, mounts, sleeps, opens, flushes, unmounts;
-static bool corrupt, renamed;
+static bool corrupt, renamed, volume;
 void filesystem_init(void) {}
 void upload_ata_error(uint64_t, int);
 int disk_mount_all(void) {
@@ -149,9 +149,10 @@ int disk_mount_all(void) {
         upload_ata_error(8, -44);
         return 0;
     }
-    return fault==11 ? 0 : 1;
+    volume = fault!=11;
+    return volume;
 }
-int disk_unmount_all(void) { unmounts++; return fault==6 ? 0 : 1; }
+int disk_unmount_all(void) { unmounts++; volume=false; return fault==6 ? 0 : 1; }
 bool disk_partinfo(int n, struct partinfo *p) { (void)n; *p=(struct partinfo){394224,1000995848,0x0c}; if(fault==10)p->size++; return true; }
 unsigned fat_get_bytes_per_sector(void) {return fault==9 ? 512 : 4096;}
 static int sizes;
@@ -159,9 +160,9 @@ bool fat_size(sector_t *s, sector_t *f) {(void)s; sizes++; *f=fault==8 || (fault
 unsigned fat_get_cluster_size(void) {return 16384;}
 void ata_sleepnow(void) {sleeps++;}
 int ata_flush(void) {
-    assert(unmounts==mounts && !sleeps);
+    assert(!volume && !sleeps);
     flushes++;
-    return fault==23 ? -1 : 0;
+    return fault==23 || (fault==25 && flushes==2) || fault==26 ? -1 : 0;
 }
 int hfs_upload_mount(uint64_t s, uint64_t *a, uint64_t *b, uint64_t *f) {(void)s;(void)a;(void)b;(void)f;abort();}
 int hfs_upload_list(const char *p,hfs_list_file c){(void)p;(void)c;abort();}
@@ -283,7 +284,7 @@ int main(int argc,char **argv)
         struct upload_config next;memset(&next,0,sizeof next);next.size=512;next.overwrite=1;strcpy(next.path,"/a.bin");
         upload_next(&next);assert(test_result.state==4&&!test_result.rc&&test_result.size==size&&test_storage.start==394224);close_repeatedly();return 0;
     }
-    if(overwrite==2){assert(test_result.state==4);assert(!test_result.rc);assert(opens==0);assert(test_storage.start==394224);assert(test_storage.end==1001390072);assert(test_storage.free_bytes==1024000000);assert(!upload_write_allowed(394224,1));close_repeatedly();assert(sleeps==1);return 0;}
+    if(overwrite==2){assert(test_result.state==4);assert(!test_result.rc);assert(opens==0);assert(test_storage.start==394224);assert(test_storage.end==1001390072);assert(test_storage.free_bytes==1024000000);assert(!upload_write_allowed(394224,1));close_repeatedly();assert(sleeps==1 && !test_result.rc);return 0;}
     if(exists&&!overwrite){assert(test_result.rc==-304);assert(opens==0);original();upload_close();return 0;}
     assert(test_result.state==1);test_result.state=2;upload_start();
     if(fault==12){
@@ -357,12 +358,16 @@ int main(int argc,char **argv)
     if(fault==20){assert(test_result.rc==-317);assert(present("os.bin"));close_repeatedly();return 0;}
     close_repeatedly();
     assert(test_result.state==4);
+    if(fault==25){ /* the drive fails to flush the writes after the readback */
+        assert(test_result.rc==-327 && flushes==2 && renamed);
+        return 0;
+    }
     if(fault){assert(test_result.rc);if(exists)original();return 0;}
     assert(!test_result.rc);assert(!test_result.rejected);
     assert(test_result.received==size && test_result.written==size && test_result.verified==size);
     assert(!memcmp(test_result.source_sha256,upload_config.sha256,32));
     assert(!memcmp(test_result.disk_sha256,upload_config.sha256,32));
-    assert(mounts==2 && flushes==1 && unmounts==2);
+    assert(mounts==2 && flushes==2 && unmounts==2);
     int f=open(target+1,O_RDONLY);assert(f>=0);assert(filesize(f)==size);
     uint8_t readback[65536];
     for(unsigned off=0;off<size;){unsigned n=MIN(size-off,65536);assert(read(f,readback,n)==n);pattern(off,n);assert(!memcmp(test_buffer,readback,n));off+=n;}
@@ -575,7 +580,9 @@ extern struct storage_result test_storage;
                     self.assertEqual(result.stdout.strip(), expected)
 
     def test_storage_inspection_is_read_only(self):
-        self.run_file(12000000, 2, True, 0)
+        for fault in [0, 26]:
+            with self.subTest(fault=fault):
+                self.run_file(12000000, 2, True, fault)
 
     def test_removal_deletes_only_the_installation(self):
         for fault in [0, 8, 14, 15, 17, 18, 19]:
@@ -612,7 +619,7 @@ extern struct storage_result test_storage;
                     self.run_file(size, overwrite, exists, 0)
 
     def test_remount_flush_failure_and_cancel_preserve_original(self):
-        for fault in [22, 23, 24]:
+        for fault in [22, 23, 24, 25]:
             with self.subTest(fault=fault):
                 self.run_file(65537, True, True, fault)
 
