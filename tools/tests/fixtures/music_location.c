@@ -161,7 +161,7 @@ static int fake_import_library(void *database_object, const struct osos_path *pa
     return 0;
 }
 
-#define CFW_PATCH_H
+#define REPRISE_PATCH_H
 #define PATCH_ARM
 #define osos_file_open fake_open
 #define osos_file_read fake_read
@@ -204,7 +204,7 @@ static int fake_import_location(void *reader_object, void *buffer, int kind, int
     uint32_t bytes = load32(database + at + 4, swapped_database);
     memcpy(reader->buffer, database + at + 16, bytes);
     if (encoding != 1)
-        return cfw_music_store_location(record, (char *)reader->buffer, (int)bytes);
+        return reprise_music_store_location(record, (char *)reader->buffer, (int)bytes);
 
     uint16_t counted[256];
     char text[256];
@@ -216,7 +216,7 @@ static int fake_import_location(void *reader_object, void *buffer, int kind, int
         for (unsigned i = 0; i < counted[0]; i++)
             counted[1 + i] = (uint16_t)(counted[1 + i] << 8 | counted[1 + i] >> 8);
     fake_utf16(counted, text, 0xff);
-    return cfw_music_store_location(record, text, counted[0]);
+    return reprise_music_store_location(record, text, counted[0]);
 }
 
 /* Writes an MHOD 2 at offset and returns the reader position after its header. */
@@ -263,7 +263,7 @@ static void import(struct record *song, uint32_t offset, const char *location,
     reader_position = put_location(offset, location, encoding);
     reader->file = &reader_position;
     *((uint8_t *)reader + ITunesReader_swapped) = (uint8_t)swapped_database;
-    assert(!cfw_music_import_location(reader, reader, 2, 2, song));
+    assert(!reprise_music_import_location(reader, reader, 2, 2, song));
     assert(!pending.reader);
     assert(song->kind == 1 && song->location.in_music && song->location.created);
 }
@@ -273,7 +273,7 @@ static void expect_path(struct record *song, const char *path)
     struct osos_path out;
     memset(&out, 0x55, sizeof out);
     unsigned before = allocations - frees;
-    assert(!cfw_music_location_path((void *)&song->location, &out));
+    assert(!reprise_music_location_path((void *)&song->location, &out));
     assert(out.volume == 0);
     assert(!strcmp(out.text, path));
     assert(allocations - frees == before);
@@ -287,8 +287,9 @@ int main(void)
 
     struct osos_path db;
     osos_path_init(&db, "iPod_Control\\iTunes\\iTunesDB");
-    assert(!cfw_music_import_library((void *)1, &db, (void *)2, (void *)3, (void *)4,
-                                     (void *)5, (void *)6, (void *)7, (void *)8));
+    assert(!reprise_music_import_library((void *)1, &db, (void *)2, (void *)3,
+                                         (void *)4, (void *)5, (void *)6, (void *)7,
+                                         (void *)8));
     assert(!strcmp(library.text, "iPod_Control\\iTunes\\iTunesDB"));
 
     /* Stock locations keep Apple's field and path, and never touch the database. */
@@ -354,12 +355,12 @@ int main(void)
     database[0xa00] ^= 0xff;
     before = native_paths;
     struct osos_path out;
-    assert(!cfw_music_location_path((void *)&song.location, &out));
+    assert(!reprise_music_location_path((void *)&song.location, &out));
     assert(native_paths == before + 1 && closes == closed + 1);
     assert(!strncmp(out.text, "iPod_Control\\Music\\\x01", 20));
     database[0xa00] ^= 0xff;
     fail_open = 1;
-    assert(!cfw_music_location_path((void *)&song.location, &out));
+    assert(!reprise_music_location_path((void *)&song.location, &out));
     assert(native_paths == before + 2 && closes == closed + 1);
     fail_open = 0;
     expect_path(&song, "Music\\Gone\\Album\\Song.mp3");
@@ -377,20 +378,20 @@ int main(void)
     assert((uint8_t *)&frame.query - (uint8_t *)&frame == LOOKUP_QUERY);
     osos_path_init(&frame.query, "Music\\Other\\Album\\Different.mp3");
     before = opens;
-    assert(!cfw_music_lookup_path((void *)&song.location, &frame.out));
+    assert(!reprise_music_lookup_path((void *)&song.location, &frame.out));
     assert(opens == before && strcmp(frame.out.text, frame.query.text));
     osos_path_init(&frame.query, "Music\\Artist\\Album\\WANTED.MP3");
-    assert(!cfw_music_lookup_path((void *)&song.location, &frame.out));
+    assert(!reprise_music_lookup_path((void *)&song.location, &frame.out));
     assert(opens == before + 1);
     assert(!strcmp(frame.out.text, "Music\\Artist\\Album\\Wanted.mp3"));
     osos_path_init(&frame.query, "iPod_Control\\Music\\F00\\ABCD.mp3");
     import(&song, 0x100, ":iPod_Control:Music:F00:ABCD.mp3", 1);
-    assert(!cfw_music_lookup_path((void *)&song.location, &frame.out));
+    assert(!reprise_music_lookup_path((void *)&song.location, &frame.out));
     assert(!strcmp(frame.out.text, frame.query.text) && opens == before + 1);
 
     /* Only the MHOD 2 handler stores markers; other callers keep Apple's store. */
     memset(&song, 0, sizeof song);
-    assert(!cfw_music_store_location(&song, ":Music:Not:Imported.mp3", 23));
+    assert(!reprise_music_store_location(&song, ":Music:Not:Imported.mp3", 23));
     assert(song.location.text[0] != TAG_LITTLE);
 
     assert(allocations == frees && opens == closes + 1);

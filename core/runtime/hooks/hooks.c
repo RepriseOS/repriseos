@@ -172,7 +172,7 @@ static int prepare_far(struct chain *c, const struct site *s, u32 word)
     c->replay[1] = second;
     c->replay[2] = 0xe51ff004;
     c->replay[3] = s->address + 8;
-    cfw_rvx_sync(c->replay, c->replay + 4);
+    rvx_sync(c->replay, c->replay + 4);
     c->original = (u32)c->replay;
     return 1;
 }
@@ -209,7 +209,7 @@ static void write_far(u32 address, u32 first, u32 second)
     volatile u32 *w = (volatile u32 *)address;
     w[1] = second;
     w[0] = first;
-    cfw_rvx_sync((const void *)address, (const void *)(address + 8));
+    rvx_sync((const void *)address, (const void *)(address + 8));
 }
 
 static int replayed(u32 kind)
@@ -281,8 +281,8 @@ static int prepare(struct chain *c, const struct site *s, unsigned slot, u32 fn)
         /* Nothing runs the vector until the entry branches to it. */
         if (!stock)
             return 0;
-        cfw_rvx_write(vector + 4, fn);
-        cfw_rvx_write(vector, 0xe51ff004);
+        rvx_write(vector + 4, fn);
+        rvx_write(vector, 0xe51ff004);
         break;
     case VTABLE:
         c->original = word;
@@ -297,7 +297,7 @@ static int prepare(struct chain *c, const struct site *s, unsigned slot, u32 fn)
             c->replay[0] = word;
             c->replay[1] = 0xe51ff004;
             c->replay[2] = s->address + 4;
-            cfw_rvx_sync(c->replay, c->replay + 3);
+            rvx_sync(c->replay, c->replay + 3);
             c->original = (u32)c->replay;
         } else
             return 0;
@@ -315,13 +315,13 @@ static int grow_chains(void)
     void *room = osos_import_alloc(CHAIN_ROOM);
     if (!room)
         return 0;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (chain_left < sizeof(struct chain) + 4 * sizeof(u32)) {
         chain_room = room;
         chain_left = CHAIN_ROOM;
         room = NULL;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (room)
         osos_import_free(room);
     return 1;
@@ -332,10 +332,10 @@ static int grow_bindings(void)
     struct binding_page *page = osos_import_alloc(sizeof *page);
     if (!page)
         return 0;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     page->next = binding_pages;
     binding_pages = page;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return 1;
 }
 
@@ -373,7 +373,7 @@ static int bind_hook(Pkg *p, const struct rvx_hook *h, int *failure, Pkg **holde
         return BAD_ARGUMENT;
 retry:;
     struct site s;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int slot = locate(p, h->site, &s), result = BAD_SITE;
     if (slot < 0) {
         Pkg *other = raw_holder(p, h->site);
@@ -394,7 +394,7 @@ retry:;
     if (!c) {
         u32 bytes = sizeof *c + (replayed(s.kind) ? 4 * sizeof(u32) : 0);
         if (chain_left < bytes) {
-            cfw_rvx_unlock(irq);
+            rvx_unlock(irq);
             if (grow_chains())
                 goto retry;
             return NO_MEMORY;
@@ -423,7 +423,7 @@ retry:;
     unsigned pages;
     struct binding *b = free_binding(&pages);
     if (!b) {
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (pages < MOST_PAGES && grow_bindings())
             goto retry;
         return NO_MEMORY;
@@ -440,10 +440,10 @@ retry:;
     if (first && c->far)
         write_far(s.address, 0xe51ff004, patched(c, slot, h->value));
     else if (first)
-        cfw_rvx_write(s.address, patched(c, slot, h->value));
+        rvx_write(s.address, patched(c, slot, h->value));
     result = OK;
 done:
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return result;
 }
 
@@ -488,13 +488,13 @@ static void remove_binding(unsigned slot, struct binding **it)
     if (c->far && w[0] == 0xe51ff004 && w[1] == ours)
         write_far(c->address, c->previous, c->replay[1]);
     else if (!c->far && w[0] == ours)
-        cfw_rvx_write(c->address, c->previous);
+        rvx_write(c->address, c->previous);
 }
 
 /* Removes a hook rvx_bind_core bound. */
 void rvx_unbind_core(const struct rvx_hook *h)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct site site;
     int slot = locate(NULL, h->site, &site);
     struct chain *c = slot < 0 ? NULL : rvx_chains[slot];
@@ -503,7 +503,7 @@ void rvx_unbind_core(const struct rvx_hook *h)
             remove_binding(slot, it);
             break;
         }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 /* 1 when `h` is one of the hooks a loaded module of `p` declares. */
@@ -526,7 +526,7 @@ int rvx_unbind(Pkg *p, const struct rvx_hook *h)
     if (declared(p, h))
         return NOT_BOUND;
     /* The binding of this site and handler, whatever struct named them. */
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct site site;
     int slot = locate(p, h->site, &site), result = slot < 0 ? BAD_SITE : NOT_BOUND;
     struct chain *c = slot < 0 ? NULL : rvx_chains[slot];
@@ -536,13 +536,13 @@ int rvx_unbind(Pkg *p, const struct rvx_hook *h)
             result = OK;
             break;
         }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return result;
 }
 
 void rvx_remove_hooks(Pkg *p, const struct rvx_module *m)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     for (unsigned i = 0; i < SLOTS; i++) {
         struct chain *c = rvx_chains[i];
         if (!c)
@@ -556,7 +556,7 @@ void rvx_remove_hooks(Pkg *p, const struct rvx_module *m)
                 it = &b->next;
         }
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 /* Ends a walk of `c` that began under the lock with `c->walkers` raised.
@@ -573,7 +573,7 @@ void rvx_remove_hooks(Pkg *p, const struct rvx_module *m)
  * returns reserves only the bindings later removed from its own chain. */
 void rvx_leave_chain(struct chain *c)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (!--c->walkers && c->retired) {
         c->retired = 0;
         for (struct binding_page *page = binding_pages; page; page = page->next)
@@ -581,28 +581,28 @@ void rvx_leave_chain(struct chain *c)
                 if (page->bindings[i].retired && page->bindings[i].left == c)
                     page->bindings[i].retired = 0;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 /* Apple's callee is in the word the site had, which the first bind keeps. */
 u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c)
 {
     struct site s;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int slot = locate(NULL, id, &s);
     struct chain *chain = slot < 0 ? NULL : rvx_chains[slot];
     u32 word = 0;
     if (slot >= 0 && s.kind == CALL && s.argc <= 3)
         word = chain && chain->head ? chain->previous : *(volatile u32 *)s.address;
     if (word >> 24 != 0xeb) {
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         return 0;
     }
     if (chain)
         chain->walkers++;
     struct continuation ctx = {chain ? chain->head : NULL, 0,
                                s.address + 8 + ((int32_t)(word << 8) >> 6), s.argc & 15, 0};
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     u32 result = rvx_next(&ctx, a, b, c, 0, 0, 0);
     if (chain)
         rvx_leave_chain(chain);

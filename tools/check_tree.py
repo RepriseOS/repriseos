@@ -32,7 +32,12 @@ CEILINGS = {
 # may include these headers of the other folders.
 SHARED_HEADERS = {
     "core/runtime/": {
-        "core/resident/": {"cfw.h", "patch.h", "panic/recovery.h", "settings/store.h"},
+        "core/resident/": {
+            "string_equal.h",
+            "patch.h",
+            "panic/recovery.h",
+            "settings/store.h",
+        },
     },
     "core/resident/": {"core/runtime/": {"runtime.h", "host.h"}},
     "core/apple/": {"core/resident/": set(), "core/runtime/": set()},

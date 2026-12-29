@@ -80,12 +80,12 @@ struct accessory_transport {
     int (*audio)(struct rv_accessory *, int on, u32 rate);
     /* UI task. */
     int (*power)(struct rv_accessory *, int on);
-    /* Fills the transport's fields after the counters, under cfw_rvx_lock. */
+    /* Fills the transport's fields after the counters, under rvx_lock. */
     void (*status)(const struct rv_accessory *, struct rv_accessory_status *);
 };
 
 /* The filters fill rx and events, the accessory task empties them. Slot
- * states, the counters, paused and the tx queue change under cfw_rvx_lock. */
+ * states, the counters, paused and the tx queue change under rvx_lock. */
 struct rv_accessory {
     const struct accessory_transport *transport;
     Pkg *pkg;
@@ -130,7 +130,7 @@ struct rv_accessory *accessory_store(u32 transport);
 struct rv_accessory *accessory_session(u32 transport);
 void accessory_wake(struct rv_accessory *);
 void accessory_post_event(struct rv_accessory *, u32 event, u32 value);
-/* Under cfw_rvx_lock; accessory_wake follows outside it. */
+/* Under rvx_lock; accessory_wake follows outside it. */
 void accessory_queue_event(struct rv_accessory *, u32 event, u32 value);
 /* The payload starts a claimed message. */
 int accessory_claims(const struct rv_accessory *, const uint8_t *payload, u32 bytes);

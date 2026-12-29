@@ -132,7 +132,7 @@ static int skip(void *arg)
 static int load(void)
 {
     runs = loads = unloads = mounted = skips = order = 0;
-    cfw_rvx_library_steps(skip, &skips);
+    rvx_library_steps(skip, &skips);
     assert(loads == unloads && posted == 0);
     return runs;
 }

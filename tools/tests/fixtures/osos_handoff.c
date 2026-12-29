@@ -10,7 +10,7 @@ static uint32_t staged_body_bytes;
 #define BOOT_BODY_BYTES staged_body_bytes
 #include "../../../boot/companion/handoff/osos.h"
 
-static unsigned char source[CFW_PAYLOAD_BYTES], destination[CFW_PAYLOAD_BYTES];
+static unsigned char source[REPRISE_PAYLOAD_BYTES], destination[REPRISE_PAYLOAD_BYTES];
 static jmp_buf failure;
 static uint32_t copied;
 
@@ -22,9 +22,9 @@ void probe_finish(uint32_t status)
 
 static void copy(void *dest, const void *data, uint32_t bytes)
 {
-    assert((uintptr_t)dest == CFW_PAYLOAD_BASE);
+    assert((uintptr_t)dest == REPRISE_PAYLOAD_BASE);
     assert((uintptr_t)data == (OSOS_STAGE | DRAM_UNCACHED_ALIAS) +
-                                  CFW_PAYLOAD_FILE_OFFSET - OSOS_HEADER_BYTES);
+                                  REPRISE_PAYLOAD_FILE_OFFSET - OSOS_HEADER_BYTES);
     assert(bytes <= sizeof(destination));
     memcpy(destination, source, bytes);
     copied = bytes;
@@ -32,8 +32,8 @@ static void copy(void *dest, const void *data, uint32_t bytes)
 
 int main(void)
 {
-    const uint32_t offset = CFW_PAYLOAD_FILE_OFFSET - OSOS_HEADER_BYTES;
-    const uint32_t valid[] = {4096, 328 * 1024, CFW_PAYLOAD_BYTES};
+    const uint32_t offset = REPRISE_PAYLOAD_FILE_OFFSET - OSOS_HEADER_BYTES;
+    const uint32_t valid[] = {4096, 328 * 1024, REPRISE_PAYLOAD_BYTES};
     for (unsigned i = 0; i < sizeof(valid) / sizeof(valid[0]); i++) {
         uint32_t size = valid[i];
         memset(source, 0x35, sizeof(source));
@@ -49,8 +49,8 @@ int main(void)
             assert(destination[at] == 0xa5);
     }
 
-    const uint32_t invalid[] = {0, offset - 1, offset, offset + CFW_PAYLOAD_BYTES + 1,
-                                UINT32_MAX};
+    const uint32_t invalid[] = {0, offset - 1, offset,
+                                offset + REPRISE_PAYLOAD_BYTES + 1, UINT32_MAX};
     for (unsigned i = 0; i < sizeof(invalid) / sizeof(invalid[0]); i++) {
         staged_body_bytes = invalid[i];
         copied = 0;

@@ -5,15 +5,15 @@
 
 ENTRY(__payload_start)
 SECTIONS {
-    . = CFW_PAYLOAD_BASE;
+    . = REPRISE_PAYLOAD_BASE;
     __payload_start = .;
-    __payload_capacity = CFW_PAYLOAD_BYTES;
-    __payload_file_offset = CFW_PAYLOAD_FILE_OFFSET;
+    __payload_capacity = REPRISE_PAYLOAD_BYTES;
+    __payload_file_offset = REPRISE_PAYLOAD_FILE_OFFSET;
     __osos_load_offset = OSOS_RUNTIME_FILE_OFFSET;
     .text : { *(.text.entry) *(.text*) *(.rodata*) }
-    .cfw.reserved : {
+    .reprise.reserved : {
         __rvx_reserved_start = .;
-        *(.cfw.reserved)
+        *(.reprise.reserved)
         __rvx_reserved_end = .;
     }
     .data : { *(.data*) }
@@ -26,8 +26,8 @@ SECTIONS {
     }
     __payload_end = .;
     __payload_limit = ALIGN(0x1000);
-    ASSERT(__payload_limit <= CFW_PAYLOAD_BASE + CFW_PAYLOAD_BYTES,
-           "CFW payload exceeds reserved memory")
-    .cfw.patch 0 (INFO) : { *(.cfw.patch) }
+    ASSERT(__payload_limit <= REPRISE_PAYLOAD_BASE + REPRISE_PAYLOAD_BYTES,
+           "RepriseOS payload exceeds reserved memory")
+    .reprise.patch 0 (INFO) : { *(.reprise.patch) }
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }
 }

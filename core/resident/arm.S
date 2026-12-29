@@ -8,22 +8,22 @@
 .text
 .balign 4
 
-.global cfw_rvx_lock
-.type cfw_rvx_lock,%function
-cfw_rvx_lock:
+.global rvx_lock
+.type rvx_lock,%function
+rvx_lock:
     mrs r0, cpsr
     orr r1, r0, #0xc0
     msr cpsr_c, r1
     bx lr
-.global cfw_rvx_unlock
-.type cfw_rvx_unlock,%function
-cfw_rvx_unlock:
+.global rvx_unlock
+.type rvx_unlock,%function
+rvx_unlock:
     msr cpsr_c, r0
     bx lr
 
-.global cfw_rvx_sync
-.type cfw_rvx_sync,%function
-cfw_rvx_sync:
+.global rvx_sync
+.type rvx_sync,%function
+rvx_sync:
     bic r0, r0, #31
 1:  mcr p15, 0, r0, c7, c10, 1
     add r0, r0, #32
@@ -36,9 +36,9 @@ cfw_rvx_sync:
 
 /* The boot hashes the runtime and every package: a word per load, MUL for the
  * prime. MUL's first operand differs from its result, as ARMv5 asks. */
-.global cfw_hash
-.type cfw_hash,%function
-cfw_hash:
+.global reprise_hash
+.type reprise_hash,%function
+reprise_hash:
     push {r4, lr}
     ldr r3, =16777619
     subs r2, r2, #4
@@ -68,9 +68,9 @@ cfw_hash:
 
 /* ARM926 section mappings: use the uncached DRAM alias for a read-only section.
  * Clean and invalidate the cached line first so it cannot overwrite the new word. */
-.global cfw_rvx_write
-.type cfw_rvx_write,%function
-cfw_rvx_write:
+.global rvx_write
+.type rvx_write,%function
+rvx_write:
     mrc p15, 0, r2, c2, c0, 0
     mov r2, r2, lsr #14
     mov r2, r2, lsl #14

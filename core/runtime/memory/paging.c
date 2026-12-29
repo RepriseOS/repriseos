@@ -18,11 +18,11 @@
 #include "osos-2.0.5.h"
 
 /* The data-abort hook of resident/panic/panic.S. */
-extern int (*cfw_pager_abort)(uint32_t *frame);
+extern int (*reprise_pager_abort)(uint32_t *frame);
 
 void rvx_pager_abort(int (*handler)(uint32_t *frame))
 {
-    cfw_pager_abort = handler;
+    reprise_pager_abort = handler;
 }
 
 /* The music ArtworkDB, which loads before the track list tells the count. */
@@ -76,8 +76,8 @@ RVX_BOOT_DATA static const struct rvx_hook hooks[] = {
 
 RVX_BOOT void rvx_paging_bind(void)
 {
-    const volatile struct panic_frame *frame = &CFW_CRASH_RECORD->frame;
-    crashed = cfw_recovery_valid() && frame->type == PANIC_DATA_ABORT &&
+    const volatile struct panic_frame *frame = &REPRISE_CRASH_RECORD->frame;
+    crashed = reprise_recovery_valid() && frame->type == PANIC_DATA_ABORT &&
               frame->dfar - RVX_PAGER_WINDOW < RVX_PAGER_WINDOW_BYTES;
     if (rvx_bind_core(&hooks[0]) == OK)
         rvx_bind_core(&hooks[1]);

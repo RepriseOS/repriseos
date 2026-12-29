@@ -40,7 +40,7 @@ sequenceDiagram
     participant Disk as iPod disk
     participant Companion as loader.bin (RAM)
     participant Apple as Apple startup and drivers
-    participant OS as OSOS + CFW payload
+    participant OS as OSOS + RepriseOS payload
 
     Note over User,RB: Power-on/reset reaches the installed bootloader
     alt Menu/Hold switch
@@ -59,7 +59,7 @@ sequenceDiagram
         Companion->>Companion: Present staged OSOS as a RAM-backed file to Bds
         Companion->>Companion: Load OSOS and copy the 960 KiB payload reservation into place
         Companion->>OS: Enter OSOS with Apple's boot context
-        OS->>OS: Native code calls CFW through patched hooks
+        OS->>OS: Native code calls RepriseOS through patched hooks
     end
 ```
 
@@ -69,7 +69,7 @@ bootloader builds share the file-loading and memory interface.
 
 ## Memory layout
 
-The payload starts at `CFW_PAYLOAD_BASE` (`core/apple/native/layout.h`) and takes
+The payload starts at `REPRISE_PAYLOAD_BASE` (`core/apple/native/layout.h`) and takes
 up to 960 KiB. The OSOS patch starts Apple's heap at the end of the linked
 payload, rounded up to 4 KiB. The companion copies the appended payload into that
 reservation.

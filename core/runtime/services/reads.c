@@ -24,7 +24,7 @@ enum { FILE_NOT_FOUND = -43 };
 
 enum { READ_FREE, READ_QUEUED, READ_RUNNING, READ_DONE };
 
-/* state changes under cfw_rvx_lock: the worker takes QUEUED to RUNNING to DONE,
+/* state changes under rvx_lock: the worker takes QUEUED to RUNNING to DONE,
  * the UI task everything else. */
 static struct read {
     Pkg *pkg;
@@ -62,14 +62,14 @@ static PATCH_ARM int reader_main(int argc, char **argv)
     for (;;) {
         NATIVE_CALL(Semaphore_Wait)(reader_work);
         save();
-        u32 s = cfw_rvx_lock();
+        u32 s = rvx_lock();
         struct read *r = NULL;
         for (struct read *it = reads; it < reads + READS; it++)
             if (it->state == READ_QUEUED && (!r || (int32_t)(it->seq - r->seq) < 0))
                 r = it;
         if (r)
             r->state = READ_RUNNING;
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         /* A read dropped while queued leaves its post behind. */
         if (!r)
             continue;
@@ -84,11 +84,11 @@ static PATCH_ARM int reader_main(int argc, char **argv)
             if (e || part < n)
                 break;
         }
-        s = cfw_rvx_lock();
+        s = rvx_lock();
         r->got = got;
         r->result = e && e != -39 ? NOT_FOUND : OK;
         r->state = READ_DONE;
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
     }
     return 0;
 }
@@ -107,7 +107,7 @@ static void read_event(struct rvx_ui_timer *timer)
     for (;;) {
         struct read done = {0};
         pending = 0;
-        u32 s = cfw_rvx_lock();
+        u32 s = rvx_lock();
         struct read *r = NULL;
         for (struct read *it = reads; it < reads + READS; it++) {
             if (it->state == READ_DONE && (int32_t)(it->seq - cutoff) > 0) {
@@ -124,7 +124,7 @@ static void read_event(struct rvx_ui_timer *timer)
             r->file->busy = FILE_IDLE;
             r->file->pos += r->got;
         }
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         if (!r)
             break;
         u32 outer = rvx_enter(done.pkg);
@@ -192,7 +192,7 @@ int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, vo
     if (!reader_start())
         return NO_MEMORY;
     struct read *r = NULL;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     /* Another task's call may have taken the file since the check above. */
     for (struct read *it = reads; it < reads + READS && !r && !f->busy; it++)
         if (it->state == READ_FREE)
@@ -201,7 +201,7 @@ int rvx_file_read_async(Pkg *p, File *f, void *out, u32 bytes, ReadDone done, vo
         *r = (struct read){p, f, out, bytes, 0, ++read_seq, OK, done, arg, READ_QUEUED};
         f->busy = FILE_READING;
     }
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     if (!r)
         return CONFLICT;
     rvx_ui_timer_arm(&read_timer, READ_POLL_MS);
@@ -218,10 +218,10 @@ void rvx_finish_reads(void)
     rvx_finish_saves();
     for (;;) {
         int pending = 0;
-        u32 s = cfw_rvx_lock();
+        u32 s = rvx_lock();
         for (const struct read *r = reads; r < reads + READS; r++)
             pending |= r->state == READ_QUEUED || r->state == READ_RUNNING;
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         if (!pending)
             break;
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);
@@ -238,7 +238,7 @@ void rvx_drop_reads(Pkg *p, const File *f, const struct rvx_module *m)
 {
     for (;;) {
         int running = 0;
-        u32 s = cfw_rvx_lock();
+        u32 s = rvx_lock();
         for (struct read *r = reads; r < reads + READS; r++) {
             if (r->state == READ_FREE || r->pkg != p || (f && r->file != f) ||
                 (m && !references(m, r->done, r->out, r->arg)))
@@ -254,7 +254,7 @@ void rvx_drop_reads(Pkg *p, const File *f, const struct rvx_module *m)
             r->state = READ_FREE;
             r->file->busy = FILE_IDLE;
         }
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         if (!running)
             return;
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);

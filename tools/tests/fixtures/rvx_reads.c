@@ -25,12 +25,12 @@ void rvx_leave(u32 outer)
     (void)outer;
 }
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     return 0;
 }
 
-void cfw_rvx_unlock(u32 s)
+void rvx_unlock(u32 s)
 {
     (void)s;
 }

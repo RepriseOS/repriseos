@@ -77,13 +77,13 @@ struct test_hook {
 #define u32 uintptr_t
 #define rvx_bind_core(hook) ((void)(hook), OK)
 #define rvx_next(next, ...) ((void)(next))
-#define cfw_rvx_write(address, word) ((void)(address), (void)(word))
+#define rvx_write(address, word) ((void)(address), (void)(word))
 #include "../../../core/runtime/memory/pool.c"
 #undef u32
 #undef rvx_hook
 #undef rvx_bind_core
 #undef rvx_next
-#undef cfw_rvx_write
+#undef rvx_write
 
 uintptr_t rvx_pool_jumps[2][2];
 
@@ -98,12 +98,12 @@ static void test_FixedPool_FreeChunk(void *chunk)
     free(chunk);
 }
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     return 0;
 }
 
-void cfw_rvx_unlock(u32 cpsr)
+void rvx_unlock(u32 cpsr)
 {
     (void)cpsr;
 }

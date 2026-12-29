@@ -4,7 +4,7 @@
 #include "runtime/runtime.h"
 #include "runtime/host.h"
 #include "runtime/services/text.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "resident/settings/store.h"
 #include "runtime/services/directory.h"
@@ -178,7 +178,7 @@ static const struct export reprise_exports[] = {
 
 uint32_t reprise_legacy_preference(uint32_t key, void *data, uint32_t capacity)
 {
-    return cfw_store_get(key, data, capacity);
+    return reprise_store_get(key, data, capacity);
 }
 
 /* The export of name hash `symbol` in `table`, 0 when it has none. */
@@ -241,7 +241,7 @@ static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
                                      imp->symbol);
                 if ((*value == (u32)reprise_restart ||
                      *value == (u32)reprise_extension_set_startup) &&
-                    !cfw_string_equal(p->id, RVX_MANAGER_ID))
+                    !reprise_string_equal(p->id, RVX_MANAGER_ID))
                     *value = 0;
                 return *value || unresolved(p, i);
             }
@@ -351,7 +351,7 @@ static int link_module(Pkg *p, u32 index, const struct module_header *h, File **
             return 0;
     rvx_file_close(p, file);
     *source = NULL;
-    cfw_rvx_sync(m->image, m->image + code);
+    rvx_sync(m->image, m->image + code);
     typedef const struct rvx_descriptor *(*entry_fn)(Pkg *);
     m->loading = RUNNING_CODE;
     u32 outer = rvx_enter(p);
@@ -531,7 +531,7 @@ const void *rvx_service(Pkg *p, u32 i)
 const void *rvx_extension_service(const char *id)
 {
     for (Pkg *p = rvx_packages; id && p; p = p->next)
-        if (cfw_string_equal(p->id, id))
+        if (reprise_string_equal(p->id, id))
             return p->state == 2 && !p->modules[0].loading ? rvx_service(p, 0) : NULL;
     return NULL;
 }
@@ -562,7 +562,7 @@ RVX_BOOT static int start(Pkg *p)
                 continue;
             const char *name = other->strings + other->manifest->content;
             for (unsigned n = 0; n < other->manifest->content_count; n++) {
-                if (cfw_string_equal(folder, name)) {
+                if (reprise_string_equal(folder, name)) {
                     p->failure = RVX_FAIL_CONFLICT;
                     p->holder = other;
                     goto failed;
@@ -633,7 +633,7 @@ RVX_BOOT static void load_extensions(void)
 {
     rvx_find_packages();
     rvx_quarantine();
-    cfw_rvx_refresh_startup();
+    rvx_refresh_startup();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         p->boot_disabled = p->disabled;
         if (p->disabled && !p->state) {
@@ -680,7 +680,7 @@ RVX_BOOT static void boot(const void *preferences)
     rvx_boot_files_end();
 }
 
-void cfw_rvx_boot(const void *preferences)
+void rvx_boot(const void *preferences)
 {
     static int booted;
     if (booted)

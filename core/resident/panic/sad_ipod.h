@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#ifndef CFW_SAD_IPOD_H
-#define CFW_SAD_IPOD_H
+#ifndef REPRISE_SAD_IPOD_H
+#define REPRISE_SAD_IPOD_H
 
 #include <stdint.h>
 

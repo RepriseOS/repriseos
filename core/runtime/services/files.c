@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "resident/patch.h"
 #include "files.h"
@@ -83,10 +83,10 @@ static File *add_file(Pkg *p, void *handle, const uint8_t *memory, File **out)
     rvx_count_alloc(p, sizeof *f);
     f->handle = handle;
     f->memory = memory;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     f->next = p->files;
     p->files = f;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return *out = f;
 }
 
@@ -230,22 +230,22 @@ void rvx_file_lose(File *f)
 static int claim(const Pkg *p, File *f)
 {
     int result = BAD_ARGUMENT;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     for (const File *it = p->files; f && it; it = it->next)
         if (it == f)
             result = f->busy ? CONFLICT : OK;
     if (result == OK)
         f->busy = FILE_CALL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return result;
 }
 
 /* The lock keeps the file's other fields written before `busy`. */
 static void release(File *f, int busy)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     f->busy = busy;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 /* A computer takes the disk. Apple waits without a limit for every open file. */
@@ -254,7 +254,7 @@ void rvx_files_detach(Pkg *p)
     for (;;) {
         File *f;
         int waiting = 0;
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         for (f = p->files; f; f = f->next) {
             /* The call of another task may be about to open the file. */
             if (!f->memory && f->busy == FILE_CALL)
@@ -265,7 +265,7 @@ void rvx_files_detach(Pkg *p)
         int before = f ? f->busy : FILE_IDLE;
         if (f)
             f->busy = FILE_CALL;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (f) {
             rvx_file_lose(f);
             release(f, before);
@@ -361,12 +361,12 @@ void rvx_file_close(Pkg *p, File *f)
     }
     if (result != OK)
         return;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     File **it = &p->files;
     while (*it != f)
         it = &(*it)->next;
     *it = f->next;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (f->cache)
         rvx_cache_release(f->cache);
     else if (f->memory)
@@ -711,7 +711,8 @@ int rvx_core_assets_open(struct core_assets *a)
         a->file = NULL;
         return 0;
     }
-    u32 runtime = CFW_PAYLOAD_FILE_OFFSET + (u32)(__payload_limit - __payload_start);
+    u32 runtime =
+        REPRISE_PAYLOAD_FILE_OFFSET + (u32)(__payload_limit - __payload_start);
     u32 base = (runtime + rvx_trailer.stored + rvx_trailer.relocations * 2 + 3) & ~3u;
     struct core_assets_header h;
     u32 size;

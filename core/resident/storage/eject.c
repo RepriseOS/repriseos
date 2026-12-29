@@ -3,7 +3,7 @@
 #include "resident/patch.h"
 #include "runtime/runtime.h"
 
-int cfw_reprise_reload_database(void *database);
+int reprise_reload_database(void *database);
 
 /* Flush the mounted filesystem as a writable file close does. Unmount waits
  * for every other volume user, including handles held by the reloaded library. */
@@ -17,7 +17,7 @@ static int flush_volume(unsigned volume)
     return status;
 }
 
-void cfw_settings_save(void);
+void reprise_settings_save(void);
 
 /* Flushes the volume and the drive's write cache, powers the drive down and
  * resets. Returns when the volume cannot be flushed. The volume's flush sends the
@@ -37,11 +37,11 @@ static void restart(unsigned volume)
 enum { SAVE_CLIENT = 3 };
 
 /* Apple's full save before the reset: play counts, the On-The-Go list, the
- * preferences with the core's stores (cfw_settings_flush, through the patched
+ * preferences with the core's stores (reprise_settings_flush, through the patched
  * call), alarms, world clock, games and the event log. MediaPlayer_Stop adds the
  * position of an item that remembers it, such as an audiobook, to the play
  * counts. System_SaveAll and the routines it tail-calls return with pop {pc}. */
-int cfw_restart_device(void)
+int reprise_restart_device(void)
 {
     void *app = *(void **)ADDR_App;
     void *browser = app ? *(void **)((uint8_t *)app + App_browser) : NULL;
@@ -52,13 +52,13 @@ int cfw_restart_device(void)
     if (browser)
         ((void (*)(void *))ADDR_System_SaveAll)(browser);
     else
-        cfw_settings_save();
+        reprise_settings_save();
     restart(FileVolume_Disk);
     ((void (*)(unsigned, int))ADDR_TaskMessage_PostEndAfter)(SAVE_CLIENT, 0);
     return 0;
 }
 
-/* Leaves the request for cfw_disk_mode_reload. */
+/* Leaves the request for reprise_disk_mode_reload. */
 static int reboot_requested(void *path)
 {
     void *file;
@@ -75,13 +75,13 @@ static int reboot_requested(void *path)
 
 /* Only the disk-mode return caller is patched. Startup calls the same reload
  * routine directly and must never consume a reboot request. */
-PATCH_ARM int cfw_disk_mode_reload(void *database)
+PATCH_ARM int reprise_disk_mode_reload(void *database)
 {
     struct osos_path path;
     osos_path_init(&path, "iPod_Control\\Device\\RepriseReboot1.req");
-    cfw_rvx_library_steps(reboot_requested, &path);
-    int result = cfw_reprise_reload_database(database);
-    cfw_rvx_refresh_startup();
+    rvx_library_steps(reboot_requested, &path);
+    int result = reprise_reload_database(database);
+    rvx_refresh_startup();
     if (reboot_requested(&path) && !osos_file_delete(&path))
         restart(path.volume);
     return result;

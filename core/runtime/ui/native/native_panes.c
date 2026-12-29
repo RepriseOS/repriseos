@@ -330,7 +330,7 @@ static uint8_t *definition_of(const struct menu *m, void *controller)
  * and, after every layout change, builds the screen's definition from it
  * again to look the shown layout up, so a layout only a controller knows is
  * not enough. Its events are a copy of the stock layout's under its own id,
- * where cfw_ui_load_events reads them. NULL when it cannot be built. */
+ * where reprise_ui_load_events reads them. NULL when it cannot be built. */
 static struct pane_layout *build(const struct menu *m, uint32_t kind, void *controller)
 {
     uint32_t slst_bytes, entry_bytes, event_bytes;

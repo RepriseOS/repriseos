@@ -43,7 +43,7 @@ def nor_descriptor(build_dir, image):
 
 
 def export(build_dir, helper, version, minimum, out):
-    nor = bundle.read(build_dir / "install-rockbox-cfw.dfu", 0x20000)
+    nor = bundle.read(build_dir / "install-rockbox-reprise.dfu", 0x20000)
     nor_spec = nor_descriptor(build_dir, nor)
     spec = bundle.helper_spec(helper, version, minimum)
     spec["purpose"] = "release"
@@ -65,9 +65,11 @@ def export(build_dir, helper, version, minimum, out):
         spec["components"]["nor"] = {
             "format": "reprise-nor-template-v1",
             "files": {
-                "image": str((build_dir / "install-rockbox-cfw.dfu").resolve()),
+                "image": str((build_dir / "install-rockbox-reprise.dfu").resolve()),
                 "descriptor": str(descriptor),
-                "uninstaller": str((build_dir / "uninstall-rockbox-cfw.dfu").resolve()),
+                "uninstaller": str(
+                    (build_dir / "uninstall-rockbox-reprise.dfu").resolve()
+                ),
             },
         }
         return bundle.export(spec, directory, out)

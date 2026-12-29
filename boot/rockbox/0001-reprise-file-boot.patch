@@ -6,8 +6,8 @@ index 8510479739..891edbca82 100644
  ipodnano2g.c
  #elif defined(IPOD_6G) || defined(IPOD_NANO3G) || defined(IPOD_NANO4G)
  ipod-s5l87xx.c
-+#ifdef IPOD_CFW_FILE_BOOT
-+cfw-file-ipod6g.c
++#ifdef IPOD_REPRISE_FILE_BOOT
++reprise-file-ipod6g.c
 +#endif
  #elif defined(IPOD_ARCH)
  ipod.c
@@ -20,15 +20,15 @@ index 077fa1d3e6..0f034c3f64 100644
  }
  #endif /* S5L87XX_DEVELOPMENT_BOOTLOADER */
  
-+#ifdef IPOD_CFW_FILE_BOOT
-+extern void cfw_run_file(bool hfs);
++#ifdef IPOD_REPRISE_FILE_BOOT
++extern void reprise_run_file(bool hfs);
 +#endif
 +
  void main(void)
  {
      int rc = 0;
-+#ifdef IPOD_CFW_FILE_BOOT
-+    bool cfw_requested = false;
++#ifdef IPOD_REPRISE_FILE_BOOT
++    bool reprise_requested = false;
 +#endif
  
      usec_timer_init();
@@ -37,8 +37,8 @@ index 077fa1d3e6..0f034c3f64 100644
              sleep(HZ);
              btn = button_read_device();
          }
-+#ifdef IPOD_CFW_FILE_BOOT
-+        cfw_requested = !button_hold() && btn != BUTTON_PLAY;
++#ifdef IPOD_REPRISE_FILE_BOOT
++        reprise_requested = !button_hold() && btn != BUTTON_PLAY;
 +#endif
          /* Enter OF, diagmode and diskmode using ONB */
          if ((btn == BUTTON_MENU)
@@ -47,9 +47,9 @@ index 077fa1d3e6..0f034c3f64 100644
  #endif
  
      rc = disk_mount_all();
-+#ifdef IPOD_CFW_FILE_BOOT
-+    if (cfw_requested)
-+        cfw_run_file(rc <= 0);
++#ifdef IPOD_REPRISE_FILE_BOOT
++    if (reprise_requested)
++        reprise_run_file(rc <= 0);
 +#endif
      if (rc <= 0) {
  #ifdef STORAGE_GET_INFO
@@ -62,8 +62,8 @@ index 534e91b858..3ffe7f2517 100644
  STARTUP(target/arm/s5l8702/crt0.o)
  
  #define MAX_LOADSIZE 8M  /* reserved for loading Rockbox binary */
-+#ifdef IPOD_CFW_FILE_BOOT
-+#include "cfw-target.h"
++#ifdef IPOD_REPRISE_FILE_BOOT
++#include "reprise-target.h"
 +#endif
  
  #if defined(IPOD_6G) || defined(IPOD_NANO3G) || defined(IPOD_NANO4G)
@@ -72,8 +72,8 @@ index 534e91b858..3ffe7f2517 100644
  
      /* DRAM region for BSS */
      BSS_AREA  : ORIGIN = DRAM_ORIG + MAX_LOADSIZE,
-+#ifdef IPOD_CFW_FILE_BOOT
-+                LENGTH = CFW_STAGE_START - DRAM_ORIG - MAX_LOADSIZE
++#ifdef IPOD_REPRISE_FILE_BOOT
++                LENGTH = REPRISE_STAGE_START - DRAM_ORIG - MAX_LOADSIZE
 +#else
                  LENGTH = DRAM_SIZE - MAX_LOADSIZE - TTB_SIZE
 +#endif
@@ -85,26 +85,26 @@ index 534e91b858..3ffe7f2517 100644
       _end = .;
    } > BSS_AREA
 +
-+#ifdef IPOD_CFW_FILE_BOOT
-+  _cfw_stage_start = CFW_STAGE_START;
-+  _cfw_stage_end = CFW_STAGE_END;
-+  ASSERT(_end <= _cfw_stage_start, "Bootloader BSS overlaps CFW staging")
-+  ASSERT(_cfw_stage_end <= TTB_BASE_ADDR, "CFW staging overlaps translation table")
++#ifdef IPOD_REPRISE_FILE_BOOT
++  _reprise_stage_start = REPRISE_STAGE_START;
++  _reprise_stage_end = REPRISE_STAGE_END;
++  ASSERT(_end <= _reprise_stage_start, "Bootloader BSS overlaps RepriseOS staging")
++  ASSERT(_reprise_stage_end <= TTB_BASE_ADDR, "RepriseOS staging overlaps translation table")
 +#endif
  }
-diff --git a/bootloader/cfw-file-ipod6g.c b/bootloader/cfw-file-ipod6g.c
+diff --git a/bootloader/reprise-file-ipod6g.c b/bootloader/reprise-file-ipod6g.c
 new file mode 100644
 index 0000000000..9f9f4e463e
 --- /dev/null
-+++ b/bootloader/cfw-file-ipod6g.c
++++ b/bootloader/reprise-file-ipod6g.c
 @@ -0,0 +1,146 @@
-+/* Load CFW files and enter the companion's ARM bootstrap.
++/* Load RepriseOS files and enter the companion's ARM bootstrap.
 + * SPDX-License-Identifier: GPL-2.0-or-later
 + */
 +#include "config.h"
 +#include "system.h"
 +#include "s5l87xx.h"
-+#include "cfw-target.h"
++#include "reprise-target.h"
 +#include "gpio-s5l8702.h"
 +#include "file.h"
 +#include "kernel.h"
@@ -204,7 +204,7 @@ index 0000000000..9f9f4e463e
 +}
 +
 +/* hfs: no FAT volume mounted. Returns when the disk holds no HFS+ volume either. */
-+void cfw_run_file(bool hfs)
++void reprise_run_file(bool hfs)
 +{
 +    if (hfs) {
 +        storage_get_info(0, &hfs_info);
@@ -219,14 +219,14 @@ index 0000000000..9f9f4e463e
 +    uint32_t (*load)(const char *, uint32_t, uint32_t, uint32_t) =
 +        hfs ? load_hfs_file : load_file;
 +    printf("Loading /Reprise/Firmware/reprise.bin");
-+    uint32_t osos_bytes = load("/Reprise/Firmware/reprise.bin", CFW_STAGE_START,
-+                               1, CFW_COMPANION_START - CFW_STAGE_START);
++    uint32_t osos_bytes = load("/Reprise/Firmware/reprise.bin", REPRISE_STAGE_START,
++                               1, REPRISE_COMPANION_START - REPRISE_STAGE_START);
 +    printf("Loading /Reprise/Firmware/loader.bin");
-+    uint32_t companion_bytes = load("/Reprise/Firmware/loader.bin", CFW_COMPANION_START,
-+                                    CFW_BOOTSTRAP_BYTES,
-+                                    CFW_STAGE_END - CFW_COMPANION_START);
-+    const void *companion = S5L8702_UNCACHED_ADDR((void *)CFW_COMPANION_START);
-+    printf("Booting CFW...");
++    uint32_t companion_bytes = load("/Reprise/Firmware/loader.bin", REPRISE_COMPANION_START,
++                                    REPRISE_BOOTSTRAP_BYTES,
++                                    REPRISE_STAGE_END - REPRISE_COMPANION_START);
++    const void *companion = S5L8702_UNCACHED_ADDR((void *)REPRISE_COMPANION_START);
++    printf("Booting RepriseOS...");
 +
 +    /* Drain display DMA before transferring control with interrupts masked. */
 +    lcd_shutdown();
@@ -235,32 +235,32 @@ index 0000000000..9f9f4e463e
 +    ATA_IRQ_MASK = 0;
 +    ATA_IRQ = ATA_IRQ;
 +    eint_init();
-+    memcpy((void *)IRAM0_ORIG, companion, CFW_BOOTSTRAP_BYTES);
++    memcpy((void *)IRAM0_ORIG, companion, REPRISE_BOOTSTRAP_BYTES);
 +    commit_discard_idcache();
 +
 +    /* r0/r1: firmware address/length; r2/r3: companion address/length. */
 +    typedef void (*entry_fn)(uint32_t, uint32_t, uint32_t, uint32_t);
-+    ((entry_fn)IRAM0_ORIG)(CFW_STAGE_START, osos_bytes,
-+                         CFW_COMPANION_START, companion_bytes);
++    ((entry_fn)IRAM0_ORIG)(REPRISE_STAGE_START, osos_bytes,
++                         REPRISE_COMPANION_START, companion_bytes);
 +    while (1);
 +}
-diff --git a/firmware/target/arm/s5l8702/cfw-target.h b/firmware/target/arm/s5l8702/cfw-target.h
+diff --git a/firmware/target/arm/s5l8702/reprise-target.h b/firmware/target/arm/s5l8702/reprise-target.h
 new file mode 100644
 index 0000000000..84e5d67983
 --- /dev/null
-+++ b/firmware/target/arm/s5l8702/cfw-target.h
++++ b/firmware/target/arm/s5l8702/reprise-target.h
 @@ -0,0 +1,14 @@
-+/* Classic CFW transport layout. SPDX-License-Identifier: GPL-2.0-or-later */
-+#ifndef CFW_TARGET_H
-+#define CFW_TARGET_H
++/* Classic RepriseOS transport layout. SPDX-License-Identifier: GPL-2.0-or-later */
++#ifndef REPRISE_TARGET_H
++#define REPRISE_TARGET_H
 +
 +#if !defined(IPOD_6G) || !defined(BOOTLOADER) || MEMORYSIZE != 64
-+#error CFW file boot requires the 64 MiB Classic bootloader
++#error RepriseOS file boot requires the 64 MiB Classic bootloader
 +#endif
 +
-+#define CFW_STAGE_START (DRAM_ORIG + 0x03000000)
-+#define CFW_STAGE_END   TTB_BASE_ADDR
-+#define CFW_COMPANION_START (DRAM_ORIG + 0x03c00000)
-+#define CFW_BOOTSTRAP_BYTES 0x1f800
++#define REPRISE_STAGE_START (DRAM_ORIG + 0x03000000)
++#define REPRISE_STAGE_END   TTB_BASE_ADDR
++#define REPRISE_COMPANION_START (DRAM_ORIG + 0x03c00000)
++#define REPRISE_BOOTSTRAP_BYTES 0x1f800
 +
 +#endif

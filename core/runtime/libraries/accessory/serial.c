@@ -151,14 +151,14 @@ static int autobaud_counting(void)
  * the interrupt that ends the count comes back here. */
 static void apply_line(const struct serial *x)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     UART(ucon) =
         UARTControl_Interrupts | (autobaud_counting() ? UARTControl_AutobaudStart : 0);
     UART(ulcon) = x->format;
     UART(ubrdiv) = x->divisor;
     UART(ubrcontx) = x->fine;
     UART(ubrconrx) = x->fine;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 static int line_changed(const struct serial *x)
@@ -168,7 +168,7 @@ static int line_changed(const struct serial *x)
            UART(ubrconrx) != x->fine;
 }
 
-/* Under cfw_rvx_lock, so the events keep the connections' order. */
+/* Under rvx_lock, so the events keep the connections' order. */
 static void activate(struct rv_accessory *s, u32 rate)
 {
     s->rate = rate;
@@ -179,10 +179,10 @@ static void activate(struct rv_accessory *s, u32 rate)
 
 static void start_connection(struct rv_accessory *s, u32 rate)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (!s->active)
         activate(s, rate);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     accessory_wake(s);
 }
 
@@ -190,7 +190,7 @@ static void start_connection(struct rv_accessory *s, u32 rate)
  * drops a frame begun before the end at its next byte. */
 static void end_connection(struct rv_accessory *s)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (s->active && s->open)
         accessory_queue_event(s, RV_ACCESSORY_INACTIVE, 0);
     s->active = 0;
@@ -200,14 +200,14 @@ static void end_connection(struct rv_accessory *s)
     serial_of(s)->ends++;
     if (serial_of(s)->raw)
         activate(s, serial_of(s)->rate);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     accessory_wake(s);
 }
 
 /* The next free message for the reader to fill, or 0 when all four wait. */
 static int slot_begin(struct rv_accessory *s)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct message *m = s->rx + s->rx_next;
     int free = m->state == MESSAGE_FREE;
     if (free) {
@@ -219,7 +219,7 @@ static int slot_begin(struct rv_accessory *s)
     } else {
         s->dropped++;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return free;
 }
 
@@ -240,7 +240,7 @@ static void slot_append(struct rv_accessory *s, const uint8_t *data, u32 bytes)
 
 static void slot_finish(struct rv_accessory *s, int ok)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     u32 index = s->filling;
     int ready = 0;
     if (index < RX_SLOTS) {
@@ -255,7 +255,7 @@ static void slot_finish(struct rv_accessory *s, int ok)
         }
         s->filling = RX_SLOTS;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (ready)
         accessory_wake(s);
 }
@@ -275,9 +275,9 @@ static void route(struct rv_accessory *s, struct serial *x)
     int claimed = accessory_claims(s, x->head, x->have);
     if (x->need > s->transport->message_bytes) {
         if (claimed) {
-            u32 irq = cfw_rvx_lock();
+            u32 irq = rvx_lock();
             s->dropped++;
-            cfw_rvx_unlock(irq);
+            rvx_unlock(irq);
         }
         x->phase = SEEK;
         return;
@@ -302,7 +302,7 @@ static void route(struct rv_accessory *s, struct serial *x)
 static int connect(struct rv_accessory *s, struct serial *x)
 {
     u32 rate = x->fixed ? x->rate : line_rate();
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int current = x->frame_ends == x->ends;
     int start = current && !s->active;
     if (start)
@@ -312,7 +312,7 @@ static int connect(struct rv_accessory *s, struct serial *x)
         if (s->filling < RX_SLOTS)
             s->rx[s->filling].connection = s->connection;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (start)
         accessory_wake(s);
     return current;
@@ -329,9 +329,9 @@ static void finish_frame(struct rv_accessory *s, struct serial *x)
         if (mode == IAPManagerMode_Sleep || mode == IAPManagerMode_PowerOn) {
             NATIVE_CALL(SerialTransport_DeliverFrame)(
                 SERIAL_CONTEXT[SerialContext_transport_id], x->apple, x->length);
-            u32 irq = cfw_rvx_lock();
+            u32 irq = rvx_lock();
             s->passed++;
-            cfw_rvx_unlock(irq);
+            rvx_unlock(irq);
         }
     }
     x->phase = SEEK;
@@ -387,7 +387,7 @@ static void raw_bytes(struct rv_accessory *s, const uint8_t *data, u32 bytes)
 {
     u32 room = s->transport->message_bytes;
     while (bytes) {
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         if (s->filling >= RX_SLOTS) {
             u32 last = (s->rx_next + RX_SLOTS - 1) % RX_SLOTS;
             struct message *m = s->rx + last;
@@ -398,7 +398,7 @@ static void raw_bytes(struct rv_accessory *s, const uint8_t *data, u32 bytes)
             }
         }
         u32 index = s->filling;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (index >= RX_SLOTS) {
             if (!slot_begin(s))
                 return;
@@ -445,9 +445,9 @@ static PATCH_ARM u32 on_parse_ring(void *context, const void *next)
             if (b != SerialRing_EscapedByte) {
                 /* An overrun or a broken escape: bytes are missing. */
                 if (x->raw) {
-                    u32 irq = cfw_rvx_lock();
+                    u32 irq = rvx_lock();
                     s->dropped++;
-                    cfw_rvx_unlock(irq);
+                    rvx_unlock(irq);
                 } else {
                     abort_frame(s, x);
                 }

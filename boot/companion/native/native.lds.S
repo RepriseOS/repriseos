@@ -14,7 +14,7 @@ SECTIONS {
     ASSERT(. <= NATIVE_HELPER_END, "Native helper overlaps state")
 
     image_limit = NATIVE_HELPER_END;
-    .cfw.native 0 : { *(.cfw.native) }
+    .reprise.native 0 : { *(.reprise.native) }
 
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }
 }

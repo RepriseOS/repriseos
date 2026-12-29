@@ -30,13 +30,13 @@ void rvx_file_lose(File *);
 void rvx_files_detach(Pkg *p);
 
 /* Whether `f` is one of the package's open files. Several tasks open and close
- * files, so the list changes and is read under cfw_rvx_lock. */
+ * files, so the list changes and is read under rvx_lock. */
 static inline int rvx_has_file(const Pkg *p, const File *f)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     const File *it = p->files;
     while (it && it != f)
         it = it->next;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return it != NULL;
 }

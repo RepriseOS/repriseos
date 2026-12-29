@@ -113,7 +113,7 @@ PATCH_ARM void iso_interrupt(void (*apple)(void))
  * the next tick. */
 void iso_tick(void)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (usb_function.streaming && usb_function.rx && !(REG(DOEPINT) & XFER_DONE)) {
         if (usb_function.packets != usb_function.last_packets) {
             usb_function.last_packets = usb_function.packets;
@@ -127,5 +127,5 @@ void iso_tick(void)
             }
         }
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }

@@ -3,7 +3,7 @@
 /* Apple's own settings for extensions (rv_stock_setting_get/set): each set
  * goes through the setter Apple's Settings screens use and notifies their
  * rows. A set marks Apple's preferences file dirty; the core writes it before
- * sleep (cfw_rvx_flush). Main Menu and Music Menu items repeat what Settings'
+ * sleep (rvx_flush). Main Menu and Music Menu items repeat what Settings'
  * toggle does; the clock and the time zone go through Apple's setters. */
 
 #include "runtime/ui/screen.h"

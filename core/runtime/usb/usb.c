@@ -110,10 +110,10 @@ int rvx_usb_stop_connection(volatile uint8_t *restarting)
     void *task = device_task();
     if (!task || !(restarting ? rvx_usb_connected() : rvx_usb_cable_in()))
         return 0;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int taken = !restart_pending;
     restart_pending = 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!taken)
         return 0;
     if (restarting) {

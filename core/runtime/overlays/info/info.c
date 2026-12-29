@@ -387,8 +387,8 @@ static const char *package_title(const struct context *ctx)
 static const char *credits_text(const struct context *ctx, u32 index)
 {
     (void)ctx;
-    return index == 0   ? "RepriseOS " CFW_VERSION_TEXT
-           : index == 2 ? "Build: " CFW_REVISION
+    return index == 0   ? "RepriseOS " REPRISE_VERSION_TEXT
+           : index == 2 ? "Build: " REPRISE_REVISION
                         : NULL;
 }
 
