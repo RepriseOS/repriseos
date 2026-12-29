@@ -52,6 +52,7 @@ static void *host_ContactsModel_Get(void);
 static const char *host_SettingsModel_FormatBytes(void *model, uint64_t bytes);
 static void *host_UI_GetSelectionModel(void);
 static void *host_Navigator_Get(void);
+static void *host_AlarmsService_Get(void);
 static uint16_t *host_saved(void);
 static void host_load_events(void *controller, u32 definition, u32 layout);
 
@@ -80,6 +81,12 @@ static void host_UI_ClearLayoutEventTables(void *layout);
 #define NONE TEXT_NONE
 #include "../../../core/runtime/libraries/pages/text.c"
 #undef NONE
+#define ANSWERS ALARM_ANSWERS
+#undef ADDR_Lcd_powered_off
+#define ADDR_Lcd_powered_off &lcd_off
+static uint32_t lcd_off;
+#include "../../../core/runtime/libraries/pages/alarm.c"
+#undef ANSWERS
 
 /* What the page of a note does is in rvx_note_pages.c. */
 static int note_fits = 1, note_menus;
@@ -385,6 +392,7 @@ int page_run_as(void *controller, int stand_in, int (*job)(void *, const void *)
 }
 
 static const char *taken;
+static u32 button_read; /* the one an event found in the button bar */
 
 int page_event_bound(void *controller, const char *name)
 {
@@ -416,6 +424,9 @@ int page_run_event(void *controller, const char *name, int stand_in)
     assert(controller == &apple && stand_in);
     snprintf(line, sizeof line, "%s(%d,%d) ", name ? name : "select", row, inner);
     strcat(events, line);
+    void *bar = ((void *(*)(void *, void *, u32))
+                     slot[SelectionModel_find_view_below_method / 4])(&model, NULL, 1);
+    button_read = RV_FIELD(bar, OptionBarView_selected, u32);
     if (goes_to && (!name || strstr(name, "delayed")))
         page_asked.layout = goes_to;
     page_asked.close |= (uint8_t)asks_to_close;
@@ -454,8 +465,8 @@ void rvx_pop_later(struct frame *f)
 
 u32 page_count(struct frame *f)
 {
-    return f->page == &page_apple_question ? page_question_count(f)
-                                           : page_apple_list.dynamic.count(&f->ctx);
+    return page_is_question(f->page) ? page_question_count(f)
+                                     : page_apple_list.dynamic.count(&f->ctx);
 }
 
 static int own_frame;
@@ -678,6 +689,60 @@ static void test_list(void)
     last[SourceBinding_service / 4] = Service_MediaListSelection;
     assert(!page_apple_screen(&apple));
     last[SourceBinding_service / 4] = COUNTED;
+}
+
+/* What follows is for the alarm (rvx_alarm_page.c). */
+static u32 alarms[AlarmsService_triggered_count / 4 + 1];
+
+static void *host_AlarmsService_Get(void)
+{
+    return alarms;
+}
+
+static u32 starts, glyphs_built;
+static const Pkg *drawer;
+static int waits;
+
+void rvx_ui_timer_start(struct rvx_ui_timer *t, uint32_t ms)
+{
+    assert(t == &timer && ms);
+    starts++;
+}
+
+void page_build_glyphs(struct frame *f)
+{
+    assert(f == &page);
+    glyphs_built++;
+}
+
+struct frame *rvx_shown(void)
+{
+    return &page;
+}
+
+const Pkg *page_interface(void)
+{
+    return drawer;
+}
+
+int(rv_ui_popup_should_wait)(void)
+{
+    return waits;
+}
+
+static int tried = 1;
+
+static int host_on_trial(const Pkg *p)
+{
+    assert(p == drawer);
+    return tried;
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load)
+{
+    static const struct rvx_trial_calls calls = {.on_trial = host_on_trial};
+    assert(!load);
+    return &calls;
 }
 
 /* What follows is for the pages of text. */
@@ -978,7 +1043,7 @@ static void test_question(void)
     assert(RV_FIELD(&apple, 0xb4 + ScreenDefinition_layout, u32) == LAYOUT);
 }
 
-int main(void)
+static void set_up(void)
 {
     apple.methods = apple_methods;
     apple_methods[ScreenController_activate_method / 4] = (uintptr_t)activated;
@@ -993,6 +1058,11 @@ int main(void)
     page.page = &page_apple_list;
     page.drawn = &drawn;
     page.ctx.controller = &page;
+}
+
+int main(void)
+{
+    set_up();
     test_list();
     test_question();
     test_text();

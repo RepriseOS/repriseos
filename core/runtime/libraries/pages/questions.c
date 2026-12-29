@@ -48,10 +48,9 @@ static const char *question_detail(const struct context *ctx)
 }
 
 /* The sources of the buttons follow each other in one table. */
-static u32 buttons(const struct frame *f, u32 index, struct source *out)
+u32 apple_buttons(u32 sorc, u32 index, struct source *out)
 {
-    const void *all = apple_resource(
-        Resource_SORC, question_text(f, RES_DialogNotice_SettingsOptions));
+    const void *all = sorc ? apple_resource(Resource_SORC, sorc) : NULL;
     struct core_block b;
     u32 n = 0;
     for (u32 i = 0; all && i < core_blocks_count(all); i++)
@@ -64,6 +63,14 @@ static u32 buttons(const struct frame *f, u32 index, struct source *out)
     return n;
 }
 
+static u32 buttons(const struct frame *f, u32 index, struct source *out)
+{
+    return apple_buttons(f->page == &page_apple_alarm
+                             ? page_alarm_buttons(f)
+                             : question_text(f, RES_DialogNotice_SettingsOptions),
+                         index, out);
+}
+
 u32 page_question_count(const struct frame *f)
 {
     return buttons(f, 0, NULL);
@@ -73,6 +80,8 @@ const char *page_question_button(const struct frame *f, u32 index)
 {
     struct source s = {0, 0};
     buttons(f, index, &s);
+    if (f->page == &page_apple_alarm)
+        page_alarm_read(f, index);
     void *plain = s.service ? apple_service(s.service, Interface_Model) : NULL;
     return plain ? NATIVE_CALL(ResourceService_GetString)(plain, s.property) : NULL;
 }

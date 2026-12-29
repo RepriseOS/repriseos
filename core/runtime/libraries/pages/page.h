@@ -89,14 +89,29 @@ int page_run_as(void *controller, int stand_in, int (*job)(void *, const void *)
 int page_event_bound(void *controller, const char *name);
 
 /* Apple's lists, questions and pages of text (apple.c, lists.c, questions.c, text.c,
- * notes.c) */
-extern const struct screen page_apple_list, page_apple_question, page_apple_text;
+ * notes.c, alarm.c) */
+extern const struct screen page_apple_list, page_apple_question, page_apple_text,
+    page_apple_alarm;
 /* The page that shows Apple's `controller`, NULL for none. */
 const struct screen *page_apple_screen(void *controller);
 
+/* With buttons of Apple's. */
+static inline int page_is_question(const struct screen *s)
+{
+    return s == &page_apple_question || s == &page_apple_alarm;
+}
+
 static inline int page_is_apple(const struct screen *s)
 {
-    return s == &page_apple_list || s == &page_apple_question || s == &page_apple_text;
+    return s == &page_apple_list || s == &page_apple_text || page_is_question(s);
+}
+
+/* The buttons that answer an alarm do not reach the interface, which could keep them. */
+static inline int page_keeps_button(const struct frame *f, const struct input *in)
+{
+    return f->page == &page_apple_alarm && in->kind != RV_INPUT_KIND_WHEEL &&
+           in->kind != RV_INPUT_KIND_HOLD &&
+           (in->button == RV_BUTTON_CENTER || in->button == RV_BUTTON_MENU);
 }
 
 void page_list_row(struct frame *f, u32 index, struct rv_page_row *out);
@@ -153,6 +168,10 @@ int page_notes_idle(void);
 /* The first draw has the characters of this text in the two fonts of rows. */
 void page_want(const char *text);
 void page_redraw(struct frame *f);
+/* Draws the characters of a line that changes while the page is open. */
+void page_build_glyphs(struct frame *f);
+/* The extension that draws the pages, NULL for none. */
+const Pkg *page_interface(void);
 /* The open page `f` shows `s` from now on. */
 void page_turn_into(struct frame *f, const struct screen *s);
 /* Whether the interface draws Apple's lists and questions, and its pages of text. */

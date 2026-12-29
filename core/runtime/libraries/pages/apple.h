@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* What the files for Apple's screens share (apple.c, lists.c, questions.c, text.c,
- * notes.c). */
+ * notes.c, alarm.c). */
 
 #pragma once
 #include "page.h"
@@ -54,6 +54,19 @@ int32_t page_list_inner(struct frame *f);
 int page_list_plays(struct frame *f, int now);
 /* questions.c */
 int page_question_fits(void *controller);
+/* The number of buttons in `sorc`, and the source of button `index` for `out`. */
+u32 apple_buttons(u32 sorc, u32 index, struct source *out);
+/* alarm.c */
+/* Whether the interface may draw the ringing alarm of `controller`. */
+int page_alarm_opens(void *controller);
+u32 page_alarm_buttons(const struct frame *f);
+/* The text of a button was read. */
+void page_alarm_read(const struct frame *f, u32 index);
+/* The page is in front: its texts can be new, and it has to be drawn. */
+void page_alarm_shows(void);
+/* Before an answer: 1 when other alarms ring than the page shows. It shows the newest
+ * then, or closes without one. */
+int page_alarm_changed(struct frame *f);
 /* text.c */
 int page_text_fits(void *controller);
 /* Whether the controller becomes active behind the page. */

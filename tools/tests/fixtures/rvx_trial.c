@@ -149,14 +149,14 @@ int main(void)
     role = RVX_INTERFACE_RUNS;
     /* Nobody used it, as with a black screen. */
     saved();
-    assert(state_of(a) == CFW_INTERFACE_TRIAL);
+    assert(state_of(a) == CFW_INTERFACE_TRIAL && on_trial(a));
     a->used = 1;
     ui = 0;
     saved();
     assert(state_of(a) == CFW_INTERFACE_TRIAL);
     ui = 1;
     saved();
-    assert(state_of(a) == CFW_INTERFACE_KEPT);
+    assert(state_of(a) == CFW_INTERFACE_KEPT && !on_trial(a));
     /* The crash handler names it while its canvas shows. */
     struct screen canvas = {.kind = RV_SCREEN_KIND_CANVAS}, list = {.kind = RV_SCREEN_KIND_LIST};
     struct frame f = {.ctx.self = a, .screen = &canvas};

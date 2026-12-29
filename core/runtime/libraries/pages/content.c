@@ -43,7 +43,7 @@ u32 page_count(struct frame *f)
     case RV_SCREEN_KIND_TEXT:
         return d == &page_apple_text ? page_text_count(f) : d->text.count;
     case RV_SCREEN_KIND_DIALOG:
-        return d == &page_apple_question ? page_question_count(f) : d->dialog.count;
+        return page_is_question(d) ? page_question_count(f) : d->dialog.count;
     case RV_SCREEN_KIND_SLIDER:
         return d->choice.count;
     default:
@@ -288,7 +288,7 @@ static void read_row(struct frame *f, const struct page_row *e, u32 index,
     } else if (d->kind == RV_SCREEN_KIND_TEXT) {
         out->label = rvx_paragraph_text(f, index);
     } else {
-        out->label = d == &page_apple_question
+        out->label = page_is_question(d)
                          ? page_question_button(f, index)
                          : rvx_text(f->ctx.self, d->dialog.buttons[index]);
     }

@@ -52,11 +52,13 @@ int page_choose_stock(u32 item) { (void)item; return 0; }
 void page_read_rows(struct frame *f) { (void)f; }
 int page_read_bar(struct frame *f) { (void)f; return 0; }
 void page_sync(struct frame *f) { (void)f; }
-const struct screen page_apple_list, page_apple_question, page_apple_text;
+const struct screen page_apple_list, page_apple_question, page_apple_text,
+    page_apple_alarm = {.id = "alarm", .kind = RV_SCREEN_KIND_DIALOG};
 int page_apple_button(struct frame *f, const struct input *in) { (void)f, (void)in; return 0; }
 void page_apple_covered(struct frame *f) { (void)f; }
 void page_apple_uncovered(struct frame *f) { (void)f; }
-void page_apple_select(struct frame *f) { (void)f; }
+static int selects;
+void page_apple_select(struct frame *f) { (void)f, selects++; }
 const char *page_text_id(void *c) { (void)c; return "about"; }
 void page_text_read(struct frame *f) { (void)f; }
 void page_text_free(struct frame *f) { (void)f; }
@@ -234,6 +236,23 @@ int main(void)
     f.page = &note;
     send(&f, step);
     assert(f.drawn->page.scroll == SCROLL_STEP);
+    free_page(&f);
+
+    /* An interface that keeps every event does not keep the answers of an alarm. */
+    f = (struct frame){0};
+    open_page(&f, &page_apple_alarm);
+    assert(f.drawn->page.screen == page_apple_alarm.id);
+    answer = 1;
+    assert(send(&f, step) && seen == 1);
+    assert(send(&f, press) && !seen);
+    assert(send(&f, release) && !seen && selects == 1);
+    const struct input held = {.kind = RV_INPUT_KIND_LONG_PRESS, .button = RV_BUTTON_CENTER};
+    assert(send(&f, held) && selects == 1); /* pressed on another screen */
+    assert(send(&f, press) && send(&f, held) && !seen && selects == 2);
+    assert(!send(&f, menu) && !seen);
+    assert(send(&f, (struct input){.kind = RV_INPUT_KIND_PRESS, .button = RV_BUTTON_NEXT}) &&
+           seen == 1);
+    answer = 0;
     free_page(&f);
 
     /* Any other transition of the page canvas slides. */

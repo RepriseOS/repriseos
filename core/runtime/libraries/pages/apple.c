@@ -332,7 +332,9 @@ static void stand_in_begins(struct stand_in *s, struct frame *f)
                            .in_pop = popping(),
                            .note = f->drawn->note_open,
                            .outer = now};
-    RV_FIELD(&s->view, OptionBarView_selected, u32) = NONE;
+    /* The alarm reads the button here, the questions get the row. */
+    RV_FIELD(&s->view, OptionBarView_selected, u32) =
+        f->page == &page_apple_alarm ? f->selected : NONE;
     answer_with(s);
 }
 
@@ -486,6 +488,8 @@ void page_apple_uncovered(struct frame *f)
     select_row(f, marked != NONE      ? marked
                   : f->page == before ? f->drawn->covered_row
                                       : f->selected);
+    if (f->page == &page_apple_alarm)
+        page_alarm_shows();
 }
 
 /* Runs `events` of Apple's controller with the highlighted row chosen. */
@@ -494,6 +498,8 @@ int apple_answer(struct frame *f, int (*events)(struct frame *f, void *argument)
 {
     void *top = rvx_top_controller(), *c = f->stock_controller;
     struct stand_in s;
+    if (f->page == &page_apple_alarm && page_alarm_changed(f))
+        return 1;
     u32 slides = rvx_slide_begin(1);
     apple_load_layout(c, apple_layout(c));
     struct page_wishes outer = swap_wishes((struct page_wishes){0});
@@ -627,6 +633,8 @@ const struct screen *page_apple_screen(void *controller)
     if (rvx_frame_of(controller))
         return NULL;
     u32 screen = rvx_screen_id(controller);
+    if (screen == RES_Alarms_Alarm_Clock_Triggered_Screen)
+        return page_alarm_opens(controller) ? &page_apple_alarm : NULL;
     if (page_text_fits(controller))
         return page_draws_text() && page_note_ready(controller) ? &page_apple_text
                                                                 : NULL;

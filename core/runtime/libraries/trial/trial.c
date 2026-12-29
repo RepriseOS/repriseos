@@ -272,5 +272,10 @@ static u32 on_screen(void)
     return 0;
 }
 
+static int on_trial(const Pkg *p)
+{
+    return state_of(p) != CFW_INTERFACE_KEPT;
+}
+
 const struct rvx_trial_calls rvx_trial_calls = {boot,  started, ask_again, take,
-                                                saved, restart, on_screen};
+                                                saved, restart, on_screen, on_trial};

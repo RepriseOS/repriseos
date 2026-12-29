@@ -40,6 +40,11 @@ void page_redraw(struct frame *f)
         rvx_canvas_redraw(f);
 }
 
+const Pkg *page_interface(void)
+{
+    return holder;
+}
+
 void page_want(const char *text)
 {
     rvx_want_glyphs(RV_FONT_TITLE, text);
@@ -61,7 +66,7 @@ static void want_rows(struct frame *f)
 }
 
 /* The first draw then has the characters of a text that is in no text pool. */
-static void build_glyphs(struct frame *f)
+void page_build_glyphs(struct frame *f)
 {
     if (f->page == &page_apple_text)
         page_text_read(f);
@@ -211,9 +216,11 @@ static int stock_input(struct frame *f, const struct input *in)
     if (in->button == RV_BUTTON_CENTER) {
         int press = p->center;
         p->center = in->kind == RV_INPUT_KIND_PRESS;
-        if (in->kind == RV_INPUT_KIND_LONG_PRESS && press)
+        /* No release follows a long press. It answers an alarm too. */
+        int held = in->kind == RV_INPUT_KIND_LONG_PRESS;
+        if (press && held && d != &page_apple_alarm)
             open_menu(f);
-        else if (in->kind == RV_INPUT_KIND_RELEASE && press)
+        else if (press && (held || in->kind == RV_INPUT_KIND_RELEASE))
             (p->menu_count ? act_menu : act)(f);
         return 1;
     }
@@ -297,7 +304,7 @@ static int input(const struct context *ctx, const struct input *in)
     const struct screen *s = f->drawn->skin;
     int asked = s->canvas.menu_long_press || in->button != RV_BUTTON_MENU ||
                 in->kind != RV_INPUT_KIND_LONG_PRESS;
-    if (s->canvas.input && asked) {
+    if (s->canvas.input && asked && !page_keeps_button(f, in)) {
         struct context own = interface_context(f);
         u32 outer = rvx_enter(f->drawer);
         int consumed = s->canvas.input(&own, in);
@@ -450,7 +457,7 @@ static void start(struct frame *f)
              page_count(f))
         f->selected = d->dynamic.initial(&f->ctx);
     page_read_bar(f);
-    build_glyphs(f);
+    page_build_glyphs(f);
 }
 
 void page_turn_into(struct frame *f, const struct screen *s)
@@ -458,7 +465,7 @@ void page_turn_into(struct frame *f, const struct screen *s)
     f->page = s;
     f->drawn->page.kind = s->kind;
     f->drawn->page.screen = s->id;
-    build_glyphs(f);
+    page_build_glyphs(f);
 }
 
 /* The page's own `opened` may push a screen over it or close it: the interface
@@ -491,7 +498,7 @@ static void refresh(struct frame *f)
     page_read_bar(f);
     /* The texts of Apple's page stay: they are read as it opens. */
     if (f->page->kind == RV_SCREEN_KIND_TEXT && f->page != &page_apple_text)
-        build_glyphs(f);
+        page_build_glyphs(f);
     page_redraw(f);
 }
 

@@ -564,6 +564,7 @@ struct rvx_trial_calls {
     void (*saved)(void);      /* a save, before the store is written */
     void (*restart)(void);    /* the user restarts to apply Startup switches */
     u32 (*on_screen)(void);   /* in the panic handler */
+    int (*on_trial)(const Pkg *); /* until the user has used `p` */
 };
 extern const struct rvx_trial_calls rvx_trial_calls;
 const struct rvx_trial_calls *rvx_trial_library(int load);

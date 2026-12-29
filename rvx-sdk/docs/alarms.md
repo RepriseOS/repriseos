@@ -31,6 +31,7 @@ The calls on this page read and change Apple's alarms and Sleep Timer, the ones 
 
 An index is the alarm's place in the list at the time of the call. Use it within one callback.
 
+- An interface can draw the [ringing alarm](interface.md#the-ringing-alarm).
 - A ringing alarm leaves the list until the user dismisses or snoozes it. `rv_alarm_count()` leaves it out.
 - A snoozed or repeating alarm returns as the last alarm.
 - A Once alarm is deleted after it rings, or when the clock moves past its time.

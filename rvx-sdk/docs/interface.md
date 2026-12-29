@@ -78,14 +78,14 @@ A status screen's own `input` runs before the interface's.
 ## Which screens stay stock
 
 - Canvases.
-- Apple's screens, except the [lists, questions and pages of text](#apples-lists-questions-and-pages-of-text) with `RV_PAGES_STOCK`.
+- Apple's screens, except the [lists, questions, ringing alarm and pages of text](#apples-lists-questions-and-pages-of-text) with `RV_PAGES_STOCK`.
 - Every screen opened while the music library loads.
 - A page for which there is no memory.
 - The screens that were open before `rv_ui_renderer_set`.
 
 ## Apple's lists, questions and pages of text
 
-With `RV_PAGES_STOCK` your page canvas also draws the plain lists, the questions and the pages of text of Apple. Examples are EQ, Date & Time, Contacts, Alarms, Reset Settings, About and Legal.
+With `RV_PAGES_STOCK` your page canvas also draws the plain lists, the questions, the [ringing alarm](#the-ringing-alarm) and the pages of text of Apple. Examples are EQ, Date & Time, Contacts, Alarms, Reset Settings, About and Legal.
 
 ```c
 rv_ui_renderer_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
@@ -108,6 +108,32 @@ These stay Apple's screens:
 - the lock screens and the combination of the volume limit
 - sliders, the month of a calendar and clocks
 - the pictures notes link to
+
+### The ringing alarm
+
+A ringing alarm is a page of kind `RV_SCREEN_KIND_DIALOG` with `screen` `"alarm"` and `extension` `"apple"`. It shows alarms of Extras > Alarms and of calendar events.
+
+| | |
+|---|---|
+| `RV_PAGE_TEXT_MESSAGE` | the alarm's label, or the title of the event |
+| `RV_PAGE_TEXT_DETAIL` | the time |
+| rows | the buttons, Dismiss and Snooze |
+
+- Apple's code runs the alarm. It plays the sound, stops it, snoozes and sets the next alarm.
+- The first button is highlighted. The wheel moves the highlight.
+- Select and Menu do what the highlighted button says. They do not reach your `input`.
+- Read the texts and both buttons in every draw. The texts change when another alarm rings.
+- The page shows the newest alarm. The answer is for that one.
+- With more alarms ringing the page closes after an answer. It opens again for the next one after a few seconds.
+- A page that closes without an answer opens again after a few seconds, until the user answers.
+
+Apple's own alarm shows in these cases:
+
+- The interface is on [trial](#trial-start).
+- `kinds` lacks `RV_PAGES_STOCK`, `RV_SCREEN_KIND_DYNAMIC_LIST` or `RV_SCREEN_KIND_DIALOG`.
+- A game, a video or a lock screen is in front.
+- The memory for the page is missing.
+- Your draw did not read both buttons within about two seconds. Your page then closes, and Apple's alarm opens after a few seconds. Later alarms are Apple's until the iPod restarts.
 
 ### Pages of text
 
