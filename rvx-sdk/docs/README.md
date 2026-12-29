@@ -72,6 +72,8 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_format_hz` | "700 Hz", "1.5k Hz" |
 | `rv_copy_utf8` | a copy cut at a UTF-8 sequence boundary |
 
+With `api = "2.71"` or later in the manifest, `rv_format` and `rv_vformat` use the formatter in the core. With an older `api` the module carries its own copy, about 700 bytes.
+
 The core exports two more in `rv_api.h`:
 
 | Function | Example output |

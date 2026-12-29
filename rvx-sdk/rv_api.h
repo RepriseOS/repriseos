@@ -22,11 +22,12 @@
 #ifndef RV_API_H
 #define RV_API_H
 #include "rv_text.h"
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 70
+#define RV_API_MINOR 71
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -1250,6 +1251,9 @@ int (rv_cache_list)(rv_extension_handle self, const char *name,
  * ("6.0 KB"). Any task. */
 uint32_t (rv_format_number)(char *out, uint32_t capacity, uint32_t value);
 uint32_t (rv_format_size)(char *out, uint32_t capacity, uint32_t bytes);
+/* rv_vformat of rv_libc.h, which calls this in an extension with api 2.71 or
+ * later. Any task. API 2.71. */
+uint32_t (rv_format_args)(char *out, uint32_t capacity, const char *format, va_list args);
 /* The text of `id` in the iPod's language (rv_text.h, docs/translations.md):
  * a key of the extension's translations/en.toml, or a stock word of the
  * core's. "" for 0 and for an id the pool lacks. The pointer stays valid
