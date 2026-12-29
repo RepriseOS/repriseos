@@ -10,6 +10,7 @@
 #define RV_MEDIA_H
 #include "osos-2.0.5.h"
 #include "rv_api.h"
+#include "rv_libc.h"
 #include <stddef.h>
 
 static inline struct MediaItem *rv_media_item(const void *item)
@@ -54,6 +55,107 @@ static inline const char *rv_item_text(const void *item, uint32_t slot,
     return text && *text ? text : NULL;
 }
 
+/* Storage for one of Apple's strings, for a call that fills a NativeString. */
+struct rv_native_string {
+    uintptr_t words[NativeString_bytes / sizeof(uint32_t)];
+};
+
+/* An empty string in `storage`. End it with rv_native_string_take. */
+static inline struct NativeString *
+rv_native_string_open(struct rv_native_string *storage)
+{
+    struct NativeString *string = (struct NativeString *)storage->words;
+    NativeString_InitEmpty(string);
+    return string;
+}
+
+/* Copies the string as UTF-8 to `out`, cut to fit `capacity` with its NUL, and frees it.
+ * Returns the length. */
+static inline uint32_t rv_native_string_take(struct NativeString *string, char *out,
+                                             uint32_t capacity)
+{
+    uint32_t length = rv_copy_utf8(out, capacity, NativeString_GetUtf8(string));
+    NativeString_Destroy(string);
+    return length;
+}
+
+/* The texts of an item, for rv_media_item_text. */
+enum rv_media_text {
+    RV_MEDIA_TEXT_TITLE,
+    RV_MEDIA_TEXT_ARTIST,
+    RV_MEDIA_TEXT_ALBUM,
+    RV_MEDIA_TEXT_GENRE,
+    RV_MEDIA_TEXT_COMPOSER,
+};
+
+/* A text of the item in UTF-8, cut to fit `capacity` with its NUL. Returns its
+ * length, 0 for an empty text and for an item that is not valid. */
+static inline uint32_t rv_media_item_text(const void *item, enum rv_media_text text,
+                                          char *out, uint32_t capacity)
+{
+    static const uint8_t slots[] = {
+        [RV_MEDIA_TEXT_TITLE] = MediaItem_title_method,
+        [RV_MEDIA_TEXT_ARTIST] = MediaItem_artist_method,
+        [RV_MEDIA_TEXT_ALBUM] = MediaItem_album_method,
+        [RV_MEDIA_TEXT_GENRE] = MediaItem_genre_method,
+        [RV_MEDIA_TEXT_COMPOSER] = MediaItem_composer_method,
+    };
+    typedef void (*getter)(const void *, struct NativeString *);
+    if ((uint32_t)text >= sizeof slots || !rv_item_valid(item))
+        return rv_copy_utf8(out, capacity, NULL);
+    struct rv_native_string storage;
+    struct NativeString *string = rv_native_string_open(&storage);
+    RV_METHOD(item, slots[text], getter)(item, string);
+    return rv_native_string_take(string, out, capacity);
+}
+
+/* The numbers of an item, for rv_media_item_number. */
+enum rv_media_number {
+    RV_MEDIA_NUMBER_DURATION_MS,
+    RV_MEDIA_NUMBER_YEAR,
+    RV_MEDIA_NUMBER_TRACK,
+    RV_MEDIA_NUMBER_DISC,
+    RV_MEDIA_NUMBER_RATING, /* 20 for each star, up to 100 */
+    RV_MEDIA_NUMBER_PLAY_COUNT,
+    RV_MEDIA_NUMBER_SKIP_COUNT,
+    RV_MEDIA_NUMBER_BITRATE,   /* in kbps */
+    RV_MEDIA_NUMBER_FILE_SIZE, /* in bytes */
+    RV_MEDIA_NUMBER_CHAPTER_COUNT,
+};
+
+/* A number of the item. 0 when it has none and for an item that is not valid. */
+static inline uint32_t rv_media_item_number(const void *item,
+                                            enum rv_media_number number)
+{
+    if (!rv_item_valid(item))
+        return 0;
+    switch (number) {
+    case RV_MEDIA_NUMBER_DURATION_MS:
+        return rv_item_value(item, MediaItem_duration_method);
+    case RV_MEDIA_NUMBER_YEAR:
+        return (uint16_t)rv_item_value(item, MediaItem_year_method);
+    case RV_MEDIA_NUMBER_TRACK:
+        return (uint16_t)rv_item_value(item, MediaItem_track_number_method);
+    case RV_MEDIA_NUMBER_DISC:
+        return (uint16_t)rv_item_value(item, MediaItem_disc_number_method);
+    case RV_MEDIA_NUMBER_RATING: {
+        uint32_t rating = rv_item_value(item, MediaItem_rating_method);
+        return rating <= 100 ? rating : 0;
+    }
+    case RV_MEDIA_NUMBER_PLAY_COUNT:
+        return rv_item_value(item, MediaItem_play_count_method);
+    case RV_MEDIA_NUMBER_SKIP_COUNT:
+        return rv_item_value(item, MediaItem_skip_count_method);
+    case RV_MEDIA_NUMBER_BITRATE:
+        return (uint16_t)rv_item_value(item, MediaItem_bitrate_method);
+    case RV_MEDIA_NUMBER_FILE_SIZE:
+        return rv_item_value(item, MediaItem_file_size_method);
+    case RV_MEDIA_NUMBER_CHAPTER_COUNT:
+        return rv_item_value(item, MediaItem_chapter_count_method);
+    }
+    return 0;
+}
+
 /* The MediaPlayer with its mutex taken, so the playback task cannot change the
  * current track or the playing list until rv_player_unlock. */
 static inline void *rv_player_lock(void)
@@ -72,6 +174,13 @@ static inline void rv_player_unlock(void *player)
 static inline int rv_player_playing(void)
 {
     return MediaPlayer_IsPlaying(MediaPlayer_GetInstance());
+}
+
+/* Ends playback. Now Playing leaves the menu. The item keeps its position when it is of a
+ * kind that remembers it, such as an audiobook or a podcast episode. */
+static inline void rv_player_stop(void)
+{
+    MediaPlayer_Stop(MediaPlayer_GetInstance());
 }
 
 /* Milliseconds since the power controller last restarted its backlight

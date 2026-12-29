@@ -22,6 +22,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | [Audio effects](audio.md) | The output PCM site and the effect stages |
 | [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
 | [Media items](media.md) | Reading the items the context menus hand out and the player's |
+| [System](system.md) | A clock, a wait for background tasks, disk mode and Apple's pictures |
 | [Accessories](accessory.md) | A session with an accessory on USB or the dock's serial pins: messages, identity, digital audio, raw serial |
 | [USB connections](usb.md) | Picking disk, charge or a USB function for a computer; keeping the disk on the iPod; hosting a USB function |
 | [PCM output](pcm.md) | Playing PCM through the headphone output from a ring or a callback |
@@ -42,6 +43,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_canvas.h`, `rv_canvas.c` | The [canvas kit](canvas.md), linked like `rv_libc` |
 | `rv_audio.h` | Shared [audio effect](audio.md) helpers: format check, `rv_fracmul`, `rv_saturate16`, handoff, fade and `struct rv_effect`; the limiter is in the `dsp` library |
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
+| `rv_system.h` | [System](system.md): the clock, the wait, disk mode and Apple's pictures |
 | `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio, reconnect, accessory supply |
 | `rv_usb.h` | [USB connections](usb.md): the connection picker, the disk holder and the USB function |
 | `rv_pcm.h` | [PCM output](pcm.md): the PCM source, the ring and the output's rate and volume |
