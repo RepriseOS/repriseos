@@ -410,6 +410,9 @@
 #define RV_SITE_IAPIncoming_HandleMessage_slot 0x86ec3968
 /* Apple reads the saved settings, at boot and after Reset Settings: (service). */
 #define RV_SITE_PreferencesService_SyncFromFile_call 0xb828a355
+/* The file of a deleted recording goes: (path), a LegacyPath. The recorder can still write
+ * it. */
+#define RV_SITE_VoiceMemos_DiscardRecording_DeleteFile_call 0xdd0bbaa1
 /* The backlight goes on or off: (state), a BacklightState_* value, on the task that
  * asks for it. */
 #define RV_SITE_Backlight_SetState_entry 0x6442d099

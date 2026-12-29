@@ -778,3 +778,5 @@
      ADDR_IAPIncoming_HandleMessage, VTABLE, 1, 2, 0x0},
     {RV_SITE_PreferencesService_SyncFromFile_call, SITE_PreferencesService_SyncFromFile_call,
      0xeb017122, CALL, 1, 1, 0x0},
+    {RV_SITE_VoiceMemos_DiscardRecording_DeleteFile_call, SITE_VoiceMemos_DiscardRecording_DeleteFile_call,
+     0x0bfadbb3, CALL, 1, 1, 0x0},
