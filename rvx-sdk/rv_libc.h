@@ -1,9 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* The C library of an extension: rv.mk links rv_libc.c into every module and
- * drops what a module does not call. GCC emits calls to memcpy, memmove,
- * memset and memcmp for struct copies and initialisers even in freestanding
- * code, so those four are always available under their standard names. */
+/* The C library of an extension: rv.mk links rv_libc.c and rv_memory.S into
+ * every module and drops what a module does not call. GCC emits calls to
+ * memcpy, memmove, memset and memcmp for struct copies and initialisers even in
+ * freestanding code, so those four are always available under their standard
+ * names. */
 
 #ifndef RV_LIBC_H
 #define RV_LIBC_H

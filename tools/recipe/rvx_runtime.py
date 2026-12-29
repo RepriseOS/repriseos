@@ -55,8 +55,8 @@ def check_boot_references(raw, moved, symbols, kept):
 
 
 def runtime_sources(source):
-    """The C files of the runtime by file name, then the SDK's, without the
-    overlays and core libraries."""
+    """The C files of the runtime by file name, then the SDK's sources, without
+    the overlays and core libraries."""
     apart = ("overlays", "libraries")
     sources = sorted(
         (
@@ -67,7 +67,8 @@ def runtime_sources(source):
         ),
         key=lambda path: path.name,
     )
-    sources.append(source.parent / "rvx-sdk/rv_libc.c")
+    sdk = source.parent / "rvx-sdk"
+    sources += [sdk / "rv_libc.c", sdk / "rv_memory.S"]
     names = [path.name for path in sources]
     if len(set(names)) != len(names):
         raise ValueError("Two runtime files have the same name")
@@ -266,6 +267,7 @@ SECTIONS {
                 f"-Wl,--defsym,RVX_BASE={base}",
                 f"-Wl,--defsym,RVX_BOOT_GAP={gap}",
                 "-Wl,-T,image.lds",
+                f"-Wl,--just-symbols={source.parent / 'rvx-sdk/osos-2.0.5.ld'}",
                 *objects,
                 "imports.o",
                 "-lgcc",
