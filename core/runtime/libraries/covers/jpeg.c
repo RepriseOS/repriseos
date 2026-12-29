@@ -183,7 +183,7 @@ int cover_jpeg_check(struct cover_job *job)
     return 0;
 }
 
-/* The place in the block of each value of a table, as a JPEG orders them. */
+/* The place in the block of each value of a table: the zigzag order of ITU-T T.81. */
 static const uint8_t place[64] = {
     0,  1,  8,  16, 9,  2,  3,  10, 17, 24, 32, 25, 18, 11, 4,  5,
     12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6,  7,  14, 21, 28,
