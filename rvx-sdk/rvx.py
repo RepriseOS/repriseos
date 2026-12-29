@@ -37,6 +37,7 @@ from pathlib import Path
 
 import bitmap
 import credits
+import descriptor
 import manifest
 import manifest_lists
 import tomllib
@@ -624,15 +625,23 @@ def stale_literals(payload, catalog, folders=()):
     )
 
 
-def check_descriptor(values, image, name):
+def check_descriptor(values, image, name, pointers=()):
     """A module has at most one descriptor, defined with RV_DESCRIPTOR. Its first
-    word is its size, so it fills its section alone."""
+    word is its size, so it fills its section alone. Returns the tables' module
+    for descriptor.check."""
     start, end = (values.get(symbol, 0) for symbol in DESCRIPTOR)
     if (
         end != start
         and int.from_bytes(image[start : start + 4], "little") != end - start
     ):
         raise ValueError(f"{name} has more than one RV_DESCRIPTOR")
+    return descriptor.Module(
+        Path(name).stem,
+        image,
+        values.get("__data_start", 0),
+        start if end != start else None,
+        frozenset(pointers),
+    )
 
 
 def module_imports(prefix, elf, imported):
@@ -646,8 +655,9 @@ def read_module(prefix, elf, scratch, imported=None, exports=(), weak=()):
     image = scratch.read_bytes()
     scratch.unlink()
     offsets, imports = relocations(prefix, elf, imported)
-    check_descriptor(values, image, Path(elf).name)
-    return module_image(values, image, offsets, imports, exports, weak)
+    pointers = [*offsets, *(offset for offset, _, _ in imports)]
+    tables = check_descriptor(values, image, Path(elf).name, pointers)
+    return module_image(values, image, offsets, imports, exports, weak), tables
 
 
 def imported_names(document, libraries):
@@ -773,13 +783,15 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
     weak = manifest.weak_names(document, library_documents)
     scratch = out.with_suffix(".bin")
     modules = []
+    described = []
     used = set()
     for name, elf in zip(names, elves):
         check_text_count(prefix, elf, catalog)
-        modules.append(
-            (name, read_module(prefix, elf, scratch, imported, exports, weak))
-        )
+        image, tables = read_module(prefix, elf, scratch, imported, exports, weak)
+        modules.append((name, image))
+        described.append(tables)
         used |= module_imports(prefix, elf, imported)
+    descriptor.check(document["id"], described, document["module"])
     manifest_lists.check_capabilities(document, used)
     folders = manifest.content_folders(document)
     for name, payload in modules:
