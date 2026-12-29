@@ -125,6 +125,7 @@ class SdkApiTests(unittest.TestCase):
             #include <stddef.h>
             #include "rv_contacts.h"
             #include "rv_page.h"
+            #include "rv_photos.h"
             _Static_assert(offsetof(struct rv_menu_row, size) == 0, "row");
             _Static_assert(offsetof(struct rv_menu_row, item) == 4, "row");
             _Static_assert(sizeof(struct rv_menu_row) == 12 + 4 * sizeof(void *) +
@@ -135,6 +136,9 @@ class SdkApiTests(unittest.TestCase):
             _Static_assert(offsetof(struct rv_contact_field, size) == 0, "contact");
             _Static_assert(sizeof(struct rv_contact_field) == 8 + 2 * sizeof(void *),
                            "contact");
+            _Static_assert(offsetof(struct rv_photo_album, size) == 0, "album");
+            _Static_assert(sizeof(struct rv_photo_album) == 8 + sizeof(void *),
+                           "album");
         """
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "layout.c"

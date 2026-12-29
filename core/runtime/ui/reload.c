@@ -118,9 +118,11 @@ static u32 handover(const void *next)
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 
-/* The last step before Apple waits for every open file. */
+/* The last step before Apple waits for every open file. The databases are gone. One that
+ * follows can lack the ArtworkDB, whose import counts too. */
 static u32 volumes_go(const void *next)
 {
+    rvx_artwork_loads++;
     if (reloading)
         return 0;
     rvx_library_disk_mode();

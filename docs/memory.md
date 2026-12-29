@@ -158,7 +158,7 @@ interface ran.
 | `battery` | `rv_battery_get`, and the `battery` event | 1,576 |
 | `calendar` | `rv_calendar_*` | 3,608 |
 | `contacts` | `rv_contact_*` | 668 |
-| `covers` | `rv_cover_get` | 4,040 |
+| `covers` | `rv_cover_get`, `rv_photo_*` | 5,132 |
 | `events` | `rv_event_*`, and the events a manifest lists | 5,916 |
 | `indicators` | none: the indicators an extension declares | 2,452 |
 | `log` | none: the extension log | 2,724 |
@@ -172,7 +172,7 @@ interface ran.
 | `trial` | none: the trial start of an interface | 1,612 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
-`covers` holds up to 384 KB of pictures while a canvas shows them, one empty cover
+`covers` holds up to 384 KB of covers and photos while a canvas shows them, one empty cover
 per size, and 21 KB more while it loads. Two seconds after another screen covered
 the canvas only the pictures on it stay, at most 150 KB for a screen where none
 overlap. They go too when less than 1 MB of the heap is free. After the canvas

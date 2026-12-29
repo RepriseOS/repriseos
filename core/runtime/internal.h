@@ -270,8 +270,8 @@ int rvx_disk_running(void);
 void rvx_memory_bind(void);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
 void rvx_artwork_bind(void);
-/* Counts the loads of the ArtworkDB. The ids of covers from before a load can name
- * others after it. */
+/* Changes when the databases of covers and photos go and with each load of the ArtworkDB.
+ * Ids and albums from before can be others after it. */
 extern volatile u32 rvx_artwork_loads;
 /* Drive wake retries and the UI grace timer for unclaimed transfers. */
 void rvx_disk_bind(void);

@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Covers for a canvas (rv_cover_get).
+/* Covers and photos for a canvas (rv_cover_get, rv_photo_picture_get).
  *
- * The iPod's ArtworkDB lists each cover as thumbnails of fixed sizes in large files.
+ * The iPod's ArtworkDB lists each cover as thumbnails of fixed sizes in large files. The
+ * photo database does the same for photos. A photo is a `struct cover` here too.
  * The UI task looks the thumbnail up and copies its path and place. The file task
  * reads and scales it, a few rows at a time, and never touches the database, which a
  * library load can free. One cover loads at a time, so the file work of extensions
@@ -17,6 +18,7 @@
 #include "osos.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
+#include "rv_photos.h"
 
 enum {
     BUDGET = 384 * 1024, /* two and a half screens of 16-bit pixels */
@@ -33,12 +35,11 @@ static struct cover {
     Pkg *owner;                /* counts its bytes */
     const struct frame *frame; /* the canvas that asked, only compared */
     void *bmap;                /* NULL when MISSING */
-    u32 artwork;               /* 0: Apple's empty cover */
+    struct cover_key key;      /* id 0: Apple's empty cover */
     u32 pass;                  /* rvx_ui_pass of its last call */
     u32 order;                 /* of its last call */
     u32 stamp;                 /* of the picture the empty cover was made from */
     struct rv_rect clip;       /* what the draw of its last call covered */
-    uint16_t size;
     uint8_t state;
     uint8_t gone; /* a later draw of the same part did not ask for it */
 } *covers;
@@ -61,15 +62,16 @@ static struct {
 
 static u32 bmap_bytes(u32 size)
 {
-    return BMap_payload + 2 * ((size + 1) & ~1u) * size;
+    return BMap_payload +
+           (size ? 2 * ((size + 1) & ~1u) * size : 2u * PHOTO_WIDTH * PHOTO_HEIGHT);
 }
 
 static void free_picture(struct cover *c)
 {
     if (!c->bmap)
         return;
-    held -= c->artwork ? bmap_bytes(c->size) : 0;
-    rvx_count_free(c->owner, bmap_bytes(c->size));
+    held -= c->key.id ? bmap_bytes(c->key.size) : 0;
+    rvx_count_free(c->owner, bmap_bytes(c->key.size));
     osos_import_free(c->bmap);
     c->bmap = NULL;
 }
@@ -118,10 +120,11 @@ static struct cover *spare(void)
     return found;
 }
 
-static struct cover *find(u32 artwork, u32 size)
+static struct cover *find(struct cover_key key)
 {
     struct cover *c = covers;
-    while (c && (c->artwork != artwork || c->size != size))
+    while (c && (c->key.id != key.id || c->key.size != key.size ||
+                 c->key.photo != key.photo))
         c = c->next;
     return c;
 }
@@ -181,18 +184,18 @@ static void asked(struct cover *c, const struct frame *f, int front)
         c->frame = f;
 }
 
-static struct cover *add(Pkg *owner, u32 artwork, u32 size)
+static struct cover *add(Pkg *owner, struct cover_key key)
 {
-    u32 bytes = bmap_bytes(size);
+    u32 bytes = bmap_bytes(key.size);
     struct cover *c;
     /* There is one empty cover per size, beside the budget. One of a size the canvas
      * no longer draws makes room. */
-    for (struct cover *next, *old = artwork ? NULL : covers; old; old = next) {
+    for (struct cover *next, *old = key.id ? NULL : covers; old; old = next) {
         next = old->next;
-        if (!old->artwork && old->gone)
+        if (!old->key.id && old->gone)
             drop(old);
     }
-    while (artwork && held + bytes > BUDGET) {
+    while (key.id && held + bytes > BUDGET) {
         if (!(c = spare()))
             return NULL;
         drop(c);
@@ -208,20 +211,20 @@ static struct cover *add(Pkg *owner, u32 artwork, u32 size)
         osos_import_free(b);
         return NULL;
     }
-    u32 stride = 2 * ((size + 1) & ~1u);
+    u32 width = key.size ? key.size : PHOTO_WIDTH,
+        height = key.size ? key.size : PHOTO_HEIGHT, stride = 2 * ((width + 1) & ~1u);
     RV_FIELD(b, BMap_format, uint16_t) = BMapFormat_RGB565;
     RV_FIELD(b, BMap_stride, uint16_t) = (uint16_t)stride;
     RV_FIELD(b, BMap_depth, uint8_t) = 16;
-    ((int32_t *)(void *)(b + BMap_bounds))[2] = (int32_t)size;
-    ((int32_t *)(void *)(b + BMap_bounds))[3] = (int32_t)size;
-    RV_FIELD(b, BMap_payload_bytes, u32) = stride * size;
+    ((int32_t *)(void *)(b + BMap_bounds))[2] = (int32_t)height;
+    ((int32_t *)(void *)(b + BMap_bounds))[3] = (int32_t)width;
+    RV_FIELD(b, BMap_payload_bytes, u32) = stride * height;
     rvx_count_alloc(owner, bytes);
     rvx_count_alloc(owner, sizeof *c);
-    held += artwork ? bytes : 0;
+    held += key.id ? bytes : 0;
     c->owner = owner;
     c->bmap = b;
-    c->artwork = artwork;
-    c->size = (uint16_t)size;
+    c->key = key;
     c->next = covers;
     covers = c;
     return c;
@@ -288,7 +291,7 @@ static void load_next(void)
     struct cover *c = browser ? wanted() : NULL;
     if (c && !job && (job = osos_import_alloc(sizeof *job)))
         rvx_count_alloc(NULL, sizeof *job);
-    while (c && job && !cover_find(browser, c->artwork, c->size, job)) {
+    while (c && job && !cover_find(browser, c->key, job)) {
         lose(c);
         stale = 1;
         c = wanted();
@@ -381,7 +384,8 @@ static void rest(void)
  * tell whether the copy is still the same. */
 static const void *empty(Pkg *p, const struct frame *f, int front, u32 size)
 {
-    struct cover *c = find(0, size);
+    struct cover_key key = {.size = (uint16_t)size};
+    struct cover *c = find(key);
     if (c && c->pass == rvx_ui_pass)
         return c->bmap;
     u32 side = 0, pitch = 0, stamp = 0x811c9dc5;
@@ -390,7 +394,7 @@ static const void *empty(Pkg *p, const struct frame *f, int front, u32 size)
         return NULL;
     for (u32 y = 0; y < side; y++)
         stamp = (stamp ^ pixels[y * (pitch + 1)]) * 0x01000193;
-    if (!c && !(c = add(p, 0, size)))
+    if (!c && !(c = add(p, key)))
         return NULL;
     asked(c, f, front);
     if (c->state == READY && c->stamp == stamp)
@@ -420,58 +424,106 @@ static void begin(struct frame *f)
     drawn.clip = *clip;
 }
 
-int rv_cover_get(rv_extension_handle self, uint32_t artwork, int size,
-                 const void **bitmap)
+static void awaits(void)
 {
-    Pkg *p = (Pkg *)self;
+    awaited = 1;
+    rvx_ui_timer_arm(&turn, RETRY_MS);
+}
+
+/* The canvas of `p` that draws, NULL outside its draw callback. */
+static struct frame *asking(const Pkg *p)
+{
     struct frame *f = rvx_drawing;
-    if (!bitmap)
-        return RV_BAD_ARGUMENT;
-    *bitmap = NULL;
-    if (!p || !f || rvx_drawer(f) != p || size < 1 || size > AREA_SIZE_MAX)
-        return RV_BAD_ARGUMENT;
+    if (!p || !f || rvx_drawer(f) != p)
+        return NULL;
     if (!started) {
         started = 1;
         rvx_ui_timer_init(&turn);
         rvx_ui_timer_init(&resting);
     }
-    /* An id may name another cover now. Not between two calls of one draw. */
-    if (loads != rvx_artwork_loads && last_pass != rvx_ui_pass) {
+    /* An id may name another picture now. Not between two calls of one draw. A canvas
+     * that slides out below the loading screen keeps what it shows. */
+    if (loads != rvx_artwork_loads && last_pass != rvx_ui_pass && cover_browser()) {
         loads = rvx_artwork_loads;
         drop_all();
     }
     last_pass = rvx_ui_pass;
-    int front = shows(f);
-    if (front)
+    if (shows(f))
         begin(f);
+    return f;
+}
+
+void cover_await(void)
+{
+    struct frame *f = rvx_drawing ? asking(rvx_drawer(rvx_drawing)) : NULL;
+    if (f && shows(f))
+        awaits();
+}
+
+/* The picture of `key` in *bitmap for RV_OK, which stays unchanged otherwise. */
+static int picture(Pkg *p, const struct frame *f, struct cover_key key,
+                   const void **bitmap)
+{
+    int front = shows(f), result = RV_CONFLICT;
     void *browser = cover_browser();
-    struct cover *c = artwork ? find(artwork, (u32)size) : NULL;
-    int result = !artwork ? RV_NOT_FOUND : RV_CONFLICT;
-    if (artwork && (!c || c->state == QUEUED) && front && !browser) {
-        awaited = 1;
-        rvx_ui_timer_arm(&turn, RETRY_MS);
-    } else if (artwork && !c && front) {
-        if (!cover_find(browser, artwork, (u32)size, NULL))
+    struct cover *c = find(key);
+    if ((!c || c->state == QUEUED) && front && !browser) {
+        awaits();
+    } else if (!c && front) {
+        if (!cover_find(browser, key, NULL))
             result = RV_NOT_FOUND;
-        else if (!(c = add(p, artwork, (u32)size)))
+        else if (!(c = add(p, key)))
             result = RV_NO_MEMORY;
     }
     if (c) {
         asked(c, f, front);
-        if (c->state == READY) {
-            *bitmap = c->bmap;
-            return RV_OK;
-        }
-        if (c->state == MISSING)
-            result = RV_NOT_FOUND;
-        else if (!waiting)
+        if (c->state == QUEUED && !waiting)
             load_next();
         /* The lookup can fail in there. */
         if (c->state == MISSING)
             result = RV_NOT_FOUND;
+        if (c->state == READY) {
+            *bitmap = c->bmap;
+            result = RV_OK;
+        }
     }
-    *bitmap = empty(p, f, front, (u32)size);
     return result;
+}
+
+int rv_cover_get(rv_extension_handle self, uint32_t artwork, int size,
+                 const void **bitmap)
+{
+    Pkg *p = (Pkg *)self;
+    if (!bitmap)
+        return RV_BAD_ARGUMENT;
+    *bitmap = NULL;
+    struct frame *f = size < 1 || size > AREA_SIZE_MAX ? NULL : asking(p);
+    if (!f)
+        return RV_BAD_ARGUMENT;
+    struct cover_key key = {artwork, (uint16_t)size, 0};
+    int result = artwork ? picture(p, f, key, bitmap) : RV_NOT_FOUND;
+    if (result != RV_OK)
+        *bitmap = empty(p, f, shows(f), (u32)size);
+    return result;
+}
+
+int rv_photo_picture_get(rv_extension_handle self, uint32_t album, uint32_t photo,
+                         int size, const void **bitmap)
+{
+    Pkg *p = (Pkg *)self;
+    if (!bitmap)
+        return RV_BAD_ARGUMENT;
+    *bitmap = NULL;
+    struct frame *f = size < 0 || size > RV_PHOTO_SIDE_MAX ? NULL : asking(p);
+    if (!f)
+        return RV_BAD_ARGUMENT;
+    void *browser = cover_browser();
+    if (!browser) {
+        cover_await();
+        return RV_CONFLICT;
+    }
+    struct cover_key key = {cover_photo_id(browser, album, photo), (uint16_t)size, 1};
+    return key.id ? picture(p, f, key, bitmap) : RV_NOT_FOUND;
 }
 
 static const struct rvx_covers_calls calls = {rest};

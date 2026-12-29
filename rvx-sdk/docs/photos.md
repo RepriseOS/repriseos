@@ -1,0 +1,67 @@
+# Photos
+
+`rv_photos.h` reads the photo library a computer synced to the iPod: the albums of Photos and their pictures. It is the core library `covers`: import a call and the core loads the library with your extension. The calls run on the UI task.
+
+| Call | |
+|---|---|
+| `rv_photo_album_count(&count)` | how many albums the iPod has |
+| `rv_photo_album_get(album, &info)` | the name of an album and how many photos it has |
+| `rv_photo_picture_get(self, album, photo, size, &bitmap)` | a photo as a picture for `rv_gfx_bmap` |
+
+## Albums
+
+Album 0 has all photos. The others follow in the order of Apple's list. An iPod without a photo library has 0 albums.
+
+```c
+#include "rv_photos.h"
+
+/* in the draw callback */
+struct rv_photo_album info = {.size = sizeof info};
+for (uint32_t i = 0; rv_photo_album_get(i, &info) == RV_OK; i++)
+    draw_row(i, info.name, info.photos);
+```
+
+- `name` stays until the next `rv_photo_album_get`. Album 0 is "All Photos" in the iPod's language.
+- An album can have no photo.
+- Albums and photos have positions from 0. The positions can change with the event [`library`](events.md). Count again then.
+- The two calls read no disk.
+
+`RV_CONFLICT` means that the library loads or a computer uses the disk. The event `library` does not come for the load at the start. A canvas that gets `RV_CONFLICT` in its draw callback draws again when the photos are there.
+
+## Pictures
+
+`rv_photo_picture_get` works like [`rv_cover_get`](media.md#covers). Call it in the draw callback for each photo on screen. The call never waits for the disk.
+
+```c
+const void *picture;
+if (rv_photo_picture_get(self, album, photo, 64, &picture) == RV_OK)
+    rv_gfx_bmap(x, y, picture);
+else
+    draw_placeholder(x, y);
+```
+
+| `size` | Picture | Read from the disk |
+|---|---|---|
+| 1 to 64 | the square in the middle of the photo | 8 KB |
+| 65 to 240 | the same | up to 154 KB |
+| `RV_PHOTO_FULL` | the whole photo, 320 by 240 pixels, with black beside or above it | up to 154 KB |
+
+- A grid of 64 pixel squares loads fastest.
+- The core loads the photos of the latest draw first. It does not load a photo that has left the screen.
+- The pictures of one draw have 384 KB together, with the covers. A square of 64 pixels takes 8 KB, a whole photo 150 KB.
+- Two whole photos fit. Ask for the photo on screen first, then for the next one.
+- Ask for the same photo with 64 pixels before the whole one. It loads first. Draw it until the whole one is there.
+- The picture stays until the draw callback returns. Do not keep the pointer.
+- The core frees photos when it frees [covers](media.md#covers).
+
+| Returns | When |
+|---|---|
+| `RV_OK` | `bitmap` is the photo |
+| `RV_CONFLICT` | it loads, or the library is not there. The canvas draws again |
+| `RV_NOT_FOUND` | there is no such photo, or its picture cannot be read |
+| `RV_NO_MEMORY` | no room beside the other pictures of this draw, or on the heap. The canvas does not draw again for it |
+| `RV_BAD_ARGUMENT` | outside a draw callback of the extension, or a wrong size |
+
+`bitmap` is NULL with every result other than `RV_OK`.
+
+A library can lack the large picture of a photo. `RV_PHOTO_FULL` then returns `RV_NOT_FOUND`.

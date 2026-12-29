@@ -1,32 +1,35 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Where a cover comes from: Apple's ArtworkDB, its thumbnail files and the picture of
- * an empty cover. All but cover_load run on the UI task. */
+/* Where a picture comes from: Apple's ArtworkDB and photo database, their thumbnail
+ * files and the picture of an empty cover. All but cover_load run on the UI task. */
 
 #include "covers.h"
+#include "albums.h"
 #include "osos.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
 
 /* The thumbnails iTunes writes for this iPod, the smallest first. */
 static const struct cover_source sources[] = {
-    {ArtworkFormatId_1061, 55, 112},
-    {ArtworkFormatId_1055, 128, 256},
-    {ArtworkFormatId_1068, 128, 256},
-    {ArtworkFormatId_1060, 320, 640},
+    {ArtworkFormatId_1061, 55, 55, 112},
+    {ArtworkFormatId_1055, 128, 128, 256},
+    {ArtworkFormatId_1068, 128, 128, 256},
+    {ArtworkFormatId_1060, 320, 320, 640},
 };
 
-enum { SOURCES = sizeof sources / sizeof *sources };
+static const struct cover_source photo_sources[] = {
+    {ArtworkFormatId_1066, 64, 64, 128},
+    {ArtworkFormatId_1024, PHOTO_WIDTH, PHOTO_HEIGHT, 2 * PHOTO_WIDTH},
+};
+
+enum {
+    SOURCES = sizeof sources / sizeof *sources,
+    PHOTO_SOURCES = sizeof photo_sources / sizeof *photo_sources,
+};
 
 void *cover_browser(void)
 {
-    const uint8_t *app = *(const uint8_t *const *)ADDR_App;
-    void *browser = app && app[App_disk_mode_state] == DiskModeState_Idle
-                        ? RV_FIELD(app, App_browser, void *)
-                        : NULL;
-    /* Library_LoadDatabases fills it last, behind the artwork. A library without
-     * artwork has no ArtworkDB then. */
-    return browser && RV_FIELD(browser, MediaBrowser_library, void *) ? browser : NULL;
+    return media_browser();
 }
 
 /* The word is 0 or -1 for the picture of the whole item. The pictures of chapters are
@@ -43,23 +46,32 @@ static int closer(u32 side, u32 other, u32 size)
     return other < size ? side > other : side >= size && side < other;
 }
 
-static const uint8_t *thumbnail(void *browser, u32 artwork, u32 size,
+static void *database_of(void *browser, struct cover_key key)
+{
+    return key.photo ? RV_FIELD(browser, MediaBrowser_photo_databases, void *)
+                     : RV_FIELD(browser, MediaBrowser_artwork_database, void *);
+}
+
+static const uint8_t *thumbnail(void *database, struct cover_key key,
                                 const struct cover_source **source)
 {
-    void *database = RV_FIELD(browser, MediaBrowser_artwork_database, void *);
+    const struct cover_source *first = key.photo ? photo_sources : sources,
+                              *end = first + (key.photo ? PHOTO_SOURCES : SOURCES);
     const uint8_t *image =
-        database ? NATIVE_CALL(ArtworkDatabase_FindById)(database, artwork) : NULL;
+        database ? NATIVE_CALL(ArtworkDatabase_FindById)(database, key.id) : NULL;
     const uint8_t *found = NULL;
+    if (!key.size)
+        first = end - 1; /* the others are too small for the screen */
     if (!image)
         return NULL;
     for (const uint8_t *t = RV_FIELD(image, ArtworkImage_thumbs, const uint8_t *); t;
          t = RV_FIELD(t, ArtworkThumb_next, const uint8_t *))
-        for (const struct cover_source *s = sources; s < sources + SOURCES; s++) {
+        for (const struct cover_source *s = first; s < end; s++) {
             if (RV_FIELD(t, ArtworkThumb_format, u32) != s->format ||
-                RV_FIELD(t, ArtworkThumb_size, u32) < (u32)s->side * s->row_bytes)
+                RV_FIELD(t, ArtworkThumb_size, u32) < (u32)s->height * s->row_bytes)
                 continue;
             int rank = found ? whole_item(t) - whole_item(found) : 1;
-            if (rank > 0 || (!rank && closer(s->side, (*source)->side, size))) {
+            if (rank > 0 || (!rank && closer(s->height, (*source)->height, key.size))) {
                 found = t;
                 *source = s;
             }
@@ -96,17 +108,46 @@ static int file_path(const uint8_t *thumb, const uint8_t *database,
     return whole_name;
 }
 
-int cover_find(void *browser, u32 artwork, u32 size, struct cover_job *job)
+/* A part of a side from `from` up to `to`, all of it when that is no part. The scaler
+ * needs two pixels. */
+static void range(int from, int to, u32 side, u32 *start, u32 *length)
 {
+    if (from < 0)
+        from = 0;
+    if (to > (int)side)
+        to = (int)side;
+    int part = to - from > 1;
+    *start = part ? (u32)from : 0;
+    *length = part ? (u32)(to - from) : side;
+}
+
+int cover_find(void *browser, struct cover_key key, struct cover_job *job)
+{
+    void *database = database_of(browser, key);
     const struct cover_source *source = NULL;
-    const uint8_t *thumb = thumbnail(browser, artwork, size, &source);
+    const uint8_t *thumb = thumbnail(database, key, &source);
     if (!thumb || !job)
         return thumb != NULL;
-    job->source = source;
-    job->size = size;
-    job->offset = RV_FIELD(thumb, ArtworkThumb_offset, u32);
-    return file_path(thumb, RV_FIELD(browser, MediaBrowser_artwork_database, void *),
-                     &job->path);
+    u32 left = 0, top = 0, width = source->width, rows = source->height;
+    if (key.photo) { /* without the bars beside or above it */
+        range(RV_FIELD(thumb, ArtworkThumb_left, int16_t),
+              RV_FIELD(thumb, ArtworkThumb_right, int16_t), source->width, &left, &width);
+        range(RV_FIELD(thumb, ArtworkThumb_top, int16_t),
+              RV_FIELD(thumb, ArtworkThumb_bottom, int16_t), source->height, &top, &rows);
+    }
+    if (key.size) { /* the square in the middle */
+        u32 side = width < rows ? width : rows;
+        left += (width - side) / 2;
+        top += (rows - side) / 2;
+        width = rows = side;
+    }
+    job->size = key.size;
+    job->row_bytes = source->row_bytes;
+    job->left = (uint16_t)left;
+    job->width = (uint16_t)width;
+    job->rows = (uint16_t)rows;
+    job->offset = RV_FIELD(thumb, ArtworkThumb_offset, u32) + top * source->row_bytes;
+    return file_path(thumb, database, &job->path);
 }
 
 u32 cover_clock(void)
@@ -128,24 +169,39 @@ const uint16_t *cover_proxy(u32 *side, u32 *pitch)
     return (const uint16_t *)(b + BMap_payload);
 }
 
+/* A row of a whole photo, in the middle of black. */
+static void copy_row(const struct cover_job *job, u32 y, const uint16_t *pixels)
+{
+    uint16_t *out = job->out + (y + (PHOTO_HEIGHT - job->rows) / 2u) * PHOTO_WIDTH +
+                    (PHOTO_WIDTH - job->width) / 2u;
+    for (u32 x = 0; x < job->width; x++)
+        out[x] = pixels[x];
+}
+
 /* On the file task. */
 int cover_load(void *arg)
 {
     struct cover_job *job = arg;
-    const struct cover_source *s = job->source;
     void *file;
     if (osos_file_open_status(&job->path, 0, &file))
         return NOT_FOUND;
-    area_init(&job->area, job->out, (job->size + 1) & ~1u, s->side, job->size);
+    if (job->size)
+        area_init(&job->area, job->out, (job->size + 1) & ~1u, job->width, job->size);
     int e = osos_file_seek(file, job->offset, 0);
-    for (u32 y = 0; !e && y < s->side;) {
-        u32 rows = COVER_STRIP_BYTES / s->row_bytes, got = 0;
-        if (rows > s->side - y)
-            rows = s->side - y;
-        e = osos_file_read(file, job->strip, rows * s->row_bytes, &got) ||
-            got != rows * s->row_bytes;
-        for (u32 i = 0; !e && i < rows; i++)
-            area_row(&job->area, (const uint16_t *)(job->strip + i * s->row_bytes));
+    for (u32 y = 0; !e && y < job->rows;) {
+        u32 rows = COVER_STRIP_BYTES / job->row_bytes, got = 0;
+        if (rows > job->rows - y)
+            rows = job->rows - y;
+        e = osos_file_read(file, job->strip, rows * job->row_bytes, &got) ||
+            got != rows * job->row_bytes;
+        for (u32 i = 0; !e && i < rows; i++) {
+            const uint16_t *pixels =
+                (const uint16_t *)(job->strip + i * job->row_bytes) + job->left;
+            if (job->size)
+                area_row(&job->area, pixels);
+            else
+                copy_row(job, y + i, pixels);
+        }
         y += rows;
     }
     osos_file_close(file);

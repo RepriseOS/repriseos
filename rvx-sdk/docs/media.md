@@ -177,7 +177,7 @@ rv_gfx_bmap(6, y, cover);
 - The core loads the covers of the latest draw first. It does not load a cover that has left the screen.
 - Ask for the covers of the next row too when they should be there before the wheel reaches them.
 - The picture stays until the draw callback returns. Do not keep the pointer.
-- The covers of one draw have 384 KB together. A cover of 87 pixels takes 15 KB, one of 240 pixels 113 KB. `RV_NO_MEMORY` means that one more does not fit.
+- The covers and [photos](photos.md) of one draw have 384 KB together. A cover of 87 pixels takes 15 KB, one of 240 pixels 113 KB. `RV_NO_MEMORY` means that one more does not fit.
 - Two seconds after another screen covered the canvas, the core frees the covers that are not on it. It frees the others too when less than 1 MB of the heap is free.
 - Two seconds after the canvas closed, the core frees all its covers.
 - Keep `row.artwork` with the texts you keep. Read the rows again after the event `library`: the ids can change.

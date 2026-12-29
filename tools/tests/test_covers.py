@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""The scaler, the cache and the thumbnails behind rv_cover_get."""
+"""The scaler, the cache and the thumbnails behind rv_cover_get, and the photos."""
 
 import subprocess
 import tempfile
@@ -40,6 +40,9 @@ class CoverTests(unittest.TestCase):
 
     def test_thumbnails(self):
         self.run_core("test_apple.c")
+
+    def test_photo_albums(self):
+        self.run_core("test_photos.c")
 
 
 if __name__ == "__main__":

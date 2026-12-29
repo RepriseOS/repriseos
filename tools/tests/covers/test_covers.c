@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* rv_cover_get with a file task and a library that this test plays: what loads, in which
- * order, what stays and what goes. */
+/* rv_cover_get and rv_photo_picture_get with a file task and a library that this test
+ * plays: what loads, in which order, what stays and what goes. */
 #include <assert.h>
 #include <stdlib.h>
 #define _Static_assert(...)
@@ -123,14 +123,22 @@ void *cover_browser(void)
     return library ? &library : NULL;
 }
 
-int cover_find(void *browser, u32 artwork, u32 size, struct cover_job *j)
+/* Album 1 has the photos of album 0 from the tenth on, each album has 1000. */
+u32 cover_photo_id(void *browser, u32 album, u32 photo)
 {
-    assert(browser && size);
+    assert(browser);
+    return album < 2 && photo < 1000 ? 1 + photo + album * 10 : 0;
+}
+
+int cover_find(void *browser, struct cover_key key, struct cover_job *j)
+{
+    u32 artwork = key.id;
+    assert(browser && artwork && (key.size || key.photo));
     if (artwork >= 9000 || (j && artwork >= 7000 && artwork < 8000))
         return 0;
     if (j) {
-        j->offset = artwork;
-        j->size = size;
+        j->offset = artwork | (u32)key.photo << 16;
+        j->size = key.size;
     }
     return 1;
 }
@@ -143,11 +151,11 @@ static uint16_t color_of(u32 artwork)
 int cover_load(void *arg)
 {
     struct cover_job *j = arg;
-    u32 pitch = (j->size + 1) & ~1u;
+    u32 pixels = j->size ? ((j->size + 1) & ~1u) * j->size : 320 * 240;
     asked_for[done_loads++ % 4096] = j->offset;
-    for (u32 i = 0; i < pitch * j->size; i++)
+    for (u32 i = 0; i < pixels; i++)
         j->out[i] = color_of(j->offset);
-    return j->offset >= 8000 ? NOT_FOUND : OK;
+    return (j->offset & 0xffff) >= 8000 ? NOT_FOUND : OK;
 }
 
 const uint16_t *cover_proxy(u32 *side, u32 *pitch)
@@ -264,8 +272,42 @@ static int count_state(int state)
 {
     int n = 0;
     for (struct cover *c = covers; c; c = c->next)
-        n += c->artwork && c->state == state;
+        n += c->key.id && c->state == state;
     return n;
+}
+
+static struct cover *cover(u32 id, u32 size)
+{
+    return find((struct cover_key){id, (uint16_t)size, 0});
+}
+
+static int photo(struct frame *f, u32 album, u32 index, int size, const void **bitmap)
+{
+    return rv_photo_picture_get((rv_extension_handle)f->ctx.self, album, index, size,
+                                bitmap);
+}
+
+/* Photos of album 0 from `first` on, until nothing loads. */
+static void draw_photos(struct frame *f, u32 first, int count, int size)
+{
+    int steps = 0;
+    do {
+        assert(++steps < 200);
+        dirty = 0;
+        rvx_drawing = f;
+        clip_now = full;
+        for (int i = 0; i < count; i++) {
+            results[i] = photo(f, 0, first + (u32)i, size, shown + i);
+            assert(!shown[i] == (results[i] != RV_OK));
+        }
+        for (int i = 0; i < count; i++)
+            assert(!shown[i] ||
+                   pixel(shown[i]) == color_of((1 + first + (u32)i) | 1u << 16));
+        rvx_drawing = NULL;
+        rvx_ui_pass++;
+        while (!dirty && load())
+            ;
+    } while (dirty);
 }
 
 static void nothing_left(void)
@@ -353,7 +395,7 @@ int main(void)
     /* The same part again without its cover. */
     draw(&a, (struct rv_rect){0, 100, 320, 44}, 20, 1, 87);
     load();
-    assert(!find(3, 87) && find(4, 87));
+    assert(!cover(3, 87) && cover(4, 87));
     close_canvas();
     nothing_left();
 
@@ -418,9 +460,9 @@ int main(void)
     all(12, RV_OK);
     draw(&a, full, 300, 2, 55);
     all(2, RV_CONFLICT);
-    assert(!pending.work && !find(300, 55));
+    assert(!pending.work && !cover(300, 55));
     assert(fire(&resting));
-    assert(count_state(READY) == 12 && !find(100, 55) && find(112, 55));
+    assert(count_state(READY) == 12 && !cover(100, 55) && cover(112, 55));
     close_canvas();
     draw(&a, full, 112, 12, 55);
     all(12, RV_OK);
@@ -450,7 +492,7 @@ int main(void)
     close_canvas();
     draw(&a, full, 112, 12, 55);
     fire(&resting);
-    assert(!find(600, 240));
+    assert(!cover(600, 240));
     rest_of(&a, 112, 12, 55);
     all(12, RV_OK);
 
@@ -461,15 +503,17 @@ int main(void)
     library = 0;
     draw(&a, full, 200, 6, 55);
     all(6, RV_CONFLICT);
-    assert(dropped && turn.armed);
-    load();
-    assert(!count_state(QUEUED) && !pending.work);
+    assert(!dropped && turn.armed);
     dirty = 0;
     fire(&turn);
-    assert(turn.armed && !dirty);
+    assert(turn.armed && !dirty && pending.work);
     library = 1;
     fire(&turn);
     assert(dirty && !turn.armed);
+    dirty = 0;
+    draw(&a, full, 200, 6, 55);
+    all(6, RV_CONFLICT);
+    assert(dropped && pending.work && count_state(QUEUED) == 6);
     rest_of(&a, 200, 6, 55);
     all(6, RV_OK);
 
@@ -520,8 +564,97 @@ int main(void)
         draw(&a, full, 9000, 1, size);
     int empties = 0;
     for (struct cover *c = covers; c; c = c->next)
-        empties += !c->artwork;
+        empties += !c->key.id;
     assert(empties <= 2);
+    close_canvas();
+    nothing_left();
+
+    /* Photos: outside a draw, wrong sizes, positions past the end. */
+    assert(photo(&a, 0, 0, 64, &picture) == RV_BAD_ARGUMENT && !picture);
+    open_canvas(&a, &one);
+    rvx_drawing = &a;
+    assert(photo(&a, 0, 0, -1, &picture) == RV_BAD_ARGUMENT);
+    assert(photo(&a, 0, 0, 241, &picture) == RV_BAD_ARGUMENT);
+    assert(photo(&a, 0, 0, 64, NULL) == RV_BAD_ARGUMENT);
+    assert(rv_photo_picture_get((rv_extension_handle)&two, 0, 0, 64, &picture) ==
+           RV_BAD_ARGUMENT);
+    assert(photo(&a, 0, 1000, 64, &picture) == RV_NOT_FOUND && !picture);
+    assert(photo(&a, 2, 0, 64, &picture) == RV_NOT_FOUND && !covers);
+
+    /* A cover and a photo with one id are two pictures, a photo of two albums is one. */
+    clip_now = full;
+    assert(photo(&a, 0, 10, 64, &picture) == RV_CONFLICT && !picture);
+    assert(photo(&a, 1, 0, 64, &picture) == RV_CONFLICT);
+    assert(rv_cover_get((rv_extension_handle)&one, 11, 64, &picture) == RV_CONFLICT);
+    assert(picture && pixel(picture) == proxy[0]);
+    rvx_drawing = NULL;
+    rvx_ui_pass++;
+    while (load())
+        ;
+    assert(done_loads == 2 && dirty);
+    rvx_drawing = &a;
+    assert(photo(&a, 1, 0, 64, &picture) == RV_OK &&
+           pixel(picture) == color_of(11 | 1u << 16));
+    assert(rv_cover_get((rv_extension_handle)&one, 11, 64, &picture) == RV_OK &&
+           pixel(picture) == color_of(11));
+    rvx_drawing = NULL;
+    rvx_ui_pass++;
+
+    /* A grid, then whole photos: two fit into one draw. */
+    draw_photos(&a, 0, 16, 64);
+    all(16, RV_OK);
+    draw_photos(&a, 0, 3, RV_PHOTO_FULL);
+    assert(results[0] == RV_OK && results[1] == RV_OK && results[2] == RV_NO_MEMORY);
+    assert(RV_FIELD(shown[0], BMap_stride, uint16_t) == 640);
+    const int32_t *size =
+        (const int32_t *)(const void *)((const uint8_t *)shown[0] + BMap_bounds);
+    assert(!size[0] && !size[1] && size[2] == 240 && size[3] == 320);
+    assert(RV_FIELD(shown[0], BMap_payload_bytes, u32) == 153600);
+    /* From photo to photo, each with a small one to show until it is there. */
+    for (u32 i = 2; i < 40; i++) {
+        int found = 0;
+        for (int tries = 0; !found; tries++) {
+            assert(tries < 4);
+            rvx_drawing = &a;
+            int small = photo(&a, 0, i, 64, &picture);
+            found = photo(&a, 0, i, RV_PHOTO_FULL, &picture) == RV_OK;
+            assert(small == (tries ? RV_OK : i < 16 ? small : RV_CONFLICT));
+            rvx_drawing = NULL;
+            rvx_ui_pass++;
+            load();
+        }
+        assert(held <= BUDGET);
+    }
+    while (load())
+        ;
+
+    /* The library goes. The canvas draws again for a picture, and for the albums. */
+    dirty = 0;
+    library = 0;
+    rvx_artwork_loads++;
+    rvx_drawing = &a;
+    assert(photo(&a, 0, 0, 64, &picture) == RV_CONFLICT && !picture);
+    rvx_drawing = NULL;
+    rvx_ui_pass++;
+    assert(turn.armed && covers);
+    library = 1;
+    fire(&turn);
+    assert(dirty && !turn.armed);
+    rvx_drawing = &a;
+    assert(photo(&a, 0, 1000, 64, &picture) == RV_NOT_FOUND && !covers);
+    rvx_drawing = NULL;
+    rvx_ui_pass++;
+    dirty = 0;
+    library = 0;
+    rvx_drawing = &a;
+    cover_await();
+    rvx_drawing = NULL;
+    assert(turn.armed);
+    library = 1;
+    fire(&turn);
+    assert(dirty);
+    cover_await(); /* outside a draw */
+    assert(!turn.armed);
     close_canvas();
     nothing_left();
 
@@ -555,6 +688,14 @@ int main(void)
             int size = sizes[rand() % 5], got[20], calls = rand() % 20;
             for (int i = 0; i < calls; i++) {
                 u32 id = (u32)(rand() % 60) + (rand() % 9 ? 0 : 7980);
+                if (rand() % 3 == 0) {
+                    u32 index = (u32)rand() % 60, side = rand() % 4 ? (u32)size : 0;
+                    got[i] = photo(f, 0, index, (int)side, shown + i);
+                    assert(got[i] != RV_BAD_ARGUMENT && !shown[i] == (got[i] != RV_OK));
+                    if (got[i] == RV_OK)
+                        assert(pixel(shown[i]) == color_of((1 + index) | 1u << 16));
+                    continue;
+                }
                 got[i] =
                     rv_cover_get((rv_extension_handle)f->ctx.self, id, size, shown + i);
                 assert(got[i] != RV_BAD_ARGUMENT);
