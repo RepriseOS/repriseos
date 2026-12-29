@@ -331,7 +331,8 @@ static u32 id;
 
 static int read_card(void)
 {
-    assert(id = cover_contact_id(1));
+    id = cover_contact_id(1);
+    assert(id);
     memset(&job, 0xa5, sizeof job);
     job.text = NULL;
     assert(cover_contact_find(id, &job) && !strings);
