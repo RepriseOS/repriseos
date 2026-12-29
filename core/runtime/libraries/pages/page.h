@@ -200,6 +200,9 @@ struct frame *page_drawn_frame(void);
 void page_drawn_pass(void);
 /* lists.c: the page of one of Apple's lists redraws when rows came or went. */
 void page_list_pass(void);
+/* replace.c: a screen in place of the radio's closes without a radio. */
+void page_radio_pass(void);
+int page_radio_connected(void); /* stock.c */
 /* Whether there is a microphone or a voice memo. */
 int page_memos_available(void);
 const Pkg *page_drawn_drawer(void);

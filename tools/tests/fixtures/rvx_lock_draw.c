@@ -105,8 +105,9 @@ static int host_index(void *model) { return (int)picked; }
 #pragma GCC diagnostic ignored "-Waddress-of-packed-member"
 /* rvx_recording_draw.c tests the other screens. */
 #include "../../../core/runtime/libraries/pages/drawn.h"
-struct drawn_group page_radio_group, page_recording_group;
+struct drawn_group page_recording_group;
 void page_list_pass(void) {}
+void page_radio_pass(void) {}
 static uint8_t backlight = BacklightState_On;
 #undef ADDR_Backlight_state
 #define ADDR_Backlight_state (&backlight)

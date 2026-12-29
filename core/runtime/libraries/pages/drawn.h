@@ -24,7 +24,7 @@ struct drawn_group {
 
 enum { DRAWN_STATE_WORDS = 16 };
 
-extern struct drawn_group page_lock_group, page_radio_group, page_recording_group;
+extern struct drawn_group page_lock_group, page_recording_group;
 
 /* Answers rv_interface_lock_set and the calls like it. `all` has the bits of all kinds. */
 int page_drawn_set(struct drawn_group *g, Pkg *p, const char *screen, u32 kinds,

@@ -46,7 +46,7 @@ enum rvx_capability {
 /* enum rv_event numbers the events. */
 enum {
     RVX_EVENT_NONE = 0,   /* RV_EVENT_NONE */
-    RVX_EVENT_COUNT = 20, /* RV_EVENT_COUNT */
+    RVX_EVENT_COUNT = 21, /* RV_EVENT_COUNT */
 };
 
 enum rvx_raw_bits {

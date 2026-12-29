@@ -36,6 +36,7 @@ enum rv_event {
     RV_EVENT_POWER,  /* the charger */
     RV_EVENT_ALARM,
     RV_EVENT_BATTERY, /* its level or the charger; needs a call of rv_battery_get before */
+    RV_EVENT_RADIO,   /* of rv_radio_get or the presets; needs a call of rv_radio_get before */
     RV_EVENT_COUNT,
 };
 

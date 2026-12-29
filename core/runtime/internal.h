@@ -491,6 +491,8 @@ enum rvx_core_post {
     RVX_CORE_POST_TITLE_BAR,
     RVX_CORE_POST_ROWS,
     RVX_CORE_POST_BATTERY,
+    RVX_CORE_POST_RADIO,
+    RVX_CORE_POST_RADIO_PLUG,
     RVX_CORE_POSTS
 };
 void rvx_post_core(enum rvx_core_post place, void (*call)(void));

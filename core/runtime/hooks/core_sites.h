@@ -72,3 +72,4 @@
 #define RV_CORE_SITE_MediaList_SortOrderIndex_entry 0xd04a2cb7u
 #define RV_CORE_SITE_LoadProgress_Report_entry 0xeb1cb11au
 #define RV_CORE_SITE_UI_CreateTemplateFromResource_entry 0xbedf21edu
+#define RV_CORE_SITE_Settings_UpdateRadioItems_entry 0x20870d22u

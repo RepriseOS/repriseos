@@ -53,12 +53,12 @@ kind = "icon"
 
 ## Capabilities
 
-`capabilities` lists what the extension uses of the iPod. The packer compares the list with the calls the modules make. When the two differ it stops and prints the right list.
+`capabilities` lists what the extension uses of the iPod. The packer compares the list with the calls the modules make. When the two differ it stops and prints the right list. Every extension can read the calendars, contacts, photos and files on the iPod. This needs no capability.
 
 | Capability | An extension needs it for |
 |---|---|
-| `interface` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_radio_set`, `rv_interface_recording_set`, `rv_stock_screen_replace`, `rv_menu_row` and `rv_menu_row_select` |
-| `player` | `rv_player_` and `rv_queue_`. The inline helpers of `rv_media.h` need none |
+| `interface` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_stock_screen_replace`, `rv_menu_row` and `rv_menu_row_select` |
+| `player` | `rv_player_`, `rv_queue_` and `rv_radio_`. The inline helpers of `rv_media.h` need none |
 | `stock-settings` | `rv_stock_setting_`, `rv_stock_menu_item_` and `rv_stock_date_time_set` |
 | `alarms` | `rv_alarm_` and `rv_sleep_timer_` |
 | `usb` | `rv_usb_` |

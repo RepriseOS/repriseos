@@ -6,8 +6,7 @@
 
 #include "drawn.h"
 
-static struct drawn_group *const groups[] = {&page_lock_group, &page_radio_group,
-                                             &page_recording_group};
+static struct drawn_group *const groups[] = {&page_lock_group, &page_recording_group};
 enum { GROUPS = sizeof groups / sizeof *groups };
 
 struct state {
@@ -127,6 +126,7 @@ static int any_drawn(void)
 void page_drawn_pass(void)
 {
     page_list_pass();
+    page_radio_pass();
     void *top = any_drawn() ? rvx_top_controller() : NULL;
     if (!top) {
         drawer = NULL;

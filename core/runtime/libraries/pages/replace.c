@@ -62,6 +62,7 @@ static const struct {
     [RV_STOCK_SCREEN_CHARGING] = {RES_ChargingMode_Screen, 0},
     [RV_STOCK_SCREEN_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
     [RV_STOCK_SCREEN_PHOTOS] = {RES_PhotosMenu_Screen, 0},
+    [RV_STOCK_SCREEN_RADIO] = {RES_Radio_Screen, 0},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -305,6 +306,16 @@ static void skip(const void *controller)
             RV_FIELD(c, ScreenController_pass_through, uint8_t) = 1;
             return;
         }
+}
+
+/* Apple closes its own radio screen when the radio is unplugged. One in its place that was
+ * under another screen closes as it comes back. */
+void page_radio_pass(void)
+{
+    struct frame *f = rvx_shown();
+    if (f && f->stock_screen == RES_Radio_Screen && !f->covered && !f->leaving &&
+        !f->ctx.leaving && !f->pop_pending && !page_radio_connected())
+        rvx_pop_later(f);
 }
 
 int page_bind_hooks(void)

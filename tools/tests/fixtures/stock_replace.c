@@ -310,9 +310,22 @@ const struct rvx_trial_calls *rvx_trial_library(int load)
     abort();
 }
 
+static struct frame *popped;
 void rvx_pop_later(struct frame *f)
 {
-    abort();
+    popped = f;
+}
+
+static struct frame *shown_frame;
+struct frame *rvx_shown(void)
+{
+    return shown_frame;
+}
+
+static int radio_in;
+int page_radio_connected(void)
+{
+    return radio_in;
 }
 
 static int waits;
@@ -389,6 +402,7 @@ static const struct {
     {RES_ChargingMode_Screen, RV_STOCK_SCREEN_CHARGING, 0},
     {RES_NowPlaying_Idle_Screen, RV_STOCK_SCREEN_IDLE_CLOCK, 0},
     {RES_PhotosMenu_Screen, RV_STOCK_SCREEN_PHOTOS, 0},
+    {RES_Radio_Screen, RV_STOCK_SCREEN_RADIO, 0},
 };
 
 static struct apple controller_of(uint32_t screen)
@@ -470,6 +484,28 @@ static struct rvx_package extension = {.modules = &module, .manifest = &manifest
 static int replace(struct rvx_package *p, uint32_t which, const char *id)
 {
     return rv_stock_screen_replace((rv_extension_handle)p, which, id);
+}
+
+/* Without a radio the screen in place of Apple's closes, also after one above it did. */
+static void test_radio(void)
+{
+    struct frame f = {.stock_screen = RES_Radio_Screen};
+    page_radio_pass();
+    shown_frame = &f;
+    radio_in = 1;
+    page_radio_pass();
+    radio_in = 0;
+    f.covered = 1;
+    page_radio_pass();
+    assert(!popped);
+    f.covered = 0;
+    page_radio_pass();
+    assert(popped == &f);
+    popped = NULL;
+    f.stock_screen = RES_PhotosMenu_Screen;
+    page_radio_pass();
+    assert(!popped);
+    shown_frame = NULL;
 }
 
 static void test_replace(void)
@@ -730,6 +766,7 @@ int main(void)
 {
     app[App_disk_mode_state] = DiskModeState_Idle;
     test_screens();
+    test_radio();
     test_replace();
     test_refused();
     test_video();

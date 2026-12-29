@@ -66,6 +66,7 @@ EVENTS = {
     "power": 17,
     "alarm": 18,
     "battery": 19,
+    "radio": 20,
 }
 # Bits of the header's flags, in the order of the lists.
 FLAGS = {
@@ -120,13 +121,13 @@ PATH_UNSAFE = re.compile(r'[\\:*?"<>|]|~[0-9]')
 USES = {
     "rv_interface_set": "interface",
     "rv_interface_lock_set": "interface",
-    "rv_interface_radio_set": "interface",
     "rv_interface_recording_set": "interface",
     "rv_stock_screen_replace": "interface",
     "rv_menu_row": "interface",
     "rv_menu_row_select": "interface",
     "rv_player_": "player",
     "rv_queue_": "player",
+    "rv_radio_": "player",
     "rv_stock_setting_": "stock-settings",
     "rv_stock_menu_item_": "stock-settings",
     "rv_stock_date_time_set": "stock-settings",

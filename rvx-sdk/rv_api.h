@@ -325,6 +325,7 @@ enum rv_stock_screen {
                                  * plays on battery. The button that closes it reaches the
                                  * screen first */
     RV_STOCK_SCREEN_PHOTOS, /* the albums of Photos */
+    RV_STOCK_SCREEN_RADIO,  /* the radio. It closes when the radio is unplugged */
     RV_STOCK_SCREEN_GAMES, /* the Games list, over the games service's list */
     RV_STOCK_SCREEN_COUNT, /* their number, not a screen */
 };

@@ -137,3 +137,5 @@
      SITE_LoadProgress_Report_entry, 0xe5d03000, ENTRY, 0, 3, 0x0},
     {RV_CORE_SITE_UI_CreateTemplateFromResource_entry,
      SITE_UI_CreateTemplateFromResource_entry, 0xe92d4fff, ENTRY, 0, 36, 0x0},
+    {RV_CORE_SITE_Settings_UpdateRadioItems_entry,
+     ADDR_Settings_UpdateRadioItems, 0xe92d41f0, ENTRY, 0, 0, 0x0},

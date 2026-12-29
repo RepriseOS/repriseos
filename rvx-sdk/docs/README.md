@@ -28,6 +28,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | Page | Contents |
 |---|---|
 | [Player and queue](player.md) | Playing a list, controlling the player, changing the queue |
+| [Radio](radio.md) | Playing and tuning the radio of a Radio Remote, its presets |
 | [Media items](media.md) | Reading what a context menu opened on, the player's item, the rows of Apple's lists, and covers |
 | [Events](events.md) | Learning that the song, the queue, the clock, the power or the library changed |
 | [Files](files.md) | Reading and writing files, and file work that leaves the screen running |
@@ -84,6 +85,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | `rv_audio.h` | Shared [audio effect](audio.md) helpers: format check, `rv_fracmul`, `rv_saturate16`, handoff, fade and `struct rv_effect`; the limiter is in the `dsp` library |
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
 | `rv_player.h` | [Player and queue](player.md): the player's state, playing a list, the queue |
+| `rv_radio.h` | [Radio](radio.md): the state, tuning, seeking and presets |
 | `rv_photos.h` | [Photos](photos.md): the photo albums, their pictures and the slideshow |
 | `rv_calendar.h` | [Calendars](calendar.md): the events between two times, the To Do's and their texts |
 | `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
