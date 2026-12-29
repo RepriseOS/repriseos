@@ -306,3 +306,26 @@ int page_list_fits(void *controller)
             return 0;
     return 1;
 }
+
+int page_memos_available(void)
+{
+    void *memos = NATIVE_CALL(VoiceMemos_Get)();
+    return memos && (NATIVE_CALL(VoiceMemos_HasMicrophone)(memos) ||
+                     NATIVE_CALL(VoiceMemos_GetRecordingCount)(memos));
+}
+
+void page_list_pass(void)
+{
+    struct frame *f = rvx_shown();
+    if (!f || f->page != &page_apple_list || f->covered || f->leaving || f->ctx.leaving ||
+        f->drawn->dead || !f->drawn->begun || f->drawn->menu_count || pages_busy() ||
+        !f->stock_controller || f->pop_pending)
+        return;
+    /* Apple closes this list while it is on screen, which it is not behind a page. */
+    if (rvx_screen_id(f->stock_controller) == RES_VoiceMemos_Main_Menu_Screen &&
+        !page_memos_available())
+        rvx_pop_later(f);
+    else if (*(const volatile uint8_t *)ADDR_Backlight_state != BacklightState_Off &&
+             page_count(f) != f->drawn->page.count)
+        page_redraw(f);
+}

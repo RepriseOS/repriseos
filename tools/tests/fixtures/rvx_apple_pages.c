@@ -61,6 +61,13 @@ static void host_load_events(void *controller, u32 definition, u32 layout);
 #undef rvx_load_events
 #define rvx_saved_transition unused_saved
 #define rvx_load_events unused_load
+static uint8_t app[App_disk_mode_state + 1] = {[App_disk_mode_state] = DiskModeState_Idle};
+static void *app_pointer = app;
+static uint8_t backlight = BacklightState_On;
+#undef ADDR_Backlight_state
+#define ADDR_Backlight_state (&backlight)
+#undef ADDR_App
+#define ADDR_App (&app_pointer)
 static void *host_UI_GetLayoutManager(void);
 static void *host_ScreenDefinition_GetOrInsertLayout(void *d, u32 layout);
 static void host_Controller_AssignEventMap(void *c, void *events);
@@ -73,6 +80,14 @@ static void host_UI_ClearLayoutEventTables(void *layout);
 
 #define osos_import_alloc malloc
 #define osos_import_free free
+
+static int microphone, memos;
+static void *host_VoiceMemos_Get(void) { return &memos; }
+static int host_VoiceMemos_HasMicrophone(void *m) { return m && microphone; }
+static uint32_t host_VoiceMemos_GetRecordingCount(void *m)
+{
+    return *(const uint32_t *)m;
+}
 
 #include "../../../core/runtime/libraries/pages/apple.c"
 #include "../../../core/runtime/libraries/pages/questions.c"
@@ -500,9 +515,12 @@ void rvx_slide_end(u32 slides)
     assert(slides == 1);
 }
 
+static u32 redraws;
+
 void page_redraw(struct frame *f)
 {
     assert(f == &page);
+    redraws++;
 }
 
 void page_turn_into(struct frame *f, const struct screen *s)
@@ -1060,10 +1078,50 @@ static void set_up(void)
     page.ctx.controller = &page;
 }
 
+/* Rows of an open list come and go. */
+static void test_list_pass(void)
+{
+    screen(SCREEN, LAYOUT);
+    page.page = &page_apple_list;
+    page.stock_controller = &apple;
+    page.drawn = &drawn;
+    drawn = (struct rvx_page){.begun = 1, .page.count = page_count(&page)};
+    u32 before = redraws, closing = closes_later;
+    page_list_pass();
+    assert(redraws == before);
+    drawn.page.count++;
+    drawn.menu_count = 2; /* the rows of its menu are on screen */
+    page_list_pass();
+    assert(redraws == before);
+    drawn.menu_count = 0;
+    backlight = BacklightState_Off;
+    page_list_pass();
+    assert(redraws == before);
+    backlight = BacklightState_On;
+    page_list_pass();
+    assert(redraws == before + 1);
+
+    /* The list of voice memos closes with its microphone, unless it has memos. */
+    screen(RES_VoiceMemos_Main_Menu_Screen, LAYOUT);
+    drawn.page.count = page_count(&page) + 1;
+    memos = 1;
+    page_list_pass();
+    assert(redraws == before + 2 && closes_later == closing);
+    memos = 0;
+    microphone = 1;
+    page_list_pass();
+    assert(redraws == before + 3 && closes_later == closing);
+    microphone = 0;
+    drawn.page.count = page_count(&page); /* another draw came first */
+    page_list_pass();
+    assert(redraws == before + 3 && closes_later == closing + 1);
+}
+
 int main(void)
 {
     set_up();
     test_list();
+    test_list_pass();
     test_question();
     test_text();
     puts("apple pages passed");

@@ -126,6 +126,7 @@ static int any_drawn(void)
 /* Apple tells of some of the changes only. */
 void page_drawn_pass(void)
 {
+    page_list_pass();
     void *top = any_drawn() ? rvx_top_controller() : NULL;
     if (!top) {
         drawer = NULL;

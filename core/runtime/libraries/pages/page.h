@@ -198,6 +198,10 @@ int rows_idle(void);
 /* drawn.c */
 struct frame *page_drawn_frame(void);
 void page_drawn_pass(void);
+/* lists.c: the page of one of Apple's lists redraws when rows came or went. */
+void page_list_pass(void);
+/* Whether there is a microphone or a voice memo. */
+int page_memos_available(void);
 const Pkg *page_drawn_drawer(void);
 void page_drawn_forget_bitmaps(void);
 /* All these screens are Apple's again. */

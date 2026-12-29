@@ -52,6 +52,7 @@
 #define RV_MAIN_MUSIC_VIDEOS RES_MainMenu_MusicVideos_Item
 #define RV_MAIN_RENTALS RES_MainMenu_Rentals_Item
 #define RV_MAIN_EXTRAS RES_MainMenu_Extras_Item
+#define RV_MAIN_VOICE_MEMOS RES_MainMenu_VoiceMemos_Item
 #define RV_MAIN_CLOCKS RES_MainMenu_Clocks_Item
 #define RV_MAIN_ALARMS RES_MainMenu_Alarms_Item
 #define RV_MAIN_CALENDARS RES_MainMenu_Calendars_Item

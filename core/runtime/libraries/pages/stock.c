@@ -306,6 +306,12 @@ static int player_stopped(void)
                      Method)(player);
 }
 
+static int radio_connected(void)
+{
+    void *radio = NATIVE_CALL(RadioModel_Get)();
+    return radio && NATIVE_CALL(RadioModel_IsTunerAttached)(radio);
+}
+
 uint8_t page_opening;
 
 int page_may_open(void)
@@ -324,6 +330,10 @@ int page_choose_stock(u32 item)
     item = main_copy(item);
     /* Now Playing opens without a song too, which Apple's menu never does. */
     if (item == RES_MainMenu_NowPlaying_Item && player_stopped())
+        return RV_NOT_FOUND;
+    /* Apple hides these rows then. Its radio screen would show a radio that plays. */
+    if ((item == RES_MainMenu_Radio_Item && !radio_connected()) ||
+        (item == RES_MainMenu_VoiceMemos_Item && !page_memos_available()))
         return RV_NOT_FOUND;
     rvx_leave_game();
     int setting = core_lists_settings_row(item) != NULL;

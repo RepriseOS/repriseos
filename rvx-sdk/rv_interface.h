@@ -152,8 +152,9 @@ int (rv_disk_usage_get)(struct rv_disk_usage *usage);
  * returns to the screen below.
  *
  * RV_NOT_FOUND for any other item, such as the number of an extension's row
- * (rv_menu_row_select opens that), for RV_MAIN_NOW_PLAYING while nothing plays, and
- * for Cover Flow, Artists, Albums, Songs, Genres, Composers,
+ * (rv_menu_row_select opens that), for RV_MAIN_NOW_PLAYING while nothing plays, for
+ * the radio while none is connected, for RV_MAIN_VOICE_MEMOS without a microphone and
+ * without memos, and for Cover Flow, Artists, Albums, Songs, Genres, Composers,
  * Compilations, Audiobooks, Podcasts, Movies, TV Shows, Rentals and Music Videos
  * without such items.
  * RV_BAD_CONTEXT in a draw callback and in `covered` while another of these screens
