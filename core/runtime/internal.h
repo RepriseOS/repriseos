@@ -273,6 +273,8 @@ int rvx_flash_disk(void);
 int rvx_disk_running(void);
 /* Apple's memory policy, adjusted at boot (memory.c). */
 void rvx_memory_bind(void);
+/* The Now Playing model takes the player's current item, or none (memory.c). UI task. */
+void rvx_refresh_now_playing(void);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
 void rvx_artwork_bind(void);
 /* Changes when the databases of covers and photos go and with each load of the ArtworkDB.
