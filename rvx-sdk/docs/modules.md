@@ -60,7 +60,7 @@ The player and library calls also return `RV_NOT_READY` while a computer uses th
 
 - A core older than the manifest's `api` leaves the extension off.
 - `rvx-pack` refuses an `api` newer than the SDK or of another major.
-- The struct layouts and exports of API 3.0 are fixed once a release ships them. A later minor adds a field in reserved space, or at the end of a struct that carries its size. A later minor adds exports, and the core finds an export by its name.
+- The struct layouts and exports of API 3.0 are fixed once a release ships them. A later minor adds a field in reserved space, or at the end of a struct that carries its size. A later minor adds exports, and the core finds an export by its name. The named hook sites stay too, except [those that may change](hook-sites.md#sites-that-may-change).
 - The core refuses an extension packed with an SDK older than API 3.0. Settings > Extensions lists it as Incompatible.
 - API added after the last release may change until a release ships it.
 
