@@ -18,6 +18,7 @@
 
 #include "runtime/internal.h"
 #include "memory.h"
+#include "resident/patch.h"
 #include "rv_api.h"
 #include "runtime/hooks/core_sites.h"
 #include "osos-2.0.5.h"
@@ -77,6 +78,20 @@ static void release_search(void)
         NATIVE_CALL(MediaBrowser_SelectListIndex)(browser, 0);
 }
 
+/* ARM, because SearchService_ResetBrowser ends in a function that returns to ARM code
+ * only. */
+PATCH_ARM void rvx_search_shows(int shows)
+{
+    void *service = *(void **)ADDR_SearchService_Instance;
+    search_shown = (uint8_t)shows;
+    if (shows) {
+        NATIVE_CALL(SearchService_ResetBrowser)(service);
+        return;
+    }
+    NATIVE_CALL(SearchService_RequestStop)(service);
+    release_search();
+}
+
 static void create_reset(uint32_t service, const void *next)
 {
     (void)service;
@@ -86,6 +101,9 @@ static void create_reset(uint32_t service, const void *next)
 static void prepare(uint32_t service, const void *next)
 {
     rvx_next(next, service, 0, 0, 0, 0, 0);
+    /* The rows on show have numbers of the library before. */
+    if (search_shown)
+        NATIVE_CALL(SearchService_PublishResults)((void *)service);
     release_search();
 }
 

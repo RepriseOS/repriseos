@@ -263,6 +263,37 @@ int (rv_control_open)(rv_extension_handle self, uint32_t control);
 int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_screen which,
                               const char *screen);
 
+/* Apple's search, for a canvas in place of RV_STOCK_SCREEN_SEARCH. The iPod searches beside
+ * the screen. The canvas redraws as results come. Set `size` before a call that fills a
+ * struct. RV_BAD_CONTEXT outside of such a canvas, RV_CONFLICT while another screen covers
+ * it, RV_NOT_READY before the extension's `ready`. UI task. */
+struct rv_search {
+    uint32_t size;
+    uint32_t count;    /* the rows found so far */
+    uint8_t searching; /* 1 until all are found and in their order */
+};
+enum rv_search_kind {
+    RV_SEARCH_KIND_ARTIST,
+    RV_SEARCH_KIND_ALBUM,
+    RV_SEARCH_KIND_SONG,
+};
+/* The texts stay until the next rv_search_row. Each ends after 159 bytes. */
+struct rv_search_row {
+    uint32_t size;
+    const char *title;
+    const char *subtitle; /* the artist of a song, else a count such as "8 Songs" */
+    uint8_t kind;         /* rv_search_kind */
+};
+/* Starts a search for UTF-8 `text`. A row has every word of it. "" clears the rows.
+ * RV_BAD_CONTEXT in a draw callback. */
+int (rv_search_set)(rv_extension_handle self, const char *text);
+int (rv_search_get)(struct rv_search *out);
+/* A row can have another place in the next draw while `searching` is 1. */
+int (rv_search_row)(uint32_t index, struct rv_search_row *out);
+/* Opens the artist's or the album's list, or plays the song. Menu there returns to the
+ * canvas, which keeps its rows. RV_BAD_CONTEXT in a draw callback. */
+int (rv_search_select)(rv_extension_handle self, uint32_t index);
+
 /* Apple's lock screens (rv_interface_lock_set). */
 enum rv_lock_kind {
     RV_LOCK_KIND_IPOD,     /* the iPod is locked */

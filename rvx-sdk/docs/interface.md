@@ -385,7 +385,7 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 | `RV_STOCK_SCREEN_PHOTOS` | the albums of [Photos](photos.md). An iPod without photos shows the page `"empty"` |
 | `RV_STOCK_SCREEN_RADIO` | the [radio](radio.md#a-radio-screen) |
 | `RV_STOCK_SCREEN_COVER_FLOW` | Cover Flow with its list of songs. A library without albums does not open it |
-| `RV_STOCK_SCREEN_SEARCH` | Search, with or without songs in the library |
+| `RV_STOCK_SCREEN_SEARCH` | [Search](#a-search-screen), with or without songs in the library |
 | `RV_STOCK_SCREEN_CALENDAR` | the [month](calendar.md#a-month-screen) of one calendar or of all |
 | `RV_STOCK_SCREEN_TV_SHOWS`, `RV_STOCK_SCREEN_TV_EPISODES` | the TV shows, the episodes of a show or a season |
 | `RV_STOCK_SCREEN_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
@@ -406,6 +406,46 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 - `ctx->selection` is still set in `released`.
 - An event reaches the extension whatever is on screen. `rv_ui_screen_is_top(self, "player")` tells whether that screen of yours is in front.
 - One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.
+
+### A search screen
+
+```c
+rv_stock_screen_replace(self, RV_STOCK_SCREEN_SEARCH, "search");
+
+rv_search_set(self, "blue"); /* after each new letter */
+
+struct rv_search found = {.size = sizeof found};
+struct rv_search_row row = {.size = sizeof row};
+if (rv_search_get(&found) == RV_OK) /* in draw */
+    for (uint32_t i = first; i < found.count && i < first + 8; i++)
+        if (rv_search_row(i, &row) == RV_OK)
+            rv_gfx_text(8, 24 * (int)(i - first), RV_FONT_TEXT, color, row.title);
+
+rv_search_select(self, chosen); /* on Select */
+```
+
+- The canvas redraws as results come. `searching` is 1 until all rows have their place.
+- A row is an artist, an album or a song. It has every word of the text.
+- Names that start with the text come first. Names with a later word that starts with it follow.
+- Capital letters and accents in a name make no difference.
+- A letter above U+00FF finds nothing, as on Apple's screen. Examples are Cyrillic, Hebrew and Japanese.
+- `rv_search_select` opens the list of the artist or the album, or plays the song. Menu returns to your canvas with its rows.
+- Set the text again after a computer changed the library. The rows are gone then.
+- A canvas that slides out gets the last ten rows it read. Read the rows in `draw`, as above.
+
+### Date and time pickers
+
+A canvas in place of a picker reads the value and sets it. Apple's list below shows the new one when the canvas closes.
+
+| Screen | Read | Set |
+|---|---|---|
+| `RV_STOCK_SCREEN_DATE`, `_TIME` | `rv_stock_date_time_get` | `rv_stock_date_time_set` |
+| `RV_STOCK_SCREEN_TIME_ZONE` | `rv_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE, &row)`, `rv_stock_time_zone` | `rv_stock_setting_set` |
+| `RV_STOCK_SCREEN_ALARM_DATE`, `_TIME` | `rv_alarm_chosen`, `rv_alarm_get` | `rv_alarm_set` |
+
+- The calls are on [Settings](settings.md) and [Alarms](alarms.md).
+- `rv_stock_setting_get` returns `RV_NOT_FOUND` while no time zone is chosen.
+- Keep the picked value in the canvas and set it once, as the user is done. Each set of the date or the zone moves the alarms on.
 
 ### Charging and the idle clock
 

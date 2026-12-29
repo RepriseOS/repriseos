@@ -172,20 +172,10 @@ static void forget_power_screen(const struct frame *f)
         RV_FIELD(power, PowerController_screen, void *) = NULL;
 }
 
-/* The destructor of Apple's Search counts the rows on show. They come with the first
- * SearchController_Activate, which a controller behind a canvas never runs. */
-static void give_search_rows(const struct frame *f)
-{
-    void *service = *(void **)ADDR_SearchService_Instance;
-    if (f->stock_controller && f->stock_screen == RES_Search_Main_Screen && service &&
-        !RV_FIELD(service, SearchService_rows, void *))
-        NATIVE_CALL(SearchService_PublishResults)(service);
-}
-
 void page_stand_in_closed(const struct frame *f)
 {
     forget_power_screen(f);
-    give_search_rows(f);
+    page_search_closed(f);
     /* Only the controller of a list has a library view to give up. */
     const struct rvx_media_list_calls *media = rvx_media_list_library();
     if (media && f->stock_controller && screens[replaceable(f->stock_screen)].list)

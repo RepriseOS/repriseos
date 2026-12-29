@@ -155,6 +155,9 @@ void page_apple_select(struct frame *f);
 /* Whether Apple's controller runs for a page now. */
 int page_apple_runs(void);
 
+/* search.c */
+void page_search_closed(const struct frame *f);
+
 /* slider.c */
 u32 page_slider_count(const struct frame *f);
 u32 page_slider_position(const struct frame *f);
