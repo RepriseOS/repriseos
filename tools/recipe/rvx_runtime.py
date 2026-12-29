@@ -146,7 +146,11 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
                 *RUNTIME_CFLAGS,
                 *defines,
                 *(
-                    ["-fno-tree-loop-distribute-patterns"]
+                    [
+                        "-fno-tree-loop-distribute-patterns",
+                        # Extensions with a translation number their arguments.
+                        "-DRV_FORMAT_POSITIONAL",
+                    ]
                     if path.name == "rv_libc.c"
                     else []
                 ),

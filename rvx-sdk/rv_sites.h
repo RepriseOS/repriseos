@@ -428,3 +428,7 @@
 #define RV_SITE_SongArtworkProvider_GetArtworkId_slot 0xc98878b8 /* API 2.71 */
 /* A slide or fade between two screens has ended. The arguments are Apple's. UI task. */
 #define RV_SITE_UI_FinishTransition_NotifyLayoutChanged_call 0x5817c48f /* API 2.71 */
+/* Text that Apple shortens with an ellipsis when it is too wide: (context, text, ellipsis,
+ * width, align, mode), mode a TextTruncation_* value. Text that fits, or with mode
+ * TextTruncation_None, goes on to Text_DrawLine. */
+#define RV_SITE_GraphicsContext_DrawUtf8Truncated_entry 0xc3f0f156 /* API 2.72 */

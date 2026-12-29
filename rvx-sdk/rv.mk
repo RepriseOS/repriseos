@@ -71,13 +71,15 @@ CFLAGS := -mcpu=arm926ej-s -mthumb -mthumb-interwork -mlong-calls -Os -std=c11 \
 # optional libraries and the core's newer than the manifest's api. A test
 # against NULL is kept, and a bare call to one fails to compile. The header is
 # replaced only when it changes, so an edit elsewhere in the manifest rebuilds
-# nothing.
+# nothing. RV_FORMAT_IMPORT makes rv_vformat call the core's formatter, for an api
+# that has it.
 OPTIONAL_HEADER := $(OUT)/optional.h
 CFLAGS += -include $(OPTIONAL_HEADER)
 $(OPTIONAL_HEADER): manifest.toml $(CORE_MANIFEST) $(OPTIONAL_MANIFESTS) $(SDK)/manifest.py \
     $(OUT)/translations.other | $(OUT)
 	$(PYTHON) $(SDK)/manifest.py optional $< $(CORE_MANIFEST) $(OPTIONAL_MANIFESTS) > $@.new
 	$(if $(TRANSLATED),echo '#define RV_FORMAT_POSITIONAL' >> $@.new)
+	grep -q 'define rv_format_args(' $@.new || echo '#define RV_FORMAT_IMPORT' >> $@.new
 	cmp -s $@.new $@ && rm $@.new || mv $@.new $@
 # The text ids of translations/en.toml, RV_TEXT_<key>, the same way; every
 # object depends on it, so a changed key list rebuilds them. An extension

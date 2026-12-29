@@ -5,6 +5,7 @@
 #include "osos.h"
 #include "resident/patch.h"
 #include "rv_debug.h"
+#include "rv_libc.h"
 #include "runtime/runtime.h"
 #include "runtime/host.h"
 #include "ui_timer.h"
@@ -248,6 +249,11 @@ uint32_t rv_format_size(char *out, uint32_t cap, uint32_t n)
     u32 tenth = ((n % unit) * 10 + unit / 2) / unit;
     char suffix[] = {'.', '0' + tenth % 10, ' ', unit == 1024 ? 'K' : 'M', 'B', 0};
     return format(out, cap, n / unit + tenth / 10, suffix);
+}
+
+uint32_t rv_format_args(char *out, uint32_t cap, const char *text, va_list args)
+{
+    return rv_vformat(out, cap, text, args);
 }
 
 /* The last text logged, for emulator inspection, including early boot. */

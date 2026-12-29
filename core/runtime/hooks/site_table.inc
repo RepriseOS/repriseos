@@ -790,3 +790,5 @@
      ADDR_SongArtworkProvider_GetArtworkId, VTABLE, 1, 2, 0x0},
     {RV_SITE_UI_FinishTransition_NotifyLayoutChanged_call, SITE_UI_FinishTransition_NotifyLayoutChanged_call,
      0xebfe814f, CALL, 1, 4, 0x0},
+    {RV_SITE_GraphicsContext_DrawUtf8Truncated_entry, SITE_GraphicsContext_DrawUtf8Truncated_entry,
+     0xe92d4fff, ENTRY, 1, 36, 0x0},
