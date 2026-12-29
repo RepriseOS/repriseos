@@ -11,6 +11,8 @@
 #include <stdint.h>
 
 struct AudioEffectsContext;
+struct ChapterData;
+struct ChapterIndex;
 struct DateTime;
 struct DirectoryIterator;
 struct EGLNativeWindow;
@@ -278,6 +280,7 @@ void ArtworkRenderer_SetLinearFiltering(void *renderer, int enabled);
 int ArtworkSession_Attach(void *session, void *listener);
 int ArtworkSession_BindQuery(void *session);
 int ArtworkSession_Center(void *session, int absolute, int value);
+int ArtworkSession_CenterAtTime(void *session, int position_ms);
 void *ArtworkSession_Construct(void *session, const char *name);
 void ArtworkSession_Delete(void *session);
 void *ArtworkSession_Destroy(void *session);
@@ -297,6 +300,14 @@ int ArtworkValue_IsValid(const void *value);
 int ArtworkValue_ListThumbTimes(void *value, uint32_t format, void *out_vector);
 int ArtworkWindow_Center(void *window, int absolute, int value);
 void AsyncPiezo_OnToneEnd(void);
+int AtomContainer_CountChildren(void *container, uint32_t parent, uint32_t type);
+int AtomContainer_Create(void **out);
+void *AtomContainer_CreateFromMemory(uint32_t bytes, const void *data);
+uint32_t AtomContainer_FindChildById(void *container, uint32_t parent, uint32_t type, uint32_t id, int16_t *out_index);
+uint32_t AtomContainer_FindChildByIndex(void *container, uint32_t parent, uint32_t type, int16_t index, uint32_t *out_id);
+const void *AtomContainer_GetChildData(void *container, uint32_t parent, uint32_t type, int16_t index, uint32_t *out_bytes);
+int AtomContainer_Insert(void *container, uint32_t parent, uint32_t type, uint32_t id, int16_t index, uint32_t bytes, const void *data, uint32_t *out_offset);
+void AtomContainer_Release(void *container);
 void *AudibleParser_Construct(void *parser);
 int AudibleParser_GetInfo(void *parser, uint8_t *info);
 int AudibleParser_Open(void *parser);
@@ -551,6 +562,18 @@ void *CatalogRecord_Init(void *record);
 int Catalog_Lookup(void *catalog, uint32_t parent_id, const char *name, int name_length, uint32_t unused, void *out_record, uint32_t *hint_node);
 int Catalog_ReadFolderEntry(void *catalog, uint32_t folder_id, uint16_t index, void *out_record, uint32_t *out_id, uint16_t *out_kind);
 void *CenterWipeTransition_Construct(void *memory, void *old_surface, void *new_surface, void *half_width);
+int ChapterData_AddChapter(struct ChapterData *data, uint32_t start_ms);
+int ChapterData_CopyName(struct ChapterData *data, int position_ms, uint32_t flags, uint32_t max_bytes, void *out);
+int ChapterData_CopyValueAt(struct ChapterData *data, int position_ms, uint32_t type, uint32_t flags, uint32_t max_bytes, void *out);
+int ChapterData_Create(struct ChapterData **out);
+int ChapterData_CreateFromBlob(uint32_t bytes, const void *blob, struct ChapterData **out);
+void ChapterData_Destroy(struct ChapterData *data);
+uint32_t ChapterData_FindChapterAt(struct ChapterData *data, int position_ms, uint32_t flags);
+uint32_t ChapterData_GetFlags(const struct ChapterData *data);
+int ChapterData_ReadHeader(struct ChapterData *data);
+void ChapterData_Release(struct ChapterData *data);
+int ChapterIndex_Build(void *container, uint32_t parent, uint32_t type, struct ChapterIndex **out);
+void *ChapterIndex_FindAt(const struct ChapterIndex *index, int position_ms, uint32_t flags, uint32_t *out_index);
 int Charger_GetKind(void);
 uint32_t Charger_GetState(void);
 int Charger_SetEnabled(int enable);
@@ -696,12 +719,16 @@ void DateTimeSettings_SelectTimeZone(void *settings, uint32_t row);
 void DateTimeSettings_Toggle24HourClock(void *settings);
 void DateTimeSettings_ToggleDaylightSaving(void *settings);
 void DateTimeSettings_ToggleTimeInTitle(void *settings);
+int DateTime_Compare(const struct DateTime *left, const struct DateTime *right);
+int DateTime_FormatEnglish(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date);
+void DateTime_FormatEnglishRecent(struct DateTime *date, int recent, char *out);
 void DateTime_FromDayNumber(uint32_t day, struct DateTime *out);
 void DateTime_FromFat(uint32_t fat_date, uint32_t fat_time, void *out);
 void DateTime_FromHfs(uint32_t hfs_seconds, void *out, int local);
 void DateTime_FromUnixSeconds(uint32_t seconds, struct DateTime *out);
 void DateTime_GetCurrent(struct DateTime *out);
 uint32_t DateTime_ToDayNumber(struct DateTime *time);
+int DateTime_ToFields(const struct DateTime *date, int32_t *fields);
 uint32_t DateTime_ToHfsSeconds(const void *date, int local);
 int DateTime_ToUnixSeconds(const void *date, int unused);
 void *DebugMenu_CreateProvider(void);
@@ -904,9 +931,11 @@ int FT_Set_Char_Size(void *face, long width, long height, unsigned hres, unsigne
 int FT_Stream_ExtractFrame(void *stream, unsigned long count, unsigned char **pbytes);
 int FT_Stream_Open(void *stream, const char *path);
 void FT_Stream_ReleaseFrame(void *stream, unsigned char **pbytes);
+void FadingTextView_DrawString(void *view, const char *text, const int32_t *clip);
 int FairPlay_DecryptBuffer(void *context, const void *input, void *output, uint32_t bytes);
 int FairPlay_ReleaseContextAdapter(void *context);
 int FairPlay_VerifyGameFileAndCreateContext(uint32_t storage, const void *data, uint32_t bytes, const uint8_t *digest, const void *optional, const void *sinf, uint32_t sinf_bytes, void **context);
+int FatVolume_DeleteFile(void *volume, struct NativeString *path);
 int FatVolume_GetError(void *volume);
 uint32_t FatVolume_GetFreeKilobytes(void *volume);
 uint32_t FatVolume_GetTotalKilobytes(void *volume);
@@ -923,6 +952,7 @@ void *Fat_BuildExtentMap(void *volume, void *node);
 int Fat_CloseDriveDescriptors(void *drive);
 void Fat_CloseSearch(void *search);
 void Fat_CopyBytes(void *destination, const void *source, uint32_t bytes);
+int Fat_DeleteFile(const char *path);
 int Fat_FindFirst(void *search, const char *pattern);
 int Fat_FindNext(void *search);
 void *Fat_FindOpenNode(void *volume, uint32_t sector, uint32_t index);
@@ -1043,6 +1073,7 @@ unsigned long FontStream_Read(void *stream, unsigned long offset, unsigned char 
 void Font_Construct(uint32_t *font, const char *family, uint32_t size, uint8_t style);
 int Font_GetCharAdvance(uint32_t character, const uint32_t *font, void *unused, uint32_t upper_case);
 void Font_GetTaskState(const uint32_t *font, void **out);
+uint32_t Font_LookupGlyph(void *metrics, uint32_t character, const uint32_t *font, void **state, uint32_t upper_case);
 void GLAlbumArtAnimation_RenderCover(void *animation);
 void GLAlbumArtAnimation_Start(void *animation, uint32_t start_ms);
 void GLAlbumArtView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -1592,12 +1623,17 @@ void GraphicsContext_ClearRect(void *context, const int32_t *rect);
 void *GraphicsContext_ConstructDefault(void *context);
 void GraphicsContext_CopyRect(void *context, void *source, const int32_t *source_rect, const int32_t *rect, uint32_t alpha, const int32_t *fade_rect);
 void GraphicsContext_Destroy(void *context);
+void GraphicsContext_DrawCharacters(void *context, const char *text, int count);
 void GraphicsContext_DrawLine(void *context, int x0, int y0, int x1, int y1);
+void GraphicsContext_DrawUtf16(void *context, const uint16_t *text, int count);
 void GraphicsContext_DrawUtf8(void *context, const char *text);
 int GraphicsContext_DrawUtf8InWidth(void *context, const char *text, int width, uint32_t align);
 int GraphicsContext_DrawUtf8Truncated(void *context, const char *text, const char *ellipsis, int width, uint32_t align, uint32_t mode);
+void GraphicsContext_DrawWrappedCharacters(void *context, const char *text, int count, const int32_t *rect, uint32_t align, int line_gap, uint32_t unused, void *lines, void *layout);
+void GraphicsContext_DrawWrappedTruncated(void *context, const char *text, const char *ellipsis, const int32_t *rect, uint32_t align, int line_gap, uint32_t mode);
 void GraphicsContext_DrawWrappedUtf8(void *context, const char *text, const int32_t *rect, uint32_t align, int line_gap, void *lines, void *layout);
 void GraphicsContext_FillRect(void *context, const int32_t *rect);
+int GraphicsContext_FitWidth(void *context, const char *text, int count, int width, int *out_width);
 void GraphicsContext_FrameRect(void *context, const int32_t *rect);
 int GraphicsContext_GetFontAscent(void *context);
 int GraphicsContext_GetFontDescent(void *context);
@@ -1605,6 +1641,7 @@ int GraphicsContext_GetFontLineHeight(void *context);
 void *GraphicsContext_InitFromBitmapResource(void *context, void *bitmap, const void *resource);
 void *GraphicsContext_InitWithBitmap(void *context, void *bitmap);
 int GraphicsContext_MeasureUtf8(void *context, const char *text);
+int GraphicsContext_MeasureWrappedCharacters(void *context, const char *text, int count, int width, int line_gap, uint32_t unused, int *out_width);
 int GraphicsContext_MeasureWrappedUtf8(void *context, const char *text, int width, int line_gap);
 void GraphicsContext_SetBackgroundColor(void *context, const uint8_t *rgba);
 void GraphicsContext_SetColor(void *context, const uint8_t *rgba);
@@ -1666,6 +1703,7 @@ void *Heap_TakeFreeBlock(void *heap, uint32_t block_bytes, uint32_t tag);
 void Heap_Unlock(void *heap);
 int HfsBTreeFile_GetBlock(void *file_ref, uint32_t node, uint32_t options, void *block);
 int HfsBTreeFile_ReleaseBlock(void *file_ref, void *block, uint32_t options);
+int HfsVolume_DeleteFile(void *volume, struct NativeString *path);
 int HfsVolume_GetInfo(void *volume, struct NativeString *path, void *out_info);
 int HfsVolume_Mount(void *volume);
 int HfsVolume_Open(void *volume, struct NativeString *path, int read_only, int *out_descriptor, uint32_t *out_size);
@@ -1714,6 +1752,10 @@ int IAPExtendedInterface_GetRemoteUIMode(uint8_t *out_active);
 int IAPExtendedInterface_GetTrackArtworkData(void *lingo, void *packet);
 int IAPExtendedInterface_GetTrackArtworkTimes(void *lingo, void *packet);
 int IAPExtendedInterface_HandleCommand(void *lingo, void *packet);
+int IAPExtendedInterface_SendChapterInfo(void *lingo, void *packet);
+int IAPExtendedInterface_SendChapterName(void *lingo, void *packet);
+int IAPExtendedInterface_SendChapterPlayStatus(void *lingo, void *packet);
+int IAPExtendedInterface_SetChapter(void *lingo, void *packet);
 int IAPExtendedInterface_SetDisplayImage(void *lingo, void *packet);
 int IAPGeneral_HandleCommand(void *lingo, void *packet);
 int IAPGeneral_HandleEvent(void *lingo, uint32_t event, uint32_t value);
@@ -1943,6 +1985,11 @@ void *LanguageBanks_Create(void);
 void *LanguageBanks_Get(void);
 void LanguageBanks_Register(void *banks, void *service);
 void *LanguageResourceService_Construct(void *service, void *parent);
+int LanguageResourceService_FormatDate(void *service, char *out, uint32_t out_bytes, uint32_t kind, struct DateTime *date);
+void LanguageResourceService_FormatDateString(void *service, struct NativeString *out, uint32_t kind, struct DateTime *date);
+int LanguageResourceService_FormatPattern(void *service, char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date);
+int LanguageResourceService_FormatPatternRaw(void *service, char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date);
+void *LanguageResourceService_GetDateStrings(void *service);
 int LanguageResourceService_GetResource(void *service, uint32_t type, uint32_t id, void **out);
 void LanguageResourceService_SelectLanguage(void *service, uint32_t code);
 void *Layout_Destruct(void *layout);
@@ -1968,6 +2015,7 @@ void LcdPanel_Setup(void);
 int LcdPanel_WriteDma(const void *pixels, uint32_t width, uint32_t height);
 uint32_t Lcd_SetPowered(int on);
 int LegacyPath_Find(const void *folder, const uint16_t *name, uint32_t chars, void *out_path);
+int LegacyPath_InitUtf8(uint16_t volume, const char *path, void *out);
 uint32_t LibraryBrowser_BuildAlbums(void *model);
 uint32_t LibraryBrowser_BuildArtists(void *model);
 uint32_t LibraryBrowser_BuildITunesU(void *model);
@@ -2070,6 +2118,10 @@ void LoadProgress_Reset(void *progress);
 void LoadProgress_SetFileWeight(uint32_t stage, const void *path);
 void LoadProgress_Step(void *progress, uint32_t stage);
 void LoadProgress_SumWeights(void *progress);
+int LocaleDateTime_Format(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date, const void *strings);
+int LocaleDateTime_FormatFields(char *out, uint32_t out_bytes, const char *pattern, const int32_t *fields, const void *strings);
+int LocaleDateTime_FormatRaw(char *out, uint32_t out_bytes, const char *pattern, const struct DateTime *date, const void *strings);
+int LocaleDateTime_FormatRecent(char *out, uint32_t out_bytes, struct DateTime *date, const void *strings);
 void LocaleDateTime_Load(void *service, const void *resource, void *out);
 int LockConfirmation_HandleEvent(void *controller, void *event);
 int LockConfirmation_HandleMenu(void *controller);
@@ -2137,6 +2189,9 @@ uint32_t MainMediaMenu_ConfigureLibraryBrowser(void *controller, uint32_t includ
 int MainMediaMenu_DispatchCommonAction(void *controller, const char *action, uint32_t argument);
 void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
 int MainMenu_Activate(void *controller, int entering);
+void MarqueeTextView_RenderLine(void *view, void *context, const int32_t *bounds, const char *text, uint32_t align, int line_gap, int baseline_shift, const uint8_t *color);
+void MarqueeTextView_RenderLines(void *view);
+void MarqueeTextView_ScrollTick(void *view);
 void MarqueeTextView_SetText(void *view, const char *text);
 int MarqueeTextView_UpdateText(void *view, const char *text);
 int Md5_Final(uint8_t *digest, void *context);
@@ -2383,6 +2438,7 @@ void MediaItem_GetTitle(struct MediaItem *item, struct NativeString *out);
 uint16_t MediaItem_GetTrackNumber(struct MediaItem *item);
 uint16_t MediaItem_GetYear(struct MediaItem *item);
 uint32_t MediaItem_HasArtwork(struct MediaItem *item);
+uint32_t MediaItem_HasChapterArtwork(struct MediaItem *item);
 uint32_t MediaItem_HasKind200000(struct MediaItem *item);
 uint32_t MediaItem_HasKind8(struct MediaItem *item);
 uint32_t MediaItem_HasKind8062(struct MediaItem *item);
@@ -2539,6 +2595,7 @@ uint32_t MediaPlayer_GetRepeatPreference(void *player);
 uint32_t MediaPlayer_GetShufflePreference(void *player);
 int MediaPlayer_HandlePlaybackEvent(void *player, void *event);
 void MediaPlayer_HandlePlayedOut(uint32_t argument);
+void MediaPlayer_HandlePositionTimer(void *player);
 void MediaPlayer_HandleStreamEnd(uint32_t value, uint32_t code);
 void MediaPlayer_InitializePlaybackList(void *player, uint32_t shuffle, uint32_t repeat);
 int MediaPlayer_IsPaused(void *player);
@@ -2573,8 +2630,11 @@ void MediaPlayer_SetSpeed(void *player, uint32_t speed);
 void MediaPlayer_SetStreamEndCallback(void *callback, uint32_t argument);
 int MediaPlayer_SkipBackward(void *player, uint32_t mode);
 int MediaPlayer_SkipForward(void *player, uint32_t mode);
+int MediaPlayer_SkipToNextChapter(void *player);
+int MediaPlayer_SkipToPreviousChapter(void *player);
 void MediaPlayer_Stop(void *player);
 void MediaPlayer_TogglePlayback(void *player);
+int MediaPlayer_UpdateChapter(void *player);
 int MediaRecordPath_Set(const void *legacy_path, char *out_path, int in_music);
 void *MediaStreamRef_Construct(void *ref, void *engine, uint32_t id);
 void *MediaStreamRef_Destroy(void *ref);
@@ -2648,6 +2708,7 @@ int MicrophoneManager_DetachDock(void *manager);
 int MicrophoneManager_DetachHeadset(void *manager, uint32_t input);
 void *MicrophoneManager_Get(void);
 uint32_t MicrophoneManager_GetActiveInput(void *manager);
+int MicrophoneManager_GetRecordingPath(void *manager, char *out);
 int MicrophoneManager_HasMicrophone(void *manager);
 void MicrophoneManager_PrepareRecording(void *manager, const char *name, uint32_t channels, uint32_t rate, uint32_t sample_bytes, uint8_t continues);
 int MicrophoneManager_SetActiveInput(void *manager, uint32_t input);
@@ -2957,6 +3018,8 @@ void PowerController_HandlePlayingBacklightOff(void *controller);
 void PowerController_NotifyGameStarted(void *controller);
 void PowerController_NotifyPlaybackStarted(void *controller);
 void PowerController_NotifyPlaybackStopped(void *controller);
+void PowerController_NotifyRecordingClosed(void *controller);
+void PowerController_NotifyRecordingOpened(void *controller);
 void PowerController_PostEvent(void *controller, uint32_t event);
 void PowerController_PostSleepEvent(void *controller);
 void PowerController_RestartIdleTimer(void *controller, uint32_t milliseconds);
@@ -3079,6 +3142,7 @@ void RTXCbug_Run(void);
 void RadioModel_ApplyRegion(void *model, uint32_t code);
 void *RadioModel_Get(void);
 int RadioModel_GetProperty(void *model, uint32_t type, uint32_t property, void **out);
+int RadioModel_HandleEvent(void *model, void *event);
 int RadioModel_IsPaused(void *model);
 int RadioModel_IsPlaying(void *model);
 int RadioModel_IsTunerAttached(void *model);
@@ -3199,7 +3263,7 @@ void Runtime_ReportUncaughtException(int kind, const char *what);
 int Runtime_Snprintf(char *out, uint32_t size, const char *format, ...);
 void Runtime_SortPairs(void *pairs, uint32_t count, int (*compare)(const void *left, const void *right, uint32_t context), uint32_t context);
 void Runtime_SortWords(uint32_t *words, uint32_t count, int (*compare)(uint32_t left, uint32_t right, uint32_t context), uint32_t context);
-void Runtime_Sprintf(char *out, const char *format, ...);
+int Runtime_Sprintf(char *out, const char *format, ...);
 uint32_t Runtime_SquareRootQ8(uint32_t value);
 uint32_t Runtime_Strlen(const char *text);
 uint64_t Runtime_UDiv64(uint64_t numerator, uint64_t divisor);
@@ -3294,6 +3358,7 @@ void *SelectionGradient_GetBitmap(void);
 void *SelectionModel_FindView(void *model, uint32_t view_id);
 void SelectionModel_FlashRow(void *model, int row);
 int SelectionModel_GetCurrentIndex(void *model);
+int SelectionModel_GetResource(void *model, uint32_t type, uint32_t property, void **out);
 int SelectionModel_GlyphsReady(void *model);
 void SelectionModel_MarkAlarmWaiting(void *model);
 int SelectionModel_ScrollView(void *model, uint32_t view_id, int delta);
@@ -3429,6 +3494,10 @@ int SlideshowLCD_ShowPhoto(void *controller, int kind, const void *old_image, co
 void *SlideshowModel_Get(void);
 void SlideshowModel_OpenScreen(void *model, int from_question);
 int Slideshow_PickTransition(void *controller);
+int SmallFormat_Snprintf(char *out, uint32_t size, const char *format, ...);
+int SmallFormat_Vsnprintf(char *out, uint32_t size, const char *format, void *arguments);
+int SmallFormat_Vsprintf(char *out, const char *format, void *arguments);
+int SmallFormat_Write(void (*write)(uint32_t character, void *context), void *context, uint32_t limit, const char *format, void *arguments);
 int SocClock_Configure(uint32_t clock, uint32_t source, uint32_t divider);
 uint32_t SocClock_GetMHz(uint32_t clock);
 int SocClock_SetEnabled(uint32_t clock, uint32_t on);
@@ -3611,8 +3680,11 @@ int String_CompareUtf8IgnoreCase(const char *left, const char *right);
 int String_CompareUtf8IgnoreCaseBounded(const char *left, const char *right, int characters);
 uint32_t String_ConvertCountedUtf16(const uint16_t *counted, char *out, uint32_t out_bytes);
 void Surface_CopyRect(void *source, void *destination, const int32_t *source_rect, const int32_t *rect, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, uint32_t alpha, const int32_t *fade_rect);
+int Surface_DrawCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, const uint8_t *color, const uint8_t *background_color, uint32_t mode, int x, int y, const int32_t *clip, uint32_t unused, void *layout);
+void Surface_DrawGlyph(uint32_t character, const uint32_t *font, void *state, uint32_t upper_case, void *surface, const uint8_t *color, const uint8_t *background_color, uint32_t mode, const int32_t *clip, int *pen_x, int *pen_y, uint32_t unused);
 void Surface_DrawLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip, int smooth);
 void Surface_DrawSmoothLine(void *surface, int x0, int y0, int x1, int y1, int width, const uint8_t *rgba, uint32_t mode, const int32_t *clip);
+int Surface_DrawUtf8(void *surface, const char *text, const uint32_t *font, uint32_t font_flags, const uint8_t *color, const uint8_t *background_color, uint32_t mode, int x, int y, const int32_t *clip);
 void Surface_FillRect(void *surface, const int32_t *rect, const uint8_t *rgba, uint32_t mode, void *clip);
 void Surface_FillRows(const void *fill);
 void SysInfo_BuildExtendedXml(void *info);
@@ -3690,9 +3762,12 @@ void TextView_LoadText(void *view);
 void TextView_Refresh(void *view);
 void TextView_SizeToText(void *view);
 void TextView_UpdateCachedText(void *view);
+int Text_CountCharacters(const char *text);
 int Text_DrawLine(void *context, const char *text, int count, int width, uint32_t align, uint8_t unused, void *layout);
+int Text_FitTruncated(void *surface, const char *text, const uint32_t *font, uint32_t font_flags, int width, const char *ellipsis, uint32_t mode, int *head_start, int *head_end, int *tail_start, int *tail_end);
 int Text_FitWidth(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, int width, int *out_width, uint32_t unused);
 int Text_MeasureCharacters(void *surface, const char *text, int count, const uint32_t *font, uint32_t font_flags, uint32_t unused);
+uint32_t Text_ReadCharacter(const char **cursor);
 void ThreadRecord_Destroy(void *record);
 void *Thread_Create(void (*entry)(void *argument), uint32_t priority_class, uint32_t stack_bytes, void *argument, const char *name);
 void *Thread_GetCurrentPthread(void);
@@ -4031,7 +4106,19 @@ void View_SetShown(void *view, int shown);
 void View_SetWidth(void *view, int width);
 void View_UpdatePendingBounds(void *view);
 int View_WidthFollowsContent(void *view);
+void *VoiceDictionary_Create(void *loader);
+int VoiceDictionary_GetPhrase(void *dictionary, uint32_t id, void *out);
+int VoiceDictionary_LoadClip(void *dictionary, void *clip);
+void VoiceDictionary_LoadNextClip(void *dictionary, int stop);
+int VoiceDictionary_ReadClip(void *dictionary, uint32_t path_id, void *path, int volume, int waiting);
+void VoiceDictionary_Release(void *dictionary);
+int VoiceMemosController_HandleAction(void *controller, const char *action, uint32_t event);
+int VoiceMemosController_HandleEvent(void *controller, void *event);
 int VoiceMemosController_StartOnShown(void *controller);
+int VoiceMemosMainMenu_HandleAction(void *controller, const char *action, uint32_t event);
+int VoiceMemosMainMenu_StartRecording(void *controller);
+int VoiceMemosMenu_HandleAction(void *controller, const char *action, uint32_t event);
+int VoiceMemosMenu_Resume(void *controller);
 int VoiceMemosMenu_ResumeNow(void *controller);
 int VoiceMemos_AddRecording(void *browser, void *path, const uint16_t *name, uint32_t length_ms);
 int VoiceMemos_DiscardRecording(void *memos);
@@ -4040,10 +4127,24 @@ void *VoiceMemos_Get(void);
 uint32_t VoiceMemos_GetRecordingCount(void *memos);
 int VoiceMemos_GetState(void *memos);
 int VoiceMemos_HasMicrophone(void *memos);
+int VoiceMemos_PrepareRecording(void *memos, uint32_t first);
 void VoiceMemos_RefreshElapsed(void *memos);
 void VoiceMemos_ResetElapsed(void *memos);
 void VoiceMemos_ToggleQuality(void *memos);
 void VoiceMemos_ToggleRecording(void *memos);
+int VoicePromptPlayer_AddClip(void *sound, void *iterator, uint32_t pause_ms);
+void *VoicePromptPlayer_Destroy(void *player);
+int VoicePromptPlayer_Play(void *player, void *phrases);
+int VoicePromptPlayer_ReportEnd(void *sound);
+int VoicePromptPlayer_Stop(void *sound);
+void *VoicePrompts_Get(void);
+void *VoicePrompts_GetFolder(int volume, void *folder);
+void VoicePrompts_GetTypeName(uint32_t type, void *name);
+int VoicePrompts_HandleEvent(void *prompts, void *event);
+int VoicePrompts_LoadVoice(void *prompts, void *request, void *recipient, int post_result, void **out_player);
+void VoicePrompts_PlayRequest(void *prompts);
+int VoicePrompts_Post(void *recipient, uint32_t code, void *data);
+int VoicePrompts_Start(void);
 void Voice_PauseRecording(void);
 void Voice_ResumeRecording(void);
 void Voice_StartRecording(const char *path, uint32_t channels, uint32_t rate, uint32_t bits, uint32_t headset, uint32_t continues);
@@ -4133,6 +4234,8 @@ void *WorldClockService_Get(void);
 void WorldClockService_PushTriggeredAlarm(void *service);
 int WorldClockService_SyncFile(void *service, int save);
 int XmlDocument_LoadFile(void *node, struct NativePath *path, uint32_t volume);
+void *XmlFileStream_Construct(void *stream);
+int XmlFileStream_Open(void *stream, void *path, int volume);
 void *XmlNode_Construct(void *node);
 void XmlNode_Destroy(void *node);
 uint32_t XmlNode_GetChildCount(void *node);
@@ -4460,6 +4563,7 @@ extern void *EventLog_Instance;
 extern uint8_t EventManager[];
 extern void *const ExtrasMenuController_vtable[];
 extern void *const ExtrasMenuScreenController_vtable[];
+extern void *const FadingTextView_vtable[];
 extern uint32_t FairPlay_StorageHandle;
 extern void *const FatVolume_vtable[];
 extern uint32_t Fat_drive_lock_resources[4];
@@ -4578,11 +4682,14 @@ extern uint32_t LcdPanel_state[4];
 extern uint32_t LcdPanel_type;
 extern uint32_t Lcd_powered_off;
 extern void *const LibraryBrowser_vtable[];
+extern const uint16_t LineBreak_Classes[544][2];
+extern const uint8_t LineBreak_PairActions[29][29];
 extern void *const ListChildView_vtable[];
 extern int32_t ListRow_TextHeights[18];
 extern void *const ListViewEx_vtable[];
 extern void *const ListView_vtable[];
 extern void *LoadProgress_Instance;
+extern const uint8_t LocaleDateTime_English[];
 extern void *const LockConfirmationScreenController_vtable[];
 extern void *const LockScreenController_vtable[];
 extern void *const LockediPodScreenController_vtable[];
@@ -4821,12 +4928,17 @@ extern void *USBRoleManager_instance;
 extern const uint8_t *USB_ConfigurationInterfaces[2];
 extern uint8_t USB_DeviceDescriptor[18];
 extern uint8_t USB_DeviceQualifierDescriptor[10];
+extern const uint16_t Unicode_DecompositionUnits[1888];
+extern const uint16_t Unicode_Decompositions[970][2];
 extern const uint32_t UsbCharger_LineThresholds[3];
 extern int8_t UsbPower_CurrentLevel;
 extern void *const VariableListView_vtable[];
 extern void *const VideoPlaylistsController_vtable[];
 extern void *const VideoPlaylistsScreenController_vtable[];
 extern void *const View_vtable[];
+extern void *VoicePrompts_instance;
+extern const char *VoiceTypeNames[2];
+extern uint32_t VoiceTypes[2][3];
 extern void *const VolumeLimitLockScreenController_vtable[];
 extern uint8_t VolumeLockRecord[0x20];
 extern void *const WAVParser_vtable[];
@@ -4837,6 +4949,7 @@ extern uint32_t WheelSpeed_state[4];
 extern uint8_t WheelState[];
 extern uint8_t WindowManager[];
 extern char WindowManager_debug_text[];
+extern void *const XmlFileStream_vtable[];
 extern const uint8_t ft_grays_raster[];
 extern const uint8_t ft_smooth_renderer_class[];
 extern const uint8_t tt_driver_class[];
@@ -5098,6 +5211,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkSession_Attach 0x0821674c
 #define ADDR_ArtworkSession_BindQuery 0x082168b0
 #define ADDR_ArtworkSession_Center 0x082221f0
+#define ADDR_ArtworkSession_CenterAtTime 0x08216840
 #define ADDR_ArtworkSession_Construct 0x08216a90
 #define ADDR_ArtworkSession_Delete 0x08222280
 #define ADDR_ArtworkSession_Destroy 0x08222298
@@ -5119,6 +5233,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ArtworkWindow_Center 0x0820b29c
 #define ADDR_AsyncPiezoTask_Run 0x0838a328
 #define ADDR_AsyncPiezo_OnToneEnd 0x080deaec
+#define ADDR_AtomContainer_CountChildren 0x0804f4fc
+#define ADDR_AtomContainer_Create 0x0804f25c
+#define ADDR_AtomContainer_CreateFromMemory 0x0804f644
+#define ADDR_AtomContainer_FindChildById 0x08050018
+#define ADDR_AtomContainer_FindChildByIndex 0x08050074
+#define ADDR_AtomContainer_GetChildData 0x0804ffbc
+#define ADDR_AtomContainer_Insert 0x08050220
+#define ADDR_AtomContainer_Release 0x0804f29c
 #define ADDR_AudibleParser_Construct 0x0812da18
 #define ADDR_AudibleParser_GetInfo 0x0812d680
 #define ADDR_AudibleParser_Open 0x0812d89c
@@ -5392,6 +5514,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Catalog_Lookup 0x0804671c
 #define ADDR_Catalog_ReadFolderEntry 0x08046b64
 #define ADDR_CenterWipeTransition_Construct 0x0814e194
+#define ADDR_ChapterData_AddChapter 0x08039a1c
+#define ADDR_ChapterData_CopyName 0x08039854
+#define ADDR_ChapterData_CopyValueAt 0x08039650
+#define ADDR_ChapterData_Create 0x08039750
+#define ADDR_ChapterData_CreateFromBlob 0x080397c4
+#define ADDR_ChapterData_Destroy 0x0809f5dc
+#define ADDR_ChapterData_FindChapterAt 0x080cd184
+#define ADDR_ChapterData_GetFlags 0x08039954
+#define ADDR_ChapterData_ReadHeader 0x080bb01c
+#define ADDR_ChapterData_Release 0x08039a28
+#define ADDR_ChapterIndex_Build 0x080d8764
+#define ADDR_ChapterIndex_FindAt 0x080db8dc
 #define ADDR_Charger_GetKind 0x082b303c
 #define ADDR_Charger_GetState 0x082b3094
 #define ADDR_Charger_SetEnabled 0x082b3414
@@ -5549,12 +5683,16 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DateTimeSettings_Toggle24HourClock 0x081fa0f8
 #define ADDR_DateTimeSettings_ToggleDaylightSaving 0x081fa190
 #define ADDR_DateTimeSettings_ToggleTimeInTitle 0x081fa144
+#define ADDR_DateTime_Compare 0x08088cbc
+#define ADDR_DateTime_FormatEnglish 0x0807beec
+#define ADDR_DateTime_FormatEnglishRecent 0x080bfa00
 #define ADDR_DateTime_FromDayNumber 0x08073cc0
 #define ADDR_DateTime_FromFat 0x0809f90c
 #define ADDR_DateTime_FromHfs 0x0809fb30
 #define ADDR_DateTime_FromUnixSeconds 0x0808b694
 #define ADDR_DateTime_GetCurrent 0x0809ba6c
 #define ADDR_DateTime_ToDayNumber 0x08073c2c
+#define ADDR_DateTime_ToFields 0x0806b1b4
 #define ADDR_DateTime_ToHfsSeconds 0x0809ff40
 #define ADDR_DateTime_ToUnixSeconds 0x08088dfc
 #define ADDR_DebugMenu_CreateProvider 0x0812b23c
@@ -5784,11 +5922,13 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FT_Stream_ExtractFrame 0x08044118
 #define ADDR_FT_Stream_Open 0x08044454
 #define ADDR_FT_Stream_ReleaseFrame 0x08044dd4
+#define ADDR_FadingTextView_DrawString 0x08138754
 #define ADDR_FairPlay_DecryptBuffer 0x080632a4
 #define ADDR_FairPlay_ReleaseContextAdapter 0x0804bbbc
 #define ADDR_FairPlay_VerifyGameFileAndCreateContext 0x082cdef4
 #define ADDR_FatVolume_CloseDirectory 0x081b2d70
 #define ADDR_FatVolume_Construct 0x081b3ca4
+#define ADDR_FatVolume_DeleteFile 0x081b2478
 #define ADDR_FatVolume_GetError 0x08294704
 #define ADDR_FatVolume_GetFreeKilobytes 0x081b2e74
 #define ADDR_FatVolume_GetTimes 0x081b2668
@@ -5808,6 +5948,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Fat_CloseDriveDescriptors 0x082d8238
 #define ADDR_Fat_CloseSearch 0x082d8704
 #define ADDR_Fat_CopyBytes 0x082bb960
+#define ADDR_Fat_DeleteFile 0x082db1d4
 #define ADDR_Fat_FindFirst 0x082d8cb8
 #define ADDR_Fat_FindNext 0x082d8de4
 #define ADDR_Fat_FindOpenNode 0x082dace4
@@ -5951,6 +6092,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Font_CreateForEntry 0x08261cf0
 #define ADDR_Font_GetCharAdvance 0x080760dc
 #define ADDR_Font_GetTaskState 0x080933ec
+#define ADDR_Font_LookupGlyph 0x080e28c8
 #define ADDR_FrameDoneTask_Run 0x220046ac
 #define ADDR_GLAlbumArtAnimation_RenderCover 0x0815cd4c
 #define ADDR_GLAlbumArtAnimation_SetImage 0x0815ceac
@@ -6535,12 +6677,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraphicsContext_ConstructDefault 0x0825b008
 #define ADDR_GraphicsContext_CopyRect 0x08259568
 #define ADDR_GraphicsContext_Destroy 0x0825b038
+#define ADDR_GraphicsContext_DrawCharacters 0x0825abd4
 #define ADDR_GraphicsContext_DrawLine 0x0825aab8
+#define ADDR_GraphicsContext_DrawUtf16 0x0825ac60
 #define ADDR_GraphicsContext_DrawUtf8 0x08259648
 #define ADDR_GraphicsContext_DrawUtf8InWidth 0x08259d7c
 #define ADDR_GraphicsContext_DrawUtf8Truncated 0x0825a29c
+#define ADDR_GraphicsContext_DrawWrappedCharacters 0x08259710
+#define ADDR_GraphicsContext_DrawWrappedTruncated 0x0825a7fc
 #define ADDR_GraphicsContext_DrawWrappedUtf8 0x08259b30
 #define ADDR_GraphicsContext_FillRect 0x0825ae34
+#define ADDR_GraphicsContext_FitWidth 0x08259e6c
 #define ADDR_GraphicsContext_FrameRect 0x0825adbc
 #define ADDR_GraphicsContext_GetFontAscent 0x08298784
 #define ADDR_GraphicsContext_GetFontDescent 0x082987b8
@@ -6548,6 +6695,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraphicsContext_InitFromBitmapResource 0x0825af2c
 #define ADDR_GraphicsContext_InitWithBitmap 0x0825aefc
 #define ADDR_GraphicsContext_MeasureUtf8 0x08259d10
+#define ADDR_GraphicsContext_MeasureWrappedCharacters 0x0825a544
 #define ADDR_GraphicsContext_MeasureWrappedUtf8 0x0825a9e0
 #define ADDR_GraphicsContext_SetBackgroundColor 0x08259b20
 #define ADDR_GraphicsContext_SetColor 0x08259b28
@@ -6621,6 +6769,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_HfsFork_WriteSectors 0x0812c0ec
 #define ADDR_HfsVolume_Close 0x081b527c
 #define ADDR_HfsVolume_Construct 0x081b5698
+#define ADDR_HfsVolume_DeleteFile 0x081b3eb4
 #define ADDR_HfsVolume_GetInfo 0x081b4a9c
 #define ADDR_HfsVolume_GetTimes 0x081b4070
 #define ADDR_HfsVolume_Mount 0x081b532c
@@ -6678,6 +6827,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_IAPExtendedInterface_GetTrackArtworkData 0x081a3170
 #define ADDR_IAPExtendedInterface_GetTrackArtworkTimes 0x081a3320
 #define ADDR_IAPExtendedInterface_HandleCommand 0x0819ea00
+#define ADDR_IAPExtendedInterface_SendChapterInfo 0x081a485c
+#define ADDR_IAPExtendedInterface_SendChapterName 0x081a4950
+#define ADDR_IAPExtendedInterface_SendChapterPlayStatus 0x081a4ac0
+#define ADDR_IAPExtendedInterface_SetChapter 0x081a4374
 #define ADDR_IAPExtendedInterface_SetDisplayImage 0x081a1f50
 #define ADDR_IAPGeneral_HandleCommand 0x08183714
 #define ADDR_IAPGeneral_HandleEvent 0x08184080
@@ -6940,6 +7093,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LanguageBanks_Get 0x081957fc
 #define ADDR_LanguageBanks_Register 0x08195810
 #define ADDR_LanguageResourceService_Construct 0x08122e88
+#define ADDR_LanguageResourceService_FormatDate 0x0829085c
+#define ADDR_LanguageResourceService_FormatDateString 0x08290a0c
+#define ADDR_LanguageResourceService_FormatPattern 0x08290830
+#define ADDR_LanguageResourceService_FormatPatternRaw 0x08290dc4
+#define ADDR_LanguageResourceService_GetDateStrings 0x08290a78
 #define ADDR_LanguageResourceService_GetResource 0x08122cfc
 #define ADDR_LanguageResourceService_SelectLanguage 0x08122df0
 #define ADDR_LayoutManager_HandleEvent 0x0817a10c
@@ -6970,6 +7128,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_WritePixels 0x08361d6c
 #define ADDR_Lcd_SetPowered 0x08060a4c
 #define ADDR_LegacyPath_Find 0x08051a74
+#define ADDR_LegacyPath_InitUtf8 0x0809f648
 #define ADDR_LibraryBrowser_BuildAlbums 0x08130e20
 #define ADDR_LibraryBrowser_BuildArtists 0x08130e44
 #define ADDR_LibraryBrowser_BuildITunesU 0x081318b4
@@ -7077,6 +7236,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LoadProgress_SetFileWeight 0x080a1240
 #define ADDR_LoadProgress_Step 0x081f0470
 #define ADDR_LoadProgress_SumWeights 0x081f0440
+#define ADDR_LocaleDateTime_Format 0x080bfc80
+#define ADDR_LocaleDateTime_FormatFields 0x080a1b28
+#define ADDR_LocaleDateTime_FormatRaw 0x080d7190
+#define ADDR_LocaleDateTime_FormatRecent 0x080cfd40
 #define ADDR_LocaleDateTime_Load 0x080c7a88
 #define ADDR_LockConfirmation_HandleEvent 0x08134d08
 #define ADDR_LockConfirmation_HandleMenu 0x08134af8
@@ -7162,6 +7325,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MainMenuSettings_HandleSelection 0x081d2200
 #define ADDR_MainMenu_Activate 0x08226fb0
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
+#define ADDR_MarqueeTextView_RenderLine 0x081a8bac
+#define ADDR_MarqueeTextView_RenderLines 0x081a8648
+#define ADDR_MarqueeTextView_ScrollTick 0x081a881c
 #define ADDR_MarqueeTextView_SetText 0x081a8a14
 #define ADDR_MarqueeTextView_UpdateText 0x081a8d4c
 #define ADDR_Md5_Final 0x08051448
@@ -7428,6 +7594,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaItem_GetTrackNumber 0x082995ec
 #define ADDR_MediaItem_GetYear 0x0829a2a8
 #define ADDR_MediaItem_HasArtwork 0x0829914c
+#define ADDR_MediaItem_HasChapterArtwork 0x08299d2c
 #define ADDR_MediaItem_HasKind200000 0x0829afb4
 #define ADDR_MediaItem_HasKind8 0x0829a9d4
 #define ADDR_MediaItem_HasKind8062 0x0829aad8
@@ -7587,6 +7754,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_GetShufflePreference 0x081708c8
 #define ADDR_MediaPlayer_HandlePlaybackEvent 0x08172894
 #define ADDR_MediaPlayer_HandlePlayedOut 0x080d4550
+#define ADDR_MediaPlayer_HandlePositionTimer 0x081717a0
 #define ADDR_MediaPlayer_HandleStreamEnd 0x080d0148
 #define ADDR_MediaPlayer_InitializePlaybackList 0x08170b6c
 #define ADDR_MediaPlayer_IsPaused 0x08172460
@@ -7625,8 +7793,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaPlayer_SetStreamEndCallback 0x081a678c
 #define ADDR_MediaPlayer_SkipBackward 0x081720a4
 #define ADDR_MediaPlayer_SkipForward 0x08171dd8
+#define ADDR_MediaPlayer_SkipToNextChapter 0x0816eccc
+#define ADDR_MediaPlayer_SkipToPreviousChapter 0x0816eeec
 #define ADDR_MediaPlayer_Stop 0x081721a0
 #define ADDR_MediaPlayer_TogglePlayback 0x08170304
+#define ADDR_MediaPlayer_UpdateChapter 0x081712dc
 #define ADDR_MediaRecordPath_Set 0x0804fe08
 #define ADDR_MediaStreamRef_Construct 0x081be228
 #define ADDR_MediaStreamRef_Destroy 0x081be270
@@ -7714,6 +7885,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MicrophoneManager_DetachHeadset 0x0824eb30
 #define ADDR_MicrophoneManager_Get 0x0824fec0
 #define ADDR_MicrophoneManager_GetActiveInput 0x0824efcc
+#define ADDR_MicrophoneManager_GetRecordingPath 0x0824edac
 #define ADDR_MicrophoneManager_HasMicrophone 0x0824f18c
 #define ADDR_MicrophoneManager_PrepareRecording 0x0824ebd0
 #define ADDR_MicrophoneManager_SetActiveInput 0x0824f064
@@ -8048,6 +8220,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PowerController_NotifyGameStarted 0x0819ae98
 #define ADDR_PowerController_NotifyPlaybackStarted 0x0819afd8
 #define ADDR_PowerController_NotifyPlaybackStopped 0x0819afe0
+#define ADDR_PowerController_NotifyRecordingClosed 0x0819b5f4
+#define ADDR_PowerController_NotifyRecordingOpened 0x0819bcf8
 #define ADDR_PowerController_ObserveInput 0x0819b10c
 #define ADDR_PowerController_PostEvent 0x081d41a0
 #define ADDR_PowerController_PostSleepEvent 0x0819b414
@@ -8185,6 +8359,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_RadioModel_ApplyRegion 0x08110740
 #define ADDR_RadioModel_Get 0x081105dc
 #define ADDR_RadioModel_GetProperty 0x08110924
+#define ADDR_RadioModel_HandleEvent 0x081115c4
 #define ADDR_RadioModel_IsPaused 0x081115a0
 #define ADDR_RadioModel_IsPlaying 0x08111880
 #define ADDR_RadioModel_IsTunerAttached 0x08110c78
@@ -8433,6 +8608,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SelectionModel_FindView 0x0817d4b8
 #define ADDR_SelectionModel_FlashRow 0x0817cd78
 #define ADDR_SelectionModel_GetCurrentIndex 0x0817de04
+#define ADDR_SelectionModel_GetResource 0x0817d15c
 #define ADDR_SelectionModel_GlyphPreloadStep 0x0817dc20
 #define ADDR_SelectionModel_GlyphsReady 0x0817da70
 #define ADDR_SelectionModel_MarkAlarmWaiting 0x0817da9c
@@ -8578,6 +8754,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SlideshowModel_Get 0x080f8764
 #define ADDR_SlideshowModel_OpenScreen 0x080f877c
 #define ADDR_Slideshow_PickTransition 0x08101e2c
+#define ADDR_SmallFormat_Snprintf 0x080e8dc8
+#define ADDR_SmallFormat_Vsnprintf 0x08069d64
+#define ADDR_SmallFormat_Vsprintf 0x080e8e04
+#define ADDR_SmallFormat_Write 0x0806ce58
 #define ADDR_SocClock_Configure 0x2200200c
 #define ADDR_SocClock_GetMHz 0x0836193c
 #define ADDR_SocClock_SetEnabled 0x083617dc
@@ -8767,8 +8947,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_String_CompareUtf8IgnoreCaseBounded 0x0826caec
 #define ADDR_String_ConvertCountedUtf16 0x0803be14
 #define ADDR_Surface_CopyRect 0x080e67e0
+#define ADDR_Surface_DrawCharacters 0x080e79f4
+#define ADDR_Surface_DrawGlyph 0x080697d0
 #define ADDR_Surface_DrawLine 0x080dca50
 #define ADDR_Surface_DrawSmoothLine 0x080df614
+#define ADDR_Surface_DrawUtf8 0x0806c334
 #define ADDR_Surface_FillRect 0x08069a5c
 #define ADDR_Surface_FillRows 0x080e6384
 #define ADDR_SvcVector 0x0802dd14
@@ -8858,9 +9041,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TextView_Refresh 0x08288054
 #define ADDR_TextView_SizeToText 0x08287a64
 #define ADDR_TextView_UpdateCachedText 0x08287fdc
+#define ADDR_Text_CountCharacters 0x080e5228
 #define ADDR_Text_DrawLine 0x08259b88
+#define ADDR_Text_FitTruncated 0x080846f4
 #define ADDR_Text_FitWidth 0x0809cc74
 #define ADDR_Text_MeasureCharacters 0x080703b8
+#define ADDR_Text_ReadCharacter 0x0806f28c
 #define ADDR_ThreadRecord_Destroy 0x080a9e20
 #define ADDR_Thread_Create 0x0804b4f4
 #define ADDR_Thread_GetCurrentPthread 0x08099044
@@ -9248,7 +9434,19 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_View_SetWidth 0x08264074
 #define ADDR_View_UpdatePendingBounds 0x08263f98
 #define ADDR_View_WidthFollowsContent 0x08298f2c
+#define ADDR_VoiceDictionary_Create 0x081418bc
+#define ADDR_VoiceDictionary_GetPhrase 0x08141c04
+#define ADDR_VoiceDictionary_LoadClip 0x0814198c
+#define ADDR_VoiceDictionary_LoadNextClip 0x081414a8
+#define ADDR_VoiceDictionary_ReadClip 0x08141a54
+#define ADDR_VoiceDictionary_Release 0x08141724
+#define ADDR_VoiceMemosController_HandleAction 0x0811b518
+#define ADDR_VoiceMemosController_HandleEvent 0x08398628
 #define ADDR_VoiceMemosController_StartOnShown 0x0811b7dc
+#define ADDR_VoiceMemosMainMenu_HandleAction 0x081ddb00
+#define ADDR_VoiceMemosMainMenu_StartRecording 0x081dda7c
+#define ADDR_VoiceMemosMenu_HandleAction 0x08190b3c
+#define ADDR_VoiceMemosMenu_Resume 0x08190c78
 #define ADDR_VoiceMemosMenu_ResumeNow 0x08190dfc
 #define ADDR_VoiceMemos_AddRecording 0x08030fc8
 #define ADDR_VoiceMemos_DiscardRecording 0x08198a40
@@ -9257,10 +9455,24 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_VoiceMemos_GetRecordingCount 0x08198b64
 #define ADDR_VoiceMemos_GetState 0x081998c0
 #define ADDR_VoiceMemos_HasMicrophone 0x08199bfc
+#define ADDR_VoiceMemos_PrepareRecording 0x081993f4
 #define ADDR_VoiceMemos_RefreshElapsed 0x0819a1c0
 #define ADDR_VoiceMemos_ResetElapsed 0x08199fb0
 #define ADDR_VoiceMemos_ToggleQuality 0x0819a088
 #define ADDR_VoiceMemos_ToggleRecording 0x08199a30
+#define ADDR_VoicePromptPlayer_AddClip 0x081fd26c
+#define ADDR_VoicePromptPlayer_Destroy 0x081fd728
+#define ADDR_VoicePromptPlayer_Play 0x081fd484
+#define ADDR_VoicePromptPlayer_ReportEnd 0x081fd23c
+#define ADDR_VoicePromptPlayer_Stop 0x081fd078
+#define ADDR_VoicePrompts_Get 0x081f1c28
+#define ADDR_VoicePrompts_GetFolder 0x081f1504
+#define ADDR_VoicePrompts_GetTypeName 0x081f1720
+#define ADDR_VoicePrompts_HandleEvent 0x081f1c38
+#define ADDR_VoicePrompts_LoadVoice 0x081f1c7c
+#define ADDR_VoicePrompts_PlayRequest 0x081f1738
+#define ADDR_VoicePrompts_Post 0x081f1520
+#define ADDR_VoicePrompts_Start 0x081f1b20
 #define ADDR_Voice_PauseRecording 0x081a6518
 #define ADDR_Voice_ResumeRecording 0x081a65d4
 #define ADDR_Voice_StartRecording 0x081a6540
@@ -9360,6 +9572,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WorldClockService_PushTriggeredAlarm 0x0827b5ac
 #define ADDR_WorldClockService_SyncFile 0x0827c100
 #define ADDR_XmlDocument_LoadFile 0x08252b5c
+#define ADDR_XmlFileStream_Construct 0x08181860
+#define ADDR_XmlFileStream_Open 0x081816d8
 #define ADDR_XmlNode_Construct 0x082530dc
 #define ADDR_XmlNode_Destroy 0x0825311c
 #define ADDR_XmlNode_GetChildCount 0x082985d4
@@ -9686,6 +9900,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_EventManager 0x089d38c0
 #define ADDR_ExtrasMenuController_vtable 0x0898ad40
 #define ADDR_ExtrasMenuScreenController_vtable 0x0899cb30
+#define ADDR_FadingTextView_vtable 0x0898d8b0
 #define ADDR_FairPlay_StorageHandle 0x089d2bd4
 #define ADDR_FatVolume_vtable 0x089947e0
 #define ADDR_Fat_drive_lock_resources 0x08ae3cc4
@@ -9804,11 +10019,14 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_LcdPanel_type 0x089d31b0
 #define ADDR_Lcd_powered_off 0x089d2c28
 #define ADDR_LibraryBrowser_vtable 0x0898ca84
+#define ADDR_LineBreak_Classes 0x083f21d0
+#define ADDR_LineBreak_PairActions 0x083f2a50
 #define ADDR_ListChildView_vtable 0x0898f038
 #define ADDR_ListRow_TextHeights 0x08a12568
 #define ADDR_ListViewEx_vtable 0x089893b0
 #define ADDR_ListView_vtable 0x089ae744
 #define ADDR_LoadProgress_Instance 0x089d2c14
+#define ADDR_LocaleDateTime_English 0x083ee84d
 #define ADDR_LockConfirmationScreenController_vtable 0x0899d78c
 #define ADDR_LockScreenController_vtable 0x0899d8bc
 #define ADDR_LockediPodScreenController_vtable 0x0899d9ec
@@ -10047,12 +10265,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_USB_ConfigurationInterfaces 0x089d8b14
 #define ADDR_USB_DeviceDescriptor 0x089d8b8f
 #define ADDR_USB_DeviceQualifierDescriptor 0x089d8b85
+#define ADDR_Unicode_DecompositionUnits 0x083eff94
+#define ADDR_Unicode_Decompositions 0x083ef06c
 #define ADDR_UsbCharger_LineThresholds 0x083ea75c
 #define ADDR_UsbPower_CurrentLevel 0x089d31a4
 #define ADDR_VariableListView_vtable 0x089944d4
 #define ADDR_VideoPlaylistsController_vtable 0x089aa640
 #define ADDR_VideoPlaylistsScreenController_vtable 0x089a6094
 #define ADDR_View_vtable 0x089ad8ec
+#define ADDR_VoicePrompts_instance 0x089d8320
+#define ADDR_VoiceTypeNames 0x089d8324
+#define ADDR_VoiceTypes 0x08a11d64
 #define ADDR_VolumeLimitLockScreenController_vtable 0x089a1d40
 #define ADDR_VolumeLockRecord 0x08a7f76c
 #define ADDR_WAVParser_vtable 0x089af230
@@ -10063,6 +10286,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WheelState 0x089d2b8c
 #define ADDR_WindowManager 0x089d3944
 #define ADDR_WindowManager_debug_text 0x08a80374
+#define ADDR_XmlFileStream_vtable 0x08991688
 #define ADDR_ft_grays_raster 0x089154b0
 #define ADDR_ft_smooth_renderer_class 0x089154c8
 #define ADDR_tt_driver_class 0x089250d0
@@ -10281,6 +10505,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_GraniteLayerManager_Update_Commit_call 0x081ceae4
 #define SITE_GraniteLayerManager_Update_RequestFrame_call 0x081cebf4
 #define SITE_GraphicsContext_ClearRect_call 0x0825adb4
+#define SITE_GraphicsContext_DrawUtf8Truncated_entry 0x0825a29c
 #define SITE_GraphicsContext_FillRect_call 0x0825ae9c
 #define SITE_GraphicsContext_MeasureWrappedUtf8_entry 0x0825a9e0
 #define SITE_HardwareEvent_Dispatch_entry 0x081dc214
@@ -10845,6 +11070,8 @@ extern const uint8_t tt_driver_class[];
 #define SITE_View_DeleteWindow_entry 0x08264774
 #define SITE_View_DrawBackgroundAndBorder_CopySelection_call 0x082639b4
 #define SITE_View_RequestLayout_InvalidateRect_call 0x082644e0
+#define SITE_VoiceMemosController_HandleEvent_slot 0x0899d030
+#define SITE_VoiceMemos_DiscardRecording_DeleteFile_call 0x08198ac8
 #define SITE_VolumeExposure_TrackFinishTest_word 0x081732dc
 #define SITE_VolumePolicy_RegionTest_word 0x0804745c
 #define SITE_VolumePolicy_WarningPolicyTest_word 0x08155a90
@@ -11512,6 +11739,21 @@ extern const uint8_t tt_driver_class[];
 #define CatalogRecord_parent 0x20c
 #define CatalogRecord_name 0x210
 #define CatalogRecord_bytes 0x238
+#define ChapterData_magic 0x0
+#define ChapterData_references 0x4
+#define ChapterData_version 0x8
+#define ChapterData_flags 0xc
+#define ChapterData_changed 0x10
+#define ChapterData_chapter_count 0x14
+#define ChapterData_container 0x18
+#define ChapterData_name_index 0x20
+#define ChapterData_bytes 0x44
+#define ChapterIndex_capacity 0x0
+#define ChapterIndex_count 0x4
+#define ChapterIndex_entries 0x8
+#define ChapterIndexEntry_atom_index 0x0
+#define ChapterIndexEntry_start_ms 0x4
+#define ChapterIndexEntry_bytes 0x8
 #define ClockRecord_year 0x0
 #define ClockRecord_month 0x2
 #define ClockRecord_day 0x3
@@ -12030,6 +12272,7 @@ extern const uint8_t tt_driver_class[];
 #define FatVolume_open_method 0x14
 #define FatVolume_mount_method 0x48
 #define FatVolume_unmount_method 0x4c
+#define FatVolume_delete_method 0x5c
 #define FatVolume_read_directory_method 0x40
 #define FatVolume_close_directory_method 0x44
 #define FatVolume_listing 0x60
@@ -12540,6 +12783,7 @@ extern const uint8_t tt_driver_class[];
 #define HfsVolume_read_method 0x1c
 #define HfsVolume_write_method 0x20
 #define HfsVolume_unmount_method 0x4c
+#define HfsVolume_delete_method 0x5c
 #define HfsVolume_handles 0x3ec
 #define HfsVolume_catalog 0x218
 #define I2C0Controller_control 0x0
@@ -12702,6 +12946,10 @@ extern const uint8_t tt_driver_class[];
 #define LanguageBanks_bytes 0x30
 #define LanguageResourceService_date_strings 0x48
 #define LanguageResourceService_time_format_24 0x4c8
+#define LanguageResourceService_format_date_method 0x84
+#define LanguageResourceService_format_date_string_method 0x88
+#define LanguageResourceService_format_pattern_method 0x8c
+#define LanguageResourceService_format_pattern_raw_method 0x90
 #define Layout_screen_list_record 0x4
 #define Layout_id 0x8
 #define Layout_instances 0x10
@@ -12759,6 +13007,7 @@ extern const uint8_t tt_driver_class[];
 #define LcdRegs_frame_status 0x8c
 #define LegacyPath_volume 0x0
 #define LegacyPath_text 0x2
+#define LegacyPath_bytes 0x102
 #define LibraryBrowser_delete_method 0x1c
 #define LibraryBrowser_reset_method 0x38
 #define LibraryBrowser_select_value_method 0x44
@@ -12881,6 +13130,24 @@ extern const uint8_t tt_driver_class[];
 #define LocaleDateTime_am 0x31e
 #define LocaleDateTime_pm 0x326
 #define LocaleDateTime_ampm_width 0x32e
+#define LocaleDateTime_full 0x32f
+#define LocaleDateTime_long_date 0x36f
+#define LocaleDateTime_time_24_seconds 0x38f
+#define LocaleDateTime_day_month_time 0x39f
+#define LocaleDateTime_month_day 0x3bf
+#define LocaleDateTime_day_short_month 0x3cf
+#define LocaleDateTime_numeric_month_year 0x3df
+#define LocaleDateTime_short_month_year 0x3ef
+#define LocaleDateTime_numeric_date 0x3ff
+#define LocaleDateTime_medium_date 0x40f
+#define LocaleDateTime_medium_date_short_year 0x41f
+#define LocaleDateTime_short_time 0x42f
+#define LocaleDateTime_short_time_no_ampm 0x43f
+#define LocaleDateTime_date_order_first 0x457
+#define LocaleDateTime_date_separator_first 0x458
+#define LocaleDateTime_date_order_second 0x45c
+#define LocaleDateTime_date_separator_second 0x45d
+#define LocaleDateTime_date_order_third 0x461
 #define LocaleDateTime_bytes 0x480
 #define LocaleDateTimeResource_month_names 0x0
 #define LocaleDateTimeResource_short_month_names 0x30
@@ -12888,6 +13155,24 @@ extern const uint8_t tt_driver_class[];
 #define LocaleDateTimeResource_short_weekday_names 0x7c
 #define LocaleDateTimeResource_am 0x98
 #define LocaleDateTimeResource_pm 0x9c
+#define LocaleDateTimeResource_full 0xa4
+#define LocaleDateTimeResource_long_date 0xa8
+#define LocaleDateTimeResource_time_24_seconds 0xac
+#define LocaleDateTimeResource_day_month_time 0xb0
+#define LocaleDateTimeResource_month_day 0xb4
+#define LocaleDateTimeResource_day_short_month 0xb8
+#define LocaleDateTimeResource_numeric_month_year 0xbc
+#define LocaleDateTimeResource_short_month_year 0xc0
+#define LocaleDateTimeResource_numeric_date 0xc4
+#define LocaleDateTimeResource_medium_date 0xc8
+#define LocaleDateTimeResource_medium_date_short_year 0xcc
+#define LocaleDateTimeResource_short_time 0xd0
+#define LocaleDateTimeResource_short_time_no_ampm 0xd4
+#define LocaleDateTimeResource_date_order_first 0xdc
+#define LocaleDateTimeResource_date_separator_first 0xe0
+#define LocaleDateTimeResource_date_order_second 0xe4
+#define LocaleDateTimeResource_date_separator_second 0xe8
+#define LocaleDateTimeResource_date_order_third 0xec
 #define LocaleDateTimeResource_bytes 0x108
 #define MP3Parser_file 0x4
 #define MP3Parser_duration_ms 0x8
@@ -13316,6 +13601,8 @@ extern const uint8_t tt_driver_class[];
 #define MediaItem_chapter_start_method 0x13c
 #define MediaItem_chapter_title_method 0x140
 #define MediaItem_chapter_index_method 0x144
+#define MediaItem_has_chapter_artwork_method 0xe4
+#define MediaItem_is_video_method 0x118
 #define MediaItem_eq_settings_id_method 0xd4
 #define MediaItem_file_type_method 0x6c
 #define MediaItem_comment_method 0x74
@@ -13438,6 +13725,10 @@ extern const uint8_t tt_driver_class[];
 #define MediaPlayer_shuffle_locked 0x941
 #define MediaPlayer_ignore_next_skip 0x942
 #define MediaPlayer_event_recipient 0x9ac
+#define MediaPlayer_last_position 0x990
+#define MediaPlayer_next_chapter_start 0x994
+#define MediaPlayer_chapter_start 0x998
+#define MediaPlayer_position_timer 0x9b0
 #define MediaPlayer_scan_forward_method 0xf4
 #define MediaPlayer_scan_backward_method 0xf8
 #define MediaPlayer_end_scan_method 0xfc
@@ -14014,6 +14305,7 @@ extern const uint8_t tt_driver_class[];
 #define Recorder_file_open 0x2
 #define Recorder_release_buffer 0x3
 #define Recorder_lock 0x8
+#define Recorder_writer 0x10
 #define Recorder_channels 0x40
 #define Recorder_rate 0x44
 #define Recorder_bits 0x48
@@ -14211,6 +14503,8 @@ extern const uint8_t tt_driver_class[];
 #define SelectionModel_alarm_timer 0x78
 #define SelectionModel_alarm_waiting 0x190
 #define SelectionModel_glyphs_ready 0x118
+#define SelectionModel_clock_date 0x14c
+#define SelectionModel_clock_text 0x156
 #define SerialContext_transport_id 0x0
 #define SerialContext_port 0x1
 #define SerialContext_resource 0x4
@@ -14287,6 +14581,7 @@ extern const uint8_t tt_driver_class[];
 #define SongRecordExtension_description 0x8
 #define SongRecordExtension_series_name 0xc
 #define SongRecordExtension_episode_number 0x10
+#define SongRecordExtension_chapter_data 0x14
 #define SongRecordExtension_release_date 0x18
 #define SongRecordExtension_season_number 0x20
 #define SongRecordExtension_bytes 0x2c
@@ -14479,6 +14774,7 @@ extern const uint8_t tt_driver_class[];
 #define TextViewDescriptor_color 0x70
 #define TextViewDescriptor_align 0x78
 #define TextViewDescriptor_vertical_align 0x7c
+#define TextViewDescriptor_truncation 0x80
 #define ThreadMessage_kind 0x4
 #define ThreadMessage_body 0x8
 #define ThreadMessage_bytes 0xc
@@ -14884,7 +15180,42 @@ extern const uint8_t tt_driver_class[];
 #define VoiceMemos_elapsed_hours 0x82
 #define VoiceMemos_recording 0x8a
 #define VoiceMemos_paused 0x8c
+#define VoiceMemos_prepared 0x8e
 #define VoiceMemos_quality 0xa1
+#define VoiceMemosMenu_resume_timer 0xb0
+#define VoicePhrase_kind_method 0x8
+#define VoicePhrase_next 0x4
+#define VoicePhrase_id 0x8
+#define VoicePhrase_arguments 0xc
+#define VoicePhrase_pause_ms 0x10
+#define VoicePhrase_bytes 0x14
+#define VoicePromptEvent_code 0x8
+#define VoicePromptEvent_status 0xc
+#define VoicePromptEvent_player 0x10
+#define VoicePromptEvent_context 0x14
+#define VoicePromptEvent_bytes 0x18
+#define VoicePromptPlayer_sound 0x4
+#define VoicePromptPlayer_recipient 0x20
+#define VoicePromptPlayer_first_sound 0x24
+#define VoicePromptPlayer_last_sound 0x28
+#define VoicePromptPlayer_volume 0x30
+#define VoicePromptPlayer_bytes 0x38
+#define VoicePromptRequest_delete_method 0x4
+#define VoicePromptRequest_stream 0x4
+#define VoicePromptRequest_recipient 0x8
+#define VoicePromptRequest_context 0xc
+#define VoicePromptRequest_voice_type 0x10
+#define VoicePromptRequest_flags 0x14
+#define VoicePromptRequest_parser 0x18
+#define VoicePromptRequest_loader 0x1c
+#define VoicePromptRequest_phrases 0x20
+#define VoicePromptRequest_player 0x24
+#define VoicePromptRequest_bytes 0x28
+#define VoicePrompts_work_loop 0x34
+#define VoicePrompts_lock 0x38
+#define VoicePrompts_play_request 0x48
+#define VoicePrompts_prepare_request 0x5c
+#define VoicePrompts_bytes 0x6c
 #define Volume_listeners 0x14
 #define Volume_muted 0x51
 #define Volume_apply_method 0x54
@@ -14977,6 +15308,7 @@ extern const uint8_t tt_driver_class[];
 #define Window_origin_y 0x34
 #define Window_redraw_held 0x3e
 #define Window_alpha 0x3f
+#define Window_surfaces 0x48
 #define Window_surface 0x50
 #define Window_draw_bitmap 0x5c
 #define Window_draw_clip 0xb4
@@ -14988,6 +15320,10 @@ extern const uint8_t tt_driver_class[];
 #define Window_on_lcd 0xf8
 #define Window_layer 0xfc
 #define Window_compositor_layer 0x100
+#define XmlFileStream_open_method 0x0
+#define XmlFileStream_delete_method 0x8
+#define XmlFileStream_volume 0xc
+#define XmlFileStream_bytes 0x10
 #define XmlNode_name 0x0
 #define XmlNode_attributes 0x4
 #define XmlNode_text 0x10
@@ -15244,6 +15580,14 @@ extern const uint8_t tt_driver_class[];
 #define CalendarStatus_Completed 0x2
 #define CalendarStatus_InProcess 0x3
 #define CalendarStatus_None 0x0
+#define ChapterAtom_Chapter 0x63686170
+#define ChapterAtom_Header 0x68656472
+#define ChapterAtom_Name 0x6e616d65
+#define ChapterDataFlags_Names 0x1
+#define ChapterDataFlags_Pictures 0x2
+#define ChapterData_Magic 0x63687064
+#define ChapterTitle_MaxLength 0x7e
+#define ChapterTitle_MaxSafeLength 0xff
 #define ChargerPin_Disable 0x61
 #define ChargerPin_DoubleCurrent 0x60
 #define ChargerPin_HighCurrent 0x5e
@@ -15319,6 +15663,26 @@ extern const uint8_t tt_driver_class[];
 #define DRAM_BASE 0x8000000
 #define DRAM_END 0xc000000
 #define DRAM_UNCACHED_ALIAS 0x80000000
+#define DateFormatKind_AM 0x4
+#define DateFormatKind_DateTime 0x6
+#define DateFormatKind_DayMonthTime 0x7
+#define DateFormatKind_DayShortMonth 0xa
+#define DateFormatKind_LongDate 0x8
+#define DateFormatKind_MediumDate 0xe
+#define DateFormatKind_MediumDateShortYear 0xf
+#define DateFormatKind_Month 0x0
+#define DateFormatKind_MonthDay 0x9
+#define DateFormatKind_NumericDate 0xd
+#define DateFormatKind_NumericMonthYear 0xb
+#define DateFormatKind_PM 0x5
+#define DateFormatKind_Recent 0x13
+#define DateFormatKind_ShortMonth 0x1
+#define DateFormatKind_ShortMonthYear 0xc
+#define DateFormatKind_ShortTime 0x11
+#define DateFormatKind_ShortTimeNoAmPm 0x12
+#define DateFormatKind_ShortWeekday 0x3
+#define DateFormatKind_Time24Seconds 0x10
+#define DateFormatKind_Weekday 0x2
 #define DateTime_DefaultYear 0x7d2
 #define DebugMenu_DemoMode_Item 0xdad0d60
 #define DebugMenu_DiskBrowser_Item 0xdad0d5e
@@ -15382,6 +15746,8 @@ extern const uint8_t tt_driver_class[];
 #define DisplayLayerFormat_RGB565 0x2
 #define DisplayLayerFormat_YUV420 0x0
 #define DisplayLayerFormat_YUV420Pairs 0x1
+#define DisplayOutput_LCD 0x0
+#define DisplayOutput_TVOut 0x1
 #define DisplaySurfacePlane_ARGB8888 0x5
 #define DisplaySurfacePlane_Cb 0x2
 #define DisplaySurfacePlane_ChromaPairs 0x1
@@ -15466,6 +15832,7 @@ extern const uint8_t tt_driver_class[];
 #define FileSeek_Current 0x1
 #define FileSeek_End 0x2
 #define FileSeek_Start 0x0
+#define FileStatus_AccessDenied 0x36
 #define FileStatus_BadHandle 0x4
 #define FileStatus_BadRequestType 0x21
 #define FileStatus_EndOfFile 0x5
@@ -15938,6 +16305,9 @@ extern const uint8_t tt_driver_class[];
 #define LibrarySort_Composer 0x5
 #define LibrarySort_Genre 0x4
 #define LibrarySort_Title 0x1
+#define LineBreakAction_Allowed 0x2
+#define LineBreakAction_Always 0x1
+#define LineBreakAction_None 0x0
 #define ListViewOptions_EmptyRows 0x10000
 #define ListViewOptions_SpreadRest 0x20000
 #define ListViewOptions_Stripes 0x40000
@@ -15949,6 +16319,7 @@ extern const uint8_t tt_driver_class[];
 #define LoadProgressStage_PostImport 0x4
 #define LoadProgressStage_Prepare 0x0
 #define LoadProgressStage_ScreenGlyphs 0x5
+#define LocaleDateTimeResource_Id 0x80
 #define Lock_bytes 0x8
 #define MMIO_BASE 0x38000000
 #define MMU_TRANSLATION_TABLE 0x2200c000
@@ -16097,6 +16468,7 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecordFlags15_Compilation 0x2
 #define MediaRecordFlags1C_Deleted 0x4000
 #define MediaRecordFlags1C_HasArtwork 0x40
+#define MediaRecordFlags1C_HasChapterArtwork 0x800
 #define MediaRecordFlags1C_MhitByte103 0x400
 #define MediaRecordFlags8F_HasLyrics 0x10
 #define MediaRecordFlags8F_PlaceholderAlbum 0x80
@@ -16234,6 +16606,8 @@ extern const uint8_t tt_driver_class[];
 #define PowerEvent_IdleTimer 0xe
 #define PowerEvent_PlaybackStarted 0x1
 #define PowerEvent_PlaybackStopped 0x2
+#define PowerEvent_RecordingClosed 0x2e
+#define PowerEvent_RecordingOpened 0x2d
 #define PowerEvent_Sleep 0xf
 #define PowerEvent_SleepAgain 0x12
 #define PowerGate0_AES 0x400
@@ -16268,6 +16642,8 @@ extern const uint8_t tt_driver_class[];
 #define PowerState_IdleSleep 0xb
 #define PowerState_PlayingBacklightOff 0x3
 #define PowerState_PlayingBacklightOn 0x2
+#define PowerState_RecordingBacklightOff 0x26
+#define PowerState_RecordingBacklightOn 0x25
 #define PowerState_RequestedSleep 0xc
 #define PowerStatusChild_Charge 0x19
 #define PowerStatusChild_ChargeDisk 0x18
@@ -16350,6 +16726,10 @@ extern const uint8_t tt_driver_class[];
 #define Property_NestedPlaylistRow 0x7804
 #define Property_NestedVideoPlaylistDetail 0x7852
 #define Property_NestedVideoPlaylistRow 0x7851
+#define Property_NowPlayingAlbum 0x7f03
+#define Property_NowPlayingChapterTitle 0x7f04
+#define Property_NowPlayingPosition 0x7f0f
+#define Property_NowPlayingTitleAndChapter 0x7f09
 #define Property_PlayStateBlack 0x7f0d
 #define Property_PlayStateTVOut 0x7f0e
 #define Property_PlayStateWhite 0x7f0c
@@ -16411,6 +16791,7 @@ extern const uint8_t tt_driver_class[];
 #define Resource_Draw 0x44726177
 #define Resource_FONT 0x464f4e54
 #define Resource_ITEM 0x4954454d
+#define Resource_LDTm 0x4c44546d
 #define Resource_SCST 0x53435354
 #define Resource_SEVT 0x53455654
 #define Resource_SLst 0x534c7374
@@ -16445,6 +16826,15 @@ extern const uint8_t tt_driver_class[];
 #define SelectionBarColor_GradientEnd 0x63d3
 #define SelectionBarColor_GradientStart 0x9a4e1
 #define SelectionBarColor_TopLine 0x96c5da
+#define SelectionModelProperty_DateTime 0x80aa
+#define SelectionModelProperty_LongDate 0x80ab
+#define SelectionModelProperty_MediumDate 0x80ad
+#define SelectionModelProperty_MonthDay 0x80ac
+#define SelectionModelProperty_MonthDayTime 0x80b0
+#define SelectionModelProperty_NumericDateTime 0x80b1
+#define SelectionModelProperty_Time 0x80ae
+#define SelectionModelProperty_TimeNoAmPm 0x80af
+#define SelectionModelProperty_Weekday 0x80b2
 #define Semaphore_RTXCbug 0x38
 #define SemihostOp_Open 0x1
 #define SemihostOp_Read 0x6
@@ -16560,6 +16950,7 @@ extern const uint8_t tt_driver_class[];
 #define TV_MIXER_BASE 0x39200000
 #define TV_SCALER_BASE 0x39100000
 #define TaskMessageClient_GlyphBuild 0x21
+#define TaskMessageClient_ResumeRecording 0xd
 #define TaskMessageClient_Unused 0x29
 #define TemplateKind_List 0x2
 #define TemplateKind_Standard 0x1
@@ -16592,6 +16983,10 @@ extern const uint8_t tt_driver_class[];
 #define TextViewFlags_VerticalCenter 0x1000000
 #define TextViewFlags_VerticalCenterAscent 0x2000000
 #define TextViewFlags_Wrapped 0x8000000
+#define TextViewTruncation_End 0xa
+#define TextViewTruncation_Hidden 0x9
+#define TextViewTruncation_None 0x7
+#define TextViewTruncation_Start 0x8
 #define ThreadMessageKind_Body 0x0
 #define ThreadMessageKind_Timer 0x1
 #define TimeZoneOffset_Count 0x20
@@ -16756,8 +17151,24 @@ extern const uint8_t tt_driver_class[];
 #define ViewType_Sprite 0x73707274
 #define ViewType_Star 0x73746172
 #define ViewType_Text 0x74657874
+#define VoiceClip_MaxBytes 0x7ffff
 #define VoiceMemosQuality_High 0x1
 #define VoiceMemosQuality_Low 0x0
+#define VoicePhraseKind_Argument 0x2
+#define VoicePhraseKind_Phrase 0x0
+#define VoicePromptCode_Ended 0x202
+#define VoicePromptCode_Finished 0x203
+#define VoicePromptCode_LoadClip 0x206
+#define VoicePromptCode_Play 0x205
+#define VoicePromptCode_Prepare 0x204
+#define VoicePromptCode_Prepared 0x201
+#define VoicePromptCode_Release 0x207
+#define VoicePromptError_BadPhrase 0x9
+#define VoicePromptError_Busy 0x15
+#define VoicePromptError_ClipMissing 0x20013002
+#define VoicePromptEvent_Kind 0x18
+#define VoiceType_Attaboy 0x1
+#define VoiceType_Sports 0x0
 #define VolumeEvent_Changed 0x70001
 #define WAVParser_FileBufferBytes 0x400
 #define WAVParser_ReadGroupBytes 0x10000
@@ -16789,6 +17200,13 @@ extern const uint8_t tt_driver_class[];
 #define WorldClockProperty_Date 0x6185
 #define WorldClockProperty_Time 0x6181
 
+#define RES_AboutScreen_FractionalGB_String 0x0dad0b13
+#define RES_AboutScreen_FractionalKB_String 0x0dad0b17
+#define RES_AboutScreen_FractionalMB_String 0x0dad0b15
+#define RES_AboutScreen_WholeBytes_String 0x0dad0b18
+#define RES_AboutScreen_WholeGB_String 0x0dad0b12
+#define RES_AboutScreen_WholeKB_String 0x0dad0b16
+#define RES_AboutScreen_WholeMB_String 0x0dad0b14
 #define RES_About_AccessoryID_Template 0x0dad0b32
 #define RES_About_Accessory_Screen 0x0dad0b70
 #define RES_About_Band_Image 0x0dad0ae0
@@ -17378,10 +17796,18 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_OneAlbum_String 0x0dad06de
 #define RES_MediaLists_OneArtist_String 0x0dad06e0
 #define RES_MediaLists_OneEpisode_String 0x0dad06e2
+#define RES_MediaLists_OnePhoto_String 0x0dad06ea
+#define RES_MediaLists_OnePlaylist_String 0x0dad06d9
+#define RES_MediaLists_OnePodcast_String 0x0dad06d7
+#define RES_MediaLists_OneSeason_String 0x0dad06e4
 #define RES_MediaLists_OneSong_String 0x0dad06d5
+#define RES_MediaLists_OneVideo_String 0x0dad06da
+#define RES_MediaLists_PhotoCount_String 0x0dad06eb
+#define RES_MediaLists_PlaylistCount_String 0x0dad06d8
 #define RES_MediaLists_Playlists_Screen 0x0dad0806
 #define RES_MediaLists_Playlists_Screen_Default 0x0dad0807
 #define RES_MediaLists_Playlists_String 0x0dad06c3
+#define RES_MediaLists_PodcastCount_String 0x0dad06d6
 #define RES_MediaLists_PodcastEpisodes_Plain_Layout 0x0dad07f9
 #define RES_MediaLists_PodcastEpisodes_Screen 0x0dad07f8
 #define RES_MediaLists_Podcasts_Screen 0x0dad07f6
@@ -17395,6 +17821,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_SavePlaylist_String 0x0dad06f7
 #define RES_MediaLists_SeasonCount_String 0x0dad06e3
 #define RES_MediaLists_Season_String 0x0dad06e5
+#define RES_MediaLists_SecondCount_String 0x0dad06e9
 #define RES_MediaLists_SongCount_String 0x0dad06d4
 #define RES_MediaLists_Songs_Plain_Layout 0x0dad07ea
 #define RES_MediaLists_Songs_Screen 0x0dad07e9
@@ -17414,6 +17841,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_MediaLists_UnknownTrack_String 0x0dad06f0
 #define RES_MediaLists_Unknown_String 0x0dad06e8
 #define RES_MediaLists_VariousArtists_String 0x0dad06f4
+#define RES_MediaLists_VideoCount_String 0x0dad06db
 #define RES_MediaLists_VideoPlaylists_Screen 0x0dad080e
 #define RES_MediaLists_VideoPlaylists_Screen_Default 0x0dad080f
 #define RES_MediaLists_VideoPlaylists_String 0x0dad06c4
@@ -17630,6 +18058,7 @@ extern const uint8_t tt_driver_class[];
 #define RES_NowPlaying_StatusBarWhite_Template 0x0dad05ee
 #define RES_NowPlaying_StatusBarWhite_Template_Default 0x0dad05ef
 #define RES_NowPlaying_StatusBar_Image 0x0dad0863
+#define RES_NowPlaying_TrackCount_String 0x0dad0855
 #define RES_NowPlaying_White_Background_View 0x0dad08c5
 #define RES_NowPlaying_White_FF_Image 0x0dad0872
 #define RES_NowPlaying_White_Pause_Image 0x0dad086e
