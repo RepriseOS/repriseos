@@ -149,7 +149,7 @@ CORE_LIBRARY_ID = "core"
 # export prefix.
 RESERVED_IDS = {CORE_ID, CORE_LIBRARY_ID, "rv"}
 # Libraries the core answers itself, declared in the SDK as <id>.toml. A
-# manifest lists them as required.
+# manifest lists them as required or optional.
 CORE_LIBRARIES = frozenset({CORE_ID})
 MODULE_PATTERN = re.compile(r"[a-z0-9_-]+")
 ASSET_PATTERN = re.compile(r"[a-z0-9_-]{1,31}")
@@ -454,11 +454,6 @@ def libraries(document):
             raise ValueError(f"bad library id {identifier!r}")
         if identifier == document.get("id"):
             raise ValueError("an extension cannot list itself as a library")
-    for identifier in lists[1]:
-        if identifier in CORE_LIBRARIES:
-            raise ValueError(
-                f"the core answers {identifier} itself; list it under required"
-            )
     return lists[0], lists[1]
 
 

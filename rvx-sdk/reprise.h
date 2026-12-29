@@ -1,7 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* What the RepriseOS core exports as the library `reprise` (reprise.toml).
- * The core answers the id itself. List it under `[libraries] required`. */
+ * The core answers the id itself. List it under `[libraries] required` when the
+ * extension needs it. List it under `optional` when the extension also runs on
+ * a core without it. These functions are NULL there. Call them through
+ * RV_OPTIONAL, or test one and call it as `(name)(...)`. */
 
 #ifndef REPRISE_H
 #define REPRISE_H

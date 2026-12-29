@@ -154,7 +154,12 @@ An optional library's function is NULL when the library is missing, failed to lo
 
 ## The `reprise` library
 
-The core answers the library id `reprise` itself. List it under `required`. `reprise.toml` declares it and `reprise.h` declares its functions.
+RepriseOS answers the library id `reprise` itself. `reprise.toml` declares it and `reprise.h` declares its functions. Another core with the same API may lack it.
+
+- List it under `required` when the extension is of no use without it. A module that calls it does not load on a core that lacks it. The extension does not start when that module is `main`.
+- List it under `optional` when the extension can do without it. Its functions are NULL on a core that lacks it. Call them as [Optional functions](#optional-functions) describes.
+
+Only the Extensions manager gets `reprise_extension_startup_set` and `reprise_restart`. In any other extension they are NULL under `optional`. Under `required` a module that calls them does not load.
 
 | Function | Returns |
 |---|---|
@@ -175,7 +180,7 @@ The core answers the library id `reprise` itself. List it under `required`. `rep
 
 The switch getters and setters share `enum reprise_switch`. `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
 
-Only `extension-management` can import `reprise_extension_startup_set` and `reprise_restart`. The Extensions extension shows these functions in Settings > Extensions.
+The Extensions extension shows these functions in Settings > Extensions.
 
 ## Build rules
 

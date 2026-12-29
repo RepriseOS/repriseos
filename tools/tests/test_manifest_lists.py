@@ -297,6 +297,14 @@ class ListsTest(unittest.TestCase):
             manifest.package_libraries(doc), (["dsp"], ["reprise", "codec"])
         )
 
+    def test_reprise_may_be_optional(self):
+        doc = {"api": "3.0", "libraries": {"optional": ["reprise"]}}
+        self.assertEqual(manifest.package_libraries(doc), ([], ["reprise"]))
+        library = tomllib.loads((CORE / "rvx-sdk/reprise.toml").read_text())
+        self.assertEqual(
+            manifest.weak_names(doc, [library]), set(manifest.exports(library))
+        )
+
     def test_empty_lists_change_nothing(self):
         doc = document(capabilities=[], writes=[])
         doc["module"][0]["events"] = []

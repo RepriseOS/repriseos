@@ -64,14 +64,11 @@ int rows = rv_alarm_count();
 
 ### The library `reprise`
 
-List it as `required`. The packer refuses it under `optional`. Call its functions directly.
+`optional = ["reprise"]` works as in 2.x. Keep it when the extension can do without the library, and keep `RV_OPTIONAL` around the calls. The extension then also starts on a core that lacks `reprise`.
+
+List it as `required` when the extension is of no use without it. Call its functions directly then.
 
 ```toml
-# 2.x
-[libraries]
-optional = ["reprise"]
-
-# 3.0
 [libraries]
 required = ["reprise"]
 ```

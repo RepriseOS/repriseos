@@ -1,7 +1,7 @@
 # The library reprise: RepriseOS services the core answers itself, beside the
-# library core. A manifest lists it under [libraries] required. rv.mk reads
-# this file for the listed id. The firmware build turns the list into the table
-# the runtime answers from (tools/recipe/rvx_exports.py).
+# library core. A manifest lists it under [libraries], as required or optional.
+# rv.mk reads this file for the listed id. The firmware build turns the list into
+# the table the runtime answers from (tools/recipe/rvx_exports.py).
 id = "reprise"
 name = "RepriseOS"
 library = true
