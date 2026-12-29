@@ -1,6 +1,6 @@
 # Calendars
 
-`rv_calendar.h` reads the calendars and To Do's of Extras > Calendars. It is the core library `calendar`: import a call and the core loads the library with your extension. The calls run on the UI task, also in a draw callback. They change nothing and read no disk. Apple's calendar screens keep the day and the event they show.
+`rv_calendar.h` reads the calendars and To Do's of Extras > Calendars. It is the core library `calendar`: import a call and the core loads the library with your extension. The calls run on the UI task and read no disk. All but `rv_calendar_day_open` run in a draw callback too. Those change nothing, and Apple's calendar screens keep the day and the event they show.
 
 Every time is in local wall-clock seconds since 1 January 1970, as in [`struct rv_alarm`](alarms.md).
 
@@ -11,6 +11,8 @@ Every time is in local wall-clock seconds since 1 January 1970, as in [`struct r
 | `rv_calendar_events(from, to, events, capacity, &count)` | the events between two times |
 | `rv_calendar_todo(index, &todo)` | one To Do |
 | `rv_calendar_text(id, which, out, capacity)` | a text of an event or a To Do |
+| `rv_calendar_chosen(&calendar)` | the calendar the user chose last |
+| `rv_calendar_day_open(self, day)` | opens Apple's list of the events of a day |
 
 A text is cut at a character boundary to fit `capacity` with its NUL. The call returns the bytes written before the NUL.
 
@@ -73,6 +75,18 @@ static void draw_event(const struct rv_calendar_event *event, int y, rv_color co
     rv_gfx_text(8, y, RV_FONT_TEXT, color, title);
 }
 ```
+
+## A month screen
+
+`RV_STOCK_SCREEN_CALENDAR` puts your canvas in place of Apple's month. See [Replacing Apple's screens](interface.md#replacing-apples-screens).
+
+```c
+rv_stock_screen_replace(self, RV_STOCK_SCREEN_CALENDAR, "month");
+```
+
+- `rv_calendar_chosen` tells which calendar to show. It gives `RV_CALENDAR_ALL` for All. Leave out the events of the others.
+- `rv_calendar_day_open` opens the day the user selects. `day` is any time of that day. Menu returns to your month.
+- An interface with `RV_PAGES_STOCK` draws the list of the day and the event as pages.
 
 ## To Do's
 

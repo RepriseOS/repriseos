@@ -524,6 +524,13 @@ static void test_todos_and_texts(void)
     assert(rv_calendar_name(1, text, sizeof text) == 0 && !*text);
     assert(rv_calendar_name(3, text, sizeof text) == 0 && !*text);
 
+    RV_FIELD(service, CalendarService_calendar_filter, uint32_t) = UINT32_MAX;
+    assert(rv_calendar_chosen(&count) == RV_OK && count == RV_CALENDAR_ALL);
+    RV_FIELD(service, CalendarService_calendar_filter, uint32_t) = 2;
+    assert(rv_calendar_chosen(&count) == RV_OK && count == 2);
+    RV_FIELD(service, CalendarService_calendar_filter, uint32_t) = 3;
+    assert(rv_calendar_chosen(&count) == RV_OK && count == RV_CALENDAR_ALL);
+
     assert(rv_calendar_todo(0, &todo) == RV_OK);
     assert(todo.due == at(MONDAY, 18 * HOUR) && todo.priority == 1 && !todo.calendar &&
            todo.status == RV_TODO_OPEN);
@@ -580,6 +587,7 @@ static void busy(u32 id)
     struct rv_calendar_todo todo;
     struct rv_calendar_event event;
     assert(rv_calendar_count(&count) == RV_NOT_READY && count == 7);
+    assert(rv_calendar_chosen(&count) == RV_NOT_READY && count == 7);
     assert(rv_calendar_events(0, 1, &event, 1, &count) == RV_NOT_READY && count == 7);
     assert(rv_calendar_todo(0, &todo) == RV_NOT_READY);
     assert(rv_calendar_name(0, text, sizeof text) == 0 && !*text);
@@ -625,6 +633,7 @@ static void test_arguments(void)
     struct host_event *e = event_in(&work, "Daily", MONDAY, 0, MONDAY, HOUR);
     RV_FIELD(e, CalendarEvent_repeat_rule, void *) = &daily;
     assert(rv_calendar_count(NULL) == RV_BAD_ARGUMENT);
+    assert(rv_calendar_chosen(NULL) == RV_BAD_ARGUMENT);
     assert(rv_calendar_todo(0, NULL) == RV_BAD_ARGUMENT);
     assert(rv_calendar_events(2, 1, &event, 1, &count) == RV_BAD_ARGUMENT);
     assert(rv_calendar_events(0, RV_CALENDAR_RANGE_MAX + 1, &event, 1, &count) ==

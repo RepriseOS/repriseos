@@ -4,7 +4,8 @@
  * `calendar` (API 3.0).
  *
  * Every time is in local wall-clock seconds since 1970, as in struct rv_alarm. The calls
- * run on the UI task, also in a draw callback. They change nothing and read no disk.
+ * run on the UI task and read no disk. All but rv_calendar_day_open run in a draw callback
+ * too and change nothing.
  *
  * RV_NOT_READY while the iPod reads the calendars: after the start, and again after a
  * computer used the disk. Try again in a tick. */
@@ -19,6 +20,18 @@ int (rv_calendar_count)(uint32_t *count);
  * `capacity`. Returns the bytes before the NUL. "" for a calendar without a name, for one
  * out of range and while the iPod reads the calendars. */
 uint32_t (rv_calendar_name)(uint32_t calendar, char *out, uint32_t capacity);
+
+/* All calendars together. */
+#define RV_CALENDAR_ALL UINT32_MAX
+/* The calendar chosen last in Extras > Calendars, for a screen in place of Apple's month
+ * (RV_STOCK_SCREEN_CALENDAR). RV_CALENDAR_ALL for All and before a choice. */
+int (rv_calendar_chosen)(uint32_t *calendar);
+
+/* Opens Apple's list of the events of a day over the screen on top. `day` is any time of
+ * it. The list shows the events of the chosen calendar, and an interface draws it as a page
+ * (RV_PAGES_STOCK). The errors of rv_stock_screen_open (rv_interface.h) but RV_NOT_FOUND.
+ * RV_NO_MEMORY when it cannot open. */
+int (rv_calendar_day_open)(rv_extension_handle self, uint32_t day);
 
 /* The longest range of rv_calendar_events, in seconds. */
 #define RV_CALENDAR_RANGE_MAX (366 * 86400u)

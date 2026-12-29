@@ -46,6 +46,7 @@ exports = [
     { name = "rv_calendar_events", since = "3.0" },
     { name = "rv_calendar_todo", since = "3.0" },
     { name = "rv_calendar_text", since = "3.0" },
+    { name = "rv_calendar_chosen", since = "3.0" },
     # Memory and interrupts
     { name = "rv_alloc", since = "3.0" },
     { name = "rv_free", since = "3.0" },
@@ -94,6 +95,7 @@ exports = [
     { name = "rv_stock_control_show", since = "3.0" },
     { name = "rv_stock_control_shown", since = "3.0" },
     { name = "rv_stock_screen_open", since = "3.0" },
+    { name = "rv_calendar_day_open", since = "3.0" },
     { name = "rv_stock_screen_replace", since = "3.0" },
     { name = "rv_interface_lock_set", since = "3.0" },
     { name = "rv_interface_recording_set", since = "3.0" },

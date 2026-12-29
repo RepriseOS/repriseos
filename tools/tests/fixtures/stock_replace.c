@@ -48,6 +48,19 @@ static void *playing = record;
 #define ADDR_App (&app_pointer)
 static _Alignas(8) uint8_t power[PowerController_screen + 8];
 static void *power_pointer = power;
+static _Alignas(8) uint8_t search_service[SearchService_rows + 12];
+static void *search_pointer;
+static int published;
+
+static int fake_SearchService_PublishResults(void *service)
+{
+    assert(service == search_service);
+    published++;
+    return 1;
+}
+
+#undef ADDR_SearchService_Instance
+#define ADDR_SearchService_Instance (&search_pointer)
 #undef ADDR_PowerController_Instance
 #define ADDR_PowerController_Instance (&power_pointer)
 
@@ -404,6 +417,9 @@ static const struct {
     {RES_NowPlaying_Idle_Screen, RV_STOCK_SCREEN_IDLE_CLOCK, 0},
     {RES_PhotosMenu_Screen, RV_STOCK_SCREEN_PHOTOS, 0},
     {RES_Radio_Screen, RV_STOCK_SCREEN_RADIO, 0},
+    {RES_CoverFlow_Screen, RV_STOCK_SCREEN_COVER_FLOW, 0},
+    {RES_Search_Main_Screen, RV_STOCK_SCREEN_SEARCH, 0},
+    {RES_Calendar_Monthly_Screen, RV_STOCK_SCREEN_CALENDAR, 0},
 };
 
 static struct apple controller_of(uint32_t screen)
@@ -669,6 +685,26 @@ static void test_closed(void)
     power_pointer = power;
 }
 
+/* Search closes without Apple's screen ever on show. */
+static void test_search_closed(void)
+{
+    struct apple search = controller_of(RES_Search_Main_Screen);
+    void *some = &search;
+    published = 0;
+    close_own(&search, NULL); /* no service */
+    assert(!published);
+    search_pointer = search_service;
+    struct frame given = {.stock_screen = RES_Search_Main_Screen};
+    page_stand_in_closed(&given); /* no controller of Apple's */
+    assert(!published);
+    close_own(&search, NULL);
+    assert(published == 1);
+    memcpy(search_service + SearchService_rows, &some, sizeof some);
+    close_own(&search, NULL);
+    assert(published == 1);
+    search_pointer = NULL;
+}
+
 /* A page of Apple's goes back to a screen that is not open. */
 static void test_pop(void)
 {
@@ -777,5 +813,6 @@ int main(void)
     test_closed();
     test_pop();
     test_locked_pop();
+    test_search_closed();
     return 0;
 }

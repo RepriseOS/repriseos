@@ -102,12 +102,12 @@ rv_interface_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
 These stay Apple's screens:
 
 - lists of songs, albums, podcasts, videos and other media. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces most of them. Rentals stays Apple's
-- the cities of Clocks, Search and the menu of a held Select
-- the radio. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces it
+- the cities of Clocks and the menu of a held Select
+- Cover Flow, Search, the month of a calendar and the radio. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces them
 - a Voice Memos recording. [`rv_interface_recording_set`](#a-recording) draws it
 - the language list of the first start
 - the lock screens and the combination of the volume limit. [`rv_interface_lock_set`](#the-lock-screens) draws them
-- sliders, the month of a calendar and clocks
+- sliders and clocks
 - the pictures notes link to
 
 ### The ringing alarm
@@ -372,6 +372,9 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 | `RV_STOCK_SCREEN_MOVIES` | the movies |
 | `RV_STOCK_SCREEN_PHOTOS` | the albums of [Photos](photos.md). An iPod without photos shows the page `"empty"` |
 | `RV_STOCK_SCREEN_RADIO` | the [radio](radio.md#a-radio-screen) |
+| `RV_STOCK_SCREEN_COVER_FLOW` | Cover Flow with its list of songs. A library without albums does not open it |
+| `RV_STOCK_SCREEN_SEARCH` | Search, with or without songs in the library |
+| `RV_STOCK_SCREEN_CALENDAR` | the [month](calendar.md#a-month-screen) of one calendar or of all |
 | `RV_STOCK_SCREEN_TV_SHOWS`, `RV_STOCK_SCREEN_TV_EPISODES` | the TV shows, the episodes of a show or a season |
 | `RV_STOCK_SCREEN_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
 | `RV_STOCK_SCREEN_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |

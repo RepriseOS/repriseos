@@ -439,5 +439,19 @@ uint32_t rv_calendar_text(uint32_t id, enum rv_calendar_text which, char *out,
     return rvx_copy_text(out, capacity, text);
 }
 
+int rv_calendar_chosen(uint32_t *calendar)
+{
+    if (!calendar)
+        return BAD_ARGUMENT;
+    void *s = store();
+    if (!s)
+        return RV_NOT_READY;
+    /* -1 for all. A new read can bring fewer calendars. */
+    u32 chosen = RV_FIELD(NATIVE_CALL(CalendarService_Get)(),
+                          CalendarService_calendar_filter, u32);
+    *calendar = chosen < calendars(s) ? chosen : RV_CALENDAR_ALL;
+    return OK;
+}
+
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
     RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, NULL, NULL};

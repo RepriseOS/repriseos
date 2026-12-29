@@ -8,6 +8,7 @@
  * Settings controller that never shows stands in for the Settings menu. */
 
 #include "page.h"
+#include "rv_calendar.h"
 
 enum { PREFIX = 3, METHODS = 0x200 / 4, NAME_BYTES = 72 };
 
@@ -321,20 +322,9 @@ int page_may_open(void)
     return pages_busy() || !rvx_top_controller() || rvx_locked() ? RV_NOT_READY : RV_OK;
 }
 
-int page_choose_stock(u32 item)
+/* Does what row `item` does over the screen on top, or pushes `pushed`. */
+static int open_over(u32 item, const struct pushed *pushed)
 {
-    int may = page_may_open();
-    if (may != RV_OK)
-        return may;
-    const struct pushed *pushed = pushed_by(item);
-    item = main_copy(item);
-    /* Now Playing opens without a song too, which Apple's menu never does. */
-    if (item == RES_MainMenu_NowPlaying_Item && player_stopped())
-        return RV_NOT_FOUND;
-    /* Apple hides these rows then. Its radio screen would show a radio that plays. */
-    if ((item == RES_MainMenu_Radio_Item && !page_radio_connected()) ||
-        (item == RES_MainMenu_VoiceMemos_Item && !page_memos_available()))
-        return RV_NOT_FOUND;
     rvx_leave_game();
     int setting = core_lists_settings_row(item) != NULL;
     struct frame *f = rvx_shown();
@@ -365,6 +355,46 @@ int page_choose_stock(u32 item)
     if (setting)
         rows_changed(); /* a row with a value stepped its setting */
     return result;
+}
+
+int page_choose_stock(u32 item)
+{
+    int may = page_may_open();
+    if (may != RV_OK)
+        return may;
+    const struct pushed *pushed = pushed_by(item);
+    item = main_copy(item);
+    /* Now Playing opens without a song too, which Apple's menu never does. */
+    if (item == RES_MainMenu_NowPlaying_Item && player_stopped())
+        return RV_NOT_FOUND;
+    /* Apple hides these rows then. Its radio screen would show a radio that plays. */
+    if ((item == RES_MainMenu_Radio_Item && !page_radio_connected()) ||
+        (item == RES_MainMenu_VoiceMemos_Item && !page_memos_available()))
+        return RV_NOT_FOUND;
+    return open_over(item, pushed);
+}
+
+/* What Select on a day of Apple's month does. */
+int rv_calendar_day_open(rv_extension_handle self, uint32_t day)
+{
+    enum { DAY_SECONDS = 86400, UNIX_DAY = 719163 }; /* DateTime_ToDayNumber of 1970 */
+
+    if (!self)
+        return RV_BAD_ARGUMENT;
+    int may = page_may_open();
+    if (may != RV_OK)
+        return may;
+    void *calendars = NATIVE_CALL(CalendarService_Get)();
+    if (!calendars || RV_FIELD(calendars, CalendarService_loading, uint8_t))
+        return RV_NOT_READY;
+    NATIVE_CALL(CalendarService_SelectDay)(calendars, day / DAY_SECONDS + UNIX_DAY);
+    const struct pushed list = {
+        .screen = RES_Calendar_Day_Screen,
+        .layout = RV_FIELD(calendars, CalendarService_event_count, u32)
+                      ? RES_Calendar_Day_Screen_Default
+                      : RES_Calendar_Empty_Layout,
+    };
+    return open_over(0, &list);
 }
 
 int rv_stock_screen_open(rv_extension_handle self, uint32_t item)

@@ -327,6 +327,9 @@ enum rv_stock_screen {
                                  * screen first */
     RV_STOCK_SCREEN_PHOTOS, /* the albums of Photos */
     RV_STOCK_SCREEN_RADIO,  /* the radio. It closes when the radio is unplugged */
+    RV_STOCK_SCREEN_COVER_FLOW, /* with its list of songs */
+    RV_STOCK_SCREEN_SEARCH,
+    RV_STOCK_SCREEN_CALENDAR, /* the month of the calendar rv_calendar_chosen tells */
     RV_STOCK_SCREEN_GAMES, /* the Games list, over the games service's list */
     RV_STOCK_SCREEN_COUNT, /* their number, not a screen */
 };
