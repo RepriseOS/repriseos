@@ -45,6 +45,20 @@ itself points to the RepriseOS issues. The extension is skipped at every start
 until its `.rvx` file changes: replace it with another build, or delete it,
 start once and copy it back. [Safe Mode](#safe-mode) starts without any extension.
 
+## Interfaces on trial
+
+An interface replaces the menus. A new one that hangs or shows nothing would
+leave the iPod without a menu.
+
+RepriseOS starts a new interface on trial. If nobody used it before the iPod
+started again, Apple's menus show and RepriseOS asks whether to keep it. See
+[Interfaces](../rvx-sdk/docs/interface.md#trial-start).
+
+If an interface shows nothing you can use, restart the iPod with Menu and
+Center, and hold Previous while RepriseOS starts. The start after that asks
+whether to keep the interface. Previous works for every interface, also for one
+that ran well before.
+
 ## RepriseOS boot
 
 ```mermaid

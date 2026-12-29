@@ -10,35 +10,6 @@ static int left, top;
 static struct rect area;
 static u32 fonts[3][2];
 static uint8_t fonts_built;
-static Pkg *color_owner;
-static const u32 *roles;
-static Pkg *shape_owner;
-static struct {
-    uint8_t radius, margin;
-} shape;
-/* Classic light's colours until an extension sets the colour roles, the same as
- * the Classic pack's in the extensions repository's themes/rvt/data/classic.toml.
- * Text, dim and paragraph are the colours Apple's labels, row details and text
- * pages pass to the draw. The highlight is the middle of Apple's gradient. The
- * selection colours are the ones Apple's selection bar is rendered from. Fill
- * and separator are white moved toward text by 28 and 46 of 255. The accent
- * wash is white moved toward Classic's accent fill #236cc5 by 40. */
-static const u32 palette[RV_COLOR_ROLE_COUNT] = {
-    [RV_COLOR_BACKGROUND] = 0xffffffff,
-    [RV_COLOR_TEXT] = 0xff000000,
-    [RV_COLOR_HIGHLIGHT] = 0xff0084dc,
-    [RV_COLOR_HIGHLIGHT_TEXT] = 0xffffffff,
-    [RV_COLOR_DIM] = 0xff6d6d6d,
-    [RV_COLOR_PARAGRAPH] = 0xff474747,
-    [RV_COLOR_ACCENT_TEXT] = 0xff3185d0,
-    [RV_COLOR_SELECTION_TOP_LINE] = 0xff000000 | SelectionBarColor_TopLine,
-    [RV_COLOR_SELECTION_START] = 0xff000000 | SelectionBarColor_GradientStart,
-    [RV_COLOR_SELECTION_END] = 0xff000000 | SelectionBarColor_GradientEnd,
-    [RV_COLOR_SELECTION_BOTTOM_LINE] = 0xff000000 | SelectionBarColor_BottomLine,
-    [RV_COLOR_FILL] = 0xffe3e3e3,
-    [RV_COLOR_SEPARATOR] = 0xffd1d1d1,
-    [RV_COLOR_ACCENT_WASH] = 0xffdce8f6,
-};
 
 void rvx_begin_draw(void *context, const int32_t *bounds)
 {
@@ -51,40 +22,6 @@ void rvx_begin_draw(void *context, const int32_t *bounds)
 void rvx_end_draw(void)
 {
     gc = NULL;
-}
-
-int rvx_colors(Pkg *p, const u32 *r)
-{
-    if (color_owner && color_owner != p)
-        return ALREADY_BOUND;
-    color_owner = r ? p : NULL;
-    roles = r;
-    osos_ui_invalidate();
-    return OK;
-}
-
-int rvx_selection_shape(Pkg *p, uint8_t radius, uint8_t margin)
-{
-    if (shape_owner && shape_owner != p)
-        return ALREADY_BOUND;
-    shape_owner = radius ? p : NULL;
-    shape.radius = radius;
-    shape.margin = radius ? margin : 0;
-    osos_ui_invalidate();
-    return OK;
-}
-
-void rvx_forget_selection_shape(Pkg *p)
-{
-    if (p == shape_owner) {
-        shape_owner = NULL;
-        shape.radius = shape.margin = 0;
-    }
-}
-
-static u32 color(uint8_t role)
-{
-    return (roles ? roles : palette)[role < RV_COLOR_ROLE_COUNT ? role : RV_COLOR_TEXT];
 }
 
 static void rgba(u32 c, uint8_t out[4])
@@ -130,10 +67,10 @@ static void font(unsigned index)
     osos_graphics_set_font(gc, font_handle(index));
 }
 
-/* The text font's object: the handle's first word without its style bit. */
-static void *text_font(void)
+/* A font's object: the handle's first word without its style bit. */
+static void *font_object(unsigned index)
 {
-    return (void *)(font_handle(RV_FONT_TEXT)[0] & ~1u);
+    return (void *)(font_handle(index)[0] & ~1u);
 }
 
 static uintptr_t font_method(void *object, u32 offset)
@@ -141,9 +78,9 @@ static uintptr_t font_method(void *object, u32 offset)
     return RV_FIELD(RV_FIELD(object, 0, void *), offset, uintptr_t);
 }
 
-void *rvx_text_glyphs(void)
+void *rvx_font_glyphs(unsigned index)
 {
-    void *f = text_font();
+    void *f = font_object(index);
     if (!f || !((int (*)(void *))font_method(f, Font_uses_glyph_set_method))(f))
         return NULL;
     /* A closed scalable font maps only its permanent characters. */
@@ -151,18 +88,27 @@ void *rvx_text_glyphs(void)
     return ((void *(*)(void *))font_method(f, Font_glyph_set_method))(f);
 }
 
+void *rvx_text_glyphs(void)
+{
+    return rvx_font_glyphs(RV_FONT_TEXT);
+}
+
 void rvx_build_text_glyphs(void)
 {
-    void *f = text_font();
     u32 count = 0;
-    ((int (*)(void *, u32, u32 *))font_method(f, Font_build_glyphs_method))(
-        f, GlyphStrikeKind_Append, &count);
+    for (unsigned i = RV_FONT_TITLE; i <= RV_FONT_LARGE; i++) {
+        void *f = font_object(i);
+        if (f && ((int (*)(void *))font_method(f, Font_uses_glyph_set_method))(f))
+            ((int (*)(void *, u32, u32 *))font_method(f, Font_build_glyphs_method))(
+                f, GlyphStrikeKind_Append, &count);
+    }
     NATIVE_CALL(FontCache_BuildAllGlyphs)(GlyphStrikeKind_Append);
 }
 
 static int measure(uint8_t i, const char *s)
 {
     font(i);
+    rvx_want_glyphs(i, s);
     return s ? osos_graphics_text_width(gc, s) : 0;
 }
 
@@ -179,6 +125,7 @@ static void text(int x, int y, uint8_t i, u32 c, const char *s)
     uint8_t fg[4];
     rgba(c, fg);
     font(i);
+    rvx_want_glyphs(i, s);
     osos_graphics_set_pen(gc, left + x, top + y + osos_graphics_font_ascent(gc));
     osos_graphics_set_color(gc, fg);
     osos_graphics_set_mode(gc, GraphicsDrawMode_Text);
@@ -229,7 +176,7 @@ static void bar(const struct rect *whole, int radius)
     if (!whole || whole->w <= 0 || whole->h <= 0)
         return;
     struct rect r = *whole;
-    u32 start = color(8), end = color(9);
+    u32 start = rvx_role_color(8), end = rvx_role_color(9);
     int lines = r.h >= 3, n = r.h - 2 * lines;
     if (radius > r.h / 2)
         radius = r.h / 2;
@@ -238,7 +185,7 @@ static void bar(const struct rect *whole, int radius)
     int span = n > 1 ? n - 1 : 1; /* a lone row is `start` */
     for (int y = 0; y < r.h; y++) {
         int i = y - lines, below = r.h - 1 - y, near = y < below ? y : below, in = 0;
-        u32 line = color(y < below ? 7 : 10), c = line;
+        u32 line = rvx_role_color(y < below ? 7 : 10), c = line;
         if (i >= 0 && i < n) {
             c = 0xff000000;
             for (int shift = 0; shift < 24; shift += 8) {
@@ -268,10 +215,10 @@ enum { ROW_HEIGHT = 25, ROW_TEXT_LEFT = 8, PARAGRAPH_SPACING = 3 };
 
 static void row(int y, int width, const char *label, const char *value, int selected)
 {
-    u32 ink = color(1), detail = color(4);
+    u32 ink = rvx_role_color(1), detail = rvx_role_color(4);
     if (selected) {
         bar(&(struct rect){0, y, width, ROW_HEIGHT}, 0);
-        ink = detail = color(3);
+        ink = detail = rvx_role_color(3);
     }
     /* The line box ends in the descender space. The extra pixel centres the capitals in the row. */
     int baseline = y + (ROW_HEIGHT - height(0) + 2) / 2;
@@ -281,18 +228,60 @@ static void row(int y, int width, const char *label, const char *value, int sele
         text(width - ROW_TEXT_LEFT - measure(0, value), baseline, 0, detail, value);
 }
 
+/* The context's clip is the region the firmware repaints, in surface
+ * coordinates: the view's, moved by the origin. Back in canvas coordinates
+ * and cut to the canvas; empty when the two do not meet. */
+static const struct rect *clip(void)
+{
+    static struct rect part;
+    const int32_t *c = (const int32_t *)gc + GraphicsContext_clip_top / 4;
+    int dx = ((const int32_t *)gc)[GraphicsContext_origin_x / 4] + left,
+        dy = ((const int32_t *)gc)[GraphicsContext_origin_y / 4] + top;
+    int y0 = c[0] - dy, x0 = c[1] - dx, y1 = c[2] - dy, x1 = c[3] - dx;
+    if (x0 < 0)
+        x0 = 0;
+    if (y0 < 0)
+        y0 = 0;
+    if (x1 > area.w)
+        x1 = area.w;
+    if (y1 > area.h)
+        y1 = area.h;
+    part = (struct rect){(int16_t)x0, (int16_t)y0, (int16_t)(x1 > x0 ? x1 - x0 : 0),
+                         (int16_t)(y1 > y0 ? y1 - y0 : 0)};
+    return &part;
+}
+
+/* A line of a paragraph. One outside the clip is not drawn: a long text is mostly
+ * outside. */
+static void line_text(int x, int y, int step, uint8_t i, u32 c, const char *s)
+{
+    const struct rect *seen = clip();
+    if (y + step >= seen->y && y <= seen->y + seen->h)
+        text(x, y, i, c, s);
+}
+
 /* Lines break on spaces. A word wider than the line, or longer than the line
  * buffer, breaks after its last character that fits. */
 static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 lines)
 {
     char line[96];
     unsigned used = 0;
+    int wide = 0; /* of the words in `line` */
     int step = height(i) + PARAGRAPH_SPACING;
     if (!s)
         return y;
     while (*s && lines) {
+        if (*s == '\n') {
+            line[used] = 0;
+            line_text(x, y, step, i, c, line);
+            y += step;
+            lines--;
+            used = 0;
+            s++;
+            continue;
+        }
         const char *word = s;
-        while (*s && *s != ' ')
+        while (*s && *s != ' ' && *s != '\n')
             s++;
         for (;;) {
             unsigned keep = used;
@@ -302,13 +291,20 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
                 for (const char *p = word; p < s; p++)
                     line[used++] = *p;
                 line[used] = 0;
-                if (measure(i, line) <= w)
+                /* Only the new word is measured, and near the end the whole line,
+                 * which kerning can make another width. */
+                int with = (keep ? wide : 0) + measure(i, line + keep);
+                if (with > w - w / 4)
+                    with = measure(i, line);
+                if (with <= w) {
+                    wide = with;
                     break;
+                }
             }
             if (keep) {
                 /* The word starts the next line. */
                 line[keep] = 0;
-                text(x, y, i, c, line);
+                line_text(x, y, step, i, c, line);
                 y += step;
                 if (!--lines)
                     return y;
@@ -327,9 +323,9 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
             s = cut;
             used = 0;
         }
-        if (*s && *s != ' ') {
+        if (*s && *s != ' ' && *s != '\n') {
             /* The rest of a broken word starts the next line. */
-            text(x, y, i, c, line);
+            line_text(x, y, step, i, c, line);
             y += step;
             lines--;
             used = 0;
@@ -338,7 +334,7 @@ static int paragraph(int x, int y, int w, uint8_t i, u32 c, const char *s, u32 l
             s++;
     }
     if (used && lines) {
-        text(x, y, i, c, line);
+        line_text(x, y, step, i, c, line);
         y += step;
     }
     return y;
@@ -445,86 +441,9 @@ static void tile(int x, int y, int w, const void *b)
     copy(x, y, b, 0, w, 255);
 }
 
-static void *renew_load(void *f, const char *name, u32 *bytes)
-{
-    return rvx_bitmap_load(((struct frame *)f)->ctx.self, name, bytes);
-}
-
-static void renew_release(void *f, void *data)
-{
-    rvx_free(((struct frame *)f)->ctx.self, data);
-}
-
-void rvx_renew_bitmaps(struct frame *f)
-{
-    bitmaps_renew(f->bitmaps, renew_load, renew_release, f);
-}
-
-/* The bytes of a cache entry with its name copied behind it. */
-static u32 entry_bytes(const char *name)
-{
-    u32 n = 0;
-    while (name[n])
-        n++;
-    return sizeof(struct cached_bitmap) + n + 1;
-}
-
-void rvx_clear_bitmaps(struct frame *f)
-{
-    while (f->bitmaps) {
-        struct cached_bitmap *b = f->bitmaps;
-        f->bitmaps = b->next;
-        rvx_free(f->ctx.self, b->data);
-        rvx_count_free(f->ctx.self, entry_bytes(b->name));
-        osos_import_free(b);
-    }
-}
-
-const void *rvx_frame_bitmap(struct frame *f, const struct bitmap *bitmap, u32 *size)
-{
-    if (!bitmap || !bitmap->name || !f)
-        return NULL;
-    u32 id = rvx_hash(bitmap->name);
-    for (struct cached_bitmap *b = f->bitmaps; b; b = b->next)
-        if (b->id == id) {
-            if (size)
-                *size = b->size;
-            return b->data;
-        }
-    u32 bytes;
-    void *data = rvx_bitmap_load(f->ctx.self, bitmap->name, &bytes);
-    if (!data)
-        return NULL;
-    /* A BMap whose rows fit the block it was loaded into. */
-    int fits = bytes >= BMap_payload && rvx_bmap_whole(data) &&
-               *(const u32 *)((const uint8_t *)data + BMap_payload_bytes) <=
-                   bytes - BMap_payload;
-    /* The name is copied: a pane's `bitmap_for` may reuse its buffer, and a
-     * theme change decodes the bitmap again by name. */
-    u32 entry = entry_bytes(bitmap->name);
-    struct cached_bitmap *b = fits ? osos_import_alloc(entry) : NULL;
-    if (!b) {
-        rvx_free(f->ctx.self, data);
-        return NULL;
-    }
-    rvx_count_alloc(f->ctx.self, entry);
-    char *name = (char *)(b + 1);
-    for (u32 i = 0; i + sizeof *b < entry; i++)
-        name[i] = bitmap->name[i];
-    b->size = bytes;
-    if (size)
-        *size = bytes;
-    b->id = id;
-    b->name = name;
-    b->data = data;
-    b->next = f->bitmaps;
-    f->bitmaps = b;
-    return data;
-}
-
 static void bitmap(int x, int y, const struct bitmap *bitmap)
 {
-    bmap(x, y, rvx_frame_bitmap(rvx_drawing, bitmap, NULL));
+    bmap(x, y, rvx_drawn_bitmap(bitmap, NULL));
 }
 
 /* Runs CALL site `id` (context, rgba, view) on a scratch context and reads back
@@ -546,10 +465,12 @@ static u32 site_color(u32 id, u32 c, void *view)
 enum { STAND_IN_WORDS = (BitmapView_color + 4) / 4 };
 typedef void (*zero_fn)(void *, int32_t);
 
-static u32 stock_text(u32 c)
+/* The colour of a stock text view with the id `id`; 0 for any other label. */
+static u32 stock_text(u32 c, u32 id)
 {
     u32 view[STAND_IN_WORDS];
     ((zero_fn)ADDR_Memory_Zero)(view, sizeof view);
+    RV_FIELD(view, View_id, u32) = id;
     return site_color(RV_SITE_TextView_DrawColor_call, c, view);
 }
 
@@ -583,13 +504,13 @@ static void about_top(int y, int width, const char *left_text, const char *right
         const void *box =
             (const void *)osos_ui_bitmap(RES_SettingsPreview_Background_Image);
         u32 bytes = 0;
-        const void *glyph = rvx_frame_bitmap(rvx_drawing, icon, &bytes);
+        const void *glyph = rvx_drawn_bitmap(icon, &bytes);
         rows(box_x, box_y, box, ABOUT_TOP_BOX, 0);
         if (rvx_is_pane_icon(glyph, bytes))
             rows(box_x, box_y, glyph, ABOUT_TOP_BOX, stock_tint(0xffffffff));
     }
     struct rect frame = {ABOUT_TOP_LABEL_INSET, y, ABOUT_TOP_LABEL_WIDTH, ABOUT_TOP_BAND_HEIGHT};
-    u32 ink = stock_text(0xffffffff);
+    u32 ink = stock_text(0xffffffff, 0);
     text_in(&frame, TITLE, ink, left_text, RV_ALIGN_CENTER);
     frame.x = width - ABOUT_TOP_LABEL_INSET - ABOUT_TOP_LABEL_WIDTH;
     text_in(&frame, TITLE, ink, right_text, RV_ALIGN_CENTER);
@@ -604,34 +525,12 @@ void rvx_paint_background(int screen_y)
         return;
     }
     uint8_t role =
-        b && b->kind == RV_BACKGROUND_KIND_ROLE ? b->role : RV_COLOR_BACKGROUND;
-    fill(&(struct rect){0, -screen_y, area.w, RVX_SCREEN_HEIGHT}, color(role));
+        b && b->kind == RV_BACKGROUND_KIND_ROLE ? b->role : RV_COLOR_ROLE_BACKGROUND;
+    fill(&(struct rect){0, -screen_y, area.w, RVX_SCREEN_HEIGHT}, rvx_role_color(role));
     if (b && b->kind == RV_BACKGROUND_KIND_BITMAP)
         bitmap(0, -screen_y, b->bitmap);
 }
 
-/* The context's clip is the region the firmware repaints, in surface
- * coordinates: the view's, moved by the origin. Back in canvas coordinates
- * and cut to the canvas; empty when the two do not meet. */
-static const struct rect *clip(void)
-{
-    static struct rect part;
-    const int32_t *c = (const int32_t *)gc + GraphicsContext_clip_top / 4;
-    int dx = ((const int32_t *)gc)[GraphicsContext_origin_x / 4] + left,
-        dy = ((const int32_t *)gc)[GraphicsContext_origin_y / 4] + top;
-    int y0 = c[0] - dy, x0 = c[1] - dx, y1 = c[2] - dy, x1 = c[3] - dx;
-    if (x0 < 0)
-        x0 = 0;
-    if (y0 < 0)
-        y0 = 0;
-    if (x1 > area.w)
-        x1 = area.w;
-    if (y1 > area.h)
-        y1 = area.h;
-    part = (struct rect){(int16_t)x0, (int16_t)y0, (int16_t)(x1 > x0 ? x1 - x0 : 0),
-                         (int16_t)(y1 > y0 ? y1 - y0 : 0)};
-    return &part;
-}
 _Static_assert(sizeof(struct rect) == sizeof(struct rv_rect) &&
                    sizeof(struct bitmap) == sizeof(struct rv_bitmap),
                "rv_gfx structs");
@@ -642,7 +541,7 @@ _Static_assert(sizeof(struct rect) == sizeof(struct rv_rect) &&
  * struct rect and struct bitmap. */
 rv_color rv_gfx_color(uint8_t role)
 {
-    return color(role);
+    return rvx_role_color(role);
 }
 
 rv_color rv_gfx_mix(rv_color from, rv_color to, uint8_t weight)
@@ -652,7 +551,12 @@ rv_color rv_gfx_mix(rv_color from, rv_color to, uint8_t weight)
 
 rv_color rv_gfx_stock_text(rv_color c)
 {
-    return stock_text(c);
+    return stock_text(c, 0);
+}
+
+rv_color rvx_stock_view_text(rv_color c, u32 view)
+{
+    return stock_text(c, view);
 }
 
 rv_color rv_gfx_stock_tint(rv_color c)
@@ -666,25 +570,10 @@ void rv_gfx_fill(const struct rv_rect *rect, rv_color c)
         fill((const struct rect *)rect, c);
 }
 
-void rv_gfx_bar(const struct rv_rect *rect)
+void rv_gfx_selection_bar(const struct rv_rect *rect, uint8_t radius)
 {
     if (gc)
-        bar((const struct rect *)rect, 0);
-}
-
-void rv_gfx_selection(const struct rv_rect *rect)
-{
-    if (gc)
-        bar((const struct rect *)rect, shape.radius);
-}
-
-/* Text moves in once the corners reach its height: 3 pixels at radius 11. */
-void rv_ui_selection_shape(struct rv_selection_shape *out)
-{
-    *out = (struct rv_selection_shape){
-        .radius = shape.radius,
-        .margin = shape.margin,
-        .padding = shape.radius > 6 ? (uint8_t)((3 * (shape.radius - 6) + 2) / 5) : 0};
+        bar((const struct rect *)rect, radius);
 }
 
 void rv_gfx_text(int x, int y, uint8_t font, rv_color c, const char *utf8)
@@ -716,31 +605,37 @@ int rv_gfx_paragraph(int x, int y, int width, uint8_t font, rv_color c,
     return gc ? paragraph(x, y, width, font, c, utf8, lines) : y;
 }
 
-void rv_gfx_bitmap(int x, int y, const struct rv_bitmap *asset)
+void rv_gfx_asset(int x, int y, const struct rv_bitmap *asset)
 {
     if (gc)
         bitmap(x, y, (const struct bitmap *)asset);
 }
 
-void rv_gfx_bmap(int x, int y, const void *b)
+void(rv_gfx_bitmap)(int x, int y, const void *b)
 {
     if (gc)
         bmap(x, y, b);
 }
 
-void rv_gfx_bmap_rows(int x, int y, const void *b, int n, rv_color tint)
+void rv_gfx_mask(int x, int y, const void *b, rv_color tint)
 {
     if (gc)
-        rows(x, y, b, n, tint);
+        rows(x, y, b, INT32_MAX, tint); /* every row */
 }
 
-void rv_gfx_bmap_rows_blend(int x, int y, const void *b, int n, uint8_t alpha)
+void rv_gfx_bitmap_rows(int x, int y, const void *b, int n)
+{
+    if (gc)
+        rows(x, y, b, n, 0xff000000);
+}
+
+void rv_gfx_bitmap_rows_blend(int x, int y, const void *b, int n, uint8_t alpha)
 {
     if (gc)
         blend(x, y, b, n, alpha);
 }
 
-void rv_gfx_bmap_tile(int x, int y, int width, const void *b)
+void rv_gfx_bitmap_tile(int x, int y, int width, const void *b)
 {
     if (gc)
         tile(x, y, width, b);
@@ -768,14 +663,14 @@ const struct rv_rect *rv_gfx_clip(void)
 int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
 {
     if (!gc)
-        return 0;
+        return RV_BAD_CONTEXT;
     const struct rect *c = clip();
     const uint8_t *target = *(uint8_t *const *)((const uint8_t *)gc + GraphicsContext_bitmap);
     u32 format = RV_FIELD(target, Bitmap_format, u32);
     if (r->x < c->x || r->y < c->y || r->x + r->width > c->x + c->w ||
         r->y + r->height > c->y + c->h ||
         (format != BMapFormat_BGRA8888 && format != BMapFormat_RGB565))
-        return 0;
+        return RV_BAD_ARGUMENT;
     u32 stride = RV_FIELD(target, Bitmap_stride, u32), deep = format != BMapFormat_RGB565;
     const uint8_t *row =
         RV_FIELD(target, Bitmap_pixels, const uint8_t *) +
@@ -789,14 +684,5 @@ int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
                 pixel = (pixel >> 8 & 0xf800) | (pixel >> 5 & 0x07e0) | (pixel >> 3 & 0x1f);
             *pixels++ = (uint16_t)pixel;
         }
-    return 1;
-}
-
-
-void rvx_forget_colors(Pkg *p, const void *start, u32 bytes)
-{
-    if (p == color_owner && (uintptr_t)roles - (uintptr_t)start < bytes) {
-        roles = NULL;
-        color_owner = NULL;
-    }
+    return RV_OK;
 }

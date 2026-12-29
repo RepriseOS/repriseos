@@ -15,16 +15,17 @@ static int audio;
 static void follow(void *arg)
 {
     (void)arg;
-    if (active != audio && rv_accessory_audio(self, session, active, 44100) == RV_OK)
+    if (active != audio &&
+        rv_accessory_audio_set(self, session, active, 44100) == RV_OK)
         audio = active;
 }
 
-/* Accessory task: rv_accessory_audio belongs on the UI task. */
+/* Accessory task: rv_accessory_audio_set belongs on the UI task. */
 static void on_event(void *arg, enum rv_accessory_event event, uint32_t value)
 {
     (void)arg;
     (void)value;
-    active = event == RV_ACCESSORY_ACTIVE;
+    active = event == RV_ACCESSORY_EVENT_ACTIVE;
     rv_ui_post(self, follow, NULL);
 }
 
@@ -43,17 +44,17 @@ static void on_sent(void *arg, uint32_t token, int result)
 }
 
 static const struct rv_accessory_callbacks callbacks = {
-    .struct_size = sizeof callbacks,
+    .size = sizeof callbacks,
     .event = on_event,
     .received = on_received,
     .sent = on_sent,
 };
 
 static const struct rv_accessory_config config = {
-    .struct_size = sizeof config,
-    .transport = RV_ACCESSORY_USB_HID,
+    .size = sizeof config,
+    .transport = RV_ACCESSORY_TRANSPORT_USB_HID,
     .identity = RV_ACCESSORY_IDENTITY_IPOD,
-    .flags = RV_ACCESSORY_CLAIM_TX,
+    .flags = RV_ACCESSORY_FLAG_CLAIM_TX,
     .claims = {{.length = 2, .prefix = {0xff, 0x5a}, .mask = {0xff, 0xff}}},
 };
 
@@ -63,10 +64,7 @@ static void unload(void)
         rv_accessory_close(self, session);
 }
 
-static const struct rv_descriptor extension = {
-    .size = sizeof extension,
-    .unload = unload,
-};
+RV_DESCRIPTOR(extension, .unload = unload);
 
 const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
 {

@@ -10,70 +10,11 @@
 #include "native/layout.h"
 #include "runtime/runtime.h"
 
-static int append(char *out, unsigned *used, const char *s)
-{
-    while (*s) {
-        if (*used >= 257)
-            return 0;
-        out[(*used)++] = *s++;
-    }
-    out[*used] = 0;
-    return 1;
-}
-
-/* The folders whose names an extension gives. Its id follows all but the
- * content folders. */
-enum root { ROOT_DATA, ROOT_CONTENT, ROOT_CACHE };
-static const char *const roots[] = {
-    [ROOT_DATA] = "/Reprise/Data/Extensions/",
-    [ROOT_CONTENT] = "/Reprise/",
-    [ROOT_CACHE] = "/Reprise/Cache/Extensions/",
+enum {
+    /* Apple's volume lock holds for each call, and the UI's own file calls wait
+     * for it. */
+    READ_CHUNK = 32 * 1024,
 };
-
-static int build_path(Pkg *p, const char *name, enum root root, int folder,
-                      struct osos_path *path)
-{
-    if (!name || (!*name && (!folder || root == ROOT_CONTENT)))
-        return 0;
-    const char *part = name;
-    for (const char *s = name; *name; s++) {
-        if (*s == '\\' || *s == ':' || ((uint8_t)*s < 32 && *s))
-            return 0;
-        if (!*s || *s == '/') {
-            unsigned n = s - part;
-            /* A trailing "/" ends the name like its end does. */
-            if (!*s && !n && part != name)
-                break;
-            if (!n || (part[0] == '.' && (n == 1 || (n == 2 && part[1] == '.'))))
-                return 0;
-            if (!*s)
-                break;
-            part = s + 1;
-        }
-    }
-    if (root == ROOT_CONTENT) {
-        const char *s = p->strings + p->manifest->content;
-        unsigned i;
-        for (i = 0; i < p->manifest->content_count; i++) {
-            /* FAT returns names in either case. */
-            unsigned j = 0;
-            while (s[j] && (s[j] | 32) == (name[j] | 32))
-                j++;
-            if (!s[j] && (!name[j] || name[j] == '/'))
-                break;
-            while (*s++) {
-            }
-        }
-        if (i == p->manifest->content_count)
-            return 0;
-    }
-    path->volume = 0;
-    unsigned len = 0;
-    return append(path->text, &len, roots[root]) &&
-           (root == ROOT_CONTENT || (append(path->text, &len, p->id) &&
-                                     (!*name || append(path->text, &len, "/")))) &&
-           append(path->text, &len, name);
-}
 
 static File *add_file(Pkg *p, void *handle, const uint8_t *memory, File **out)
 {
@@ -90,140 +31,116 @@ static File *add_file(Pkg *p, void *handle, const uint8_t *memory, File **out)
     return *out = f;
 }
 
+/* A FileStatus_ value, or what File_MapStatus made of one. */
+static int result_of(int status)
+{
+    switch (status) {
+    case FileStatus_Ok:
+        return OK;
+    case FileStatus_NotFound:
+    case (int)FileError_NotFound:
+        return NOT_FOUND;
+    case FileStatus_OpenForRead:
+    case FileStatus_OpenForWrite:
+        return CONFLICT;
+    default:
+        return RV_DISK_ERROR;
+    }
+}
+
+static void create_folder(const char *path)
+{
+    typedef int (*mkdir_fn)(const char *, u32);
+    ((mkdir_fn)ADDR_Directory_CreateWithParents)(path, 0);
+}
+
 static int open_path(Pkg *p, const char *name, int mode, File **out)
 {
     *out = NULL;
     struct osos_path path;
     osos_path_init(&path, name);
-    if (mode == 2) {
-        char *last = NULL;
+    if (mode == RV_FILE_WRITE) {
+        char *last = path.text;
         for (char *s = path.text; *s; s++)
             if (*s == '/')
                 last = s;
-        if (last) {
+        if (last > path.text) {
             *last = 0;
-            typedef int (*mkdir_fn)(const char *, u32);
-            ((mkdir_fn)ADDR_Directory_CreateWithParents)(path.text, 0);
+            create_folder(path.text);
             *last = '/';
         }
     }
     void *handle;
-    if (osos_file_open(&path, mode, &handle))
-        return NOT_FOUND;
+    int result = result_of(osos_file_open_status(&path, mode == RV_FILE_WRITE, &handle));
+    if (result != OK)
+        return result;
     File *f = add_file(p, handle, NULL, out);
     if (!f) {
         osos_file_close(handle);
         return NO_MEMORY;
     }
-    f->writable = mode == 2;
+    f->writable = mode == RV_FILE_WRITE;
     return OK;
 }
 
-static int open_in(Pkg *p, enum root root, const char *name, int mode, File **out)
+static const struct entry *asset(Pkg *p, const char *name)
 {
-    struct osos_path path;
-    if (!out || (mode != 1 && mode != 2) || !build_path(p, name, root, 0, &path))
+    if (name) {
+        u32 hash = rvx_hash(name);
+        for (u32 i = p->manifest->modules; i < p->entries; i++)
+            if (p->catalog[i].name == hash && p->catalog[i].kind != 3)
+                return p->catalog + i;
+    }
+    return NULL;
+}
+
+static int open_asset(Pkg *p, const char *name, File **out)
+{
+    const struct entry *e = asset(p, name);
+    if (!e)
+        return NOT_FOUND;
+    if (e->codec || e->preload != 2)
         return BAD_ARGUMENT;
-    return open_path(p, path.text, mode, out);
+    /* The extension keeps the file past the boot, so it reads the disk. Opening
+     * reads folders and the FAT, which waits for a sleeping disk. The first read
+     * opens the file, on its own task. */
+    File *f = add_file(p, NULL, NULL, out);
+    if (!f)
+        return NO_MEMORY;
+    f->bounded = 1;
+    f->base = e->offset;
+    f->size = e->stored;
+    f->unopened = p->path;
+    return OK;
 }
 
 int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
 {
-    return open_in(p, ROOT_DATA, name, mode, out);
-}
-
-int rvx_cache_file_open(Pkg *p, const char *name, int mode, File **out)
-{
-    return open_in(p, ROOT_CACHE, name, mode, out);
-}
-
-int rvx_content_open(Pkg *p, const char *name, File **out)
-{
-    return open_in(p, ROOT_CONTENT, name, 1, out);
+    struct osos_path path;
+    if (!out)
+        return BAD_ARGUMENT;
+    *out = NULL;
+    if (!name || (mode != RV_FILE_READ && mode != RV_FILE_WRITE))
+        return BAD_ARGUMENT;
+    int write = mode == RV_FILE_WRITE;
+    u32 n = rvx_name_starts(name, "asset:");
+    if (n)
+        return write ? RV_READ_ONLY : open_asset(p, name + n, out);
+    int result = rvx_file_resolve(p, name, write ? RVX_FILE_WRITE : RVX_FILE_READ, &path);
+    return result == OK ? open_path(p, path.text, mode, out) : result;
 }
 
 /* Creates the folders the manifest names under /Reprise/ that are missing. */
 RVX_BOOT void rvx_content_create(Pkg *p)
 {
-    typedef int (*mkdir_fn)(const char *, u32);
-    const char *name = p->strings + p->manifest->content;
+    const char *folder = p->strings + p->manifest->content;
     for (unsigned i = 0; i < p->manifest->content_count; i++) {
         struct osos_path path;
-        if (build_path(p, name, ROOT_CONTENT, 0, &path))
-            ((mkdir_fn)ADDR_Directory_CreateWithParents)(path.text, 0);
-        while (*name++) {
+        rv_format(path.text, sizeof path.text, "/Reprise/%s", folder);
+        create_folder(path.text);
+        while (*folder++) {
         }
     }
-}
-
-int rvx_firmware_open(Pkg *p, File **out)
-{
-    return out ? open_path(p, "/Reprise/Firmware/reprise.bin", 1, out) : BAD_ARGUMENT;
-}
-
-/* A path from the volume's root with "/" or "\" between its parts.
- * /Reprise/Data stays with the owners of its folders. A part that ends in a
- * dot or a space is refused, "." and ".." among them: what the file layer
- * makes of such a name is unverified. */
-int rvx_volume_open(Pkg *p, const char *name, File **out)
-{
-    static const char data[] = "/reprise/data";
-    struct osos_path path;
-    unsigned n = 0, part = 0;
-    if (!out || !name)
-        return BAD_ARGUMENT;
-    if (*name == '/' || *name == '\\')
-        name++;
-    path.text[n++] = '/';
-    for (;; name++) {
-        char c = *name == '\\' ? '/' : *name;
-        if (!c || c == '/') {
-            char last = path.text[n - 1];
-            if (!part || last == '.' || last == ' ')
-                return BAD_ARGUMENT;
-            part = 0;
-        } else if (c == ':' || (uint8_t)c < 32) {
-            return BAD_ARGUMENT;
-        } else {
-            part++;
-        }
-        if (n >= sizeof path.text - 1 + !c)
-            return BAD_ARGUMENT;
-        path.text[n++] = c;
-        if (!c)
-            break;
-    }
-    /* FAT finds a name in either case. */
-    for (n = 0; data[n] && (path.text[n] | 32) == data[n]; n++) {
-    }
-    if (!data[n] && (!path.text[n] || path.text[n] == '/'))
-        return BAD_ARGUMENT;
-    return open_path(p, path.text, 1, out);
-}
-
-int rvx_file_ready(File *f)
-{
-    if (!f->unopened)
-        return f->handle != NULL;
-    struct osos_path path;
-    osos_path_init(&path, f->unopened);
-    void *handle;
-    if (osos_file_open(&path, 1, &handle))
-        return 0;
-    if (osos_file_seek(handle, (uint64_t)f->base + f->pos, 0)) {
-        osos_file_close(handle);
-        return 0;
-    }
-    f->handle = handle;
-    f->unopened = NULL;
-    return 1;
-}
-
-void rvx_file_lose(File *f)
-{
-    if (f->handle)
-        osos_file_close(f->handle);
-    f->handle = NULL;
 }
 
 /* Takes `f` for one call. Another task gets CONFLICT meanwhile. */
@@ -235,46 +152,58 @@ static int claim(const Pkg *p, File *f)
         if (it == f)
             result = f->busy ? CONFLICT : OK;
     if (result == OK)
-        f->busy = FILE_CALL;
+        f->busy = 1;
     rvx_unlock(irq);
     return result;
 }
 
 /* The lock keeps the file's other fields written before `busy`. */
-static void release(File *f, int busy)
+static void let_go(File *f)
 {
     u32 irq = rvx_lock();
-    f->busy = busy;
+    f->busy = 0;
     rvx_unlock(irq);
 }
 
-/* A computer takes the disk. Apple waits without a limit for every open file. */
-void rvx_files_detach(Pkg *p)
+/* Disk mode closed the handle (rvx_files_detach). */
+static int gone(const File *f)
 {
-    for (;;) {
-        File *f;
-        int waiting = 0;
-        u32 irq = rvx_lock();
-        for (f = p->files; f; f = f->next) {
-            /* The call of another task may be about to open the file. */
-            if (!f->memory && f->busy == FILE_CALL)
-                waiting = 1;
-            else if (!f->memory && f->handle)
-                break;
-        }
-        int before = f ? f->busy : FILE_IDLE;
-        if (f)
-            f->busy = FILE_CALL;
-        rvx_unlock(irq);
-        if (f) {
-            rvx_file_lose(f);
-            release(f, before);
-        } else if (waiting) {
-            NATIVE_CALL(Scheduler_YieldOrDelay)(1);
-        } else {
-            return;
-        }
+    return !f->memory && !f->handle && !f->unopened;
+}
+
+/* Opens a file open_asset left unopened, on the task that reads it. */
+static int ready(File *f)
+{
+    if (!f->unopened)
+        return OK;
+    struct osos_path path;
+    osos_path_init(&path, f->unopened);
+    void *handle;
+    int result = result_of(osos_file_open_status(&path, 0, &handle));
+    if (result != OK)
+        return result;
+    if (osos_file_seek(handle, (uint64_t)f->base + f->pos, 0)) {
+        osos_file_close(handle);
+        return RV_DISK_ERROR;
     }
+    f->handle = handle;
+    f->unopened = NULL;
+    return OK;
+}
+
+static int read_disk(File *f, uint8_t *out, u32 bytes, u32 *got)
+{
+    int result = ready(f);
+    while (result == OK && *got < bytes) {
+        u32 n = bytes - *got < READ_CHUNK ? bytes - *got : READ_CHUNK, part = 0;
+        int error = osos_file_read(f->handle, out + *got, n, &part);
+        *got += part;
+        if (error && error != (int)FileError_EndOfFile)
+            result = RV_DISK_ERROR;
+        if (error || part < n)
+            break;
+    }
+    return result;
 }
 
 int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
@@ -289,33 +218,33 @@ int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
         return result;
     if (f->bounded && bytes > f->size - f->pos)
         bytes = f->size - f->pos;
-    if (f->memory) {
+    if (gone(f)) {
+        result = RV_DISK_ERROR;
+    } else if (f->memory) {
         memcpy(out, f->memory + f->base + f->pos, bytes);
         *got = bytes;
     } else if (bytes) {
-        int error = rvx_file_ready(f) ? osos_file_read(f->handle, out, bytes, got) : -1;
-        if (error && error != -39)
-            result = NOT_FOUND;
+        result = read_disk(f, out, bytes, got);
     }
-    if (result == OK)
-        f->pos += *got;
-    release(f, FILE_IDLE);
+    f->pos += *got;
+    let_go(f);
     return result;
 }
 
 int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
 {
-    u32 n;
     if (!data && bytes)
         return BAD_ARGUMENT;
     int result = claim(p, f);
     if (result != OK)
         return result;
+    u32 n = 0;
     if (!f->writable)
-        result = BAD_ARGUMENT;
-    else if (!f->handle || osos_file_write(f->handle, data, bytes, &n) || n != bytes)
-        result = NOT_FOUND;
-    release(f, FILE_IDLE);
+        result = RV_READ_ONLY;
+    else if (gone(f) || osos_file_write(f->handle, data, bytes, &n) || n != bytes)
+        result = RV_DISK_ERROR;
+    f->pos += n;
+    let_go(f);
     return result;
 }
 
@@ -326,11 +255,13 @@ int rvx_file_size(Pkg *p, File *f, u32 *bytes)
     int result = claim(p, f);
     if (result != OK)
         return result;
-    if (f->bounded)
+    if (gone(f))
+        result = RV_DISK_ERROR;
+    else if (f->bounded)
         *bytes = f->size;
-    else if (!f->handle || osos_file_size(f->handle, bytes))
-        result = NOT_FOUND;
-    release(f, FILE_IDLE);
+    else if (osos_file_size(f->handle, bytes))
+        result = RV_DISK_ERROR;
+    let_go(f);
     return result;
 }
 
@@ -339,26 +270,26 @@ int rvx_file_seek(Pkg *p, File *f, u32 offset)
     int result = claim(p, f);
     if (result != OK)
         return result;
-    if (f->bounded && offset > f->size)
+    if (gone(f)) {
+        result = RV_DISK_ERROR;
+    } else if (f->bounded && offset > f->size) {
         result = BAD_ARGUMENT;
-    else if (f->handle ? osos_file_seek(f->handle, (uint64_t)f->base + offset, 0)
-                       : !f->memory && !f->unopened)
-        result = NOT_FOUND;
-    else
+    } else if (f->handle) {
+        int error = osos_file_seek(f->handle, (uint64_t)f->base + offset, 0);
+        if (error)
+            result = error == FileStatus_EndOfFile ? BAD_ARGUMENT : RV_DISK_ERROR;
+    }
+    if (result == OK)
         f->pos = offset;
-    release(f, FILE_IDLE);
+    let_go(f);
     return result;
 }
 
 void rvx_file_close(Pkg *p, File *f)
 {
     int result;
-    while ((result = claim(p, f)) == CONFLICT) {
-        if (f->busy == FILE_READING)
-            rvx_drop_reads(p, f, NULL);
-        else
-            NATIVE_CALL(Scheduler_YieldOrDelay)(1);
-    }
+    while ((result = claim(p, f)) == CONFLICT)
+        NATIVE_CALL(Scheduler_YieldOrDelay)(1);
     if (result != OK)
         return;
     u32 irq = rvx_lock();
@@ -377,73 +308,68 @@ void rvx_file_close(Pkg *p, File *f)
     osos_import_free(f);
 }
 
-static int delete_in(Pkg *p, enum root root, const char *name)
+void rvx_files_detach(Pkg *p)
 {
-    struct osos_path path;
-    if (!build_path(p, name, root, 0, &path))
-        return BAD_ARGUMENT;
-    return osos_file_delete(&path) ? NOT_FOUND : OK;
+    for (;;) {
+        File *f;
+        int waiting = 0;
+        u32 irq = rvx_lock();
+        for (f = p->files; f; f = f->next) {
+            /* The call of another task may be about to open the file. */
+            if (!f->memory && f->busy)
+                waiting = 1;
+            else if (!f->memory && f->handle)
+                break;
+        }
+        if (f)
+            f->busy = 1;
+        rvx_unlock(irq);
+        if (f) {
+            osos_file_close(f->handle);
+            f->handle = NULL;
+            let_go(f);
+        } else if (waiting) {
+            NATIVE_CALL(Scheduler_YieldOrDelay)(1);
+        } else {
+            return;
+        }
+    }
 }
 
 int rvx_file_delete(Pkg *p, const char *name)
 {
-    return delete_in(p, ROOT_DATA, name);
+    struct osos_path path;
+    int result = rvx_file_resolve(p, name, RVX_FILE_WRITE, &path);
+    return result == OK ? result_of(osos_file_delete(&path)) : result;
 }
 
-int rvx_cache_file_delete(Pkg *p, const char *name)
-{
-    return delete_in(p, ROOT_CACHE, name);
-}
-
-static int list(Pkg *p, const char *name, enum root root, ListFn each, void *arg)
+int rvx_file_list(Pkg *p, const char *name, ListFn each, void *arg)
 {
     struct osos_path path;
-    if (!each || !build_path(p, name, root, 1, &path))
+    if (!each)
         return BAD_ARGUMENT;
+    int result = rvx_file_resolve(p, name, RVX_FILE_LIST, &path);
+    if (result != OK)
+        return result;
     struct osos_directory_iterator dir;
     struct osos_native_path_string entry;
     uint8_t is_dir;
     osos_path_string_init(&entry);
     osos_directory_init(&dir, path.text, 0);
-    while (osos_directory_next(&dir, &entry, &is_dir))
-        each(osos_path_string_text(&entry), is_dir, arg);
+    while (osos_directory_next(&dir, &entry, &is_dir) &&
+           each(osos_path_string_text(&entry), is_dir, arg)) {
+    }
     osos_directory_destroy(&dir);
     osos_path_string_destroy(&entry);
     return OK;
 }
 
-int rvx_folder_list(Pkg *p, const char *name, ListFn each, void *arg)
-{
-    return list(p, name, ROOT_DATA, each, arg);
-}
-
-int rvx_cache_folder_list(Pkg *p, const char *name, ListFn each, void *arg)
-{
-    return list(p, name, ROOT_CACHE, each, arg);
-}
-
-int rvx_content_list(Pkg *p, const char *name, ListFn each, void *arg)
-{
-    return list(p, name, ROOT_CONTENT, each, arg);
-}
-
 static int decode(const uint8_t *src, u32 stored, uint8_t *out, u32 size)
 {
-    rvx_trace(RV_TRACE_DECODE_BEGIN, size);
+    rvx_trace(RV_TRACE_KIND_DECODE_BEGIN, size);
     int ok = rvx_decode(src, stored, out, size);
-    rvx_trace(RV_TRACE_DECODE_END, ok);
+    rvx_trace(RV_TRACE_KIND_DECODE_END, ok);
     return ok;
-}
-
-static const struct entry *asset(Pkg *p, const char *name)
-{
-    if (name) {
-        u32 hash = rvx_hash(name);
-        for (u32 i = p->manifest->modules; i < p->entries; i++)
-            if (p->catalog[i].name == hash && p->catalog[i].kind != 3)
-                return p->catalog + i;
-    }
-    return NULL;
 }
 
 static int open_entry(Pkg *p, const struct entry *e, const uint8_t *memory, File **out)
@@ -455,7 +381,7 @@ static int open_entry(Pkg *p, const struct entry *e, const uint8_t *memory, File
             return NO_MEMORY;
         }
     } else {
-        int status = open_path(p, p->path, 1, out);
+        int status = open_path(p, p->path, RV_FILE_READ, out);
         if (status != OK)
             return status;
     }
@@ -467,7 +393,7 @@ static int open_entry(Pkg *p, const struct entry *e, const uint8_t *memory, File
         return OK;
     rvx_file_close(p, f);
     *out = NULL;
-    return NOT_FOUND;
+    return RV_DISK_ERROR;
 }
 
 int rvx_open_held(Pkg *p, const struct entry *e, File **out)
@@ -514,29 +440,6 @@ static int read_asset(Pkg *p, const struct entry *e, void *out)
     int ok = rvx_read_exact(p, f, out, e->stored);
     rvx_file_close(p, f);
     return ok;
-}
-
-int rvx_asset_open(Pkg *p, const char *name, File **out)
-{
-    const struct entry *e = asset(p, name);
-    if (!out)
-        return BAD_ARGUMENT;
-    *out = NULL;
-    if (!e)
-        return NOT_FOUND;
-    if (e->codec || e->preload != 2)
-        return BAD_ARGUMENT;
-    /* The extension keeps the file past the boot, so it reads the disk. Opening
-     * reads folders and the FAT, which waits for a sleeping disk. The first read
-     * opens the file, on its own task. */
-    File *f = add_file(p, NULL, NULL, out);
-    if (!f)
-        return NO_MEMORY;
-    f->bounded = 1;
-    f->base = e->offset;
-    f->size = e->stored;
-    f->unopened = p->path;
-    return OK;
 }
 
 static const uint8_t *stored_bytes(Pkg *p, const struct entry *e,
@@ -623,9 +526,9 @@ static void *load_asset(Pkg *p, const char *name, u32 *bytes)
 
 void *rvx_asset_load(Pkg *p, const char *name, u32 *bytes)
 {
-    rvx_trace(RV_TRACE_ASSET_BEGIN, p->owner);
+    rvx_trace(RV_TRACE_KIND_ASSET_BEGIN, p->owner);
     void *out = load_asset(p, name, bytes);
-    rvx_trace(RV_TRACE_ASSET_END, p->owner);
+    rvx_trace(RV_TRACE_KIND_ASSET_END, p->owner);
     return out;
 }
 

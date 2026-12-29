@@ -11,6 +11,7 @@
  * this version is GPL-3.0-only. */
 
 #include "runtime/ui/screen.h"
+#include "runtime/services/dark.h"
 #include "rv_api.h"
 #include "rv_sites.h"
 #include "osos-2.0.5.h"
@@ -241,7 +242,11 @@ static void update_clock(void)
  * backlight off and then looks for holds. */
 static u32 set_backlight(u32 state, const void *next)
 {
+    const volatile uint8_t *shown = (const volatile uint8_t *)ADDR_Backlight_state;
+    uint8_t before = *shown;
     u32 result = rvx_next(next, state, 0, 0, 0, 0, 0);
+    if (*shown != before)
+        rvx_backlight_moved();
     if (state == BacklightState_Off && awake_held)
         end_awake();
     return result;
@@ -256,6 +261,8 @@ static u32 process_message(u32 wait, u32 quit, const void *next)
     rvx_trim_bitmaps(0);
     rvx_cache_tick();
     rvx_canvas_drawn();
+    rvx_files_tick();
+    rvx_memory_tick();
     update_awake();
     update_clock();
     if (idle_ticks)

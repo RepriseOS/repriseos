@@ -5,13 +5,21 @@
 #include "push.h"
 #include "resident/patch.h"
 
+
 /* screens.c */
 /* The open screen of `controller`, NULL for one of Apple's. */
 struct frame *rvx_frame_of(void *controller);
-/* The controller on top of the navigation stack. */
-void *rvx_top_controller(void);
-/* Runs the screen's `closed`. */
-void rvx_screen_closed(struct frame *f);
+/* Whether no screen may open now, because the iPod is locked or a lock screen is on top. */
+int rvx_locked(void);
+/* Whether the iPod waits for its combination, also while no lock screen is on top. */
+int rvx_combination_needed(void);
+
+/* Whether the power controller opens Apple's `screen` and closes it again. */
+static inline int rvx_power_screen(u32 screen)
+{
+    return screen == RES_ChargingMode_Screen || screen == RES_NowPlaying_Idle_Screen;
+}
+int rvx_leave_game(void);
 /* Records a push milestone of `f`. The last one runs `settled`. */
 void rvx_advance_push(struct frame *f, void *controller, enum push_milestone milestone);
 /* Methods of the screens' controller classes. */
@@ -19,15 +27,87 @@ PATCH_ARM int rvx_screen_event(void *controller, void *e);
 PATCH_ARM u32 rvx_screen_destroy(void *controller, u32 mode);
 PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving);
 
+/* A frame for a screen of `p`, which the caller sets, and its push over
+ * `parent`, the top controller for NULL. A failed push frees the frame. */
+struct frame *rvx_new_frame(Pkg *p, void *arg);
+int rvx_present(struct frame *f, void *parent);
+
+/* How the next screen moves, for one push or pop. */
+static inline uint16_t *rvx_saved_transition(void)
+{
+    return &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_saved_transition,
+                     uint16_t);
+}
+
+/* The events of `layout`, for a controller that never shows: they otherwise load as
+ * its screen opens. `definition` is the offset of its screen definition. */
+static inline void rvx_load_events(void *controller, u32 definition, u32 layout)
+{
+    void *prepared = NATIVE_CALL(ScreenDefinition_GetOrInsertLayout)(
+        (uint8_t *)controller + definition, layout);
+    if (!prepared)
+        return;
+    void *events = ((void *(*)(void *))ADDR_UI_GetLayoutEventTable)(prepared);
+    NATIVE_CALL(Controller_AssignEventMap)(controller, events);
+    NATIVE_CALL(UI_ClearLayoutEventTables)(prepared);
+}
+
+/* moves.c */
+/* The canvas each of the two templates shows, and the template on screen. Two
+ * canvases never share one while both are on screen. The third template draws the
+ * rows at the top and the bottom: they stay still while the two move. The rows are 0
+ * except from a move between two canvases until the canvas gives way to another
+ * screen. */
+extern struct canvases {
+    struct frame *in[2];
+    uint8_t shown, fixed_top, fixed_bottom;
+} rvx_canvases;
+/* The canvas slides under or over another screen than a canvas next: the rows
+ * that stay still are its own again. */
+void rvx_canvas_leaves(void);
+void rvx_moves_bind(void);
+/* `f` is freed. */
+void rvx_canvas_forget(const struct frame *f);
+/* Whether layout `layout` shows canvas `f`. */
+int rvx_canvas_shows(const struct frame *f, u32 layout);
+/* The canvas controllers' method that shows a layout. */
+PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering,
+                                      int pushes, u32 reason);
+
+/* layer_moves.c */
+enum { RVX_FRONT_LAYER = 1 }; /* in a move. The other canvas is in the next one */
+/* The window of a layer, the root window for 0. NULL without one. */
+uint8_t *rvx_layer_window(u32 layer);
+/* The bitmap of a window's two that the next frame does not draw into. A window made
+ * for a move has one. */
+uint8_t *rvx_shown_bitmap(uint8_t *window);
+/* Waits until the display shows the last commit of the layer manager. */
+void rvx_display_wait(const void *layers);
+/* Whether the core moves the layers of `transition`, not Apple's slide. */
+int rvx_layers_move(uint8_t transition, const struct rv_move *move);
+/* Starts the move of `opened`, which enters or leaves: the templates of the canvas
+ * above and the one below, and the rows between those that stay still. */
+void rvx_layers_begin(const struct frame *opened, int entering, u32 above, u32 below,
+                      int rows);
+/* Each pass of the UI loop, before it commits the layers. `starts` until the root
+ * window has the first picture of the move. */
+void rvx_layers_pass(const void *layers, int starts, int fixed_top, int fixed_bottom);
+/* Before the first picture of a move: builds the characters the canvases asked for and
+ * draws the canvas in `window` again with them. The root window has its `top` and
+ * `bottom` rows that stay still and draws them in the next pass. Without a layer for the
+ * canvas the whole root window does. */
+void rvx_layers_complete_text(uint8_t *window, int top, int bottom);
+/* Whether `to` are the pixels a drawn move paints next. */
+int rvx_layers_paint(u32 to);
+/* Whether a move runs: a canvas that closed is still on the screen. */
+int rvx_layers_run(void);
+/* Whether the `draw` of a move runs: no screen opens or closes, which would end the move
+ * and free its pictures. */
+int rvx_layers_painting(void);
+/* The move is over or another one interrupts it. */
+void rvx_layers_end(void);
+
 /* canvas.c */
-/* Runs the popped canvas's `closed` if it is due and forgets it. */
-void rvx_canvas_drop(void);
-/* Canvas `f` popped: keeps it for its last draw. Runs a due `closed` of the
- * canvas popped before it. */
-void rvx_canvas_popped(struct frame *f);
-/* Each grace tick, before frames are freed: drops the popped canvas when this
- * tick frees it. */
-void rvx_canvas_retiring(void);
 /* Ticks canvas `f`, when it has a tick, counting from this moment. */
 void rvx_canvas_start_tick(struct frame *f);
 /* Stops the ticks of `f`. */
@@ -45,3 +125,5 @@ void rvx_input_reset(void);
 int rvx_screen_input(struct frame *f, u32 kind, void *e);
 /* Drops the pressed buttons of `f`, which closes. */
 void rvx_input_forget(const struct frame *f);
+/* A screen came over canvas `f`: notes in the package that a button did it. */
+void rvx_input_covered(const struct frame *f);

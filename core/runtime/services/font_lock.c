@@ -19,7 +19,12 @@
  *
  * The UI task adds characters and then builds without holding the lock in
  * between, and must not block there. A loader therefore runs below the UI
- * task: SingleAppDataLoader_Run starts above it and drops here. */
+ * task: SingleAppDataLoader_Run starts above it and drops here. The characters
+ * of a canvas wait longer (glyphs.c). A loader's build in between builds them.
+ *
+ * A normal build first frees every strike of a font that has ten or more. The
+ * preload has asked for all characters by then. A loader asks only for those of
+ * its own screens, so its builds append and free nothing. */
 
 #include "runtime/internal.h"
 #include "runtime/hooks/core_sites.h"
@@ -29,6 +34,8 @@
 
 static u32 lock[Lock_bytes / 4];
 static u32 ui_task, ui_priority;
+
+u32 rvx_strikes_freed;
 
 /* Lets the UI task finish what it adds before another task builds. */
 static void run_below_ui(void)
@@ -48,6 +55,12 @@ static u32 locked(const void *next, u32 a, u32 b, u32 c)
 
 static u32 build_glyphs(u32 font, u32 kind, u32 count, const void *next)
 {
+    if (kind == GlyphStrikeKind_Normal &&
+        NATIVE_CALL(Kernel_GetCurrentTask_thunk)() != ui_task)
+        kind = GlyphStrikeKind_Append;
+    /* A transient build frees the last one, the title of the song before. */
+    if (kind == GlyphStrikeKind_Normal || kind == GlyphStrikeKind_Transient)
+        rvx_strikes_freed++;
     run_below_ui();
     return locked(next, font, kind, count);
 }

@@ -69,12 +69,26 @@ STUB(SettingsModel_NotifyRepeat, void *a)
 STUB(SettingsModel_NotifyShuffle, void *a)
 STUB(SettingsModel_NotifySortBy, void *a)
 STUB(SettingsModel_NotifySoundCheck, void *a)
-STUB(SettingsModel_NotifyVolumeLimit, void *a)
 STUB(SettingsModel_SelectEQMenuIndex, void *a, uint32_t b)
 STUB(SettingsModel_SetLanguage, void *a, uint32_t b)
 #pragma GCC diagnostic pop
 
+static void fake_SettingsModel_NotifyVolumeLimit(void *m) { (void)m; }
+static uint32_t eu_region, eu_limit;
+
+static uint32_t fake_Platform_UsesVolumeWarningPolicy(void) { return eu_region; }
+static uint8_t fake_Settings_GetEUVolumeLimit(void *b) { (void)b; return (uint8_t)eu_limit; }
+static void fake_Settings_SetEUVolumeLimit(void *b, uint32_t on) { (void)b; eu_limit = on; }
+#undef ADDR_Platform_UsesVolumeWarningPolicy
+#define ADDR_Platform_UsesVolumeWarningPolicy fake_Platform_UsesVolumeWarningPolicy
+
 static uint32_t backlight_set;
+static int backlight_looks;
+void rvx_backlight_moved(void)
+{
+    backlight_looks++;
+}
+
 static void fake_SettingsModel_SetBacklightTimer(void *m, uint32_t id)
 {
     (void)m;
@@ -83,14 +97,26 @@ static void fake_SettingsModel_SetBacklightTimer(void *m, uint32_t id)
 
 static void *fake_PreferencesService_Get(void) { return service; }
 static void *fake_SettingsModel_GetInstance(void) { return model; }
-static void *fake_Volume_Get(void) { return player; }
+static int volume_gets;
+static uint32_t ceiling(void *v) { (void)v; return 100; }
+static uint8_t volume_methods[0x100];
+static void *volume = volume_methods;
+static void *fake_Volume_Get(void) { volume_gets++; return &volume; }
 static void *fake_MediaPlayer_GetInstance(void) { return player; }
 static void *fake_RadioModel_Get(void) { return radio; }
 static void *fake_DateTimeSettings_Get(void) { return settings; }
 static void *fake_AlarmsService_Get(void) { return alarms; }
 static void *fake_UI_GetResourceService(void) { return service; }
-static void *fake_ScreenLockService_Get(void) { return NULL; }
-static int fake_ScreenLockService_GetLockState(void *s) { (void)s; return 0; }
+static int combination_lock;
+static void *fake_ScreenLockService_Get(void)
+{
+    return combination_lock ? &combination_lock : NULL;
+}
+static int fake_ScreenLockService_GetLockState(void *s)
+{
+    (void)s;
+    return ScreenLockState_Locked;
+}
 static uint32_t fake_Volume_GetLimit(void *v) { (void)v; return 0; }
 static uint32_t fake_PreferencesService_GetBrightness(void *s) { (void)s; return 0; }
 static int fake_SettingsModel_GetLanguageIndex(void *m) { (void)m; return 0; }
@@ -270,6 +296,9 @@ static char *fake_ResourceService_GetString(void *s, uint32_t id)
     return id == 0x77 ? long_city : "Calgary";
 }
 
+static int started;
+int rvx_ready(void) { return started; }
+
 #include "../../../core/runtime/libraries/settings/settings.c"
 
 static void row(uint8_t *rows, unsigned index, uint32_t item, uint32_t preference)
@@ -363,46 +392,46 @@ static void test_time_zone(void)
     assert(rvx_stock_setting_set(RV_STOCK_SETTING_TIME_ZONE, 3) == NO_MEMORY);
     assert(rvx_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE, &v) == NO_MEMORY);
     struct rv_time_zone none;
-    assert(rvx_stock_time_zone(3, &none) == NO_MEMORY);
+    assert(rv_stock_time_zone(3, &none) == NO_MEMORY);
     assert(zone_frees == 3 && selected_zone_row == 10);
     zone_alloc_fails = 0;
 
     struct rv_time_zone z;
-    assert(rvx_stock_time_zone(205, &z) == BAD_ARGUMENT);
-    assert(rvx_stock_time_zone(-1, &z) == BAD_ARGUMENT);
-    assert(rvx_stock_time_zone(0, NULL) == BAD_ARGUMENT);
-    assert(rvx_stock_time_zone(2, &z) == OK);
+    assert(rv_stock_time_zone(205, &z) == BAD_ARGUMENT);
+    assert(rv_stock_time_zone(-1, &z) == BAD_ARGUMENT);
+    assert(rv_stock_time_zone(0, NULL) == BAD_ARGUMENT);
+    assert(rv_stock_time_zone(2, &z) == OK);
     assert(!strcmp(z.city, "Calgary") && z.minutes == 302 * 15 - 720);
     assert(z.daylight_saving == 0 && z.region == 3 && !zones_sorted);
     /* A character cut by the end of the buffer is dropped whole. */
-    assert(rvx_stock_time_zone(7, &z) == OK);
+    assert(rv_stock_time_zone(7, &z) == OK);
     assert(strlen(z.city) == 46 && z.daylight_saving == 1);
 }
 
 static void test_menu_items(void)
 {
     int32_t v = -1;
-    assert(rvx_stock_menu_item_get(0x1234, &v) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_get(0, &v) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_get(RV_MAIN_PODCASTS, NULL) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_set(RV_MAIN_PODCASTS, 2) == BAD_ARGUMENT);
-    assert(rvx_stock_menu_item_get(RV_MAIN_RENTALS, &v) == RV_UNSUPPORTED);
-    assert(rvx_stock_menu_item_set(RV_MAIN_RENTALS, 1) == RV_UNSUPPORTED);
+    assert(rv_stock_menu_item_get(0x1234, &v) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_get(0, &v) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, NULL) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 2) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_get(RV_MAIN_RENTALS, &v) == RV_UNSUPPORTED);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_RENTALS, 1) == RV_UNSUPPORTED);
     assert(item_calls == 0 && notify_main == 0);
 
     main_rows[5 * 0x14 + MenuSettingsRow_visible] = 1;
-    assert(rvx_stock_menu_item_set(RV_MAIN_PODCASTS, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 1) == OK);
     assert(checked(main_rows, 14) == 1 && item_shown[RV_MAIN_PODCASTS & 63] == 1);
     assert(item_calls == 1);
-    assert(rvx_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == OK && v == 1);
+    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == OK && v == 1);
     assert(notify_main == 1 && notify_music == 0);
 
     /* Playlists and Video Playlists share their preference. */
-    assert(rvx_stock_menu_item_set(RV_MAIN_VIDEO_PLAYLISTS, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_VIDEO_PLAYLISTS, 1) == OK);
     assert(checked(main_rows, 3) == 1 && checked(main_rows, 17) == 1);
-    assert(rvx_stock_menu_item_get(RV_MAIN_PLAYLISTS, &v) == OK && v == 1);
+    assert(rv_stock_menu_item_get(RV_MAIN_PLAYLISTS, &v) == OK && v == 1);
     unsigned calls = item_calls;
-    assert(rvx_stock_menu_item_set(RV_MAIN_PLAYLISTS, 0) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PLAYLISTS, 0) == OK);
     assert(checked(main_rows, 3) == 0 && checked(main_rows, 17) == 0);
     assert(item_calls == calls + 2 && notify_music == 0);
     assert(item_shown[RV_MAIN_VIDEO_PLAYLISTS & 63] == 0);
@@ -410,39 +439,39 @@ static void test_menu_items(void)
     /* Both Radio rows change together; the items show only with a tuner. */
     unsigned main_before = notify_main, music_before = notify_music;
     calls = item_calls;
-    assert(rvx_stock_menu_item_set(RV_MAIN_RADIO, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_RADIO, 1) == OK);
     assert(item_calls == calls + 2);
     assert(checked(main_rows, 8) == 1 && checked(music_rows, 7) == 1);
     assert(item_shown[RV_MAIN_RADIO & 63] == 0 && item_shown[RV_MUSIC_RADIO & 63] == 0);
-    assert(rvx_stock_menu_item_get(RV_MUSIC_RADIO, &v) == OK && v == 1);
+    assert(rv_stock_menu_item_get(RV_MUSIC_RADIO, &v) == OK && v == 1);
     assert(notify_main == main_before + 1 && notify_music == music_before + 1);
     tuner = 1;
-    assert(rvx_stock_menu_item_set(RV_MUSIC_RADIO, 1) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MUSIC_RADIO, 1) == OK);
     assert(item_shown[RV_MAIN_RADIO & 63] == 1 && item_shown[RV_MUSIC_RADIO & 63] == 1);
 
     main_before = notify_main;
-    assert(rvx_stock_menu_item_set(RV_MUSIC_GENRES, 0) == OK);
+    assert(rv_stock_menu_item_set(NULL, RV_MUSIC_GENRES, 0) == OK);
     assert(checked(music_rows, 8) == 0 && notify_main == main_before);
     /* Rows outside the item's preference keep their checkmarks. */
     assert(checked(main_rows, 5) == 1 && checked(main_rows, 4) == 0);
     for (unsigned i = 0; i < 12; i++)
         assert(checked(music_rows, i) == (i == 7));
-    assert(rvx_stock_menu_item_get(RV_MUSIC_GENRES, &v) == OK && v == 0);
+    assert(rv_stock_menu_item_get(RV_MUSIC_GENRES, &v) == OK && v == 0);
     /* Reset Menu is no item. */
-    assert(rvx_stock_menu_item_set(0x0dad0899, 1) == BAD_ARGUMENT);
+    assert(rv_stock_menu_item_set(NULL, 0x0dad0899, 1) == BAD_ARGUMENT);
 }
 
 static int set_date(uint16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute,
                     uint8_t second)
 {
     struct rv_date_time t = {year, month, day, hour, minute, second, 0};
-    return rvx_stock_date_time_set(&t);
+    return rv_stock_date_time_set(NULL, &t);
 }
 
 static void test_date_time(void)
 {
-    assert(rvx_stock_date_time_set(NULL) == BAD_ARGUMENT);
-    assert(rvx_stock_date_time_get(NULL) == BAD_ARGUMENT);
+    assert(rv_stock_date_time_set(NULL, NULL) == BAD_ARGUMENT);
+    assert(rv_stock_date_time_get(NULL) == BAD_ARGUMENT);
     assert(set_date(1999, 12, 31, 0, 0, 0) == BAD_ARGUMENT);
     assert(set_date(2100, 1, 1, 0, 0, 0) == BAD_ARGUMENT);
     assert(set_date(2027, 0, 1, 0, 0, 0) == BAD_ARGUMENT);
@@ -463,9 +492,52 @@ static void test_date_time(void)
     assert(clock_offsets == 3 && reschedules == scheduled + 3);
     clock_now[DateTime_weekday] = 4;
     struct rv_date_time t;
-    assert(rvx_stock_date_time_get(&t) == OK);
+    assert(rv_stock_date_time_get(&t) == OK);
     assert(t.year == 2099 && t.month == 12 && t.day == 31);
     assert(t.hour == 23 && t.minute == 59 && t.second == 59 && t.weekday == 4);
+}
+
+/* While the iPod starts every call answers without touching Apple's objects. */
+static void test_before_ready(void)
+{
+    int32_t v = 7;
+    struct rv_time_zone zone;
+    struct rv_date_time now = {.year = 2026, .month = 1, .day = 1};
+    assert(rv_stock_setting_get(RV_STOCK_SETTING_CLOCK_24H, &v) == RV_NOT_READY);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_CLOCK_24H, 1) == RV_NOT_READY);
+    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == RV_NOT_READY);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 1) == RV_NOT_READY);
+    assert(rv_stock_date_time_set(NULL, &now) == RV_NOT_READY);
+    assert(rv_stock_time_zone(2, &zone) == RV_NOT_READY);
+    assert(v == 7 && !volume_gets);
+    started = 1;
+}
+
+static void test_eu_volume_limit(void)
+{
+    int32_t v = 7;
+    eu_region = 0;
+    assert(rv_stock_setting_get(RV_STOCK_SETTING_EU_VOLUME_LIMIT, &v) == RV_NOT_FOUND);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 1) ==
+           RV_NOT_FOUND);
+    assert(v == 7 && !eu_limit);
+    eu_region = 1;
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 2) ==
+           RV_BAD_ARGUMENT);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 1) == RV_OK);
+    assert(rv_stock_setting_get(RV_STOCK_SETTING_EU_VOLUME_LIMIT, &v) == RV_OK);
+    assert(v == 1 && eu_limit == 1);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 0) == RV_OK);
+    assert(!eu_limit);
+}
+
+static void test_volume_limit_locked(void)
+{
+    uint32_t (*method)(void *) = ceiling;
+    memcpy(volume_methods + Volume_ceiling_method, &method, sizeof method);
+    combination_lock = 1;
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_VOLUME_LIMIT, 0) == RV_READ_ONLY);
+    combination_lock = 0;
 }
 
 /* Settings > Backlight has no row for 15 s. */
@@ -475,20 +547,24 @@ static void test_backlight(void)
     assert(rvx_stock_setting_set(RV_STOCK_SETTING_BACKLIGHT, 3) == BAD_ARGUMENT);
     assert(!backlight_set);
     assert(rvx_stock_setting_set(RV_STOCK_SETTING_BACKLIGHT, 20) == OK);
-    assert(backlight_set == BacklightTimer_20s);
+    assert(backlight_set == BacklightTimer_20s && backlight_looks == 1);
 }
 
 int main(void)
 {
     setup();
+    test_before_ready();
     test_audiobook_speed();
     test_radio_region();
     test_time_zone();
     test_menu_items();
     test_date_time();
+    test_volume_limit_locked();
+    test_eu_volume_limit();
     test_backlight();
     int32_t v;
-    assert(rvx_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE + 1, &v) == BAD_ARGUMENT);
-    assert(rvx_stock_setting_set(RV_STOCK_SETTING_TIME_ZONE + 1, 0) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_get(RV_STOCK_SETTING_EU_VOLUME_LIMIT + 1, &v) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_get(RV_STOCK_SETTING_NONE, &v) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_set(RV_STOCK_SETTING_EU_VOLUME_LIMIT + 1, 0) == BAD_ARGUMENT);
     return 0;
 }

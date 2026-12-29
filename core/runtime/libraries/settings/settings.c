@@ -7,19 +7,20 @@
  * toggle does; the clock and the time zone go through Apple's setters. */
 
 #include "runtime/ui/screen.h"
+#include "runtime/services/dark.h"
 #include "resident/patch.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
 
-/* Settings > Backlight's choices in seconds, and the 15 s Apple keeps without
- * a row; -1 is Always On. */
+/* Settings > Backlight's choices in seconds; -1 is Always On. Apple also knows
+ * 15 s, which has no row: with it stored, the Settings list faults on the
+ * Backlight row's preview. */
 static const struct {
     int16_t seconds;
     uint16_t id;
 } backlight[] = {
-    {0, BacklightTimer_AlwaysOff}, {2, BacklightTimer_2s},
-    {5, BacklightTimer_5s},        {10, BacklightTimer_10s},
-    {15, BacklightTimer_15s},      {20, BacklightTimer_20s},
+    {0, BacklightTimer_AlwaysOff}, {2, BacklightTimer_2s},   {5, BacklightTimer_5s},
+    {10, BacklightTimer_10s},      {15, BacklightTimer_15s}, {20, BacklightTimer_20s},
     {30, BacklightTimer_30s},      {-1, BacklightTimer_AlwaysOn},
 };
 
@@ -138,6 +139,12 @@ static u32 volume_ceiling(void *volume)
     return RV_METHOD(volume, Volume_ceiling_method, u32 (*)(void *))(volume);
 }
 
+/* Whether the iPod has Settings > Volume Limit > EU Volume Limit. */
+static int eu_limited(void)
+{
+    return ((u32 (*)(void))ADDR_Platform_UsesVolumeWarningPolicy)() != 0;
+}
+
 static int locked(void)
 {
     void *lock = NATIVE_CALL(ScreenLockService_Get)();
@@ -176,6 +183,11 @@ static int rvx_stock_setting_get(u32 id, int32_t *out)
         return OK;
     case RV_STOCK_SETTING_VOLUME_CEILING:
         *out = (int32_t)volume_ceiling(volume);
+        return OK;
+    case RV_STOCK_SETTING_EU_VOLUME_LIMIT:
+        if (!eu_limited())
+            return NOT_FOUND;
+        *out = NATIVE_CALL(Settings_GetEUVolumeLimit)(browser(service)) != 0;
         return OK;
     case RV_STOCK_SETTING_BACKLIGHT:
         v = pref_get(service, Preference_BacklightTimer);
@@ -294,9 +306,18 @@ static int rvx_stock_setting_set(u32 id, int32_t value)
         if (value < 0 || (u32)value > volume_ceiling(volume))
             return BAD_ARGUMENT;
         if (locked())
-            return CONFLICT;
+            return RV_READ_ONLY;
         NATIVE_CALL(App_SetVolumeLimit)(app, (u32)value);
         NATIVE_CALL(App_ApplyVolume)(app, RV_FIELD(volume, Volume_current, u32));
+        NATIVE_CALL(SettingsModel_NotifyVolumeLimit)(model);
+        return OK;
+    case RV_STOCK_SETTING_EU_VOLUME_LIMIT:
+        if (value < 0 || value > 1)
+            return BAD_ARGUMENT;
+        if (!eu_limited())
+            return NOT_FOUND;
+        /* It also lowers a volume above the new ceiling. */
+        NATIVE_CALL(Settings_SetEUVolumeLimit)(browser(service), (u32)value);
         NATIVE_CALL(SettingsModel_NotifyVolumeLimit)(model);
         return OK;
     case RV_STOCK_SETTING_BACKLIGHT:
@@ -304,6 +325,7 @@ static int rvx_stock_setting_set(u32 id, int32_t value)
         for (unsigned i = 0; i < sizeof backlight / sizeof *backlight; i++)
             if (backlight[i].seconds == value && backlight[i].id != BacklightTimer_15s) {
                 NATIVE_CALL(SettingsModel_SetBacklightTimer)(model, backlight[i].id);
+                rvx_backlight_moved(); /* Always Off is not dark */
                 return OK;
             }
         return BAD_ARGUMENT;
@@ -435,8 +457,10 @@ static int radio_menu_row(void *model, unsigned menu, const uint8_t *row)
     return index + 1 < menu_count(menu) && row == menu_row(menu, index);
 }
 
-static int rvx_stock_menu_item_get(u32 item, int32_t *shown)
+int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
 {
+    if (!rvx_ready())
+        return RV_NOT_READY;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     unsigned menu = 0;
     uint8_t *row = find_menu_item(item, &menu);
@@ -453,8 +477,11 @@ static int rvx_stock_menu_item_get(u32 item, int32_t *shown)
  * list on screen: the checkmark, the item, the preference bit and the rows'
  * notification. Rows that share the preference bit change with it, and both
  * Radio rows change together. */
-static int rvx_stock_menu_item_set(u32 item, int32_t shown)
+int rv_stock_menu_item_set(rv_extension_handle self, uint32_t item, int32_t shown)
 {
+    (void)self;
+    if (!rvx_ready())
+        return RV_NOT_READY;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     void *model = NATIVE_CALL(SettingsModel_GetInstance)();
     unsigned menu = 0;
@@ -503,7 +530,7 @@ static int valid_date_time(const struct rv_date_time *t)
     return t->day >= 1 && t->day <= last && t->hour < 24 && t->minute < 60 && t->second < 60;
 }
 
-static int rvx_stock_date_time_get(struct rv_date_time *now)
+int rv_stock_date_time_get(struct rv_date_time *now)
 {
     uint8_t date[DateTime_bytes] = {0};
     if (!now)
@@ -523,8 +550,11 @@ static int rvx_stock_date_time_get(struct rv_date_time *now)
  * alarms. The clock's offset goes into Apple's preferences, which are saved
  * before sleep. A date across the zone's daylight-saving change moves the
  * clock an hour once Apple notices, as after Settings. */
-static int rvx_stock_date_time_set(const struct rv_date_time *now)
+int rv_stock_date_time_set(rv_extension_handle self, const struct rv_date_time *now)
 {
+    (void)self;
+    if (!rvx_ready())
+        return RV_NOT_READY;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     if (!now || !service || !valid_date_time(now))
         return BAD_ARGUMENT;
@@ -541,8 +571,10 @@ static int rvx_stock_date_time_set(const struct rv_date_time *now)
     return OK;
 }
 
-static int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
+int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 {
+    if (!rvx_ready())
+        return RV_NOT_READY;
     if (!zone || row < 0 || row >= TimeZone_Count)
         return BAD_ARGUMENT;
     int built = zones_open();
@@ -569,35 +601,16 @@ static int rvx_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 
 int rv_stock_setting_get(enum rv_stock_setting setting, int32_t *value)
 {
+    if (!rvx_ready())
+        return RV_NOT_READY;
     return rvx_stock_setting_get(setting, value);
 }
 
-int rv_stock_setting_set(enum rv_stock_setting setting, int32_t value)
+int rv_stock_setting_set(rv_extension_handle self, enum rv_stock_setting setting,
+                         int32_t value)
 {
+    if (!rvx_ready())
+        return RV_NOT_READY;
+    (void)self;
     return rvx_stock_setting_set(setting, value);
-}
-
-int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
-{
-    return rvx_stock_menu_item_get(item, shown);
-}
-
-int rv_stock_menu_item_set(uint32_t item, int32_t shown)
-{
-    return rvx_stock_menu_item_set(item, shown);
-}
-
-int rv_stock_date_time_get(struct rv_date_time *now)
-{
-    return rvx_stock_date_time_get(now);
-}
-
-int rv_stock_date_time_set(const struct rv_date_time *now)
-{
-    return rvx_stock_date_time_set(now);
-}
-
-int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
-{
-    return rvx_stock_time_zone(row, zone);
 }

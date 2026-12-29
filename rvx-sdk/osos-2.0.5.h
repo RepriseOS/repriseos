@@ -3372,6 +3372,7 @@ int SearchController_PlayRow(void *controller, int row);
 int SearchController_SelectRow(void *controller, int row, int changed);
 int SearchController_SortRows(void *controller, void *event);
 void SearchResultsList_Clear(void *list);
+void SearchResultsList_PushFront(void *list, const void *reference);
 int SearchResults_CountHits(void *results);
 void *SearchResults_Create(void *memory, uint32_t songs, uint32_t artists, uint32_t albums);
 void SearchResults_FreeScores(void *results);
@@ -4706,6 +4707,7 @@ extern const uint8_t GameSettings_Table[];
 extern const uint8_t GameSettings_TimeFormatTable[];
 extern void *const GamesMenuController_vtable[];
 extern void *const GamesMenuScreenController_vtable[];
+extern void *const GeniusMixesScreenController_vtable[];
 extern void *const GeniusSliderView_vtable[];
 extern void *Genius_Instance;
 extern void *const GenresController_vtable[];
@@ -8721,6 +8723,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SearchModule_PrepareService 0x080f8eb4
 #define ADDR_SearchModule_ReloadService 0x080f8e04
 #define ADDR_SearchResultsList_Clear 0x083d2ea8
+#define ADDR_SearchResultsList_PushFront 0x083d2dc8
 #define ADDR_SearchResults_CountHits 0x08164c18
 #define ADDR_SearchResults_Create 0x08164df4
 #define ADDR_SearchResults_FreeScores 0x08164c4c
@@ -10146,6 +10149,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameSettings_TimeFormatTable 0x089d297c
 #define ADDR_GamesMenuController_vtable 0x08988dbc
 #define ADDR_GamesMenuScreenController_vtable 0x0899c798
+#define ADDR_GeniusMixesScreenController_vtable 0x089a5dec
 #define ADDR_GeniusSliderView_vtable 0x08992d20
 #define ADDR_Genius_Instance 0x089d47c4
 #define ADDR_GenresController_vtable 0x089a7858
@@ -12885,6 +12889,8 @@ extern const uint8_t tt_driver_class[];
 #define GeniusMix_playing_view 0x58
 #define GeniusMix_building_view 0x6c
 #define GeniusMix_library_reference 0x1fc
+#define GeniusMixesScreenController_screen_definition 0xd4
+#define GeniusMixesScreenController_layout 0x104
 #define GeniusScreenController_screen_definition 0xd8
 #define GeniusScreenController_layout 0x108
 #define GeniusSliderView_well_left_cache 0xa8

@@ -15,20 +15,11 @@
 #include "rv_api.h"
 #include "rv_libc.h"
 
-/* The colour roles a canvas draws with, read on every rv_canvas_begin since a
- * theme may change them, then the zero line halfway between the separator and
- * dim. */
-enum rv_canvas_color {
-    RV_CANVAS_BACKGROUND,
-    RV_CANVAS_ACCENT,      /* the accent as text: a curve, the selected label */
-    RV_CANVAS_TEXT,
-    RV_CANVAS_ON_BAR,      /* text on the selection bar */
-    RV_CANVAS_PARAGRAPH,   /* titles, scales */
-    RV_CANVAS_DIM,         /* what has no effect: an unselected curve, an inactive value */
-    RV_CANVAS_SEPARATOR,   /* lines between cells, an off band */
-    RV_CANVAS_FILL,        /* the plot grid, the groove a bar moves in */
-    RV_CANVAS_ACCENT_WASH, /* the background tinted toward the accent: the selected cell or band */
-    RV_CANVAS_ZERO,        /* the zero line of a plot */
+/* A canvas draws with the colour roles (enum rv_color_role), read on every
+ * rv_canvas_begin since a theme may change them, and with one colour of its own: the
+ * zero line of a plot, halfway between the separator and dim. */
+enum {
+    RV_CANVAS_COLOR_ZERO = RV_COLOR_ROLE_COUNT,
     RV_CANVAS_COLOR_COUNT,
 };
 
@@ -108,13 +99,13 @@ RV_MODULE_CALL void rv_plot_curve(const struct rv_canvas *canvas, const struct r
 /* A row of cells across the canvas, each a paragraph-coloured title over a
  * large value. A separator line lies above and dividers between them. While
  * the selection bar in lists is rounded, each cell is a tile instead. A state
- * is one of the first three, with RV_CELL_MUTED added when the value plays no
+ * is one of the first three, with RV_CELL_STATE_MUTED added when the value plays no
  * part in what is chosen. */
 enum rv_cell_state {
-    RV_CELL_IDLE,
-    RV_CELL_SELECTED, /* tinted toward the accent: the wheel would edit it */
-    RV_CELL_EDITING,  /* a highlighted list row: the wheel edits it */
-    RV_CELL_MUTED = 4, /* the value reads inactive */
+    RV_CELL_STATE_IDLE,
+    RV_CELL_STATE_SELECTED, /* tinted toward the accent: the wheel would edit it */
+    RV_CELL_STATE_EDITING,  /* a highlighted list row: the wheel edits it */
+    RV_CELL_STATE_MUTED = 4, /* the value reads inactive */
 };
 RV_MODULE_CALL void rv_canvas_cells(const struct rv_canvas *canvas, int y, int height,
                                     const char *const *titles, const char *const *values,
@@ -140,12 +131,12 @@ RV_MODULE_CALL void rv_canvas_tile(const struct rv_canvas *canvas, int x, int y,
  * wheel is reported with the level it turned at in `depth`. Other releases
  * and the playback keys are the system's; the hold switch is consumed. */
 enum rv_editor_event {
-    RV_EDITOR_IGNORED, /* the input callback returns 0 */
-    RV_EDITOR_CONSUMED,
-    RV_EDITOR_WHEEL, /* input->delta at depth */
-    RV_EDITOR_DEEPER,
-    RV_EDITOR_BACK,
-    RV_EDITOR_RESET, /* what `depth` highlights returns to its default */
+    RV_EDITOR_EVENT_IGNORED, /* the input callback returns 0 */
+    RV_EDITOR_EVENT_CONSUMED,
+    RV_EDITOR_EVENT_WHEEL, /* input->delta at depth */
+    RV_EDITOR_EVENT_DEEPER,
+    RV_EDITOR_EVENT_BACK,
+    RV_EDITOR_EVENT_RESET, /* what `depth` highlights returns to its default */
 };
 struct rv_editor {
     uint8_t depth, depths;
@@ -164,8 +155,8 @@ static inline int rv_canvas_step(int value, int delta, int last)
     return next;
 }
 
-/* A picture the extension computes itself, as a BMap for rv_gfx_bmap and
- * rv_gfx_bmap_rows: RGB565 rows padded to a word after the BMap header, in a
+/* A picture the extension computes itself, as a BMap for rv_gfx_bitmap and
+ * rv_gfx_bitmap_rows: RGB565 rows padded to a word after the BMap header, in a
  * word aligned block RV_CANVAS_BMAP_BYTES(width, height) long. The core copies the
  * pixels to the screen on every draw, converting to the screen's format, so
  * the block is read during the draw only. */
@@ -177,5 +168,16 @@ static inline int rv_canvas_step(int value, int delta, int last)
  * its first pixel; row y starts RV_CANVAS_BMAP_PITCH(width) pixels after row
  * y - 1. */
 RV_MODULE_CALL uint16_t *rv_canvas_bmap(void *block, int width, int height);
+
+/* The size in pixels of a picture: a cover of rv_cover_get, rv_page_bitmap,
+ * rv_asset_load or one of the extension's own. 0 by 0 for NULL. */
+static inline void rv_bitmap_size(const void *bitmap, int *width, int *height)
+{
+    const uint8_t *bounds = bitmap ? (const uint8_t *)bitmap + BMap_bounds : NULL;
+    *width = bounds ? RV_FIELD(bounds, Rect_right, int32_t) - RV_FIELD(bounds, Rect_left, int32_t)
+                    : 0;
+    *height = bounds ? RV_FIELD(bounds, Rect_bottom, int32_t) - RV_FIELD(bounds, Rect_top, int32_t)
+                     : 0;
+}
 
 #endif

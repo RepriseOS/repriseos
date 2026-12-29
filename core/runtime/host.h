@@ -2,7 +2,7 @@
 #pragma once
 /* One vector per named site and core site, and 16 for raw sites (hooks.c).
  * A vector takes 12 resident bytes. */
-#define RVX_HOOK_SLOTS 465
+#define RVX_HOOK_SLOTS 483
 
 #ifndef __ASSEMBLER__
 #include "resident/panic/recovery.h"
@@ -85,7 +85,7 @@ struct rvx_host {
     void (*refresh_startup)(void);
     void (*library_steps)(int (*skip)(void *), void *arg);
     int (*crash_owner)(const struct panic_frame *, struct reprise_crash_owner *);
-    void (*sleep)(void), (*wake)(void);
+    void (*sleep)(void), (*wake)(void); /* around Apple's sleep */
 };
 /* The runtime's, the first thing in its image. */
 extern const struct rvx_host rvx_exports;

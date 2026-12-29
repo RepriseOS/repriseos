@@ -2,28 +2,67 @@
 
 A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple heap by the loader. Every module exports `rv_module_entry` (type `rv_module_entry_fn`), which returns a `struct rv_descriptor`. Modules other than `main` may return NULL if they declare no hooks or screens.
 
+`RV_EXTENSION(...)` writes the entry and the descriptor and defines `rv_self`, the extension's handle. It takes the fields of the table below.
+
+A module with work to do in its entry writes both itself:
+
+```c
+static rv_extension_handle self;
+
+RV_DESCRIPTOR(extension, RV_HOOKS(hooks), .unload = unload);
+
+const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
+{
+    self = handle;
+    prepare_tables();
+    return &extension;
+}
+```
+
 ## Descriptor
+
+`rvx-pack` checks the constant tables of a descriptor. It names the screen or row with a mistake.
 
 | Field | |
 |---|---|
-| `size` | `sizeof(struct rv_descriptor)` as built; the core refuses another size |
+| `size` | `sizeof(struct rv_descriptor)` as built. Core 3.0 takes this size alone. A later core can tell from it how to read an older module |
 | `hooks`, `hook_count` | `RV_HOOKS(array)`; bound in order; a conflict fails the load. Settings > Extensions names the extension that holds the site |
 | `settings`, `setting_count` | `RV_SETTINGS(array)` |
-| `screens`, `screen_count` | `RV_SCREENS(array)`; a screen kind the core does not know fails the load (API 2.38) |
+| `screens`, `screen_count` | `RV_SCREENS(array)`; a screen kind the core does not know fails the load |
 | `entries`, `entry_count` | `RV_ENTRIES(array)` |
 | `indicators`, `indicator_count` | `RV_INDICATORS(array)`, see [Status indicators](indicators.md) |
+| `controls`, `control_count` | `RV_CONTROLS(array)`, see [Now Playing controls](controls.md) |
 | `unload` | called before the hooks are unbound; may be NULL |
 | `setting_changed` | see [Settings](settings.md); may be NULL |
+| `ready` | runs once when the iPod has started, see [The start](#the-start); `main` only; may be NULL |
+| `event` | runs for the events the manifest lists for the module, see [Events](events.md) |
 | `service` | a table of the module's own functions for the extension's other modules and, for `main`, for other extensions; see [Services](#services); may be NULL |
+
+## The start
+
+The core loads your extension while the iPod reads its preferences. Hooks, settings, files, assets, texts, timers and `rv_stock_screen_replace` work from the start. Apple creates the player, the music library, its settings and the alarms after that. Until then:
+
+- Their calls return `RV_NOT_READY`. `rv_stock_date_time_get` works.
+- `rv_alarm_count`, `rv_alarm_tone_count` and `rv_sleep_timer_count` return 0, `rv_sleep_timer_minutes` returns -1 and `rv_alarm_tone_name` gives "".
+- `rv_calendar_name` and `rv_calendar_text` give "". The iPod reads the calendars after `ready`, see [Calendars](calendar.md#while-the-ipod-reads-the-calendars).
+- `rv_player_lock` returns NULL and `rv_player_playing` returns 0.
+
+The iPod reads the [contacts](contacts.md) in the background. Their calls can return `RV_NOT_READY` after `ready` too.
+
+`.ready = fn` in the descriptor runs once when they exist, before the first menu opens. Timers, posts and events come after it, also those started in the module entry. It runs before any screen opens: `rv_ui_push`, `rv_stock_screen_open`, `rv_media_library_reload` and `rv_media_library_reload_offer` return `RV_NOT_READY` in it.
+
+The first menu waits for `ready`. Start a timer in it for work that takes long. The order between extensions is open: a service of another extension may run before that extension's `ready`. The core refuses a module other than `main` that sets `ready`.
+
+The player and library calls also return `RV_NOT_READY` while a computer uses the iPod's disk. The events `disk-mode` and `library` tell when that ends.
 
 ## Versions
 
 `RV_API_MAJOR` and `RV_API_MINOR` in `rv_api.h` name the SDK. The manifest's `api` is the oldest core the extension runs on.
 
 - A core older than the manifest's `api` leaves the extension off.
-- `rvx-pack` refuses an `api` newer than the SDK, of another major, or below 2.12.
-- The struct layouts and exports that v0.5.5 released (API 2.21) are fixed. A later minor adds a field in reserved space, or at the end of a struct that carries its size. A later minor adds exports, and the core finds an export by its name.
-- The core refuses an extension packed with an SDK older than API 2.12, the oldest layout it reads. Settings > Extensions lists it as Incompatible.
+- `rvx-pack` refuses an `api` newer than the SDK or of another major.
+- The struct layouts and exports of API 3.0 are fixed once a release ships them. A later minor adds a field in reserved space, or at the end of a struct that carries its size. A later minor adds exports, and the core finds an export by its name. The named hook sites stay too, except [those that may change](hook-sites.md#sites-that-may-change).
+- The core refuses an extension packed with an SDK older than API 3.0. Settings > Extensions lists it as Incompatible.
 - API added after the last release may change until a release ships it.
 
 The core's services are exports of the library `core`. Every build imports from it without listing it. `core.toml` names each export with the API it appeared in. A module carries only the services it calls. An export newer than the manifest's `api` is an optional function: see [Optional functions](#optional-functions).
@@ -33,7 +72,7 @@ The core's services are exports of the library `core`. Every build imports from 
 | `trigger` in the manifest | Loaded | Unloaded |
 |---|---|---|
 | `always` | at boot; only the first module, `main` | when the iPod restarts |
-| `screen` | when a push looks up one of the ids in its `screens` list | when its last screen closes, unless `preload = "always"` |
+| `screen` | when a push looks up one of the ids in its `screens` list | when its last screen closes or a push of one fails, unless `preload = "always"` |
 | `manual` | `rv_module_load` | on `rv_module_unload` once its last screen closes, unless `preload = "always"` |
 
 A non-main module's hooks and screens are bound when it loads and dropped when it unloads. The unload does not wait for a handler that is running. See [Hooks in a module that unloads](#hooks-in-a-module-that-unloads).
@@ -42,7 +81,7 @@ A started extension's main module stays loaded until the iPod restarts. When a s
 
 `preload = "always"` loads a module with `main` and keeps it resident. An `optional` (default) or `never` module loads on its trigger. Reopening an unloaded screen runs its module entry again with fresh static storage. Keep state that must survive closing the screen in `main` or in an extension setting.
 
-On a hard disk the core keeps the file bytes of `optional` screen modules of at most 32 KB in memory, so opening the screen leaves the disk asleep. The copies go when less than 1 MB of heap is free. They return once there is room and the disk is running.
+On a hard disk the core keeps the file bytes of `optional` screen modules of at most 32 KB in memory, so opening the screen leaves the disk asleep. A core library is read from the disk when the first module that needs it loads. The copies go when less than 1 MB of heap is free. They return once there is room and the disk is running.
 
 ## Services
 
@@ -52,7 +91,7 @@ Each module's symbols are private. A module exposes functions by pointing its de
 
 - Call it from another module, usually `main`.
 - No code of the unloading module may wait on the stack then. A service function of it that called into `main` is such code.
-- A call from the module's own code, such as its timer or read callback, unloads the module within a second, after that code has returned (API 2.38). An `rv_module_load` before then keeps the module loaded with its state.
+- A call from the module's own code, such as its timer or read callback, unloads the module within a second, after that code has returned. An `rv_module_load` before then keeps the module loaded with its state.
 
 Between extensions, `rv_extension_service(id)` returns the `service` of the main module of the extension with manifest id `id` while it runs, or NULL. Call it on the UI task each time the table is needed. Use it for a dependency the caller works without. An extension that needs another to work lists it under `[libraries]`. The provider declares the table's struct and its manifest id in a header the caller includes.
 
@@ -60,12 +99,12 @@ Between extensions, `rv_extension_service(id)` returns the `service` of the main
 struct worker_service { int (*run)(const struct job *job); };
 /* in the manual module */
 static const struct worker_service service = {run};
-static const struct rv_descriptor module = {.size = sizeof module, .service = &service};
+RV_DESCRIPTOR(module, .service = &service);
 /* in main, after rv_module_load(self, 1) */
 const struct worker_service *worker = rv_module_service(self, 1);
 ```
 
-Extensions start one at a time, in path order, after the core has listed them all. An extension's entry finds no service of an extension later in that order. Fetch a service after boot, from a timer, a hook or a screen. `reprise_extension` in the entry lists every installed extension. One the core has yet to start reads as running.
+Extensions start one at a time, in path order, after the core has listed them all. An extension's entry finds no service of an extension later in that order. Fetch a service in `ready` or later, from a timer, a hook or a screen. `reprise_extension` in the entry lists every installed extension. One the core has yet to start reads as running.
 
 ## Libraries
 
@@ -73,7 +112,7 @@ A library is an extension whose functions other extensions call directly.
 
 - Its manifest says `library = true`, has no `category` and lists the functions in `exports`. Settings > Extensions lists it under Libraries.
 - Each export name starts with the library's id and an underscore: `dsp_biquad` for `dsp`. A `-` in the id is written as `_`. The `rv_` prefix is the core's.
-- A library has one module, no raw sites, no content folders and no `[libraries]`. Its entry returns NULL, or a descriptor with hooks and an unload callback.
+- A library has one module, no raw sites, no content folders and no `[libraries]`. Its entry returns NULL, or a descriptor with hooks, `ready` and an unload callback.
 - A library's hooks stay bound while it is loaded.
 - A caller lists the library's id under `[libraries]`, as `required` or `optional`. It lists at most four ids in all.
 - `rv.mk` finds the library's directory under `LIBRARY_PATH` (`..` by default) and adds it to the include path.
@@ -116,27 +155,33 @@ An optional library's function is NULL when the library is missing, failed to lo
 
 ## The `reprise` library
 
-The core answers the library id `reprise` itself. List it under `optional`. `reprise.toml` declares it and `reprise.h` declares its functions.
+RepriseOS answers the library id `reprise` itself. `reprise.toml` declares it and `reprise.h` declares its functions. Another core with the same API may lack it.
+
+- List it under `required` when the extension is of no use without it. A module that calls it does not load on a core that lacks it. The extension does not start when that module is `main`.
+- List it under `optional` when the extension can do without it. Its functions are NULL on a core that lacks it. Call them as [Optional functions](#optional-functions) describes.
+
+Only the Extensions manager gets `reprise_extension_startup_set` and `reprise_restart`. In any other extension they are NULL under `optional`. Under `required` a module that calls them does not load.
 
 | Function | Returns |
 |---|---|
-| `reprise_legacy_preference(key, data, capacity)` | the stored value of an old firmware preference, copied into `data`; the bytes copied, 0 when absent |
 | `reprise_extension_count()` | the number of installed extensions, refused files included |
 | `reprise_extension(index, &out)` | an installed extension: its manifest texts, its state or the reason it fails to start, and the heap it holds and has held at most; 0 past the last |
 | `reprise_extension_library(index, n, &optional)` | the id of manifest library `n` of extension `index`, required ones first; NULL past the last |
 | `reprise_extension_loaded(index)` | 1 if the package started and remains loaded, 0 otherwise. Unused libraries still report `RUNNING` through `reprise_extension` for compatibility. |
 | `reprise_core_bytes()` | the heap of the runtime image and its own screens |
 | `reprise_extension_logging(index)` | the [Logging](logging.md) switch of extension `index`: `REPRISE_SWITCH_NONE` when it declares none or is not running, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
-| `reprise_extension_set_logging(index, state)` | stores `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full; `RV_BAD_ARGUMENT` for another `state` |
-| `reprise_extension_startup(index)` | whether extension `index` starts at the next boot (API 2.34): `REPRISE_SWITCH_NONE` for a library, a refused file or the Extensions manager, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
-| `reprise_extension_set_startup(index, state)` | takes `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` and returns `RV_OK` before the disk has it; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`. A task of the core saves it in `/Reprise/Data/Core/Extensions`. When that fails, `reprise_extension_startup` returns the saved state again |
+| `reprise_extension_logging_set(index, state)` | stores `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` in the extension's settings: `RV_OK`; `RV_NOT_FOUND` when it declares none or is not running; `RV_NO_MEMORY` when the store is full; `RV_BAD_ARGUMENT` for another `state` |
+| `reprise_extension_smooth_motion(index)` | the Smooth Motion switch of extension `index`: `REPRISE_SWITCH_NONE` without the capability `smooth-motion` or while it is not running, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
+| `reprise_extension_smooth_motion_set(index, state)` | stores the switch, with the results of `reprise_extension_logging_set` |
+| `reprise_extension_startup(index)` | whether extension `index` starts at the next boot: `REPRISE_SWITCH_NONE` for a library, a refused file or the Extensions manager, else `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` |
+| `reprise_extension_startup_set(index, state)` | takes `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` and returns `RV_OK` before the disk has it; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`. A task of the core saves it in `/Reprise/Data/Core/Extensions`. When that fails, `reprise_extension_startup` returns the saved state again |
 | `reprise_extension_pending(index)` | 1 if the choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |
 | `reprise_restart_pending()` | 1 if any extension has a pending choice |
-| `reprise_restart()` | saves the choices and the settings and restarts the iPod while a change is pending; otherwise `RV_CONFLICT`, also when the choices could not be saved |
+| `reprise_restart()` | saves the choices and the settings and restarts the iPod while a change is pending. `RV_NOT_FOUND` without a pending change, `RV_NOT_READY` while the save waits, `RV_DISK_ERROR` when it failed |
 
-The switch getters and setters share `enum reprise_switch` (API 2.38). `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
+The switch getters and setters share `enum reprise_switch`. `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
 
-Only `extension-management` can import `reprise_extension_set_startup` and `reprise_restart`. The Extensions extension shows these functions in Settings > Extensions.
+The Extensions extension shows these functions in Settings > Extensions.
 
 ## Build rules
 
@@ -206,16 +251,14 @@ A handler that picks a view by id passes the id through `rv_ui_stock_view` first
 
 ## Resources for Apple tables
 
-`rv_resource_text(self, id)` (API 2.19) returns a string resource id for an extension text such as `RV_TEXT(title)` or a stock text such as `RV_TEXT_STOCK(custom)`. The resource keeps its id when the language changes. The runtime updates its text before Apple rebuilds the views. Missing or empty text returns 0.
-
-`rv_resource_string(self, text)` copies a literal string and keeps that copy across language changes. Use it for tables Apple reads by resource id, such as a row added with `RV_HOOK_POINTER`.
+`rv_resource_text(self, id)` returns a string resource id for an extension text such as `RV_TEXT(title)` or a core word such as `RV_TEXT_CORE(custom)`. The resource keeps its id when the language changes. The runtime updates its text before Apple rebuilds the views. Missing or empty text returns 0. Use it for tables Apple reads by resource id, such as a row added with `RV_HOOK_POINTER`.
 
 `rv_resource_bmap(self, bmap)` returns a bitmap resource id for a copy of a BMap the extension built. Use it for an Apple view that names its bitmap by resource id.
 
 - `rv_resource_bmap_update(self, id, bmap)` copies a BMap of the same size over it in place. The views on it draw the new pixels when they next redraw.
 - A BMap of another size replaces the copy under the same id. First point every view that shows the id elsewhere.
 - The copy stays until the iPod restarts, as a string resource does.
-- `rv_resource_string`, `rv_resource_text` and `rv_resource_bmap` return 0 when the ids or the heap run out.
+- `rv_resource_text` and `rv_resource_bmap` return 0 when the ids or the heap run out.
 - `rv_resource_bmap` and `rv_resource_bmap_update` return 0 for a BMap whose rows and palette overrun its payload.
 - Each string or bitmap resource takes one of the extension's resource ids; see [Resource ids](ui.md#resource-ids).
 - Make a copy built from stock artwork again when [`rv_ui_redraw_count()`](ui.md#redraws) changes.

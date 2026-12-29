@@ -26,7 +26,7 @@ struct rvx_texts {
 };
 
 /* The text of `id`: the runtime's pool for a NULL package or an id with
- * RV_TEXT_STOCK_BIT, else the package's. "" for 0, for an id past the pool
+ * RV_TEXT_CORE_BIT, else the package's. "" for 0, for an id past the pool
  * and while the package has no pool. */
 const char *rvx_text(const Pkg *, uint16_t id);
 /* Reads the pool of `p` in the locale, else the language, else English; for

@@ -19,7 +19,7 @@
 
 static void *service(void)
 {
-    return NATIVE_CALL(AlarmsService_Get)();
+    return rvx_ready() ? NATIVE_CALL(AlarmsService_Get)() : NULL;
 }
 
 static void mark_changed(void *s)
@@ -66,7 +66,8 @@ static u32 hold_selected(void *s, int hold, const void *next)
 }
 
 RVX_BOOT_DATA static const struct rvx_hook hold_hook = {
-    RV_SITE_AlarmsService_HoldSelectedAlarm_slot, (u32)hold_selected, 0, 0, 0};
+    RV_SITE_AlarmsService_HoldSelectedAlarm_slot, (u32)hold_selected, 0,
+    RV_HOOK_MODE_FILTER, 0};
 
 RVX_BOOT void rvx_alarms_bind(void)
 {
@@ -107,6 +108,8 @@ int rvx_sleep_timer_minutes(int choice)
 
 int rvx_sleep_timer_get(int *choice, u32 *minutes_left)
 {
+    if (!rvx_ready())
+        return RV_NOT_READY;
     void *s = service();
     void *app = *(void **)ADDR_App;
     if (!s || !app)
@@ -121,6 +124,8 @@ int rvx_sleep_timer_get(int *choice, u32 *minutes_left)
 
 int rvx_sleep_timer_set(int choice)
 {
+    if (!rvx_ready())
+        return RV_NOT_READY;
     void *s = service();
     if (!s || choice < 0 || choice >= rvx_sleep_timer_count())
         return BAD_ARGUMENT;

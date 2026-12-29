@@ -233,6 +233,35 @@ static inline int osos_file_open(const struct osos_path *path, uint32_t mode,
     return ((fn)ADDR_File_OpenLegacyPath)(path, FileFork_Data, mode, handle);
 }
 
+/* Opens a file as File_OpenLegacyPath does. Returns 0 or a FileStatus_ value.
+ * FileHandle_OpenNative leaves FileHandle_status alone when another handle
+ * excludes this one, and the allocation holds what was in the heap. The field
+ * therefore starts as that result. A write that creates its file can answer
+ * FileStatus_NotFound with the handle open. The same status without an open
+ * handle says that the folder is missing. */
+static inline int osos_file_open_status(const struct osos_path *path, int write,
+                                        void **handle)
+{
+    typedef void *(*new_fn)(uint32_t);
+    typedef void *(*open_fn)(void *, const char *, int, int, uint32_t, int, int);
+    typedef int (*close_fn)(void *);
+    uint8_t *h = ((new_fn)ADDR_Runtime_OperatorNew)(FileHandle_bytes);
+    if (!h)
+        return FileStatus_NoSlot;
+    *(int *)(void *)(h + FileHandle_status) = FileStatus_OpenForWrite;
+    ((open_fn)ADDR_FileHandle_Open)(h, path->text, !write, path->volume,
+                                    FileHandle_DefaultBufferBytes,
+                                    FileHandle_DefaultBufferCount, 0);
+    int status = *(int *)(void *)(h + FileHandle_status);
+    if (status && !(write && status == FileStatus_NotFound &&
+                    ((close_fn)ADDR_FileHandle_IsOpen)(h))) {
+        ((close_fn)ADDR_File_CloseLegacyHandle)(h);
+        return status;
+    }
+    *handle = h;
+    return 0;
+}
+
 static inline int osos_file_read(void *handle, void *data, uint32_t bytes,
                                  uint32_t *read)
 {
@@ -321,6 +350,14 @@ static inline void osos_string_init_bytes(struct osos_string *string, const void
 {
     typedef void (*fn)(struct osos_string *, const void *, uint32_t, void *);
     ((fn)ADDR_CppString_InitBytes)(string, data, size, allocator);
+}
+
+static inline void osos_string_init_text(struct osos_string *string, const char *text)
+{
+    uint32_t allocator = 0, length = 0;
+    while (text[length])
+        length++;
+    osos_string_init_bytes(string, text, length, &allocator);
 }
 
 static inline void osos_string_stream_init(void *stream, struct osos_string *string,

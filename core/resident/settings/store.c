@@ -157,11 +157,13 @@ int reprise_records_save(const char *primary, const char *bak, uint32_t *data,
     return reprise_preferences_write(primary, data, data[2]);
 }
 
-void reprise_store_flush(void)
+int reprise_store_flush(void)
 {
-    if (!dirty || blocked)
-        return;
+    if (!dirty)
+        return 1;
     uint32_t previous[CAPACITY];
-    if (reprise_records_save(file, backup, store, previous, CAPACITY))
-        dirty = migrating = 0;
+    if (blocked || !reprise_records_save(file, backup, store, previous, CAPACITY))
+        return 0;
+    dirty = migrating = 0;
+    return 1;
 }

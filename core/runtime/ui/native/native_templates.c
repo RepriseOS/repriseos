@@ -100,6 +100,10 @@ int core_templates_coverless(uint32_t layout)
  *   Cover Flow it leaves and returns in place with the list.
  * - Cover Flow stays on screen until the menu without covers slid back, by
  *   its style for the menu with covers.
+ *
+ * The full-screen background holds still for a full screen, and stays under one that has
+ * none. It hides after the slide here: the photos of the slideshow show in a display
+ * layer below the window.
  */
 static void restyle_templates(void)
 {
@@ -107,6 +111,10 @@ static void restyle_templates(void)
     const uint8_t *covers = template_view(RES_MenuPreview_Artwork_Template);
     uint8_t *background = template_view(RES_Background_Template);
     uint8_t *flow = template_view(RES_CoverFlow_Template);
+    uint8_t *full = template_view(RES_FullScreenImage_Template);
+    if (full)
+        full[TemplateView_leave_styles + LayoutKind_FullScreen] =
+            InstanceStyle_InPlaceAfterSlides;
     if (settings && covers && background && flow) {
         for (uint32_t i = 0; i < sizeof coverless_panes / sizeof coverless_panes[0];
              i++) {
@@ -146,7 +154,7 @@ static u32 restyle(u32 manager, u32 layout, const void *next)
 }
 
 static const struct rvx_hook restyle_hook = {RV_SITE_UI_DisplayPreparedLayout_call,
-                                             (u32)restyle, 0, 0, 0};
+                                             (u32)restyle, 0, RV_HOOK_MODE_FILTER, 0};
 
 void core_templates_register(void)
 {
@@ -156,7 +164,10 @@ void core_templates_register(void)
 /* Stock firmware gives the Brightness template enter and leave styles only for
  * a split list (the window slides in from the right and back out); template
  * `id`'s copy gets them for every list kind a core screen opens from. The
- * bank's copy is changed in place, before the template is built from it. */
+ * bank's copy is changed in place, before the template is built from it.
+ *
+ * It hides for another full screen. The canvas's template is a copy of the
+ * full-screen background's, which holds still for one. */
 static void slide_like_brightness(uint32_t id)
 {
     static const uint8_t kinds[] = {LayoutKind_Menu, LayoutKind_SplitList,
@@ -178,7 +189,27 @@ static void slide_like_brightness(uint32_t id)
             to[TemplateStyle_leave + b] = from[TemplateStyle_leave + b];
         }
     }
+    uint8_t *full = style_record(copy, LayoutKind_FullScreen);
+    if (full)
+        full[TemplateStyle_leave] = full[TemplateStyle_leave + 1] =
+            InstanceStyle_InPlace;
     ((uint8_t *)block.data)[TemplateResource_has_styles] = 1;
+}
+
+/* The template of the fixed rows shows, hides and stays without a movement. Its
+ * source, the full-screen background, moves to a layer of its own. */
+static void stay_in_place(uint32_t id)
+{
+    uint32_t bytes;
+    struct core_block block;
+    const void *copy = stock(Resource_TMLT, id, &bytes);
+    if (!copy || !core_block_at(copy, 0, &block))
+        return;
+    for (uint32_t kind = 0; kind <= LayoutKind_System; kind++) {
+        uint8_t *record = style_record(copy, kind);
+        for (uint32_t i = 0; record && i < TemplateStyle_bytes; i++)
+            record[i] = InstanceStyle_InPlace;
+    }
 }
 
 /* A template's container carries its View's id with the top bit set, which is
@@ -413,35 +444,19 @@ static int write_slider(struct core_writer *w, uint32_t t, const void *views)
     return 1;
 }
 
-/* Canvas: two copies of the full-screen image view with the canvas type. The
- * first is the canvas below the title bar; the second is the strip behind the
- * bar, where the runtime paints only the background, or a full-screen canvas's
- * top rows. The template sits under the status bar's (below_status_bar). Zero
- * edge offsets with mode 0 fill the parent. */
+/* Canvas: a copy of the full-screen image view with the canvas type. canvas.c
+ * keeps the drawing to the rows the template has at the moment. The template sits
+ * under the status bar's (below_status_bar). */
 static int write_canvas(struct core_writer *w, uint32_t t, const void *views)
 {
     struct core_block image;
     if (!core_block_at(views, 0, &image) || image.bytes < View_options_bytes)
         return 0;
-    uint32_t canvas[] = {ViewDescriptor_top_offset, RVX_TITLE_BAR,
-                         ViewDescriptor_id,         t + 1,
-                         ViewDescriptor_type,       CORE_VIEW_CANVAS};
-    uint32_t strip[] = {ViewDescriptor_bottom_offset,
-                        RVX_TITLE_BAR,
-                        ViewDescriptor_bottom_anchor_mode,
-                        AnchorMode_Height,
-                        ViewDescriptor_id,
-                        t + 2,
-                        ViewDescriptor_type,
-                        CORE_VIEW_CANVAS};
-    core_write_word(w, 2);
+    uint32_t canvas[] = {ViewDescriptor_id, t + 1, ViewDescriptor_type, CORE_VIEW_CANVAS};
+    core_write_word(w, 1);
     uint32_t begin = core_write_block_begin(w, CORE_VIEW_CANVAS);
     core_write_copy(w, image.data, image.bytes, canvas,
                     sizeof canvas / sizeof canvas[0] / 2);
-    core_write_block_end(w, begin);
-    begin = core_write_block_begin(w, CORE_VIEW_CANVAS);
-    core_write_copy(w, image.data, image.bytes, strip,
-                    sizeof strip / sizeof strip[0] / 2);
     core_write_block_end(w, begin);
     return 1;
 }
@@ -609,7 +624,10 @@ static const struct {
 } templates[CORE_TEMPLATES] = {
     [CORE_TEMPLATE_SLIDER] = {RES_Settings_Brightness_Template, 3, write_slider, 1},
     [CORE_TEMPLATE_EMPTY] = {RES_Calendar_Empty_Template, 2, write_empty, 0},
-    [CORE_TEMPLATE_CANVAS] = {RES_FullScreenImage_Template, 3, write_canvas, 1},
+    [CORE_TEMPLATE_CANVAS] = {RES_FullScreenImage_Template, 2, write_canvas, 1},
+    [CORE_TEMPLATE_CANVAS_SECOND] = {RES_FullScreenImage_Template, 2, write_canvas, 1},
+    [CORE_TEMPLATE_CANVAS_FIXED] = {RES_FullScreenImage_Template, 2, write_canvas, 0},
+    [CORE_TEMPLATE_DRAWN] = {RES_FullScreenImage_Template, 2, write_canvas, 0},
 };
 
 static uint32_t built[CORE_TEMPLATES]; /* 0 until built */
@@ -622,7 +640,39 @@ uint32_t core_template(enum core_template which)
         build(templates[which].stock, templates[which].ids, templates[which].write);
     if (id && templates[which].slides)
         slide_like_brightness(id);
-    if (id && construct(id, which == CORE_TEMPLATE_CANVAS))
+    if (id && which >= CORE_TEMPLATE_CANVAS_FIXED)
+        stay_in_place(id);
+    if (id && construct(id, which >= CORE_TEMPLATE_CANVAS && which != CORE_TEMPLATE_DRAWN))
         built[which] = id;
     return built[which];
+}
+
+uint32_t core_template_built(enum core_template which)
+{
+    return built[which];
+}
+
+uint32_t core_canvas_template(int slot)
+{
+    return core_template(slot ? CORE_TEMPLATE_CANVAS_SECOND : CORE_TEMPLATE_CANVAS);
+}
+
+uint32_t core_canvas_built(int slot)
+{
+    return built[slot ? CORE_TEMPLATE_CANVAS_SECOND : CORE_TEMPLATE_CANVAS];
+}
+
+void core_templates_hide_background(int hidden)
+{
+    static uint8_t is_hidden, shared;
+    uint8_t *view = template_view(RES_FullScreenImage_Template);
+    if (!view || is_hidden == hidden)
+        return;
+    is_hidden = (uint8_t)hidden;
+    /* A shared one moves to a layer of its own for a full screen, and shows. */
+    uint8_t *style = view + TemplateView_shared_styles + LayoutKind_FullScreen;
+    if (hidden)
+        shared = *style;
+    *style = hidden ? InstanceStyle_InPlace : shared;
+    RV_METHOD(view, View_show_method, void (*)(void *, int))(view, !hidden);
 }

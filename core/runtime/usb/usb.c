@@ -99,8 +99,13 @@ int rvx_usb_connected(void)
            NATIVE_CALL(USBController_IsSessionValid)(RV_FIELD(usb, USBDevice_controller, void *));
 }
 
-static void restart_event(struct rvx_ui_timer *);
-static struct rvx_ui_timer restart_timer = {.fired = restart_event};
+static void restart(struct rvx_ui_timer *timer)
+{
+    (void)timer;
+    rvx_usb_start_connection();
+}
+
+static struct rvx_ui_timer restart_timer = {.fired = restart};
 static volatile uint8_t restart_pending;
 /* The flag of the accessory session that asked for the restart. */
 static volatile uint8_t *volatile session_restarting;
@@ -144,12 +149,6 @@ void rvx_usb_start_connection(void)
     restart_pending = 0;
 }
 
-static void restart_event(struct rvx_ui_timer *timer)
-{
-    (void)timer;
-    rvx_usb_start_connection();
-}
-
 int rvx_usb_restart(volatile uint8_t *restarting)
 {
     rvx_ui_timer_init(&restart_timer);
@@ -191,7 +190,7 @@ static PATCH_ARM u32 disk_request(void *app, const void *next)
         return rvx_next(next, (u32)app, 0, 0, 0, 0, 0);
     if (picker && state == READY) {
         if (!poll)
-            poll = rv_timer_start((rv_extension_handle)picker, 100, 1, update, NULL);
+            poll = rvx_timer_repeat_in_dark(picker, 100, update, NULL);
         if (!poll) /* no memory: Apple's disk mode */
             return rvx_next(next, (u32)app, 0, 0, 0, 0, 0);
         state = REQUESTED;
@@ -219,7 +218,7 @@ static void drop_held(void)
 static void stop_poll(void)
 {
     if (poll)
-        rv_timer_stop((rv_extension_handle)picker, poll);
+        rv_timer_stop((rv_extension_handle)picker, &poll);
     poll = NULL;
 }
 
@@ -228,7 +227,7 @@ static int acquire(void)
     /* Extensions load before Apple creates the App: no disk mode then. */
     void *app = *(void **)ADDR_App;
     if (app && RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
-        return CONFLICT;
+        return RV_NOT_READY;
     if (picker || holder)
         return OK;
     int result = rvx_bind_core(gates);
@@ -245,7 +244,7 @@ static void release(void)
     }
 }
 
-int rv_usb_hold_disk(rv_extension_handle self, int hold)
+int rv_usb_disk_hold(rv_extension_handle self, int hold)
 {
     Pkg *p = (Pkg *)self;
     if (!p)
@@ -290,10 +289,10 @@ static void update(void *arg)
         state = READY;
         stop_poll();
         if (delivered)
-            notify(notify_arg, RV_USB_DISCONNECTED);
+            notify(notify_arg, RV_USB_EVENT_DISCONNECTED);
     } else if (state == REQUESTED && !missing) {
         state = ASKING;
-        notify(notify_arg, RV_USB_COMPUTER);
+        notify(notify_arg, RV_USB_EVENT_COMPUTER);
     } else if (state == FUNCTION) {
         const struct rvx_usb_function_calls *c = function();
         if (c)
@@ -346,7 +345,7 @@ int rv_usb_select(rv_extension_handle self, enum rv_usb_mode mode)
 {
     if (!self || picker != (Pkg *)self || state != ASKING || !rvx_usb_connected())
         return NOT_BOUND;
-    if (mode == RV_USB_FUNCTION) {
+    if (mode == RV_USB_MODE_FUNCTION) {
         if (holder)
             return CONFLICT;
         const struct rvx_usb_function_calls *c = function();
@@ -357,13 +356,13 @@ int rv_usb_select(rv_extension_handle self, enum rv_usb_mode mode)
         }
         return result;
     }
-    if (mode != RV_USB_DISK && mode != RV_USB_CHARGE)
+    if (mode != RV_USB_MODE_DISK && mode != RV_USB_MODE_CHARGE)
         return BAD_ARGUMENT;
-    if (mode == RV_USB_DISK && holder)
+    if (mode == RV_USB_MODE_DISK && holder)
         return CONFLICT;
-    state = mode == RV_USB_DISK ? DISK : CHARGE;
+    state = mode == RV_USB_MODE_DISK ? DISK : CHARGE;
     void *app = *(void **)ADDR_App;
-    if (mode == RV_USB_DISK && held && app) {
+    if (mode == RV_USB_MODE_DISK && held && app) {
         held = 0;
         NATIVE_CALL(App_HandleDiskModeRequest)(app);
     }
@@ -389,5 +388,5 @@ void rvx_usb_forget(Pkg *p, const struct rvx_module *m)
          (uintptr_t)notify_arg - (uintptr_t)m->image < m->size))
         rv_usb_watch((rv_extension_handle)p, NULL, NULL);
     if (p == holder && m == p->modules)
-        rv_usb_hold_disk((rv_extension_handle)p, 0);
+        rv_usb_disk_hold((rv_extension_handle)p, 0);
 }

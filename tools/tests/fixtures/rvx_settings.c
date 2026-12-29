@@ -12,6 +12,7 @@
 #define _Static_assert(...)
 #include "../../../core/runtime/internal.h"
 #include "../../../core/runtime/runtime.h"
+#include "../../../core/runtime/loader/package.h"
 #include "../../../core/apple/osos.h"
 #include "../../../rvx-sdk/rv_api.h"
 #include "../../../rvx-sdk/rv_debug.h"
@@ -24,13 +25,14 @@ struct fake {
     int exists;
 };
 
-struct rvx_file {
+/* What a File * points to here. */
+struct handle {
     struct fake *file;
     u32 pos;
 };
 
 static struct fake files[16];
-static unsigned opens, lists, blocks, fail_alloc, fail_open;
+static unsigned opens, lists, blocks, fail_alloc, fail_open, fail_write, writes;
 static int32_t counted;
 static uint16_t changed_key;
 
@@ -67,32 +69,38 @@ int rvx_file_open(Pkg *p, const char *name, int mode, File **out)
     if (fail_open && !--fail_open)
         return NO_MEMORY;
     struct fake *f = lookup(name);
-    if (!f && mode == 2)
+    if (!f && mode == RV_FILE_WRITE)
         f = put(name, 0, "", 0);
     if (!f)
         return NOT_FOUND;
-    *out = calloc(1, sizeof **out);
-    (*out)->file = f;
+    struct handle *h = calloc(1, sizeof *h);
+    h->file = f;
+    *out = (File *)h;
     return OK;
 }
 
 int rvx_file_read(Pkg *p, File *f, void *out, u32 bytes, u32 *got)
 {
     (void)p;
-    u32 left = f->file->size - f->pos;
+    struct handle *h = (struct handle *)f;
+    u32 left = h->file->size - h->pos;
     *got = bytes < left ? bytes : left;
-    memcpy(out, f->file->data + f->pos, *got);
-    f->pos += *got;
+    memcpy(out, h->file->data + h->pos, *got);
+    h->pos += *got;
     return OK;
 }
 
 int rvx_file_write(Pkg *p, File *f, const void *data, u32 bytes)
 {
     (void)p;
-    memcpy(f->file->data + f->pos, data, bytes);
-    f->pos += bytes;
-    if (f->file->size < f->pos)
-        f->file->size = f->pos;
+    struct handle *h = (struct handle *)f;
+    writes++;
+    if (fail_write)
+        return RV_DISK_ERROR;
+    memcpy(h->file->data + h->pos, data, bytes);
+    h->pos += bytes;
+    if (h->file->size < h->pos)
+        h->file->size = h->pos;
     return OK;
 }
 
@@ -112,7 +120,7 @@ int rvx_file_delete(Pkg *p, const char *name)
     return OK;
 }
 
-int rvx_folder_list(Pkg *p, const char *name, ListFn each, void *arg)
+int rvx_file_list(Pkg *p, const char *name, ListFn each, void *arg)
 {
     (void)p;
     assert(!strcmp(name, ".settings"));
@@ -192,8 +200,37 @@ void rvx_reset_startup(void)
 {
 }
 
+/* `available` reads what setting_changed built. */
+static unsigned asked, asked_after;
+void rvx_menus_ask(Pkg *p) { (void)p, asked++, asked_after = changed_key; }
 void rvx_menus_settings_reset(void)
 {
+}
+
+int rvx_package_lists(const Pkg *p, struct rvx_lists *lists)
+{
+    (void)p, (void)lists;
+    return NOT_FOUND;
+}
+
+void rvx_files_save(Pkg *p, const struct rvx_module *m)
+{
+    (void)p, (void)m;
+}
+
+void rvx_events_deliver(void)
+{
+}
+
+int rvx_on_ui_task(void)
+{
+    return 1;
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load)
+{
+    (void)load;
+    return NULL;
 }
 
 #undef rvx_trace
@@ -218,11 +255,12 @@ void rvx_save_soon(void)
     saves_wanted = 1;
 }
 
-void rvx_finish_saves(void)
+int rvx_finish_saves(void)
 {
     if (saves_wanted)
-        rvx_logging_save();
+        rvx_switches_save();
     saves_wanted = 0;
+    return 1;
 }
 
 static void changed(uint16_t key)
@@ -274,7 +312,9 @@ int main(void)
     assert(!opens && !blocks && !counted);
 
     /* A first write makes the record; the flush makes its file. */
+    asked = 0;
     assert(rvx_set_int(p, 4, 6) == OK && changed_key == 4);
+    assert(asked == 1 && asked_after == 4);
     assert(!opens && rvx_get_int(p, 4) == 6);
     assert(rvx_write_setting(p, 0x77, 4, blob, sizeof blob) == OK);
     rvx_flush();
@@ -282,6 +322,22 @@ int main(void)
     rvx_settings_load(p);
     assert(lists == 1);
 
+    /* A setting the disk refuses stays unwritten until a later save writes it. It
+     * counts for its own extension alone. */
+    static Pkg other;
+    writes = 0;
+    assert(!rvx_settings_dirty(p));
+    assert(rvx_set_int(p, 4, 5) == OK && rvx_settings_dirty(p));
+    fail_write = 1;
+    rvx_flush();
+    assert(rvx_settings_dirty(p) && !rvx_settings_dirty(&other) && writes == 1);
+    fail_write = 0;
+    rvx_flush();
+    assert(!rvx_settings_dirty(p) && writes == 2);
+    assert(rvx_set_int(p, 4, 6) == OK);
+    rvx_flush();
+    rvx_flush();
+    assert(writes == 3);
     /* The Logging switch moves before its file, which takes no other record along. */
     p = boot();
     rvx_settings_load(p);
@@ -297,6 +353,15 @@ int main(void)
     assert(rvx_set_int(p, 4, 6) == OK);
     rvx_flush();
     lookup(log_name)->exists = 0;
+    /* So does the Smooth Motion switch. */
+    char motion_name[15];
+    filename(RV_SETTING_KEY_SMOOTH_MOTION, motion_name);
+    p->smooth_motion = REPRISE_SWITCH_OFF;
+    opens = 0;
+    assert(rvx_set_smooth_motion(p, 1) == OK && !opens);
+    rvx_finish_saves();
+    assert(opens == 1 && lookup(motion_name) && lookup(motion_name)->data[2] == 1);
+    lookup(motion_name)->exists = 0;
     p = boot();
     lists = 1;
 
@@ -346,6 +411,7 @@ int main(void)
     for (unsigned i = 0; i < 16; i++)
         assert(!files[i].exists);
     assert(!blocks && !counted && changed_key == 0xffff);
+    assert(asked_after == 0xffff);
     opens = 0;
     assert(rvx_get_int(p, 4) == 3 && !opens);
 

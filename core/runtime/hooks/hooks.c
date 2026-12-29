@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/internal.h"
 #include "runtime/host.h"
+#include "runtime/loader/manifest_lists.h"
+#include "runtime/loader/package.h"
 #include "resident/patch.h"
 #include "osos.h"
 #include "rv_sites.h"
 #include "core_sites.h"
+#include "rv_api.h"
 #include "rvx_sites.h"
 
 /* A site as the code below uses it. `check` is the CHECK of a named site's stock
@@ -94,6 +97,12 @@ static int reserved(u32 a)
     return 0;
 }
 
+/* A BL, also one with a condition. */
+static int is_call(u32 word)
+{
+    return (word >> 24 & 15) == 11 && word >> 28 != 15;
+}
+
 static u32 address_of(unsigned row)
 {
     return ADDRESS(places[row].at);
@@ -124,10 +133,11 @@ static int locate(Pkg *p, u32 id, struct site *out)
     if (!p || index >= p->manifest->sites)
         return -1;
     const struct rvx_site *s = p->sites + index;
-    if (s->address < OSOS_RUNTIME_BASE || s->address >= OSOS_NATIVE_HEAP_BASE || (s->address & 3) ||
-        s->argc > 4 || (s->kind != CALL && s->kind != VTABLE && s->kind != WORD) ||
-        (s->kind == CALL && s->expected >> 24 != 0xeb) ||
-        (s->kind == WORD && s->argc) || reserved(s->address))
+    if (s->address < OSOS_RUNTIME_BASE || s->address >= OSOS_NATIVE_HEAP_BASE ||
+        (s->address & 3) || s->argc > 4 ||
+        (s->kind != CALL && s->kind != VTABLE && s->kind != WORD) ||
+        (s->kind == CALL && !is_call(s->expected)) || (s->kind == WORD && s->argc) ||
+        reserved(s->address))
         return -1;
     for (unsigned i = 0; i < NAMED + CORE_NAMED; i++) {
         /* Released versions of Folder Sync hold the FAT name site. It is
@@ -137,7 +147,10 @@ static int locate(Pkg *p, u32 id, struct site *out)
             (i < NAMED || s->address != SITE_Fat_LongNameContinue_call || (c && c->head)))
             return -1;
     }
-    *out = (struct site){s->address, s->kind, 0, s->argc, 0, s->expected};
+    struct rvx_lists lists;
+    rvx_package_lists(p, &lists);
+    u32 stack = rvx_lists_raw(&lists, index) & RVX_RAW_STACK;
+    *out = (struct site){s->address, s->kind, 0, s->argc | stack << 4, 0, s->expected};
     int empty = -1;
     for (unsigned i = FIRST_RAW; i < SLOTS; i++) {
         struct chain *c = rvx_chains[i];
@@ -230,8 +243,8 @@ static u32 patched(const struct chain *c, unsigned slot, u32 fn)
         return to;
     if (c->kind == INSERT)
         to = (u32)rvx_insert_vector;
-    if (c->kind == CALL)
-        branch = 0xeb000000;
+    if (c->kind == CALL) /* a call with a condition keeps it */
+        branch = is_call(c->previous) ? c->previous & 0xff000000 : 0xeb000000;
     return branch | (((to - c->address - 8) >> 2) & 0xffffff);
 }
 
@@ -267,7 +280,7 @@ static int prepare(struct chain *c, const struct site *s, unsigned slot, u32 fn)
         }
         break;
     case CALL:
-        if (word >> 24 == 0xeb)
+        if (is_call(word))
             c->original = s->address + 8 + ((int32_t)(word << 8) >> 6);
         else if ((word & 0xfffffff0) != 0xe12fff30 && (!stock || s->chain))
             return 0;
@@ -369,7 +382,8 @@ static Pkg *raw_holder(Pkg *p, u32 id)
  * the site in *holder (NULL for the core) or to RVX_FAIL_SITE_MISMATCH. */
 static int bind_hook(Pkg *p, const struct rvx_hook *h, int *failure, Pkg **holder)
 {
-    if (!h || h->reserved || h->mode > 1)
+    if (!h || h->reserved ||
+        (h->mode != RV_HOOK_MODE_FILTER && h->mode != RV_HOOK_MODE_REPLACE))
         return BAD_ARGUMENT;
 retry:;
     struct site s;
@@ -384,11 +398,11 @@ retry:;
         goto done;
     }
     result = BAD_ARGUMENT;
-    if ((s.kind == WORD || s.kind == JUMP) && !h->mode)
+    if ((s.kind == WORD || s.kind == JUMP) && h->mode == RV_HOOK_MODE_FILTER)
         goto done;
     if (s.kind != WORD && p && !owned(p, h->value))
         goto done;
-    if (s.kind == OBSERVE && h->mode)
+    if (s.kind == OBSERVE && h->mode == RV_HOOK_MODE_REPLACE)
         goto done;
     struct chain *c = rvx_chains[slot];
     if (!c) {
@@ -409,7 +423,8 @@ retry:;
             result = ALREADY_BOUND;
             goto done;
         }
-        if (!s.chain || h->mode || b->mode) {
+        if (!s.chain || h->mode == RV_HOOK_MODE_REPLACE ||
+            b->mode == RV_HOOK_MODE_REPLACE) {
             if (failure && b->pkg != p) {
                 *failure = RVX_FAIL_CONFLICT;
                 *holder = b->pkg;

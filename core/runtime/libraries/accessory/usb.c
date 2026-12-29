@@ -46,8 +46,8 @@ enum {
      * The stock digital audio needs all three. For a track at another rate it
      * picks the multiple among them, and the player resamples to it. */
     AUDIO_RATES = 0x1c0,
-    FLAGS = RV_ACCESSORY_CLAIM_TX | RV_ACCESSORY_USB_210 | RV_ACCESSORY_ACCESSORY_ONLY |
-            RV_ACCESSORY_SWITCH_ON_VENDOR,
+    FLAGS = RV_ACCESSORY_FLAG_CLAIM_TX | RV_ACCESSORY_FLAG_USB_210 |
+        RV_ACCESSORY_FLAG_ACCESSORY_ONLY | RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR,
 };
 
 /* The SCSI context whose request for the data volume waits. */
@@ -55,7 +55,7 @@ static void *volatile disk_waiting;
 
 static struct rv_accessory *open_session(void)
 {
-    return accessory_session(RV_ACCESSORY_USB_HID);
+    return accessory_session(RV_ACCESSORY_TRANSPORT_USB_HID);
 }
 
 static void *device(void)
@@ -88,7 +88,7 @@ static void mark_active(struct rv_accessory *s, void *hid, u32 deactivations)
         s->link = hid;
         s->connection++;
         s->active = 1;
-        accessory_queue_event(s, RV_ACCESSORY_ACTIVE, s->high_speed);
+        accessory_queue_event(s, RV_ACCESSORY_EVENT_ACTIVE, s->high_speed);
     }
     rvx_unlock(irq);
     if (start)
@@ -116,7 +116,7 @@ static void set_hid_paused(void *hid, uint8_t paused)
 
 static PATCH_ARM u32 on_deactivate(void *hid, const void *next)
 {
-    struct rv_accessory *s = accessory_store(RV_ACCESSORY_USB_HID);
+    struct rv_accessory *s = accessory_store(RV_ACCESSORY_TRANSPORT_USB_HID);
     u32 irq = rvx_lock();
     if (s)
         s->deactivations++;
@@ -133,7 +133,7 @@ static PATCH_ARM u32 on_deactivate(void *hid, const void *next)
     if (ours) {
         set_hid_paused(hid, 0);
         if (s->open)
-            accessory_post_event(s, RV_ACCESSORY_INACTIVE, 0);
+            accessory_post_event(s, RV_ACCESSORY_EVENT_INACTIVE, 0);
     }
     return result;
 }
@@ -271,7 +271,8 @@ static PATCH_ARM void *on_standard_read(void *usb, u32 *inout_length, const void
     int iphone_identity = s->config.identity == RV_ACCESSORY_IDENTITY_IPHONE;
     switch (value >> 8) {
     case DESCRIPTOR_DEVICE:
-        if (answer && (s->config.flags & RV_ACCESSORY_USB_210) && *inout_length >= 4)
+        if (answer && (s->config.flags & RV_ACCESSORY_FLAG_USB_210) &&
+            *inout_length >= 4)
             put16((uint8_t *)answer + 2, 0x0210);
         if (answer && iphone_identity && *inout_length >= 14) {
             put16((uint8_t *)answer + 10, IPHONE_PRODUCT);
@@ -279,7 +280,7 @@ static PATCH_ARM void *on_standard_read(void *usb, u32 *inout_length, const void
         }
         return answer;
     case DESCRIPTOR_BOS:
-        if (!(s->config.flags & RV_ACCESSORY_USB_210) || !buffer)
+        if (!(s->config.flags & RV_ACCESSORY_FLAG_USB_210) || !buffer)
             return answer;
         accessory_copy(buffer, bos, sizeof bos);
         *inout_length = wanted < sizeof bos ? wanted : sizeof bos;
@@ -301,9 +302,9 @@ static PATCH_ARM void *on_standard_read(void *usb, u32 *inout_length, const void
  * task. A USB function keeps its connection. */
 static void want_switch(struct rv_accessory *s)
 {
-    if (!(s->config.flags & RV_ACCESSORY_SWITCH_ON_VENDOR) ||
-        (s->config.flags & RV_ACCESSORY_ACCESSORY_ONLY) || s->switched || s->switching ||
-        rvx_usb_hid_active() || rvx_usb_function_connected())
+    if (!(s->config.flags & RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR) ||
+        (s->config.flags & RV_ACCESSORY_FLAG_ACCESSORY_ONLY) || s->switched ||
+        s->switching || rvx_usb_hid_active() || rvx_usb_function_connected())
         return;
     s->switching = 1;
     accessory_wake(s);
@@ -341,14 +342,14 @@ static PATCH_ARM u32 on_configuration_order(void *usb, u32 mode, const void *nex
     rvx_usb_keep_switch = 0;
     if (s && !keep)
         s->switching = s->switched = 0;
-    if (s && ((s->config.flags & RV_ACCESSORY_ACCESSORY_ONLY) || s->switched))
+    if (s && ((s->config.flags & RV_ACCESSORY_FLAG_ACCESSORY_ONLY) || s->switched))
         mode = DEBUG_OPTIONS[DebugOptions_usb_swap_configs] ? 0 : 1;
     return rvx_next(next, (u32)usb, mode, 0, 0, 0, 0);
 }
 
 /* The mass storage task requests the data volume when the host selects the
  * disk configuration, and the UI enters disk mode. With
- * RV_ACCESSORY_SWITCH_ON_VENDOR the request waits for the first disk command.
+ * RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR the request waits for the first disk command.
  * A 2023 Ram 1500 sends that 0.9 s after its vendor request, and the switch
  * comes before it. */
 static PATCH_ARM u32 on_disk_request(void *scsi, const void *next)
@@ -356,7 +357,7 @@ static PATCH_ARM u32 on_disk_request(void *scsi, const void *next)
     /* One step with close, which passes a waiting request on. */
     u32 irq = rvx_lock();
     struct rv_accessory *s = open_session();
-    int wait = s && (s->config.flags & RV_ACCESSORY_SWITCH_ON_VENDOR);
+    int wait = s && (s->config.flags & RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR);
     if (wait)
         disk_waiting = scsi;
     rvx_unlock(irq);
@@ -442,7 +443,7 @@ static void work(struct rv_accessory *s)
 static int changes_descriptors(const struct rv_accessory_config *c)
 {
     return c->identity != RV_ACCESSORY_IDENTITY_IPOD ||
-           (c->flags & (RV_ACCESSORY_USB_210 | RV_ACCESSORY_ACCESSORY_ONLY));
+           (c->flags & (RV_ACCESSORY_FLAG_USB_210 | RV_ACCESSORY_FLAG_ACCESSORY_ONLY));
 }
 
 static int check(const struct rv_accessory_config *c)
@@ -510,7 +511,7 @@ static void resume(void *hid)
 static int reconnect(struct rv_accessory *s)
 {
     if (rvx_usb_restarting())
-        return CONFLICT;
+        return RV_NOT_READY;
     return restart(s) ? OK : NOT_BOUND;
 }
 
@@ -547,10 +548,11 @@ const struct accessory_transport accessory_usb = {
     .task_name = "RVXAccessory",
     .hooks = hooks,
     .hook_count = sizeof hooks / sizeof hooks[0],
-    .capabilities = RV_ACCESSORY_HAS_USB_HID | RV_ACCESSORY_HAS_IDENTITY |
-                    RV_ACCESSORY_HAS_USB_210 | RV_ACCESSORY_HAS_ACCESSORY_ONLY |
-                    RV_ACCESSORY_HAS_VENDOR_READS | RV_ACCESSORY_HAS_DIGITAL_AUDIO |
-                    RV_ACCESSORY_HAS_SWITCH_ON_VENDOR,
+    .capabilities =
+        RV_ACCESSORY_CAPABILITY_USB_HID | RV_ACCESSORY_CAPABILITY_IDENTITY |
+        RV_ACCESSORY_CAPABILITY_USB_210 | RV_ACCESSORY_CAPABILITY_ACCESSORY_ONLY |
+        RV_ACCESSORY_CAPABILITY_VENDOR_READS | RV_ACCESSORY_CAPABILITY_DIGITAL_AUDIO |
+        RV_ACCESSORY_CAPABILITY_SWITCH_ON_VENDOR,
     .store = 0,
     .message_bytes = RV_ACCESSORY_MESSAGE_BYTES,
     .check = check,

@@ -17,6 +17,8 @@
 
 In Settings > Main Menu an entry takes its anchor's indentation. `RV_MAIN_AUDIOBOOKS`, for example, places a row under Music, between Audiobooks and Search.
 
+An action in Main or Music gets Apple's Main or Music menu in `ctx->controller`. When an interface draws the menu, an action gets Apple's Main menu, whatever menu the row is in.
+
 ## A row on Music and on Main
 
 To offer a Music item on the Main Menu too, declare both entries, as Apple does for Search. Give each its own `shown_by` setting. The Music entry alone adds nothing to Main.
@@ -39,7 +41,35 @@ The keys must be distinct and nonzero. Settings > Main Menu and Music Menu list 
 
 An Extras item on Main works the same way with matching anchors, such as `RV_EXTRAS_STOPWATCH` and `RV_MAIN_STOPWATCH`. `RV_MENU_VIDEOS` places a row in Main > Videos after an `RV_VIDEOS_*` anchor, by default after Settings. Video anchors on Main, such as `RV_MAIN_MOVIES`, place a Main Menu row.
 
-`RV_MENU_PHOTOS` (API 2.29) places a row in Main > Photos after Settings, before the albums. `RV_PHOTOS_SETTINGS` and 0 are its only anchors. The row keeps Apple's photo pane beside the list. The Photos menu shows while the library has photos. With no photos, Apple shows its own screen with Settings alone, and the row does not appear.
+`RV_MENU_PHOTOS` places a row in Main > Photos after Settings, before the albums. `RV_PHOTOS_SETTINGS` and 0 are its only anchors. The row keeps Apple's photo pane beside the list. The Photos menu shows while the library has photos. With no photos, Apple shows its own screen with Settings alone, and the row does not appear.
+
+## Rows that come and go
+
+`.available` decides whether an entry's row shows. 0 hides it.
+
+```c
+static int in_december(const struct rv_context *ctx)
+{
+    struct rv_date_time now;
+    (void)ctx;
+    return rv_stock_date_time_get(&now) == RV_OK && now.month == 12;
+}
+
+static const struct rv_menu_entry entries[] = {
+    RV_MENU_ENTRY(RV_MENU_MAIN, 0, RV_ROW_PUSH(RV_TEXT(recap), "recap"),
+                  .available = in_december),
+};
+```
+
+A context menu asks each time it opens. The core asks for a row of any other menu, and for a hosted row:
+
+- once the iPod has started, after `ready`;
+- after a setting of the extension changed and `setting_changed` returned;
+- on `rv_ui_refresh(self, NULL)`. Call it when the answer changes for another reason, for example from an event.
+
+There `ctx` has `self` and `data` only. The callback must not call `rv_ui_refresh` or change a setting.
+
+`.shown_by` lets the user hide the row. Settings > Main Menu and Music Menu list it. A row with both shows when the setting is on and `.available` answers 1.
 
 ## Apple's screen ids
 
@@ -149,7 +179,7 @@ RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_EQ, RV_ROW_SETTING(RV_TEXT(crossfeed
 - The screen must be one of the host's main module.
 - An extension that names itself as host fails to load. Its own rows go into its own screen.
 - A host row that `.list.available` hides keeps its anchor. Guests after it take its place.
-- In both places the row behaves as a menu row. `.shown_by` applies, and `RV_ROW_SETTING` shows its value inline.
+- In both places the row behaves as a menu row. `.shown_by` and `.available` apply, and `RV_ROW_SETTING` shows its value inline.
 - A host list declared with `RV_SCREEN_LIST_PANES` shows the guest's `.pane` caption and icon beside it, like its own rows'. The box is left out for a guest whose pane has `.plain_icon` or no bitmap.
 - A host list with one pane of its own keeps that pane.
 
@@ -158,6 +188,8 @@ The place is decided when the extensions start at boot. Installing or removing t
 A hosted entry takes one row record of the guest's memory. Once the host's list is built, it takes a 152-byte row copy as well.
 
 ## Moved stock rows
+
+An extension can also open Apple's screens without taking the row: [`rv_stock_screen_open`](interface.md#apples-screens).
 
 A list screen of the main module can take one of Apple's Settings rows: `RV_ROW_STOCK(RV_SETTINGS_SOUND_CHECK, .id = "sound-check")`. The list needs an `id`.
 

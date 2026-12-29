@@ -1,31 +1,74 @@
 # RepriseOS RVX SDK
 
-An extension is a set of modules built for a firmware target and packed into one `.rvx` file. The SDK holds the headers, linker script, Make include and packer it needs. Apps and games run on Apple's eApp host and build against the [eApp SDK](https://github.com/RepriseOS/eapp-sdk).
+An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` file. New here? Start with [Your first extension](first-extension.md). The SDK holds the headers, linker script, Make include and packer it needs. Apps and games run on Apple's eApp host and build against the [eApp SDK](https://github.com/RepriseOS/eapp-sdk).
+
+## Start here
 
 | Page | Contents |
 |---|---|
+| [Your first extension](first-extension.md) | From an empty folder to a row in Settings, then a setting, a song title and an event |
+| [Words](words.md) | Stock, pane, canvas, entry, host, UI task and the other terms |
 | [Manifest](manifest.md) | Every key of `manifest.toml` |
-| [Credits](credits.md) | `credits.toml`: the copyright holders, the outside works and the Notice and Licence pages |
 | [Modules](modules.md) | Entry point, descriptor, versions, module triggers, services, libraries, optional functions, build rules, when to use ARM, hooks |
+
+## Screens and settings
+
+| Page | Contents |
+|---|---|
 | [User interface](ui.md) | Declaring screens, rows, settings and entries; canvases; resource limits |
 | [Menu placement](menus.md) | Putting a row into a stock menu |
-| [Status indicators](indicators.md) | Marks on Now Playing beside the shuffle and repeat glyphs |
 | [Settings](settings.md) | Reading, writing and reacting to settings |
-| [Files](files.md) | The extension's data folder and the content folders it owns |
-| [Alarms](alarms.md) | Apple's alarms and Sleep Timer |
-| [Logging](logging.md) | The extension's log files and the Logging switch |
-| [Assets](assets.md) | Bitmaps and data packed into the `.rvx` |
 | [Translations](translations.md) | Text ids, the key files and the iPod's language |
+| [Assets](assets.md) | Bitmaps and data packed into the `.rvx` |
+| [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
+| [Status indicators](indicators.md) | Marks on Now Playing beside the shuffle and repeat glyphs |
+| [Now Playing controls](controls.md) | Controls the centre button of Now Playing reaches |
+
+## The iPod
+
+| Page | Contents |
+|---|---|
+| [Player and queue](player.md) | Playing a list, controlling the player, changing the queue |
+| [Radio](radio.md) | Playing and tuning the radio of a Radio Remote, its presets |
+| [Media items](media.md) | Reading what a context menu opened on, the player's item, the rows of Apple's lists, and covers |
+| [Events](events.md) | Learning that the song, the queue, the clock, the power or the library changed |
+| [Files](files.md) | Reading and writing files, and file work that leaves the screen running |
+| [Alarms](alarms.md) | Apple's alarms and Sleep Timer |
+| [Calendars](calendar.md) | The events and To Do's of Apple's calendars |
+| [Clocks and stopwatch](clocks.md) | The clocks of Extras > Clocks, the stopwatch and its log |
+| [Contacts](contacts.md) | The names, numbers and addresses of Extras > Contacts |
+| [System](system.md) | A clock, a wait for background tasks, disk mode and Apple's pictures |
+| [Logging](logging.md) | The extension's log files and the Logging switch |
+
+## Sound and connections
+
+| Page | Contents |
+|---|---|
+| [Audio effects](audio.md) | The output PCM site and the effect stages |
+| [PCM output](pcm.md) | Playing PCM through the headphone output from a ring or a callback |
+| [Accessories](accessory.md) | A session with an accessory on USB or the dock's serial pins: messages, identity, digital audio, raw serial |
+| [USB connections](usb.md) | Picking disk, charge or a USB function for a computer; keeping the disk on the iPod; hosting a USB function |
+
+## Interfaces
+
+| Page | Contents |
+|---|---|
+| [Interfaces](interface.md) | One extension draws the screens of all others |
+
+## Changing Apple's code
+
+| Page | Contents |
+|---|---|
 | [Hook sites](hook-sites.md) | Site ids, the handler convention, what each site kind does at the chain end |
 | [Raw sites](raw-sites.md) | Hooking code no core site covers |
 | [Firmware symbols](firmware-symbols.md) | Where Apple's names come from, adding a name, migration guide |
-| [Audio effects](audio.md) | The output PCM site and the effect stages |
-| [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
-| [Media items](media.md) | Reading the items the context menus hand out and the player's |
-| [System](system.md) | A clock, a wait for background tasks, disk mode and Apple's pictures |
-| [Accessories](accessory.md) | A session with an accessory on USB or the dock's serial pins: messages, identity, digital audio, raw serial |
-| [USB connections](usb.md) | Picking disk, charge or a USB function for a computer; keeping the disk on the iPod; hosting a USB function |
-| [PCM output](pcm.md) | Playing PCM through the headphone output from a ring or a callback |
+
+## Publishing
+
+| Page | Contents |
+|---|---|
+| [Credits](credits.md) | `credits.toml`: the copyright holders, the outside works and the Notice and Licence pages |
+| [Moving to 3.0](migrating-3.md) | What to change in an extension built with SDK 2.x |
 
 ## Files of the SDK
 
@@ -34,8 +77,8 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_api.h` | The core's exports a module calls, the descriptor its entry returns, hook, setting, screen, row and entry structs, `RV_API_MAJOR` and `RV_API_MINOR` |
 | `core.toml` | The core as the library every build imports from: each export with the API it appeared in |
 | `reprise.toml`, `reprise.h` | The library `reprise`, RepriseOS services the core answers itself; see [The `reprise` library](modules.md#the-reprise-library) |
-| `rv_debug.h`, `rv_theme.h` | The debugger exports and structures (on RepriseOS, `rv_debug_set_enabled` returns `RV_UNSUPPORTED` and a record's `file` is the extension id) and the asset provider a theme sets with `rv_asset_set_provider` |
-| `rv_text.h` | The text id type and the core's stock words, generated by the firmware build from `core/runtime/translations/en.toml` |
+| `rv_debug.h`, `rv_theme.h` | The debugger exports and structures (a record's `file` is the extension id) and the asset provider a theme sets with `rv_asset_provider_set` |
+| `rv_text.h` | The text id type and the core's words, generated by the firmware build from `core/runtime/translations/en.toml` |
 | `rv_ui.h` | One-line declarations over those structs: `RV_ROW_PUSH`, `RV_SCREEN_LIST`, `RV_MENU_ENTRY`, `RV_SETTING_CHOICE` and the rest |
 | `rv_libc.h`, `rv_libc.c` | The C library every module links; a module carries only what it calls; see [Value formatting](#value-formatting) |
 | `rv_memory.S` | `memcpy`, `memmove`, `memset` and `memcmp`, answered by the firmware's routines |
@@ -43,6 +86,14 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_canvas.h`, `rv_canvas.c` | The [canvas kit](canvas.md), linked like `rv_libc` |
 | `rv_audio.h` | Shared [audio effect](audio.md) helpers: format check, `rv_fracmul`, `rv_saturate16`, handoff, fade and `struct rv_effect`; the limiter is in the `dsp` library |
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
+| `rv_player.h` | [Player and queue](player.md): the player's state, playing a list, the queue |
+| `rv_radio.h` | [Radio](radio.md): the state, tuning, seeking and presets |
+| `rv_photos.h` | [Photos](photos.md): the photo albums, their pictures and the slideshow |
+| `rv_calendar.h` | [Calendars](calendar.md): the events between two times, the To Do's and their texts |
+| `rv_clocks.h` | [Clocks and stopwatch](clocks.md): the clocks, the stopwatch and its log |
+| `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
+| `rv_transitions.h` | The [drawn moves](ui.md#drawn-moves) between two canvases |
+| `rv_contacts.h` | [Contacts](contacts.md): the number of contacts and the fields of one |
 | `rv_system.h` | [System](system.md): the clock, the wait, disk mode and Apple's pictures |
 | `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio, reconnect, accessory supply |
 | `rv_usb.h` | [USB connections](usb.md): the connection picker, the disk holder and the USB function |
@@ -53,7 +104,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `osos-2.0.5.h`, `osos-2.0.5.ld`, `reversing.lock` | Apple functions, data, constants and struct offsets by name; modules call Apple directly; see [Firmware symbols](firmware-symbols.md) |
 | `rvx.lds` | Module layout: linked at 0, text, rodata, data and bss in one segment |
 | `rv.mk` | Make include, `include $(SDK)/rv.mk` with `SDK` the root of the SDK |
-| `rvx-pack`, `rvx.py`, `manifest.py`, `bitmap.py`, `translations.py`, `credits.py` | Pack `manifest.toml`, the module ELFs, the assets, the text pools and the Notice and Licence pages of `credits.toml` into the `.rvx`; Python 3.11+ and the `arm-elf-eabi-` binutils |
+| `rvx-pack`, `rvx.py`, `manifest.py`, `manifest_lists.py`, `descriptor.py`, `bitmap.py`, `translations.py`, `credits.py` | Pack `manifest.toml`, the module ELFs, the assets, the text pools and the Notice and Licence pages of `credits.toml` into the `.rvx`; Python 3.11+ and the `arm-elf-eabi-` binutils |
 | `apple_strings.py` | Apple's strings in a new language for the Languages extension: reads Apple's English from your own `osos.bin`, starts, checks and packs `apple/<tag>.toml` files |
 | `licences/` | The licence texts `credits.py` bundles, one file per licence. The -only and -or-later ids share a file |
 | `assets.py`, `assets.json` | A built extension's bitmap assets as JSON records (id, asset, format, size) for themes to match; `assets.json` holds the core's own |
@@ -72,7 +123,7 @@ An extension is a set of modules built for a firmware target and packed into one
 | `rv_format_hz` | "700 Hz", "1.5k Hz" |
 | `rv_copy_utf8` | a copy cut at a UTF-8 sequence boundary |
 
-With `api = "2.72"` or later in the manifest, `rv_format` and `rv_vformat` use the formatter in the core. With an older `api` the module carries its own copy, about 700 bytes.
+`rv_format` and `rv_vformat` use the formatter in the core.
 
 The core exports two more in `rv_api.h`:
 
@@ -80,84 +131,3 @@ The core exports two more in `rv_api.h`:
 |---|---|
 | `rv_format_number` | "12,345" |
 | `rv_format_size` | "6.0 KB" |
-
-## A first extension
-
-`manifest.toml` names the extension and its modules; [Manifest](manifest.md) lists every key.
-
-```toml
-id = "hello"
-name = "Hello"
-description = "Adds a Hello page to Settings."
-version = "0.1.0"
-author = "Your Name"
-license = "GPL-3.0-only"
-repository = "https://github.com/you/hello"
-api = "2.12"                 # the oldest core API major.minor the extension runs on
-category = "other"           # where Settings > Extensions lists it
-
-[[module]]
-name = "main"
-trigger = "always"
-```
-
-The core starts every extension in `/Reprise/Extensions/` at boot, except the ones turned off in Settings > Extensions. The Extensions extension lists them there.
-
-`credits.toml` names who holds the extension's work. [Credits](credits.md) shows how to credit the outside works an extension contains.
-
-```toml
-[package]
-copyright = ["2026 Your Name"]
-```
-
-`Makefile` names each module's sources and includes `rv.mk`, which takes the rest from the manifest:
-
-```make
-main_SOURCES := main.c
-include $(or $(SDK),$(error set SDK to the unpacked RepriseOS RVX SDK))/rv.mk
-```
-
-`translations/en.toml` names the texts the extension shows, one key per text; [Translations](translations.md) adds other languages:
-
-```toml
-hello = "Hello"
-says_hello = "Says Hello"
-about = "Hello from an extension."
-```
-
-`main.c` exports `rv_module_entry`, keeps its handle, and returns a descriptor:
-
-```c
-#include "rv_api.h"
-#include "rv_menus.h"
-#include "rv_ui.h"
-
-static rv_extension_handle self;
-
-static const rv_text_id about[] = {RV_TEXT(about)};
-
-static const struct rv_screen screens[] = {
-    RV_SCREEN_TEXT("about", RV_TEXT(hello), about),
-};
-
-static const struct rv_menu_entry entries[] = {
-    RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_LEGAL, RV_ROW_PUSH(RV_TEXT(hello), "about"),
-                  .pane = RV_PANE(.caption = RV_TEXT(says_hello))),
-};
-
-static const struct rv_descriptor extension = {
-    .size = sizeof extension, RV_SCREENS(screens), RV_ENTRIES(entries),
-};
-
-const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
-{
-    self = handle;
-    return &extension;
-}
-```
-
-```sh
-make SDK=/path/to/rvx-sdk
-```
-
-Copy `build/hello.rvx` to `/Reprise/Extensions/` on the iPod, reboot, and open **Settings → Hello**. The [extensions repository](https://github.com/RepriseOS/repriseos-extensions) has larger examples, including Balance’s screen module and Crossfeed’s DSP library dependency.

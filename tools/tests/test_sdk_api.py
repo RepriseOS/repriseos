@@ -11,25 +11,26 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
 
-# Extensions built since API 2.28 pass these numbers to the core.
+# Extensions built since API 3.0 pass these numbers to the core.
 STOCK_SETTINGS = [
+    "NONE",
     "SHUFFLE",
     "REPEAT",
     "SOUND_CHECK",
     "EQ",
     "VOLUME_LIMIT",
     "VOLUME_CEILING",
+    "AUDIOBOOK_SPEED",
+    "RADIO_REGION",
     "BACKLIGHT",
     "BRIGHTNESS",
     "CLICKER",
     "CLOCK_24H",
     "TIME_IN_TITLE",
+    "TIME_ZONE",
     "DAYLIGHT_SAVING",
     "SORT_BY",
     "LANGUAGE",
-    "AUDIOBOOK_SPEED",
-    "RADIO_REGION",
-    "TIME_ZONE",
 ]
 
 
@@ -51,26 +52,17 @@ class SdkApiTests(unittest.TestCase):
             ),
             api,
         )
-        self.assertEqual(minor(r"RV_API := 2\.(\d+)", "rvx-sdk/rv_firmware.mk"), api)
-        self.assertEqual(minor(r"RVX API 2\.(\d+)\.", "rvx-sdk/README.md"), api)
+        self.assertEqual(minor(r"RV_API := 3\.(\d+)", "rvx-sdk/rv_firmware.mk"), api)
+        self.assertEqual(minor(r"RVX API 3\.(\d+)\.", "rvx-sdk/README.md"), api)
         core = tomllib.loads(text("rvx-sdk/core.toml"))
         for export in core["exports"]:
             with self.subTest(export=export["name"]):
                 major, since = map(int, export["since"].split("."))
-                self.assertEqual(major, 2)
+                self.assertEqual(major, 3)
                 self.assertLessEqual(since, api)
 
-    def test_accessory_exports_share_one_api(self):
-        core = tomllib.loads(text("rvx-sdk/core.toml"))
-        since = {
-            entry["since"]
-            for entry in core["exports"]
-            if entry["name"].startswith("rv_accessory_")
-        }
-        self.assertEqual(since, {"2.38"})
-
-    def test_accessory_layouts_keep_their_2_38_bytes(self):
-        """Extensions built for 2.38 pass the same config and callbacks and
+    def test_accessory_layouts_keep_their_bytes(self):
+        """Extensions built for 3.0 pass the same config and callbacks and
         read the same status bytes: the serial line shares the vendor replies'
         bytes, and each struct starts with its size."""
         check = """
@@ -81,10 +73,10 @@ class SdkApiTests(unittest.TestCase):
                            offsetof(struct rv_accessory_config, vendor), "serial");
             _Static_assert(sizeof(struct rv_accessory_serial) <=
                            sizeof(((struct rv_accessory_config *)0)->vendor), "union");
-            _Static_assert(offsetof(struct rv_accessory_config, struct_size) == 0, "size");
-            _Static_assert(offsetof(struct rv_accessory_callbacks, struct_size) == 0,
+            _Static_assert(offsetof(struct rv_accessory_config, size) == 0, "size");
+            _Static_assert(offsetof(struct rv_accessory_callbacks, size) == 0,
                            "size");
-            _Static_assert(offsetof(struct rv_accessory_status, struct_size) == 0, "size");
+            _Static_assert(offsetof(struct rv_accessory_status, size) == 0, "size");
             _Static_assert(offsetof(struct rv_accessory_status, rate) == 40, "status");
             _Static_assert(sizeof(struct rv_accessory_status) == 48, "status");
         """
@@ -104,14 +96,11 @@ class SdkApiTests(unittest.TestCase):
             )
 
     def test_pcm_status_starts_with_its_size(self):
-        """Extensions built for 2.38 read the same status bytes."""
-        core = tomllib.loads(text("rvx-sdk/core.toml"))
-        since = {entry["name"]: entry["since"] for entry in core["exports"]}
-        self.assertEqual(since["rv_pcm_status"], "2.38")
+        """Extensions built for 3.0 read the same status bytes."""
         check = """
             #include <stddef.h>
             #include "rv_pcm.h"
-            _Static_assert(offsetof(struct rv_pcm_status, struct_size) == 0, "size");
+            _Static_assert(offsetof(struct rv_pcm_status, size) == 0, "size");
             _Static_assert(offsetof(struct rv_pcm_status, underruns) == 16, "status");
             _Static_assert(sizeof(struct rv_pcm_status) == 20, "status");
         """
@@ -163,41 +152,59 @@ class SdkApiTests(unittest.TestCase):
             )
             subprocess.run([str(program)], check=True)
 
+    def test_menu_structs_start_with_their_size(self):
+        """The caller owns them, so the core tells an older caller by the size."""
+        check = """
+            #include <stddef.h>
+            #include "rv_contacts.h"
+            #include "rv_interface.h"
+            #include "rv_photos.h"
+            _Static_assert(offsetof(struct rv_menu_row, size) == 0, "row");
+            _Static_assert(offsetof(struct rv_menu_row, item) == 4, "row");
+            _Static_assert(sizeof(struct rv_menu_row) == 12 + 4 * sizeof(void *) +
+                           (sizeof(void *) == 8 ? 4 : 0), "row");
+            _Static_assert(offsetof(struct rv_indicator_info, size) == 0, "indicator");
+            _Static_assert(sizeof(struct rv_indicator_info) == 4 * sizeof(void *),
+                           "indicator");
+            _Static_assert(offsetof(struct rv_contact_field, size) == 0, "contact");
+            _Static_assert(sizeof(struct rv_contact_field) == 8 + 2 * sizeof(void *),
+                           "contact");
+            _Static_assert(offsetof(struct rv_photo_album, size) == 0, "album");
+            _Static_assert(sizeof(struct rv_photo_album) == 8 + sizeof(void *),
+                           "album");
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / "layout.c"
+            source.write_text(check, encoding="utf-8")
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-fsyntax-only",
+                    "-I",
+                    str(ROOT / "rvx-sdk"),
+                    str(source),
+                ],
+                check=True,
+            )
+
     def test_ui_task_exports_are_declared(self):
-        core = tomllib.loads(text("rvx-sdk/core.toml"))
-        since = {entry["name"]: entry["since"] for entry in core["exports"]}
         header = text("rvx-sdk/rv_api.h")
         for name in ("rv_ui_post", "rv_ui_close"):
             with self.subTest(export=name):
-                self.assertEqual(since[name], "2.38")
                 self.assertIn(f"int ({name})(rv_extension_handle self,", header)
 
-    def test_volume_files_are_declared(self):
-        core = tomllib.loads(text("rvx-sdk/core.toml"))
-        since = {entry["name"]: entry["since"] for entry in core["exports"]}
-        self.assertEqual(since["rv_file_open_path"], "2.38")
+    def test_files_are_declared(self):
         self.assertIn(
-            "int (rv_file_open_path)(rv_extension_handle self, const char *path, "
-            "struct rv_file **file);",
+            "int (rv_file_open)(rv_extension_handle self, const char *name, "
+            "enum rv_file_mode mode,\n                   struct rv_file **file);",
             text("rvx-sdk/rv_api.h"),
         )
-        self.assertEqual(since["rv_file_size"], "2.38")
         self.assertIn(
             "int (rv_file_size)(rv_extension_handle self, struct rv_file *file, "
             "uint32_t *bytes);",
             text("rvx-sdk/rv_api.h"),
         )
-
-    def test_cache_files_are_declared(self):
-        core = tomllib.loads(text("rvx-sdk/core.toml"))
-        since = {entry["name"]: entry["since"] for entry in core["exports"]}
-        header = text("rvx-sdk/rv_api.h")
-        for name in ("rv_cache_open", "rv_cache_delete", "rv_cache_list"):
-            with self.subTest(export=name):
-                self.assertEqual(since[name], "2.70")
-                self.assertIn(
-                    f"int ({name})(rv_extension_handle self, const char *name", header
-                )
 
     def test_stock_settings_keep_their_ids(self):
         body = re.search(
@@ -210,7 +217,11 @@ class SdkApiTests(unittest.TestCase):
 
     def test_menu_rows_name_their_items(self):
         header = set(
-            re.findall(r"^#define (RES_\w+_Item) ", text("rvx-sdk/osos-2.0.5.h"), re.M)
+            re.findall(
+                r"^#define (RES_\w+_Item) ",
+                text("rvx-sdk/osos-2.0.5.h"),
+                re.M,
+            )
         )
         rows = re.findall(r"^#define (RV_\w+) (.*)$", text("rvx-sdk/rv_menus.h"), re.M)
         self.assertTrue(rows)

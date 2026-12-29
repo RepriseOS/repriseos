@@ -231,6 +231,36 @@ static void capture(void)
     capture_owner(NULL);
 }
 
+/* The record names an interface's file once and stays a crash of the core. */
+static void interface_file(void)
+{
+    static const struct reprise_crash_owner shown = {.content = 0x4321};
+    capture();
+    assert(!reprise_recovery_interface() && reprise_recovery_valid());
+    reprise_recovery_prepare();
+    char plain[REPORT_BYTES], named[REPORT_BYTES];
+    format(plain);
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid());
+
+    capture_owner(&shown);
+    unsigned marks_before = mark_writes;
+    reprise_recovery_prepare();
+    uint32_t id = retained.report_id;
+    assert(retained.written && !reprise_recovery_owner());
+    assert(reprise_recovery_interface() == 0x4321 && reprise_recovery_valid());
+    assert(!reprise_recovery_interface() && retained.report_id == id);
+    format(named);
+    /* Only the line with the report's number differs. */
+    assert(!strcmp(strstr(plain, "Firmware:"), strstr(named, "Firmware:")));
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid() && mark_writes == marks_before);
+
+    capture_owner(&blamed);
+    assert(!reprise_recovery_interface() && reprise_recovery_owner() == blamed.hash);
+    retained.commit = 0;
+}
+
 /* The record of a blamed extension outlives its report until the same mark
  * was found in the store at a later boot. */
 static void quarantine(void)
@@ -497,6 +527,7 @@ int main(void)
     reprise_recovery_prepare();
     assert(writes == before + 1);
 
+    interface_file();
     quarantine();
 
     /* The longest report fits the buffer. */

@@ -7,8 +7,8 @@
  * cancel, the rest nothing. The spinner is Apple's sync arrows, whose frame
  * advances on each read of DiskModeProperty_SyncArrows. On the stock screen
  * DiskModeController's timer notifies them; here a runtime timer runs every
- * 250 ms while a progress screen, or a status screen with keep_awake or a
- * bar, is open. On the progress screen on top it notifies the arrows and the
+ * 250 ms while a progress screen, a canvas with keep_awake, or a status
+ * screen with keep_awake or a bar, is open. On the progress screen on top it notifies the arrows and the
  * bar. For every open screen with keep_awake, covered ones too, it restarts
  * the idle timer. For RV_KEEP_AWAKE_BACKLIGHT_ON on the screen on top it
  * restarts the backlight timer. A progress or status screen
@@ -17,6 +17,8 @@
  * action does. */
 
 #include "runtime/ui/native/native_ui.h"
+#include "runtime/ui/pages.h"
+#include "runtime/ui/screens.h"
 #include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "resident/patch.h"
@@ -26,32 +28,26 @@ enum { FRAME_MS = 250 };
 static void tick(struct rvx_ui_timer *);
 static struct rvx_ui_timer tick_timer = {.fired = tick};
 
-static struct frame *frame_of(void *controller)
-{
-    for (struct frame *f = rvx_top; f; f = f->parent)
-        if (f->ctx.controller == controller)
-            return f;
-    return NULL;
-}
-
 int rvx_progress_ticks(const struct screen *d)
 {
     return d->kind == RV_SCREEN_KIND_PROGRESS ||
+           (d->kind == RV_SCREEN_KIND_CANVAS && d->canvas.keep_awake) ||
            (d->kind == RV_SCREEN_KIND_STATUS &&
             (d->status.keep_awake || (CORE_PROGRESS_DETAIL(d) && d->status.bar)));
 }
 
 static uint8_t keep_awake(const struct screen *d)
 {
-    return d->kind == RV_SCREEN_KIND_STATUS ? d->status.keep_awake
-                                            : d->progress.keep_awake;
+    return d->kind == RV_SCREEN_KIND_CANVAS   ? d->canvas.keep_awake
+           : d->kind == RV_SCREEN_KIND_STATUS ? d->status.keep_awake
+                                              : d->progress.keep_awake;
 }
 
 /* The newest open screen the timer serves, not counting one being popped. */
 static struct frame *top_progress(void)
 {
     for (struct frame *f = rvx_top; f; f = f->parent)
-        if (!f->leaving && rvx_progress_ticks(f->screen))
+        if (!f->leaving && !f->released && rvx_progress_ticks(rvx_page_of(f)))
             return f;
     return NULL;
 }
@@ -59,8 +55,7 @@ static struct frame *top_progress(void)
 /* Puts `f`'s controller on the layout its bar asks for, when it is on top. */
 void rvx_follow_bar(struct frame *f)
 {
-    void *nav = NATIVE_CALL(Navigator_Get)();
-    if (!nav || RV_FIELD(nav, Navigator_top_controller, void *) != f->ctx.controller)
+    if (rvx_top_controller() != f->ctx.controller)
         return;
     u32 value = 0, maximum = 0;
     f->screen->progress.bar(&f->ctx, &value, &maximum);
@@ -82,15 +77,14 @@ static void tick(struct rvx_ui_timer *timer)
     if (!f)
         return;
     rvx_ui_timer_arm(timer, FRAME_MS);
-    void *nav = NATIVE_CALL(Navigator_Get)();
-    void *top = nav ? RV_FIELD(nav, Navigator_top_controller, void *) : NULL;
+    void *top = rvx_top_controller();
     /* Every open screen with keep_awake holds the idle timer, a covered one
      * too. Only the screen on top holds the backlight. */
     int awake = 0, light = 0;
     for (struct frame *g = f; g; g = g->parent) {
-        if (g->leaving || !rvx_progress_ticks(g->screen))
+        if (g->leaving || g->released || !rvx_progress_ticks(rvx_page_of(g)))
             continue;
-        uint8_t keep = keep_awake(g->screen);
+        uint8_t keep = keep_awake(rvx_page_of(g));
         awake |= keep;
         light |= keep == RV_KEEP_AWAKE_BACKLIGHT_ON && g->ctx.controller == top;
     }
@@ -108,7 +102,13 @@ static void tick(struct rvx_ui_timer *timer)
     /* A covered screen leaves the sync arrows to the screen over it. */
     if (!top || top != f->ctx.controller)
         return;
+    if (f->page) {
+        rvx_pages_library()->progress(f);
+        return;
+    }
     const struct screen *d = f->screen;
+    if (d->kind == RV_SCREEN_KIND_CANVAS)
+        return;
     if (d->kind == RV_SCREEN_KIND_STATUS) {
         if (CORE_PROGRESS_DETAIL(d) && d->status.bar)
             rvx_follow_bar(f);
@@ -125,7 +125,7 @@ static void tick(struct rvx_ui_timer *timer)
 
 static PATCH_ARM int event(void *controller, void *e)
 {
-    struct frame *f = frame_of(controller);
+    struct frame *f = rvx_frame_of(controller);
     u32 kind = RV_FIELD(e, InputEvent_kind, u32);
     if (!f)
         return osos_controller_handle_event(controller, e);
@@ -137,14 +137,14 @@ static PATCH_ARM int event(void *controller, void *e)
     if (kind != InputEvent_ButtonUp || osos_button_ui_key(e) != UIKey_Menu ||
         !f->screen->progress.cancel)
         return 1;
-    if (f->screen->progress.cancel(&f->ctx) && frame_of(controller) == f)
+    if (f->screen->progress.cancel(&f->ctx) && rvx_frame_of(controller) == f)
         NATIVE_CALL(ScreenController_PopSelf)(controller, 0x10);
     return 1;
 }
 
 void rvx_progress_attach(struct frame *f)
 {
-    if (f->screen->kind == RV_SCREEN_KIND_PROGRESS)
+    if (!f->page && f->screen->kind == RV_SCREEN_KIND_PROGRESS)
         f->stock_methods[3 + ScreenController_event_method / 4] = (uintptr_t)event;
     rvx_ui_timer_arm(&tick_timer, FRAME_MS);
 }

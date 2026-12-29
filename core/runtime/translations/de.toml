@@ -30,6 +30,7 @@ move_to_top = "An den Anfang"
 move_to_bottom = "An das Ende"
 apps = "Apps"
 games = "Spiele"
+clear = "Leeren"
 reload_library_question = "Mediathek neu laden?"
 reloading_media_library = "Mediathek wird neu geladen"
 repriseos_info = "RepriseOS-Info"
@@ -50,6 +51,12 @@ icons = "Cupertino Icons (Framework7 Icons) von Vladimir Kharlampidi - die Symbo
 licence = "GPL-3.0-only. Lizenz, NOTICE und Quellcode:\nhttps://github.com/RepriseOS/repriseos"
 install = "Die Installation von RepriseOS nutzt den BootROM-Exploit und den DFU-Code von wInd3x von Serge „q3k“ Bazanski. Beides ist von Go nach Rust portiert. Das USB-Hilfsprogramm des RepriseOS-Installers basiert auf Rockbox.\nhttps://github.com/freemyipod/wInd3x"
 installer_contributors_title = "Mitwirkende am RepriseOS-Installer"
+
+[interface]
+keep_using = "%s weiter verwenden?"
+not_started = "Dieses Mal nicht gestartet. Ja startet den iPod neu."
+yes = "Ja"
+no = "Nein"
 
 [packages]
 firmware_preview = "Hinweise und Lizenz"

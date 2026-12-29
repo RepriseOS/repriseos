@@ -28,7 +28,7 @@ struct usb_function usb_function;
 
 uint32_t rv_usb_capabilities(void)
 {
-    return RV_USB_HAS_FUNCTION | RV_USB_HAS_ISO_OUT;
+    return RV_USB_CAPABILITY_FUNCTION | RV_USB_CAPABILITY_ISO_OUT;
 }
 
 /* Callbacks: `callers` counts those in the function's code under the lock,
@@ -102,7 +102,7 @@ static PATCH_ARM int activate(void *self, int high_speed)
     for (u32 i = 0; i < RV_USB_INTERFACES; i++)
         usb_function.alternate[i] = 0;
     usb_function.configured = 1;
-    event(RV_USB_FUNCTION_ACTIVE, usb_function.high_speed);
+    event(RV_USB_FUNCTION_EVENT_ACTIVE, usb_function.high_speed);
     return 1;
 }
 
@@ -120,7 +120,7 @@ static PATCH_ARM void deactivate(void *self)
     usb_function.configured = 0;
     if (usb_function.work)
         NATIVE_CALL(Semaphore_Post)(usb_function.work);
-    event(RV_USB_FUNCTION_INACTIVE, 0);
+    event(RV_USB_FUNCTION_EVENT_INACTIVE, 0);
 }
 
 /* Class writes with a data stage reach interface 0. */
@@ -188,7 +188,7 @@ static PATCH_ARM u32 run(uint8_t *usb, const void *next)
     }
     rvx_unlock(irq);
     if (was_configured)
-        event(RV_USB_FUNCTION_INACTIVE, 0);
+        event(RV_USB_FUNCTION_EVENT_INACTIVE, 0);
     if (usb_function.work)
         NATIVE_CALL(Semaphore_Post)(usb_function.work);
     if (raw)
@@ -280,7 +280,7 @@ static PATCH_ARM void set_interface(u32 number, u32 alternate)
         }
     }
     rvx_unlock(irq);
-    event(RV_USB_FUNCTION_ALTERNATE, number | alternate << 8);
+    event(RV_USB_FUNCTION_EVENT_ALTERNATE, number | alternate << 8);
 }
 
 /* Requests without a data stage. SET_INTERFACE stays here and the other
@@ -352,7 +352,7 @@ static int function_connect(void)
     if (!usb_function.fn)
         return NOT_FOUND;
     if (usb_function.active || usb_function.pending)
-        return CONFLICT;
+        return RV_NOT_READY;
     if (!usb_function.work && !(usb_function.work = NATIVE_CALL(Semaphore_Create)()))
         return NO_MEMORY;
     if (!usb_function.task &&
@@ -400,7 +400,7 @@ static int function_connected(void)
 int rv_usb_open(rv_extension_handle self, const struct rv_usb_function *fn, void *arg)
 {
     Pkg *p = (Pkg *)self;
-    if (!p || !fn || fn->struct_size < sizeof *fn || !fn->descriptors ||
+    if (!p || !fn || fn->size < sizeof *fn || !fn->descriptors ||
         !fn->descriptor_bytes || fn->descriptor_bytes > RV_USB_DESCRIPTOR_BYTES ||
         fn->string_count > RV_USB_STRINGS || (fn->string_count && !fn->strings) ||
         (fn->serial_suffix && (fn->serial_suffix < 'A' || fn->serial_suffix > 'Z')))
@@ -411,7 +411,7 @@ int rv_usb_open(rv_extension_handle self, const struct rv_usb_function *fn, void
     if (usb_function.owner)
         return usb_function.owner == p ? CONFLICT : ALREADY_BOUND;
     if (function_connected())
-        return CONFLICT;
+        return RV_NOT_READY;
     if (!function_parse(fn))
         return BAD_ARGUMENT;
     usb_function.arg = arg;

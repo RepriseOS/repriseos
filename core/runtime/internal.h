@@ -8,7 +8,7 @@
 typedef uint32_t u32;
 typedef struct rvx_package Pkg;
 typedef struct rvx_file File;
-typedef void (*ListFn)(const char *, int, void *);
+typedef int (*ListFn)(const char *, int, void *);
 /* A firmware function by its ADDR_ constant, with the prototype's type. */
 #define NATIVE_CALL(name) ((__typeof__(&name))ADDR_##name)
 
@@ -38,17 +38,21 @@ struct rvx_setting {
     uint16_t key;
     uint8_t type, screen;
     int32_t fallback, minimum, maximum;
-    uint16_t label, reserved;
+    uint16_t label;
+    uint16_t step;          /* of a range, 0 for any other setting */
     const uint16_t *labels; /* text ids (text.c) */
     u32 label_count;
     const uint16_t *captions;
-    int (*available)(const struct context *, u32);
-    const char *(*label_text)(const struct context *, u32);
-    const char *(*caption_text)(const struct context *, u32);
+    int (*available)(const struct context *, int32_t);
+    const char *(*label_text)(const struct context *, int32_t);
+    const char *(*caption_text)(const struct context *, int32_t);
 };
 
 struct rvx_descriptor {
     u32 size;
+    /* Of a setting, row, screen, entry, context row, indicator, pane, pane
+     * extra, background, bitmap and control, as the module was built, and one unused. */
+    uint16_t sizes[12];
     const struct rvx_hook *hooks;
     u32 count;
     const struct rvx_setting *settings;
@@ -62,6 +66,10 @@ struct rvx_descriptor {
     const void *indicators; /* struct rv_indicator */
     u32 indicator_count;
     const void *service;
+    void (*event)(u32, u32);
+    void (*ready)(void);
+    const void *controls; /* struct rv_control */
+    u32 control_count;
 };
 
 struct rvx_site {
@@ -74,11 +82,9 @@ enum {
     RVX_RAW_MAX = 8,
     RVX_MODULES = 15,
     RVX_FIRMWARE_ID = 0x660eb6ff,
-    RVX_API_MAJOR = 2,
-    RVX_API = (RVX_API_MAJOR << 16) | 73,
-    /* 2.12 makes every descriptor text a text id: an image an older SDK packed
-     * holds pointers there. */
-    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 12
+    RVX_API_MAJOR = 3,
+    RVX_API = (RVX_API_MAJOR << 16) | 0,
+    RVX_API_LAYOUT = (RVX_API_MAJOR << 16) | 0
 };
 
 enum {
@@ -92,11 +98,9 @@ enum {
     ALREADY_BOUND
 };
 
-/* rvx_manifest flags: bits 0-1 hold the stability. A library has category 0.
- * An SDK before API 2.6 packed a library as category 5 without the flag. */
+/* rvx_manifest flags: bits 0-1 hold the stability. A library has category 0. */
 #define RVX_MANAGER_ID "extension-management"
 #define RVX_MANIFEST_LIBRARY (1u << 2)
-#define RVX_CATEGORY_OLD_LIBRARY 5
 
 /* The manifest at the start of a package file. Its texts and ids are offsets
  * of the string table behind the site and module records. */
@@ -161,23 +165,30 @@ struct rvx_package {
     u32 resource_base, resource_count;
     struct rvx_resource_text *resource_texts;
     u32 live, peak; /* heap it holds now and the most it held */
+    u32 memory;     /* the manifest's limit in bytes, 0 without one */
     Pkg *holder;    /* the extension holding what a conflict lost, NULL for the core */
     /* Its text pool in the iPod's language from its start, the newest first
      * (text.c). One turned off at startup holds only its name and description
      * from boot. NULL for a refused file or without a readable pool. */
     struct rvx_pool *pool;
     uint8_t failure, library; /* enum rvx_failure; the manifest's library it names */
+    const char *refused; /* the check that stopped a module */
+    uint16_t refused_at; /* the screen or hook it found from 1, 0 for none */
     /* Its Logging switch as reprise_extension_logging reports it, kept here so
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
+    uint8_t smooth_motion; /* its Smooth Motion switch: enum reprise_switch */
     /* The Startup switch, as the file holds it, and as it was at boot
      * (startup.c). */
     uint8_t disabled, saved_disabled, boot_disabled;
     uint8_t startup_tried; /* a write of its switch runs or failed */
-    uint8_t logging_unsaved; /* its record waits for rvx_logging_save */
+    uint8_t switches_unsaved; /* a bit for each that waits for rvx_switches_save */
+    uint8_t background; /* its manifest has the capability background */
+    uint8_t memory_told; /* its log has the warning about `memory` */
+    uint8_t used; /* a button opened a screen from it (rvx_input_covered) */
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
     uint8_t described; /* reprise_extension gave out the manifest's description */
-    uint16_t core_libraries; /* bit n: a module imports from core library n */
+    u32 core_libraries; /* bit n: a module imports from core library n */
     struct rvx_log *log; /* its log buffer, NULL until logging writes */
     char id[33], path[];
 };
@@ -186,7 +197,8 @@ struct rvx_package {
  * it. A package rejected at inspection keeps its record with no manifest. */
 enum rvx_failure {
     RVX_RUNNING,
-    RVX_FAIL_CONFLICT,       /* a content folder or hook site another one holds */
+    RVX_FAIL_CONFLICT,       /* a content folder, hook site or stock row another
+                              * one holds */
     RVX_FAIL_NO_LIBRARY,     /* a required library missing or not running */
     RVX_FAIL_LIBRARY_SYMBOL, /* a required library without a function it imports */
     RVX_FAIL_NO_MEMORY,
@@ -224,6 +236,9 @@ void rvx_trim_packages(void);
 
 /* Counts an Apple heap block of `bytes` to `p`, or to the core for NULL. */
 void rvx_count_alloc(Pkg *p, u32 bytes);
+/* Each pass of the UI task: warns in the log of an extension that went over the
+ * memory its manifest names. */
+void rvx_memory_tick(void);
 void rvx_count_free(Pkg *p, u32 bytes);
 /* The runtime image without what only the boot uses. */
 u32 rvx_kept_bytes(void);
@@ -265,8 +280,14 @@ int rvx_disk_running(void);
 void rvx_memory_bind(void);
 /* The Now Playing model takes the player's current item, or none (memory.c). UI task. */
 void rvx_refresh_now_playing(void);
+/* 1 when an item of one of `kinds` (MediaKind_*) is the player's current one, and for 0
+ * (selection.c). An item without a kind counts as music. UI task. */
+int rvx_plays(uint32_t kinds);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
 void rvx_artwork_bind(void);
+/* Changes when the databases of covers and photos go and with each load of the ArtworkDB.
+ * Ids and albums from before can be others after it. */
+extern volatile u32 rvx_artwork_loads;
 /* Drive wake retries and the UI grace timer for unclaimed transfers. */
 void rvx_disk_bind(void);
 /* The free space and the last cluster of a FAT disk (fat_info.c). */
@@ -288,6 +309,7 @@ const void *rvx_service(Pkg *, u32);
 const void *rvx_extension_service(const char *);
 void *rvx_alloc(Pkg *, u32);
 void rvx_free(Pkg *, void *);
+void rvx_free_all(Pkg *);
 void rvx_cleanup(Pkg *);
 void rvx_resources_relabel(Pkg *);
 int rvx_file_open(Pkg *, const char *, int, File **);
@@ -296,9 +318,29 @@ int rvx_file_write(Pkg *, File *, const void *, u32);
 int rvx_file_seek(Pkg *, File *, u32);
 int rvx_file_size(Pkg *, File *, u32 *);
 void rvx_file_close(Pkg *, File *);
-typedef void (*ReadDone)(void *, int, u32);
-/* Reads on the reader task; `done` runs on the UI task (files.c). */
-int rvx_file_read_async(Pkg *, File *, void *, u32, ReadDone, void *);
+/* Work off the UI task (async.c): `work` on the file task, then `done` on the
+ * UI task. */
+int rvx_file_async(Pkg *, int when, int (*work)(void *), void (*done)(void *, int),
+                   void *arg);
+void rvx_file_async_cancel(Pkg *, const void *arg);
+/* The same for the core, at once. */
+int rvx_core_async(int (*work)(void *), void (*done)(void *, int), void *arg);
+/* Writes the changed switches of Settings > Extensions on the file task
+ * (async.c). rvx_finish_saves waits for that: 1 once they are on the disk or
+ * have failed, 0 when they still wait. */
+void rvx_save_soon(void);
+int rvx_finish_saves(void);
+/* 1 from the start of disk mode until its end: no work of the file task starts. */
+int rvx_files_held(void);
+/* The two saves, for the file task. */
+void rvx_startup_save(void);
+void rvx_switches_save(void);
+void rvx_files_save(Pkg *, const struct rvx_module *);
+void rvx_files_sleep(void);
+void rvx_files_wake(void);
+void rvx_files_hand_over(void);
+void rvx_files_tick(void);
+void rvx_drop_jobs(Pkg *, const struct rvx_module *);
 /* Core interrupt handlers, for the files of the core library usb
  * (libraries/usb/irq.c). */
 int rvx_irq_attach(u32 number, void (*core)(void (*apple)(void)));
@@ -340,29 +382,9 @@ int rvx_usb_function_connected(void);
 /* The USB connection picker and the disk holder (usb.c). */
 void rvx_usb_function_ended(void);
 void rvx_usb_forget(Pkg *, const struct rvx_module *);
-/* Wait for running reads and discard callbacks matching the file or module. */
-void rvx_drop_reads(Pkg *, const File *, const struct rvx_module *);
-/* Writes the changed Startup and Logging switches on the reader task (reads.c).
- * rvx_finish_saves waits until they are on the disk or have failed. */
-void rvx_save_soon(void);
-void rvx_finish_saves(void);
-/* The two saves, for the reader task. */
-void rvx_startup_save(void);
-void rvx_logging_save(void);
-/* Finish the reads and saves and close the files before a computer takes the disk. */
-void rvx_finish_reads(void);
 int rvx_file_delete(Pkg *, const char *);
-int rvx_folder_list(Pkg *, const char *, ListFn, void *);
-/* The same in the extension's cache folder. */
-int rvx_cache_file_open(Pkg *, const char *, int, File **);
-int rvx_cache_file_delete(Pkg *, const char *);
-int rvx_cache_folder_list(Pkg *, const char *, ListFn, void *);
-int rvx_content_list(Pkg *, const char *, ListFn, void *);
-int rvx_content_open(Pkg *, const char *, File **);
+int rvx_file_list(Pkg *, const char *, ListFn, void *);
 void rvx_content_create(Pkg *);
-int rvx_firmware_open(Pkg *, File **);
-int rvx_volume_open(Pkg *, const char *, File **);
-int rvx_asset_open(Pkg *, const char *, File **);
 void *rvx_asset_load(Pkg *, const char *, u32 *);
 int rvx_asset_read(Pkg *, const char *, u32, void *, u32, u32 *);
 /* open_entry reads from the boot's memory when that has the entry, else from
@@ -444,6 +466,46 @@ const struct rvx_library *rvx_library_at(u32 index);
  * 0 when the library does not load or lacks it. */
 u32 rvx_library_export(u32 index, u32 symbol);
 void rvx_libraries_forget(Pkg *, const struct rvx_module *);
+
+/* The calls of the core library events, which loads for the first module whose
+ * manifest lists events. */
+struct rvx_events_calls {
+    int (*add)(Pkg *, const struct rvx_module *, uint32_t events, int background);
+    void (*feed)(uint32_t event, uint32_t value);
+    void (*deliver)(void);
+    void (*dark)(int dark); /* services/dark.h */
+};
+
+/* 0 without memory or without the library. */
+int rvx_events_add(Pkg *, const struct rvx_module *, uint32_t events, int background);
+/* An event of the core itself, enum rv_event. Any task that may wait. */
+void rvx_event_feed(uint32_t event, uint32_t value);
+/* Hands out the events that wait. UI task. */
+void rvx_events_deliver(void);
+/* The calls of the core library covers. */
+struct rvx_covers_calls {
+    void (*rest)(void);
+};
+/* A screen of an extension was covered or closed: the covers a canvas had go soon. */
+void rvx_covers_rest(void);
+/* Before a sleep: the file task rests, then the timers stop. */
+void rvx_sleeps(void);
+/* After a sleep: both go on, then WAKE. */
+void rvx_woke(void);
+/* One call on the UI task for the core. Each caller has a place of its own (posts.c). A
+ * call that already waits there runs once. Any task that may wait. */
+enum rvx_core_post {
+    RVX_CORE_POST_EVENTS,
+    RVX_CORE_POST_FILES,
+    RVX_CORE_POST_TITLE_BAR,
+    RVX_CORE_POST_ROWS,
+    RVX_CORE_POST_BATTERY,
+    RVX_CORE_POST_RADIO,
+    RVX_CORE_POST_RADIO_PLUG,
+    RVX_CORE_POST_DARK,
+    RVX_CORE_POSTS
+};
+void rvx_post_core(enum rvx_core_post place, void (*call)(void));
 /* Frees the idle libraries no started package imports from. After the boot
  * started the extensions. */
 void rvx_libraries_settle(void);
@@ -468,7 +530,11 @@ int32_t rvx_get_int(Pkg *, uint16_t);
 int rvx_set_int(Pkg *, uint16_t, int32_t);
 u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
+/* Before a sleep, disk mode and a restart: rvx_settings_flush and the files
+ * that wait. */
 void rvx_flush(void);
+/* Saves alarms, the logs and the settings. */
+void rvx_settings_flush(void);
 /* The saving of Apple's alarms, and Sleep Timer (alarms.c). */
 void rvx_alarms_bind(void);
 void rvx_alarms_flush(void);
@@ -498,6 +564,8 @@ static inline u32 rvx_copy_text(char *out, u32 capacity, const char *text)
  * writes the buffer to the file and returns OK when nothing is left, on a
  * task that may use the disk. */
 void rvx_log_refresh(Pkg *);
+/* Writes why module `index` did not load. `at_start` writes with Logging off too. */
+void rvx_log_refused(Pkg *, u32 index, int at_start);
 int rvx_log_drain(Pkg *);
 /* The calls of the core library log, which no extension imports from.
  * rvx_log_library (library.c) gives them, NULL while it is unloaded; with
@@ -511,12 +579,49 @@ struct rvx_log_calls {
 extern const struct rvx_log_calls rvx_log_calls;
 const struct rvx_log_calls *rvx_log_library(int load);
 int rvx_set_logging(Pkg *, int on);
+/* An interface is an extension that stands in for the Main menu or draws the
+ * pages. Whether the package may become one: its capability. */
+int rvx_is_interface(const Pkg *);
+/* What a running package is to the menus (libraries/pages). */
+enum rvx_interface_role {
+    RVX_INTERFACE_NONE,
+    RVX_INTERFACE_WAITS, /* stands in for the Main menu and did not show yet */
+    RVX_INTERFACE_RUNS,  /* its Main menu showed, or it draws the pages only */
+};
+int rvx_interface_role(const Pkg *);
+/* The calls of the core library trial, which no extension imports from. It
+ * loads when an extension that may become an interface starts (package.c). */
+struct rvx_trial_calls {
+    void (*boot)(void);       /* before the first extension starts */
+    void (*started)(void);    /* after the last one */
+    void (*ask_again)(void);  /* a boot with Previous held */
+    int (*take)(const Pkg *); /* `p` becomes the interface. UI task */
+    void (*saved)(void);      /* a save, before the store is written */
+    void (*restart)(void);    /* the user restarts to apply Startup switches */
+    u32 (*on_screen)(void);   /* in the panic handler */
+    int (*on_trial)(const Pkg *); /* until the user has used `p` */
+};
+extern const struct rvx_trial_calls rvx_trial_calls;
+const struct rvx_trial_calls *rvx_trial_library(int load);
+/* The Startup switch of `p`: OK once saved. */
+int rvx_startup_set(Pkg *p, int on);
+/* Reads the Smooth Motion switch into p->smooth_motion, as rvx_log_refresh. */
+void rvx_smooth_motion_refresh(Pkg *);
+int rvx_set_smooth_motion(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
-/* The calls rv_ui_post queued for the UI task (services.c). */
+/* rv_timer_repeat for the core's own work for a package. It runs while the
+ * screen is dark. */
+struct rv_timer *rvx_timer_repeat_in_dark(Pkg *, uint32_t ms, void (*callback)(void *arg),
+                                          void *arg);
+/* The calls rv_ui_post queued for the UI task (posts.c). */
 void rvx_posts_bind(void);
+/* 1 once Apple's start has ended: the App, the player, the volume and the
+ * library exist (ready.c). */
+int rvx_ready(void);
+void rvx_ready_bind(void);
 void rvx_drop_posts(Pkg *, const struct rvx_module *);
 
-_Static_assert(sizeof(struct rvx_descriptor) == 56 &&
+_Static_assert(sizeof(struct rvx_descriptor) == 96 &&
                    sizeof(struct rvx_file_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
@@ -536,14 +641,44 @@ void rvx_indicators_bind(void);
  * for NULL every extension's, as after an asset provider change. */
 void rvx_indicators_refresh(Pkg *p);
 
+/* The controls on Now Playing are the core library controls, and these its calls. It
+ * loads as indicators does, or for an extension that imports from it. */
+struct frame;
+struct rvx_controls_calls {
+    void (*bind)(void);
+    /* Once Apple's start has ended, before the first screen opens. */
+    void (*build)(void);
+    /* The control on screen reads its value again when it is one of `p`, for NULL of
+     * any extension. */
+    void (*refresh)(Pkg *p);
+    /* The centre button left page `f` (frame.control), or Menu for `back`. */
+    void (*page_left)(struct frame *f, int back);
+};
+/* Once, after the boot starts the extensions. */
+void rvx_controls_bind(void);
+void rvx_controls_page_left(struct frame *f, int back);
+void rvx_controls_ready(void);
+void rvx_controls_refresh(Pkg *p);
+
 /* The running marker names the extension whose code the runtime calls
  * directly, with the task that makes the call (crash.c). A crash on that task
  * outside every extension image is attributed to it. One task holds the
- * marker at a time: rvx_enter on another task leaves it alone. Pass
- * rvx_enter's result to rvx_leave on the same task. */
+ * marker at a time: rvx_enter on another task leaves it alone, as it does for
+ * NULL, the core. Pass rvx_enter's result to rvx_leave on the same task. */
 extern u32 rvx_running;
 u32 rvx_enter(const Pkg *p);
 void rvx_leave(u32 outer);
+/* The boot runs on the UI task and notes it. rvx_on_ui_task is 1 on that task
+ * (crash.c). */
+void rvx_note_ui_task(void);
+int rvx_on_ui_task(void);
+/* The task of async.c, which notes itself. */
+void rvx_note_file_task(void);
+int rvx_on_file_task(void);
+/* One line in the log of `p` when `work` of rv_file_async makes a call of the
+ * UI task. */
+void rvx_ui_call(const Pkg *p, const char *name);
+
 struct panic_frame;
 struct reprise_crash_owner;
 int rvx_crash_owner(const struct panic_frame *, struct reprise_crash_owner *);
@@ -559,7 +694,7 @@ int rvx_entries_valid(const Pkg *, const struct menu_entry *, u32);
  * valid: in the main module, in a list with an id, rows of the Settings
  * table, each once in the extension and in no started extension. */
 struct screen;
-int rvx_stock_rows_valid(const Pkg *, const struct screen *, u32, int main_module);
+int rvx_stock_rows_valid(Pkg *, const struct screen *, u32, int main_module);
 void rvx_release_screen(Pkg *p, u32 index);
 void *rvx_bitmap_load(Pkg *, const char *, u32 *);
 /* 1 for a BMap whose bounds, rows and palette fit its payload. */
@@ -587,8 +722,8 @@ int rvx_replacement_read(const Pkg *, const struct entry *, void *out);
 
 void rvx_forget_provider(Pkg *, const void *, u32);
 void rvx_forget_colors(Pkg *, const void *, u32);
-/* The selection bar back to square when `p` shaped it. */
-void rvx_forget_selection_shape(Pkg *);
+/* The look `p` set goes (ui/look.c). */
+void rvx_forget_look(Pkg *);
 /* The music reload behind the runtime's loading screen, and its dialog
  * (reload.c). */
 int rvx_library_reload(Pkg *);
@@ -602,6 +737,8 @@ int rvx_library_step_stop(void);
 void rvx_forget_step(const Pkg *, const struct rvx_module *);
 void rvx_library_disk_mode(void);
 void rvx_library_reloading(Pkg *);
+/* The songs a menu's selection holds go: for a new menu, or when their records end. */
+void rvx_selection_reset(void); /* ui/selection.c */
 /* The lock around the glyph work of Apple's fonts (font_lock.c). */
 void rvx_font_lock_bind(void);
 /* boot_progress.c */
@@ -635,4 +772,8 @@ static inline void rvx_trace(u32 kind, u32 argument)
 }
 
 void rvx_setting_updated(Pkg *, uint16_t);
+/* Asks the `available` of the menu rows of `p`, NULL for every extension, and shows or
+ * hides the rows whose answer changed. ready.c asks every extension first; a call for
+ * one extension before that does nothing. */
+void rvx_menus_ask(Pkg *);
 void rvx_menus_settings_reset(void);

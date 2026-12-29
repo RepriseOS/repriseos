@@ -6,7 +6,7 @@
  * receives the file data at object + 4. */
 void rvx_boot(const void *preferences);
 void rvx_flush(void);
-/* Around Apple's sleep. */
+/* On the UI task, right before and after Apple's sleep. */
 void rvx_sleep(void);
 void rvx_wake(void);
 void rvx_register_ui(void *bank);

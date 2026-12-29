@@ -43,7 +43,7 @@ static void on_event(void *arg, enum rv_accessory_event event, uint32_t value)
     (void)arg;
     (void)value;
     count = 0;
-    if (event == RV_ACCESSORY_ACTIVE)
+    if (event == RV_ACCESSORY_EVENT_ACTIVE)
         echo((const uint8_t *)"ready\r\n", 7);
 }
 
@@ -63,17 +63,17 @@ static void on_sent(void *arg, uint32_t token, int result)
 }
 
 static const struct rv_accessory_callbacks callbacks = {
-    .struct_size = sizeof callbacks,
+    .size = sizeof callbacks,
     .event = on_event,
     .received = on_received,
     .sent = on_sent,
 };
 
 static const struct rv_accessory_config config = {
-    .struct_size = sizeof config,
-    .transport = RV_ACCESSORY_SERIAL_RAW,
+    .size = sizeof config,
+    .transport = RV_ACCESSORY_TRANSPORT_SERIAL_RAW,
     .identity = RV_ACCESSORY_IDENTITY_IPOD,
-    .serial = {.rate = 115200, .format = RV_ACCESSORY_SERIAL_8N1},
+    .serial = {.rate = 115200, .format = RV_ACCESSORY_SERIAL_FORMAT_8N1},
 };
 
 static void unload(void)
@@ -82,15 +82,12 @@ static void unload(void)
         rv_accessory_close(self, session);
 }
 
-static const struct rv_descriptor extension = {
-    .size = sizeof extension,
-    .unload = unload,
-};
+RV_DESCRIPTOR(extension, .unload = unload);
 
 const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
 {
     self = handle;
-    if (rv_accessory_capabilities() & RV_ACCESSORY_HAS_SERIAL_RAW)
+    if (rv_accessory_capabilities() & RV_ACCESSORY_CAPABILITY_SERIAL_RAW)
         rv_accessory_open(self, &config, &callbacks, NULL, &session);
     return &extension;
 }

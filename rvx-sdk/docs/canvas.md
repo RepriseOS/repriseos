@@ -6,19 +6,19 @@
 
 Call `rv_canvas_begin(&canvas, width, height)` with the draw callback's `width` and `height`. It fills a `struct rv_canvas` with the palette. `canvas.width` and `canvas.height` are the drawable area: under the title bar, or the whole screen on a full-screen canvas; size a bottom row from `canvas.height` to reach the screen edge. Call `rv_canvas_begin` on every draw, since a theme may change the colour roles.
 
-| Colour | Role | What it is |
-|---|---|---|
-| `RV_CANVAS_BACKGROUND`, `RV_CANVAS_TEXT` | `RV_COLOR_BACKGROUND`, `RV_COLOR_TEXT` | the stock roles |
-| `RV_CANVAS_ACCENT` | `RV_COLOR_ACCENT_TEXT` | the accent as text: a curve, the selected label |
-| `RV_CANVAS_ON_BAR` | `RV_COLOR_HIGHLIGHT_TEXT` | text on the selection bar |
-| `RV_CANVAS_PARAGRAPH` | `RV_COLOR_PARAGRAPH` | titles and scale labels |
-| `RV_CANVAS_DIM` | `RV_COLOR_DIM` | what has no effect: an unselected curve, an inactive value |
-| `RV_CANVAS_SEPARATOR` | `RV_COLOR_SEPARATOR` | lines between cells, an off band |
-| `RV_CANVAS_FILL` | `RV_COLOR_FILL` | the plot grid and faint fills, such as a bar's groove |
-| `RV_CANVAS_ACCENT_WASH` | `RV_COLOR_ACCENT_WASH` | the background tinted toward the accent: a selected cell or band |
-| `RV_CANVAS_ZERO` | none | the zero line of a plot, halfway between the separator and dim |
+| Colour | What it is |
+|---|---|
+| `RV_COLOR_ROLE_BACKGROUND`, `RV_COLOR_ROLE_TEXT` | the stock roles |
+| `RV_COLOR_ROLE_ACCENT_TEXT` | the accent as text: a curve, the selected label |
+| `RV_COLOR_ROLE_HIGHLIGHT_TEXT` | text on the selection bar |
+| `RV_COLOR_ROLE_PARAGRAPH` | titles and scale labels |
+| `RV_COLOR_ROLE_DIM` | what has no effect: an unselected curve, an inactive value |
+| `RV_COLOR_ROLE_SEPARATOR` | lines between cells, an off band |
+| `RV_COLOR_ROLE_FILL` | the plot grid and faint fills, such as a bar's groove |
+| `RV_COLOR_ROLE_ACCENT_WASH` | the background tinted toward the accent: a selected cell or band |
+| `RV_CANVAS_COLOR_ZERO` | the zero line of a plot, halfway between the separator and dim |
 
-Every colour but the zero line is a colour role. A theme may set each of them. `rv_ui_set_colors` takes one colour for each of the 14 roles and derives none of them.
+Every colour but the zero line is a colour role. A theme may set each of them. `rv_ui_look_set` takes one colour for each of the 14 roles and derives none of them.
 
 ## Drawing
 
@@ -33,7 +33,7 @@ Every colour but the zero line is a colour role. A theme may set each of them. `
 | `rv_canvas_cells(&canvas, y, height, titles, values, states, count)` | a row of cells across the canvas, a paragraph-coloured title over a large value each, with a separator line above and dividers between |
 | `rv_canvas_fields(&canvas, y, height, titles, values, states, count)` | the same row with the title at the left of each cell and the value at the right, for a row too low for two lines |
 
-A cell's state is `RV_CELL_IDLE`, `RV_CELL_SELECTED` (filled with `RV_CANVAS_ACCENT_WASH`) or `RV_CELL_EDITING` (a highlighted list row: the selection bar with the title and value in `RV_CANVAS_ON_BAR`). While the selection bar in lists is rounded, every cell is a tile with its corners, an idle one in a faint grey. The tiles keep the bar's margin from each other and from the screen's edges, and there are no lines. Add `RV_CELL_MUTED` to draw a value that currently has no effect as inactive.
+A cell's state is `RV_CELL_STATE_IDLE`, `RV_CELL_STATE_SELECTED` (filled with `RV_COLOR_ROLE_ACCENT_WASH`) or `RV_CELL_STATE_EDITING` (a highlighted list row: the selection bar with the title and value in `RV_COLOR_ROLE_HIGHLIGHT_TEXT`). While the selection bar in lists is rounded, every cell is a tile with its corners, an idle one in a faint grey. The tiles keep the bar's margin from each other and from the screen's edges, and there are no lines. Add `RV_CELL_STATE_MUTED` to draw a value that currently has no effect as inactive.
 
 ## Plots
 
@@ -58,11 +58,11 @@ Lines, arcs and curves are anti-aliased. Line ends and arc centres are in 1/16 p
 
 | Result | What the canvas does |
 |---|---|
-| `RV_EDITOR_IGNORED` | returns 0 from its input callback |
-| `RV_EDITOR_CONSUMED` | returns 1; nothing changed (the hold switch, a Select press, a Select release with one level) |
-| `RV_EDITOR_WHEEL` | moves what `editor.depth` selects by `input->delta`, then redraws |
-| `RV_EDITOR_DEEPER`, `RV_EDITOR_BACK` | redraws; `editor.depth` has changed |
-| `RV_EDITOR_RESET` | puts what `editor.depth` highlights back to its default, then redraws |
+| `RV_EDITOR_EVENT_IGNORED` | returns 0 from its input callback |
+| `RV_EDITOR_EVENT_CONSUMED` | returns 1; nothing changed (the hold switch, a Select press, a Select release with one level) |
+| `RV_EDITOR_EVENT_WHEEL` | moves what `editor.depth` selects by `input->delta`, then redraws |
+| `RV_EDITOR_EVENT_DEEPER`, `RV_EDITOR_EVENT_BACK` | redraws; `editor.depth` has changed |
+| `RV_EDITOR_EVENT_RESET` | puts what `editor.depth` highlights back to its default, then redraws |
 
 `rv_canvas_step(value, input->delta, last)` returns `value` moved by the wheel, within 0 to `last`. It plays the click wheel sound when the value changes. Settings > Clicker applies. Use it for the selection of any canvas that shows a list or a grid.
 
@@ -72,11 +72,11 @@ static struct rv_editor editor = {.depths = 2};
 static int input(const struct rv_context *ctx, const struct rv_input *input)
 {
     switch (rv_editor_input(&editor, input)) {
-    case RV_EDITOR_IGNORED:
+    case RV_EDITOR_EVENT_IGNORED:
         return 0;
-    case RV_EDITOR_CONSUMED:
+    case RV_EDITOR_EVENT_CONSUMED:
         return 1;
-    case RV_EDITOR_WHEEL:
+    case RV_EDITOR_EVENT_WHEEL:
         change_value(editor.depth, input->delta); /* the extension's own */
         break;
     default:
@@ -89,13 +89,13 @@ static int input(const struct rv_context *ctx, const struct rv_input *input)
 
 ## Pictures
 
-A canvas that computes its own pixels, such as a scaled cover, keeps them as a BMap, the format every `rv_gfx_` bitmap call takes. `rv_canvas_bmap(block, width, height)` writes an RGB565 header into a word-aligned block of `RV_CANVAS_BMAP_BYTES(width, height)` and returns the first pixel. Rows are `RV_CANVAS_BMAP_PITCH(width)` pixels apart, padded to a word. The block is read only during the draw, so a stack block works for a strip drawn with `rv_gfx_bmap_rows`; use `rv_alloc` for a picture kept while the canvas is open.
+A canvas that computes its own pixels, such as a scaled cover, keeps them as a BMap, the format every `rv_gfx_` bitmap call takes. `rv_canvas_bmap(block, width, height)` writes an RGB565 header into a word-aligned block of `RV_CANVAS_BMAP_BYTES(width, height)` and returns the first pixel. Rows are `RV_CANVAS_BMAP_PITCH(width)` pixels apart, padded to a word. The block is read only during the draw, so a stack block works for a strip drawn with `rv_gfx_bitmap_rows`; use `rv_alloc` for a picture kept while the canvas is open. `rv_bitmap_size(bitmap, &width, &height)` gives the size of any picture.
 
 ```c
 static uint32_t cover[RV_CANVAS_BMAP_BYTES(77, 77) / 4];
 uint16_t *pixels = rv_canvas_bmap(cover, 77, 77);
 /* fill pixels[y * RV_CANVAS_BMAP_PITCH(77) + x] */
-rv_gfx_bmap(x, y, cover);
+rv_gfx_bitmap(x, y, cover);
 ```
 
 ## Value labels

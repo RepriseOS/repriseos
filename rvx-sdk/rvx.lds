@@ -6,7 +6,13 @@
 ENTRY(rv_module_entry)
 SECTIONS {
     . = 0;
-    .text : { *(.text.rv_module_entry) *(.text*) *(.rodata*) }
+    .text : {
+        *(.text.rv_module_entry) *(.text*) *(.rodata*)
+        . = ALIGN(4);
+        __rv_descriptor_start = .;
+        KEEP(*(.rv_descriptor))
+        __rv_descriptor_end = .;
+    }
     . = ALIGN(4);
     __data_start = .;
     .data : { *(.data*) }

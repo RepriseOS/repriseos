@@ -115,7 +115,7 @@ module in the asset trailer of `reprise.bin`, built from the files of
 is open (`core/runtime/loader/overlay.c`). The build links it against the runtime
 and writes two lists of word offsets. One adds the overlay's address, the other
 the runtime's. The Info row and its pane stay in the runtime. The overlay
-keeps 9,268 bytes of the runtime off the heap while Info is closed.
+keeps 9,436 bytes of the runtime off the heap while Info is closed.
 
 ## Core libraries
 
@@ -125,9 +125,17 @@ is a module in the asset trailer like an overlay, built from the files of
 `rvx-sdk/core.toml` those files define. The runtime reads it while the first
 extension that imports one of them loads (`core/runtime/loader/library.c`). It
 stays until the restart, unless no extension that imports from it started. The
-read happens at boot or behind the read of the importing module, so a hard disk
-never spins up for it. `log` is the exception described below. An extension
-sees no difference.
+read happens at boot or behind the read of the importing module. A hard disk that
+sleeps starts for it when that module comes from the module cache. Two libraries can also load later: `log`, described
+below, and `medialist`, when an extension puts its screen in place of a
+media list. An extension sees no difference.
+
+`pages` stays until the restart once an extension called `rv_menu_row`, because
+it then watches Apple's rows. A canvas keeps the icons `rv_indicator_get` loaded
+until it closes, each at most 448 bytes and a header.
+
+An open page of a note keeps a copy of its text, title and links until it closes. The iPod
+reads the first 4 KB of a note. Notes opened from a link each keep their own.
 
 No extension imports from `indicators`. It loads at boot when a started
 extension declares Now Playing indicators.
@@ -139,18 +147,47 @@ boot, or when the switch turns on, which reads the disk.
 `pager` holds the library pager. It loads when a library that pages starts to
 import. Its pages and tables take 230 KB of heap more.
 
+`trial` holds the trial start of an interface. It loads at boot when an extension
+with the capability `interface` starts, and when Previous is held at boot after an
+interface ran.
+
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
-| `accessory` | `rv_accessory_*` | 11,328 |
-| `alarms` | `rv_alarm_*` | 1,848 |
-| `indicators` | none: the indicators an extension declares | 2,448 |
-| `log` | none: the extension log | 2,724 |
-| `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
-| `pager` | none: the library pager | 7,500 |
-| `pcm` | `rv_pcm_*` | 1,700 |
-| `settings` | `rv_stock_*` | 2,816 |
+| `accessory` | `rv_accessory_*` | 11,336 |
+| `alarms` | `rv_alarm_*` | 2,304 |
+| `battery` | `rv_battery_get`, and the `battery` event | 1,576 |
+| `calendar` | `rv_calendar_*` | 3,700 |
+| `clocks` | `rv_clock_*`, `rv_stopwatch_*` | 1,644 |
+| `contacts` | `rv_contact_count`, `rv_contact_field` | 668 |
+| `covers` | `rv_cover_get`, `rv_photo_album_*`, `rv_photo_picture_get`, `rv_contact_photo_get` | 8,244 |
+| `events` | `rv_event_*`, and the events a manifest lists | 5,680 |
+| `indicators` | none: the indicators an extension declares | 2,452 |
+| `log` | none: the extension log | 2,728 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 10,060 |
+| `pager` | none: the library pager | 7,508 |
+| `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_recording_*`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace`, `rv_search_*`, `rv_calendar_day_open`, `rv_photo_slideshow_open` | 40,428 |
+| `pcm` | `rv_pcm_*` | 1,712 |
+| `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,856 |
+| `radio` | `rv_radio_*` | 1,884 |
+| `settings` | `rv_stock_*` | 3,036 |
+| `titlebar` | `rv_gfx_title_bar` | 1,476 |
+| `transitions` | `rv_move_*` | 14,744 |
+| `trial` | none: the trial start of an interface | 1,644 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
-With none of them loaded the runtime keeps about 28 KB off the heap. The
+`covers` holds up to 384 KB of covers and photos while a canvas shows them, one empty cover
+per size, and 21 KB more while it loads. Two seconds after another screen covered
+the canvas only the pictures on it stay, at most 150 KB for a screen where none
+overlap. They go too when less than 1 MB of the heap is free. After the canvas
+closed none stays.
+
+The photo of a contact takes its text beside that while it loads, at most 128 KB. For the
+moment it is decoded it takes up to 360 KB more, 170 KB for a square one, and about 70 KB for
+the tables of Apple's decoder. With less free it is decoded smaller.
+
+A drawn move between two canvases keeps a copy of one canvas and a second bitmap while it
+runs, 563 KB together with a title bar and 614 KB on full-screen canvases.
+
+With none of them loaded the runtime keeps about 76 KB off the heap. The
 picker and the disk holder (`rv_usb_watch`, `rv_usb_select`,
-`rv_usb_hold_disk`) stay in the runtime.
+`rv_usb_disk_hold`) stay in the runtime.

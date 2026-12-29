@@ -95,8 +95,8 @@ const char *rvx_text_locale(void)
 
 const char *rvx_text(const Pkg *p, uint16_t id)
 {
-    const struct rvx_pool *pool = !p || (id & RV_TEXT_STOCK_BIT) ? core_pool : p->pool;
-    id &= ~RV_TEXT_STOCK_BIT;
+    const struct rvx_pool *pool = !p || (id & RV_TEXT_CORE_BIT) ? core_pool : p->pool;
+    id &= ~RV_TEXT_CORE_BIT;
     if (!pool || id >= texts_of(pool)->count)
         return "";
     return (const char *)texts_of(pool) + texts_of(pool)->offsets[id];
@@ -321,6 +321,8 @@ static u32 preload_built(u32 preloader, u32 kind, u32 incremental, const void *n
     if (done) {
         fonts_built = 1;
         rvx_text_build();
+        /* An open canvas asks again for the characters it needs. */
+        osos_ui_invalidate();
     }
     return done;
 }

@@ -25,6 +25,6 @@ const struct rvx_host rvx_exports __attribute__((used, section(".rvx.exports")))
     .stock_view = rvx_stock_view,
     .visible_locate = rvx_visible_locate,
     .crash_owner = rvx_crash_owner,
-    .sleep = rvx_ui_timers_sleep,
-    .wake = rvx_ui_timers_wake,
+    .sleep = rvx_sleeps,
+    .wake = rvx_woke,
 };

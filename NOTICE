@@ -23,6 +23,9 @@ Third-party work included or built upon:
   - The disk wake's ready wait and retries follow
     firmware/target/arm/s5l8702/ipod6g/storage_ata-6g.c ata_wait_for_rdy and
     ata_reset, Copyright (C) 2007 Dave Chapman.
+  - The battery percentage uses the voltage curves of
+    firmware/target/arm/s5l8702/ipod6g/powermgmt-6g.c, Copyright (C) 2008
+    Rafaël Carré.
 - wInd3x (https://github.com/freemyipod/wInd3x) by Serge "q3k" Bazanski and
   contributors, Copyright (C) 2022 Serge 'q3k' Bazanski (q3k@q3k.org),
   GPL-2.0-or-later. The BootROM exploit, DFU protocol and payload assembler

@@ -2,8 +2,8 @@
 
 /* The log functions for extensions (rv_log_write, rv_log_start,
  * rv_log_flush). The log itself is the core library log (libraries/log): it
- * loads when the Logging switch of an extension is on. With every switch off
- * these functions return at once. */
+ * loads when the Logging switch of an extension is on, or when a package fails
+ * to start. With every switch off these functions return at once. */
 
 #include <stdarg.h>
 #include "runtime/ui/screen.h"
@@ -35,6 +35,27 @@ void rv_log_start(rv_extension_handle self)
 int rv_log_flush(rv_extension_handle self)
 {
     return PKG ? rvx_log_drain(PKG) : NOT_FOUND;
+}
+
+void rvx_log_refused(Pkg *p, u32 index, int at_start)
+{
+    if (!p->refused)
+        return;
+    const char *reason = p->refused;
+    p->refused = NULL;
+    /* The switch is not read yet while the package starts. */
+    uint8_t was = p->logging;
+    if (at_start && rvx_log_library(1))
+        p->logging = 2;
+    if (p->refused_at)
+        rv_log_error((rv_extension_handle)p, "module %u did not load: %s %u",
+                     (unsigned)index, reason, p->refused_at - 1u);
+    else
+        rv_log_error((rv_extension_handle)p, "module %u did not load: %s", (unsigned)index,
+                     reason);
+    if (at_start)
+        rvx_log_drain(p);
+    p->logging = was;
 }
 
 int rvx_log_drain(Pkg *p)

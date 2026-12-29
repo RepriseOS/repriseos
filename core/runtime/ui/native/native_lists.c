@@ -152,8 +152,7 @@ static int stock_event(uint32_t item, const char *suffix, struct core_event *e)
     return core_clone_find_event(settings_events(), name, e);
 }
 
-/* The Settings layout a stock row's highlight switches to, 0 for none. */
-static uint32_t stock_layout(uint32_t item)
+uint32_t core_lists_stock_layout(uint32_t item)
 {
     struct core_event e;
     uint32_t string[CppString_bytes / 4], allocator = 0, layout;
@@ -354,7 +353,8 @@ void core_lists_ask_available(const struct core_screen *s, const struct screen *
         if (!stock_at(d, i)) {
             uint32_t item;
             uint8_t *row = table_row(s, d, i, &item);
-            rvx_set_row(row, item, (uint8_t)(d->list.available(ctx, i) != 0), 1);
+            struct context own = rvx_row_context(ctx, &d->list.rows[i]);
+            rvx_set_row(row, item, (uint8_t)(d->list.available(&own, i) != 0), 1);
         }
 }
 
@@ -629,7 +629,7 @@ static int clone_layouts(struct core_screen *s, int split, const void *events,
         if (!stock_at(d, i))
             continue;
         uint32_t id = stock_clone(s, d, i),
-                 stock_id = stock_layout(d->list.rows[i].stock);
+                 stock_id = core_lists_stock_layout(d->list.rows[i].stock);
         struct layout_clone row = {
             stock_id, id, RES_StatusBarWhite_Text, s->id + 2, s->id + 3, 0, 0, NULL, 0};
         next = id + 1;

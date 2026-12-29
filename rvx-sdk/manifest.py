@@ -14,7 +14,7 @@ manifest.toml:
     repository = "https://github.com/who/what"
                                  # where to report problems, at most 167 characters;
                                  # the crash screen shows it when this extension crashes
-    api = "2.12"                 # the oldest core API major.minor the extension runs on
+    api = "3.0"                  # the oldest core API major.minor the extension runs on
     stability = "beta"           # optional: alpha, beta or stable, the author's word
     category = "effects"         # where Settings > Extensions lists it: effects, media,
                                  # codecs, display, system or other; Extensions lists a
@@ -32,10 +32,10 @@ manifest.toml:
     [libraries]                  # optional: the library extensions whose functions the
                                  # modules call, at most 4 ids in all; the core loads them first
     required = ["dsp"]           # the extension stays off without one of these
-    optional = ["reprise"]       # absent, or without a function, its imports stay NULL
+    optional = ["codec"]         # absent, or without a function, its imports stay NULL
 
-    [[module]]                   # the first module is main, trigger always
-    name = "main"
+    [[module]]                   # optional without a key of its own: main is always
+    name = "main"                # the first module, with trigger always
     trigger = "always"
 
     [[module]]
@@ -51,6 +51,9 @@ manifest.toml:
     kind = "call"                # call, vtable or word
     expected = 0xeb0119f6        # the word there now; the core refuses a mismatch
     argc = 0                     # register arguments, at most 4; 0 for word
+
+The keys capabilities, memory and writes, events of a module and stack of a site:
+manifest_lists.py.
 
     [[asset]]
     name = "eq-icon"             # [a-z0-9_-]{1,31}
@@ -93,7 +96,7 @@ error. Every call goes through RV_OPTIONAL or a test. `makefile` prints the
 id, modules, libraries, asset files and credits files as the Make variables
 rv.mk reads.
 
-Ships in the SDK tarball with bitmap.py and credits.py beside it.
+Ships in the SDK tarball with manifest_lists.py, bitmap.py and credits.py beside it.
 """
 
 import re
@@ -103,13 +106,20 @@ from pathlib import Path
 
 import bitmap
 import credits
+import manifest_lists
+from manifest_lists import (
+    CONTENT_PATTERN,
+    CONTENT_RESERVED,
+    ID_PATTERN,
+    TEXT_FIELDS,
+)
 
 MAGIC = 0x464D5652  # RVMF
 VERSION = 5
 STABILITY = {"alpha": 1, "beta": 2, "stable": 3}  # flags bits 0-1
 LIBRARY = 1 << 2  # flags bit 2: RVX_MANIFEST_LIBRARY
-# enum reprise_extension_category. Values are never reused: 5 is how an SDK
-# before API 2.6 packed a library. A library has category 0.
+# enum reprise_extension_category. Values are never reused: 5 stays free. A
+# library has category 0.
 CATEGORIES = {
     "effects": 1,
     "media": 2,
@@ -118,9 +128,6 @@ CATEGORIES = {
     "system": 3,
     "other": 4,
 }
-# The API whose cores read the library flag and the categories above 5. Older
-# cores refuse both as unreadable.
-LIBRARY_FLAG_API = 2 << 16 | 6
 # Magic, version, api, flags, module and site counts and string bytes; the offsets
 # of the seven texts, the note, the first content folder and the first library id;
 # the category; the folder count; the library count and how many of those, last in
@@ -132,16 +139,6 @@ SITE = struct.Struct("<IIBBH")
 SITE_KINDS = {"call": 0, "vtable": 1, "word": 4}  # enum core_site_kind
 MAX_SITES = 8
 TRIGGERS = {"always": 0, "screen": 1, "manual": 2}
-TEXT_FIELDS = (
-    "id",
-    "name",
-    "description",
-    "version",
-    "author",
-    "license",
-    "repository",
-)
-ID_PATTERN = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 # The core's own id, which owns its bitmap assets and names the library the
 # core answers itself; no extension may take it.
 CORE_ID = "reprise"
@@ -152,8 +149,7 @@ CORE_LIBRARY_ID = "core"
 # export prefix.
 RESERVED_IDS = {CORE_ID, CORE_LIBRARY_ID, "rv"}
 # Libraries the core answers itself, declared in the SDK as <id>.toml. A
-# manifest lists them as optional. The extension then also runs on a core
-# without them. This core answers its own id.
+# manifest lists them as required or optional.
 CORE_LIBRARIES = frozenset({CORE_ID})
 MODULE_PATTERN = re.compile(r"[a-z0-9_-]+")
 ASSET_PATTERN = re.compile(r"[a-z0-9_-]{1,31}")
@@ -168,33 +164,22 @@ PRELOAD = ("always", "optional", "never")
 FILE_UNSAFE = re.compile(r"[\s$#:%;\\|*?\[\]()]")
 # The crash report keeps up to 159 characters after https://.
 REPOSITORY_PATTERN = re.compile(r"https://[!-~]{1,159}")
-CONTENT_PATTERN = re.compile(r"[A-Z][a-z0-9]{1,15}")
-# The core's folders; the pattern fixes the case, so an exact match covers FAT's.
-CONTENT_RESERVED = {
-    "Extensions",
-    "Data",
-    "Settings",
-    "Firmware",
-    "Crashes",
-    "Logs",
-    "Cache",
-}
 MAX_CONTENT = 4
 MAX_LIBRARIES = 4
 LIBRARIES_KEYS = {"required", "optional"}
 # RVX_API_LAYOUT in core/runtime/internal.h: the minor that last changed a struct
 # an extension fills in, and the oldest api a manifest packed with this SDK
 # names.
-OLDEST_API = 2 << 16 | 12
+OLDEST_API = 3 << 16 | 0
 EXPORT_PATTERN = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 # The package's licence. Every module links the SDK's GPL-3.0-only rv_libc.c
 # and rv_canvas.c. Every module runs as a plugin of the GPL-3.0-only core. The
 # package is GPL-3.0-only whatever its author's files are under.
 LICENSE = "GPL-3.0-only"
 MAX_MODULES = 15  # main and at most 14 more
-MAX_BYTES = 1024  # CORE_MANIFEST_MAX
 MANIFEST_KEYS = {
     *TEXT_FIELDS,
+    *manifest_lists.MANIFEST_KEYS,
     "note",
     "api",
     "stability",
@@ -207,13 +192,13 @@ MANIFEST_KEYS = {
     "site",
     "asset",
 }
-MODULE_KEYS = {"name", "trigger", "screens", "preload"}
-SITE_KEYS = {"name", "address", "kind", "expected", "argc"}
+MODULE_KEYS = {"name", "trigger", "screens", "preload", *manifest_lists.MODULE_KEYS}
+SITE_KEYS = {"name", "address", "kind", "expected", "argc", *manifest_lists.SITE_KEYS}
 
 
 class Strings:
-    def __init__(self):
-        self.data = bytearray()
+    def __init__(self, data=b""):
+        self.data = bytearray(data)
 
     def add(self, text):
         if not isinstance(text, str) or "\0" in text:
@@ -277,7 +262,11 @@ def compile_site(site, strings):
         raise ValueError(f"site {name}: address must be a word inside the OSOS image")
     if not isinstance(expected, int) or not 0 <= expected <= 0xFFFFFFFF:
         raise ValueError(f"site {name}: expected must be a 32-bit word")
-    if kind == "call" and expected >> 24 != 0xEB:
+    if (
+        kind == "call"
+        and expected >> 24 != 0xEB
+        and not manifest_lists.is_conditional(site)
+    ):
         raise ValueError(f"site {name}: a call site's expected word is a BL")
     if not isinstance(argc, int) or not 0 <= argc <= 4 or (kind == "word" and argc):
         raise ValueError(f"site {name}: argc is 0 to 4, and 0 for word")
@@ -291,8 +280,18 @@ def compile_site(site, strings):
     return SITE.pack(address, expected, SITE_KINDS[kind], argc, strings.add(name))
 
 
+def add_main(document):
+    """Puts the module `main` first when no [[module]] table names it."""
+    modules = document.setdefault("module", [])
+    if isinstance(modules, list) and all(isinstance(m, dict) for m in modules):
+        if not any(module.get("name") == "main" for module in modules):
+            modules.insert(0, {"name": "main", "trigger": "always"})
+
+
 def compile_manifest(document):
-    """The compiled manifest for a parsed manifest.toml dictionary."""
+    """The compiled manifest for a parsed manifest.toml dictionary, which gets
+    the module `main` when it lists none (add_main)."""
+    add_main(document)
     unknown = set(document) - MANIFEST_KEYS
     if unknown:
         raise ValueError(f"unknown keys {sorted(unknown)}")
@@ -321,13 +320,6 @@ def compile_manifest(document):
         raise ValueError(f"1 to {MAX_MODULES} modules")
     library = is_library(document)
     exports(document)
-    if (library or category(document) in ("codecs", "display")) and api_word(
-        document["api"]
-    ) < LIBRARY_FLAG_API:
-        raise ValueError(
-            "a library, a codecs or a display extension needs api 2.6 or newer:"
-            " older cores refuse it"
-        )
     if library:
         if len(modules) != 1:
             raise ValueError("a library has one module")
@@ -337,14 +329,15 @@ def compile_manifest(document):
     if modules[0].get("name") != "main" or modules[0].get("trigger") != "always":
         raise ValueError("the first module is main with trigger always")
     names = set()
-    strings = Strings()
+    lists = manifest_lists.encode(document)
+    strings = Strings(lists.data)
     texts = [strings.add(document[field]) for field in TEXT_FIELDS]
     texts.append(strings.add(document.get("note", "")))
     content = content_folders(document)
     content_offset = strings.add(content[0]) if content else 0
     for folder in content[1:]:
         strings.add(folder)
-    required, optional = libraries(document)
+    required, optional = package_libraries(document)
     listed = required + optional
     libraries_offset = strings.add(listed[0]) if listed else 0
     for identifier in listed[1:]:
@@ -400,7 +393,7 @@ def compile_manifest(document):
         MAGIC,
         VERSION,
         api_word(document["api"]),
-        flags(document),
+        flags(document) | lists.flags,
         len(records),
         len(site_records),
         len(strings.data),
@@ -412,12 +405,8 @@ def compile_manifest(document):
         len(listed),
         len(optional),
     )
-    compiled = header + b"".join(site_records) + b"".join(records) + bytes(strings.data)
-    if len(compiled) > MAX_BYTES:
-        raise ValueError(
-            f"the compiled manifest is {len(compiled)} bytes, the core reads {MAX_BYTES}"
-        )
-    return compiled
+    manifest_lists.check_size(document, lists)
+    return header + b"".join(site_records) + b"".join(records) + bytes(strings.data)
 
 
 def content_folders(document):
@@ -465,12 +454,18 @@ def libraries(document):
             raise ValueError(f"bad library id {identifier!r}")
         if identifier == document.get("id"):
             raise ValueError("an extension cannot list itself as a library")
-    for identifier in lists[0]:
-        if identifier in CORE_LIBRARIES:
-            raise ValueError(
-                f"the core answers {identifier} itself; list it under optional"
-            )
     return lists[0], lists[1]
+
+
+def package_libraries(document):
+    """The required and the optional ids as the package lists them. An installer
+    asks for a package of each required id. The core's own libraries have none, so
+    they are listed as optional."""
+    required, optional = libraries(document)
+    return (
+        [i for i in required if i not in CORE_LIBRARIES],
+        [i for i in required if i in CORE_LIBRARIES] + optional,
+    )
 
 
 def category(document):
@@ -553,6 +548,22 @@ def imports_script(documents):
             raise ValueError(f"{document.get('id')} is not a library")
         lines += [f"{name} = 0;" for name in exports(document)]
     return "".join(line + "\n" for line in lines)
+
+
+def weak_names(user, documents):
+    """The exports a build of `user` may find missing: every export of a library
+    it lists as optional, and every core export newer than its api. rvx-pack
+    marks their imports weak, and the core refuses a package that misses any
+    other import."""
+    api = api_word(user.get("api"))
+    optional = libraries(user)[1]
+    names = set()
+    for document in documents:
+        since = export_since(document)
+        for name in exports(document):
+            if since.get(name, 0) > api or document.get("id") in optional:
+                names.add(name)
+    return names
 
 
 def optional_header(user, documents):

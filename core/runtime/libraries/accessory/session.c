@@ -14,9 +14,9 @@ enum {
 
 /* By rv_accessory_transport, from 1. */
 static const struct accessory_transport *const transports[] = {
-    [RV_ACCESSORY_USB_HID - 1] = &accessory_usb,
-    [RV_ACCESSORY_SERIAL - 1] = &accessory_serial,
-    [RV_ACCESSORY_SERIAL_RAW - 1] = &accessory_serial,
+    [RV_ACCESSORY_TRANSPORT_USB_HID - 1] = &accessory_usb,
+    [RV_ACCESSORY_TRANSPORT_SERIAL - 1] = &accessory_serial,
+    [RV_ACCESSORY_TRANSPORT_SERIAL_RAW - 1] = &accessory_serial,
 };
 static struct rv_accessory *stores[ACCESSORY_STORES];
 
@@ -94,7 +94,7 @@ void accessory_queue_event(struct rv_accessory *s, u32 event, u32 value)
      * opposite one before it along: the last event stays true. An ACTIVE
      * leaves its value in the ACTIVE before that. */
     if ((uint8_t)(head - s->event_tail) == EVENTS) {
-        if (event == RV_ACCESSORY_ACTIVE)
+        if (event == RV_ACCESSORY_EVENT_ACTIVE)
             s->events[(uint8_t)(head - 2) % EVENTS].value = value;
         s->event_head = head - 1;
         return;
@@ -185,7 +185,7 @@ static void deliver_events(struct rv_accessory *s)
         struct accessory_event e = s->events[s->event_tail % EVENTS];
         s->event_tail++;
         /* Ticks follow the events the extension saw. */
-        s->ticking = e.kind == RV_ACCESSORY_ACTIVE;
+        s->ticking = e.kind == RV_ACCESSORY_EVENT_ACTIVE;
         if (s->ticking)
             s->tick_ms = accessory_ms(s);
         call(s, deliver_event, &e);
@@ -367,8 +367,8 @@ static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     if (!out)
         return BAD_ARGUMENT;
     *out = NULL;
-    if (!p || !config || !callbacks || config->struct_size < sizeof *config ||
-        callbacks->struct_size < sizeof *callbacks)
+    if (!p || !config || !callbacks || config->size < sizeof *config ||
+        callbacks->size < sizeof *callbacks)
         return BAD_ARGUMENT;
     const struct accessory_transport *t = transport_of(config->transport);
     if (!t)
@@ -383,7 +383,7 @@ static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     if (s && s->open)
         return s->pkg == p ? CONFLICT : ALREADY_BOUND;
     if (s && (s->sending || s->busy || s->calling))
-        return CONFLICT;
+        return RV_NOT_READY;
     if (!s) {
         u32 bytes = sizeof *s + RX_SLOTS * t->message_bytes + t->state_bytes;
         s = osos_import_alloc(bytes);
@@ -406,7 +406,7 @@ static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     s->transport = t;
     s->pkg = p;
     accessory_copy(&s->config, config, sizeof s->config);
-    s->config.struct_size = sizeof s->config;
+    s->config.size = sizeof s->config;
     accessory_copy(&s->callbacks, callbacks, sizeof s->callbacks);
     s->arg = arg;
     s->link = NULL;
@@ -420,7 +420,7 @@ static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     for (u32 i = 0; i < RX_SLOTS; i++)
         s->rx[i].state = MESSAGE_FREE;
     s->received = s->dropped = s->sent = s->failed = s->passed = 0;
-    s->claim_tx = (s->config.flags & RV_ACCESSORY_CLAIM_TX) != 0;
+    s->claim_tx = (s->config.flags & RV_ACCESSORY_FLAG_CLAIM_TX) != 0;
     s->ticking = 0;
     s->event_head = s->event_tail = 0;
     s->tx_head = s->tx_count = 0;
@@ -488,7 +488,7 @@ static int rvx_accessory_send(Pkg *p, struct rv_accessory *s, const void *data, 
     }
     rvx_unlock(irq);
     if (!t)
-        return CONFLICT;
+        return RV_NOT_READY;
     accessory_wake(s);
     return OK;
 }
@@ -509,8 +509,10 @@ static void rvx_accessory_claim_tx(Pkg *p, struct rv_accessory *s, int on)
 static int rvx_accessory_reconnect(Pkg *p, struct rv_accessory *s)
 {
     /* UI task only: a transport's restart may start a UI event timer. */
-    if (!owns(p, s) || on_accessory_task())
+    if (!owns(p, s))
         return BAD_ARGUMENT;
+    if (on_accessory_task())
+        return RV_BAD_CONTEXT;
     return s->transport->reconnect ? s->transport->reconnect(s) : RV_UNSUPPORTED;
 }
 
@@ -521,7 +523,7 @@ static int rvx_accessory_power(Pkg *p, struct rv_accessory *s, int on)
     return s->transport->power ? s->transport->power(s, on) : RV_UNSUPPORTED;
 }
 
-/* Writes the caller's struct_size bytes, at most the whole status. */
+/* Writes the caller's size bytes, at most the whole status. */
 static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
                           struct rv_accessory_status *out)
 {
@@ -529,7 +531,7 @@ static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
         return;
     struct rv_accessory_status status;
     accessory_zero(&status, sizeof status);
-    status.struct_size = out->struct_size;
+    status.size = out->size;
     if (owns(p, s)) {
         u32 irq = rvx_lock();
         status.active = s->active;
@@ -547,7 +549,7 @@ static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
         rvx_unlock(irq);
     }
     accessory_copy(out, &status,
-                   status.struct_size < sizeof status ? status.struct_size : sizeof status);
+                   status.size < sizeof status ? status.size : sizeof status);
 }
 
 /* Closes `p`'s sessions whose extension stops, which is when `m` is its main
@@ -598,13 +600,14 @@ int rv_accessory_send(rv_extension_handle self, struct rv_accessory *session,
     return rvx_accessory_send(PKG, session, data, bytes, token);
 }
 
-int rv_accessory_audio(rv_extension_handle self, struct rv_accessory *session, int on,
-                       uint32_t rate)
+int rv_accessory_audio_set(rv_extension_handle self, struct rv_accessory *session,
+                           int on, uint32_t rate)
 {
     return rvx_accessory_audio(PKG, session, on, rate);
 }
 
-void rv_accessory_claim_tx(rv_extension_handle self, struct rv_accessory *session, int on)
+void rv_accessory_tx_claim(rv_extension_handle self, struct rv_accessory *session,
+                           int on)
 {
     rvx_accessory_claim_tx(PKG, session, on);
 }
@@ -614,7 +617,8 @@ int rv_accessory_reconnect(rv_extension_handle self, struct rv_accessory *sessio
     return rvx_accessory_reconnect(PKG, session);
 }
 
-int rv_accessory_power(rv_extension_handle self, struct rv_accessory *session, int on)
+int rv_accessory_power_set(rv_extension_handle self, struct rv_accessory *session,
+                           int on)
 {
     return rvx_accessory_power(PKG, session, on);
 }

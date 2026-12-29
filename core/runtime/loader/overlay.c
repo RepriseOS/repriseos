@@ -9,7 +9,7 @@
  * An overlay starts no timers, binds no hooks and keeps no
  * pointer the runtime calls after its screens closed. */
 
-#include "runtime/ui/screen.h"
+#include "runtime/ui/pages.h"
 #include "runtime/host.h"
 #include "resident/string_equal.h"
 #include "osos.h"
@@ -136,7 +136,8 @@ static int in_use(void)
     const struct frame *lists[] = {rvx_top, rvx_closing};
     for (unsigned l = 0; l < 2; l++)
         for (const struct frame *f = lists[l]; f; f = f->parent)
-            if (!f->ctx.self && (uintptr_t)f->screen - (uintptr_t)image < image_bytes)
+            if (!f->ctx.self &&
+                (uintptr_t)rvx_page_of(f) - (uintptr_t)image < image_bytes)
                 return 1;
     return 0;
 }

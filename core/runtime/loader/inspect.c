@@ -4,7 +4,8 @@
  * catalog. A package that passes gets one heap block for all the runtime keeps
  * of it. */
 
-#include "runtime/internal.h"
+#include "runtime/loader/package.h"
+#include "runtime/loader/manifest_lists.h"
 #include "runtime/runtime.h"
 #include "resident/string_equal.h"
 #include "resident/settings/store.h"
@@ -82,7 +83,7 @@ struct draft {
     const struct module_record *records;
     const char *strings;
     const struct entry *catalog;
-    u32 entries;
+    u32 entries, lists; /* the bytes of its lists */
 };
 
 RVX_BOOT static int strings_valid(const struct draft *d, unsigned off, unsigned count)
@@ -119,6 +120,41 @@ RVX_BOOT static int content_valid(const struct draft *d, unsigned off, unsigned 
         off += n + 2;
     }
     return 1;
+}
+
+int rvx_package_lists(const Pkg *p, struct rvx_lists *out)
+{
+    const struct rvx_manifest *m = p->manifest;
+    const struct rvx_lists_source source = {
+        .flags = m->flags,
+        .module_count = m->modules,
+        .site_count = m->sites,
+        .bytes = MAX_MANIFEST, /* inspect checked them */
+        .sites = p->sites,
+        .strings = p->strings,
+    };
+    return rvx_lists_read(&source, out);
+}
+
+/* RVX_RUNNING for a manifest with lists the runtime knows. */
+RVX_BOOT static int inspect_lists(Pkg *p, struct draft *d)
+{
+    const struct rvx_lists_source source = {
+        .flags = d->m->flags,
+        .module_count = d->m->modules,
+        .site_count = d->m->sites,
+        .bytes = d->m->strings,
+        .sites = d->sites,
+        .strings = d->strings,
+    };
+    struct rvx_lists lists;
+    int result = rvx_lists_read(&source, &lists);
+    p->memory = lists.memory;
+    p->background = (uint8_t)rvx_lists_can(&lists, RVX_CAPABILITY_BACKGROUND);
+    d->lists = lists.bytes;
+    return result == RVX_LISTS_OK        ? RVX_RUNNING
+           : result == RVX_LISTS_TOO_NEW ? RVX_FAIL_TOO_NEW
+                                         : RVX_FAIL_UNREADABLE;
 }
 
 /* RVX_RUNNING for a package the runtime can start, else why it cannot. */
@@ -204,6 +240,9 @@ RVX_BOOT static int inspect(Pkg *p, struct draft *d, void *f)
     if (!strings_valid(d, d->records[0].name, 1) ||
         !reprise_string_equal(d->strings + d->records[0].name, "main"))
         return RVX_FAIL_UNREADABLE;
+    int lists = inspect_lists(p, d);
+    if (lists != RVX_RUNNING)
+        return lists;
     d->entries = h.entries;
     d->catalog = (void *)((uint8_t *)m + cat);
     for (unsigned i = 0; i < h.entries; i++) {
@@ -227,6 +266,12 @@ RVX_BOOT static int inspect(Pkg *p, struct draft *d, void *f)
         }
     }
     return RVX_RUNNING;
+}
+
+RVX_BOOT static void copy(void *to, const void *from, u32 bytes)
+{
+    for (u32 i = 0; i < bytes; i++)
+        ((uint8_t *)to)[i] = ((const uint8_t *)from)[i];
 }
 
 /* Copies `count` strings to *at in `to`, or only counts them for NULL; the offset
@@ -253,13 +298,16 @@ RVX_BOOT static const char *shared(const Pkg *before, unsigned field, const char
     return *text ? NULL : "";
 }
 
-/* The strings the runtime reads of `d`, for `p` with the records already copied.
- * The description comes last: trim gives it back. */
+/* The lists and the strings the runtime reads of `d`, for `p` with the records
+ * already copied. The lists start them, as in the file. The description comes
+ * last: trim gives it back. */
 RVX_BOOT static u32 put_strings(Pkg *p, char *to, const struct draft *d)
 {
     static const uint8_t fields[] = {1, 3, 4, 5, 6, 7, 2};
     const struct rvx_file_manifest *m = d->m;
-    u32 at = 0;
+    u32 at = d->lists;
+    if (to)
+        copy(to, d->strings, at);
     u32 content = put(to, &at, d->strings + m->content, m->content_count);
     u32 libraries = put(to, &at, d->strings + m->libraries, m->library_count);
     struct rvx_manifest *out = p->manifest;
@@ -286,12 +334,6 @@ RVX_BOOT static u32 put_strings(Pkg *p, char *to, const struct draft *d)
             out->text[field] = held;
     }
     return at;
-}
-
-RVX_BOOT static void copy(void *to, const void *from, u32 bytes)
-{
-    for (u32 i = 0; i < bytes; i++)
-        ((uint8_t *)to)[i] = ((const uint8_t *)from)[i];
 }
 
 /* The package of record *link, its draft and record in one block in its place;

@@ -58,8 +58,9 @@ int function_parse(const struct rv_usb_function *fn)
                 usb_function.max_alternate[interface] = alternate;
         } else if (kind == 5) {
             u32 address = x[2], type = x[3] & 3, packet = x[4] | x[5] << 8;
-            int fits = (address == RV_USB_EP_02 && type != 0) ||
-                       (address == RV_USB_EP_83 && (type == BULK || type == INTERRUPT));
+            int fits =
+                (address == RV_USB_ENDPOINT_02 && type != 0) ||
+                (address == RV_USB_ENDPOINT_83 && (type == BULK || type == INTERRUPT));
             u32 largest = type == BULK ? 512 : type == ISO ? ISO_PACKET_MAX : 64;
             if (!seen_interface || !fits || !packet || packet > largest ||
                 (type == ISO && x[6] != 4))

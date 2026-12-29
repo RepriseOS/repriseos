@@ -8,9 +8,15 @@
 #include "rv_api.h"
 #include "osos-2.0.5.h"
 
+/* The place of a menu with a row table in the core's tables, Main first. */
+#define MENU_SLOT(menu) ((unsigned)((menu) - RV_MENU_MAIN))
+/* The bit of slot `slot` in an entry's `menus`. */
+#define SLOT_BIT(slot) RV_MENU_BIT(RV_MENU_MAIN + (slot))
+
 /* screen.h mirrors the SDK's UI structs field for field. */
 _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                    offsetof(struct row, id) == offsetof(struct rv_row, id) &&
+                   offsetof(struct row, data) == offsetof(struct rv_row, data) &&
                    offsetof(struct row, stock) == offsetof(struct rv_row, stock) &&
                    sizeof(struct pane) == sizeof(struct rv_pane) &&
                    offsetof(struct pane, plain) ==
@@ -21,8 +27,10 @@ _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                    sizeof(struct menu_entry) == sizeof(struct rv_menu_entry) &&
                    offsetof(struct menu_entry, preview) ==
                        offsetof(struct rv_menu_entry, preview) &&
-                   offsetof(struct menu_entry, menus_high) ==
-                       offsetof(struct rv_menu_entry, menus_high) &&
+                   offsetof(struct menu_entry, shown) ==
+                       offsetof(struct rv_menu_entry, shown_by) &&
+                   offsetof(struct menu_entry, row) ==
+                       offsetof(struct rv_menu_entry, row) &&
                    offsetof(struct menu_entry, host) ==
                        offsetof(struct rv_menu_entry, host) &&
                    sizeof(struct screen) == sizeof(struct rv_screen),
@@ -38,13 +46,31 @@ _Static_assert(sizeof(struct background) == sizeof(struct rv_background) &&
                    offsetof(struct screen, canvas.tick) ==
                        offsetof(struct rv_screen, canvas.tick),
                "RVX canvas screen ABI");
-/* The canvas fits in the room the dynamic list gives the union: struct
- * rv_screen keeps its size and RVX_API_LAYOUT stays. */
-_Static_assert(sizeof(((struct rv_screen *)0)->canvas) <=
-                   sizeof(((struct rv_screen *)0)->dynamic),
-               "RVX canvas fits the screen union");
+_Static_assert(sizeof(struct input) == sizeof(struct rv_input) &&
+                   offsetof(struct input, motion) == offsetof(struct rv_input, motion) &&
+                   offsetof(struct input, touched) == offsetof(struct rv_input, touched) &&
+                   offsetof(struct screen, canvas.wheel_motion) ==
+                       offsetof(struct rv_screen, canvas.wheel_motion) &&
+                   offsetof(struct screen, canvas.menu_long_press) ==
+                       offsetof(struct rv_screen, canvas.menu_long_press),
+               "RVX input ABI");
+_Static_assert(offsetof(struct screen, canvas.fixed_top) ==
+                       offsetof(struct rv_screen, canvas.fixed_top) &&
+                   offsetof(struct screen, canvas.fixed_bottom) ==
+                       offsetof(struct rv_screen, canvas.fixed_bottom) &&
+                   offsetof(struct screen, canvas.keep_awake) ==
+                       offsetof(struct rv_screen, canvas.keep_awake) &&
+                   offsetof(struct screen, move) == offsetof(struct rv_screen, move) &&
+                   offsetof(struct screen, transition_over) ==
+                       offsetof(struct rv_screen, transition_over),
+               "RVX canvas transition ABI");
 _Static_assert(offsetof(struct screen, settled) == offsetof(struct rv_screen, settled),
                "RVX screen callbacks ABI");
+_Static_assert(offsetof(struct screen, prepare) == offsetof(struct rv_screen, prepare) &&
+                   sizeof(struct screen) == sizeof(struct rv_screen) &&
+                   offsetof(struct context, data) == offsetof(struct rv_context, data) &&
+                   sizeof(struct context) == sizeof(struct rv_context),
+               "RVX prepare and row data ABI");
 _Static_assert(offsetof(struct screen, progress.cancel) ==
                        offsetof(struct rv_screen, progress.cancel) &&
                    offsetof(struct screen, progress.keep_awake) ==
@@ -89,6 +115,7 @@ _Static_assert(RVX_SAME(title, title) && RVX_SAME(caption, caption) &&
 _Static_assert(sizeof(struct rvx_setting) == sizeof(struct rv_setting) &&
                    offsetof(struct rvx_setting, captions) ==
                        offsetof(struct rv_setting, captions) &&
+                   offsetof(struct rvx_setting, step) == offsetof(struct rv_setting, step) &&
                    offsetof(struct rvx_setting, available) ==
                        offsetof(struct rv_setting, available) &&
                    offsetof(struct rvx_setting, label_text) ==
@@ -221,6 +248,12 @@ _Static_assert(RES_SettingsMenu_ResetSettings_Item - RES_SettingsMenu_About_Item
 /* The id offset of the layout a slider or canvas that reveals itself opens on,
  * without the status bar; its instance list follows. */
 #define CORE_REVEAL_LAYOUT 10
+/* A canvas's view bindings of the fixed rows' template, its second layout with 5
+ * ids for clones, and that layout's instance list on a full-screen canvas. */
+#define CORE_CANVAS_FIXED 12
+#define CORE_CANVAS_SECOND 13
+#define CORE_CANVAS_SECOND_LIST 19
+#define CORE_CANVAS_IDS 20
 /* First row item id (list), paragraph source id (text), bar source id (slider),
  * canvas view source id (canvas) or message source id (dialog). */
 #define CORE_SCREEN_ROWS(s) ((s)->id + 8)
@@ -231,6 +264,8 @@ const uint8_t *core_lists_prototype(int value);
 /* Apple's row `id` of the stock Settings table, the bytes its lists and menu
  * registry hold; NULL for no such row. */
 const uint8_t *core_lists_settings_row(uint32_t id);
+/* The Settings layout stock row `item`'s highlight switches to, 0 for none. */
+uint32_t core_lists_stock_layout(uint32_t item);
 /* How many stock Settings rows (RV_ROW_STOCK) a list screen declares. */
 uint32_t core_lists_stock_count(const struct screen *d);
 
@@ -255,6 +290,9 @@ enum core_template {
     CORE_TEMPLATE_SLIDER,
     CORE_TEMPLATE_EMPTY,
     CORE_TEMPLATE_CANVAS,
+    CORE_TEMPLATE_CANVAS_SECOND, /* the same for the second layout */
+    CORE_TEMPLATE_CANVAS_FIXED,  /* the rows that stay still over both */
+    CORE_TEMPLATE_DRAWN,         /* over each of Apple's screens an interface draws */
     CORE_TEMPLATES
 };
 
@@ -267,6 +305,8 @@ enum core_template {
 #define CORE_CANVAS_FACTORY "RVXScreen"
 
 uint32_t core_template(enum core_template kind);
+/* The same without building it: 0 before. */
+uint32_t core_template_built(enum core_template kind);
 uint32_t core_pane_template(void);
 /* A copy of a stock template's views, then of `second`'s when set, under new
  * ids and built as a template; view `replaced` (-1 for none) becomes the Games
@@ -454,6 +494,18 @@ void core_clone_set_style(uint32_t layout, uint32_t template, int16_t enter,
  * it has Cover Flow's kind and styles. Over any other screen it opens as
  * RV_TRANSITION_SLIDE. */
 void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu);
+/* The kind of both layouts of canvas `screen`, for its next push. */
+void core_clone_canvas_kind(uint32_t screen, uint32_t kind);
+/* Which of the two canvas templates layout `layout` shows, 0 or 1, -1 for none. */
+int core_canvas_slot(uint32_t layout);
+/* The canvas template of slot 0 or 1. */
+uint32_t core_canvas_template(int slot);
+uint32_t core_canvas_built(int slot); /* 0 before the first canvas */
+/* Exchanges the enter and leave style of `template` in `layout` with `styles`. */
+void core_clone_swap_styles(uint32_t layout, uint32_t template, int16_t styles[2]);
+/* Hides the full-screen background under the canvases or shows it again. It
+ * covers the layers behind the window. */
+void core_templates_hide_background(int hidden);
 /* 1 when layout `layout` shows a pane of the Main, Music or Videos menu
  * without covers. */
 int core_templates_coverless(uint32_t layout);

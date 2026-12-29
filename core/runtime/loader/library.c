@@ -1,17 +1,24 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* Core libraries: see struct rvx_library. A library is read from reprise.bin
- * while a module that imports from it loads, which is a time the disk already
- * turns: at boot, or behind the read of the module's own file. Nothing later
- * reads it again. A library may bind hooks and start timers and tasks: an
+ * while a module that imports from it loads: at boot, or behind the read of the
+ * module's own file. A sleeping disk starts for it when the module comes from
+ * the cache (cache.c). Nothing later
+ * reads it again, except for medialist: a screen in place of a media list
+ * needs it too. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
- * imports from. The indicators, log and pager libraries have no importer: see
- * rvx_indicators_bind, rvx_log_library and rvx_pager_library. The log library
- * is the one a Logging switch reads after the boot. */
+ * imports from. The indicators, controls, events, log, trial and pager libraries need no
+ * importer: see rvx_indicators_bind, rvx_controls_bind, rvx_events_add, rvx_log_library, rvx_trial_library and
+ * rvx_pager_library. The log library is the one a Logging switch reads after the
+ * boot. */
 
 #include "runtime/internal.h"
-#include "runtime/ui/screen.h"
+#include "runtime/ui/pages.h"
+#include "runtime/services/dark.h"
+#include "runtime/services/ui_timer.h"
 #include "osos.h"
+#include "rv_events.h"
+#include "manifest_lists.h"
 #include "rvx_libraries.inc"
 
 static struct {
@@ -20,11 +27,12 @@ static struct {
 } loaded[RVX_LIBRARIES];
 
 static const u32 names[RVX_LIBRARIES] = {RVX_LIBRARY_NAMES};
-_Static_assert(RVX_LIBRARIES <= 16, "rvx_package.core_libraries has a bit per library");
+_Static_assert(RVX_LIBRARIES <= 32, "rvx_package.core_libraries has a bit per library");
 
 const struct rvx_library *rvx_library_at(u32 index)
 {
-    return index < RVX_LIBRARIES ? (const struct rvx_library *)loaded[index].image : NULL;
+    return index < RVX_LIBRARIES ? (const struct rvx_library *)loaded[index].image
+                                 : NULL;
 }
 
 RVX_BOOT static void unload(u32 index)
@@ -122,9 +130,122 @@ void rvx_indicators_refresh(Pkg *p)
         ((const struct rvx_indicators_calls *)l->calls)->refresh(p);
 }
 
+RVX_BOOT void rvx_controls_bind(void)
+{
+    for (const Pkg *p = rvx_packages; p; p = p->next) {
+        const struct rvx_descriptor *d =
+            p->state == 2 && !p->modules[0].loading ? p->modules[0].desc : NULL;
+        if (!d || !d->controls || !d->control_count)
+            continue;
+        const struct rvx_library *l = load(RVX_LIBRARY_CONTROLS);
+        if (l && l->calls)
+            ((const struct rvx_controls_calls *)l->calls)->bind();
+        return;
+    }
+}
+
+void rvx_controls_ready(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_CONTROLS);
+    if (l && l->calls)
+        ((const struct rvx_controls_calls *)l->calls)->build();
+}
+
+void rvx_controls_refresh(Pkg *p)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_CONTROLS);
+    if (l && l->calls)
+        ((const struct rvx_controls_calls *)l->calls)->refresh(p);
+}
+
+void rvx_controls_page_left(struct frame *f, int back)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_CONTROLS);
+    if (l && l->calls)
+        ((const struct rvx_controls_calls *)l->calls)->page_left(f, back);
+}
+
+_Static_assert((int)RVX_EVENT_COUNT == (int)RV_EVENT_COUNT,
+               "the loader knows every event");
+
+int rvx_events_add(Pkg *p, const struct rvx_module *m, uint32_t events, int background)
+{
+    const struct rvx_library *l = load(RVX_LIBRARY_EVENTS);
+    return l &&
+           ((const struct rvx_events_calls *)l->calls)->add(p, m, events, background);
+}
+
+void rvx_event_feed(uint32_t event, uint32_t value)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_EVENTS);
+    if (l)
+        ((const struct rvx_events_calls *)l->calls)->feed(event, value);
+}
+
+void rvx_events_deliver(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_EVENTS);
+    if (l)
+        ((const struct rvx_events_calls *)l->calls)->deliver();
+}
+
+void rvx_events_dark(int dark)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_EVENTS);
+    if (l)
+        ((const struct rvx_events_calls *)l->calls)->dark(dark);
+}
+
+void rvx_covers_rest(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_COVERS);
+    if (l)
+        ((const struct rvx_covers_calls *)l->calls)->rest();
+}
+
+void rvx_sleeps(void)
+{
+    rvx_files_sleep();
+    rvx_ui_timers_sleep();
+}
+
+void rvx_woke(void)
+{
+    rvx_ui_timers_wake();
+    rvx_files_wake();
+    rvx_event_feed(RV_EVENT_WAKE, 0);
+}
+
 const struct rvx_media_list_calls *rvx_media_list_library(void)
 {
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_MEDIALIST);
+    return l ? l->calls : NULL;
+}
+
+int rvx_media_list_need(Pkg *p)
+{
+    if (!load(RVX_LIBRARY_MEDIALIST))
+        return 0;
+    p->core_libraries |= 1u << RVX_LIBRARY_MEDIALIST;
+    return 1;
+}
+
+const struct rvx_pages_calls *rvx_pages_library(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_PAGES);
+    return l ? l->calls : NULL;
+}
+
+int rvx_interface_role(const Pkg *p)
+{
+    const struct rvx_pages_calls *pages = rvx_pages_library();
+    return pages ? pages->role(p) : RVX_INTERFACE_NONE;
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load_it)
+{
+    const struct rvx_library *l =
+        load_it ? load(RVX_LIBRARY_TRIAL) : rvx_library_at(RVX_LIBRARY_TRIAL);
     return l ? l->calls : NULL;
 }
 
@@ -132,7 +253,8 @@ const struct rvx_media_list_calls *rvx_media_list_library(void)
  * for a Logging switch that is on, and its idle answers 0. */
 const struct rvx_log_calls *rvx_log_library(int load_it)
 {
-    const struct rvx_library *l = load_it ? load(RVX_LIBRARY_LOG) : rvx_library_at(RVX_LIBRARY_LOG);
+    const struct rvx_library *l =
+        load_it ? load(RVX_LIBRARY_LOG) : rvx_library_at(RVX_LIBRARY_LOG);
     return l ? l->calls : NULL;
 }
 

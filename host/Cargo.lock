@@ -917,7 +917,7 @@ dependencies = [
 
 [[package]]
 name = "reprise-bundle"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek",
@@ -936,7 +936,7 @@ dependencies = [
 
 [[package]]
 name = "reprise-cli"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "libc",
  "reprise-bundle",
@@ -947,7 +947,7 @@ dependencies = [
 
 [[package]]
 name = "reprise-device"
-version = "0.6.0"
+version = "0.7.0"
 dependencies = [
  "core-foundation",
  "core-foundation-sys",

@@ -1,208 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
-#include "runtime/ui/native/native_ui.h"
 #include "resident/string_equal.h"
 #include "osos.h"
-#include "resident/patch.h"
+#include "runtime/ui/native/native_ui.h"
 #include "rv_debug.h"
 #include "rv_libc.h"
-#include "runtime/runtime.h"
-#include "runtime/host.h"
-#include "ui_timer.h"
-
-/* A block an extension holds: linked both ways on its owner's list, so a free
- * unlinks it without a walk, 16 bytes so the data stays 8-byte aligned. */
-struct rvx_block {
-    struct rvx_block *next, **link;
-    Pkg *owner;
-    u32 bytes;
-};
-
-static struct rvx_block *core_heap; /* the blocks of the runtime's own screens */
-static u32 core_bytes;              /* the heap those blocks take */
-
-/* The heap an Apple block of `bytes` takes: the size rounded to words, an
- * 8-byte header, rounded to 8, at least 16. */
-static u32 heap_cost(u32 bytes)
-{
-    u32 block = (((bytes + 3) & ~3u) + 8 + 7) & ~7u;
-    return block < 16 ? 16 : block;
-}
-
-/* Masked: an extension may allocate and free on the USB task. */
-void rvx_count_alloc(Pkg *p, u32 bytes)
-{
-    u32 irq = rvx_lock();
-    if (!p)
-        core_bytes += heap_cost(bytes);
-    else if ((p->live += heap_cost(bytes)) > p->peak)
-        p->peak = p->live;
-    rvx_unlock(irq);
-}
-
-void rvx_count_free(Pkg *p, u32 bytes)
-{
-    u32 irq = rvx_lock();
-    *(p ? &p->live : &core_bytes) -= heap_cost(bytes);
-    rvx_unlock(irq);
-}
-
-extern const uint8_t __rvx_boot_start[];
-
-u32 rvx_kept_bytes(void)
-{
-    return __rvx_boot_start - (const uint8_t *)&rvx_exports;
-}
-
-u32 rvx_core_bytes(void)
-{
-    return heap_cost(rvx_kept_bytes()) + core_bytes;
-}
-
-void *rvx_alloc(Pkg *p, u32 bytes)
-{
-    struct rvx_block **heap = p ? &p->heap : &core_heap;
-    if (bytes > 0x7ffffff0)
-        return NULL;
-    rvx_trim_bitmaps(sizeof(struct rvx_block) + bytes);
-    struct rvx_block *b = osos_import_alloc(sizeof *b + bytes);
-    if (!b && rvx_trim_bitmaps(UINT32_MAX))
-        b = osos_import_alloc(sizeof *b + bytes);
-    if (!b)
-        return NULL;
-    b->owner = p;
-    b->bytes = bytes;
-    rvx_count_alloc(p, sizeof *b + bytes);
-    /* Masked: an extension may allocate and free on the USB task. */
-    u32 irq = rvx_lock();
-    b->next = *heap;
-    b->link = heap;
-    if (b->next)
-        b->next->link = &b->next;
-    *heap = b;
-    rvx_unlock(irq);
-    return b + 1;
-}
-
-void rvx_free(Pkg *p, void *data)
-{
-    struct rvx_block *b = data ? (struct rvx_block *)data - 1 : NULL;
-    if (!b || b->owner != p || !b->link)
-        return;
-    u32 irq = rvx_lock();
-    *b->link = b->next;
-    if (b->next)
-        b->next->link = b->link;
-    b->link = NULL;
-    rvx_unlock(irq);
-    if (p) {
-        rvx_forget_colors(p, data, b->bytes);
-        rvx_forget_provider(p, data, b->bytes);
-        rvx_forget_reload(p, data, b->bytes);
-    }
-    rvx_count_free(p, sizeof *b + b->bytes);
-    osos_import_free(b);
-}
-
-/* Calls for the UI task (rv_ui_post). The queue and `post_armed` change under
- * rvx_lock. The task that sets `post_armed` starts the timer, and the
- * flag stays set until the timer's event has run the calls, so one task at a
- * time is in Timer_Start, apart from a sleep (ui_timer.c): TimeManager_Arm
- * tests the timer's armed flag before it takes its lock. Timer_Start takes
- * Apple's timer locks with Lock_Acquire, which may wait: any task, no
- * interrupt handler. */
-enum { POSTS = 8, POST_MS = 1 };
-static struct post {
-    Pkg *pkg;
-    void (*callback)(void *);
-    void *arg;
-} posts[POSTS];
-static u32 post_count;
-static uint8_t post_armed;
-
-/* Runs the calls that waited when the event arrived, the oldest first, each
- * out of the queue and outside the lock: a call may post again, itself too,
- * and that call runs on the next event. */
-static void post_event(struct rvx_ui_timer *timer)
-{
-    u32 left = post_count;
-    int more;
-    for (;;) {
-        struct post call = {0};
-        u32 irq = rvx_lock();
-        /* An unload inside a call may have dropped the rest. */
-        if (!post_count)
-            left = 0;
-        more = post_count != 0;
-        if (left) {
-            call = posts[0];
-            post_count--;
-            for (u32 i = 0; i < post_count; i++)
-                posts[i] = posts[i + 1];
-        } else {
-            post_armed = more;
-        }
-        rvx_unlock(irq);
-        if (!left)
-            break;
-        left--;
-        u32 outer = rvx_enter(call.pkg);
-        call.callback(call.arg);
-        rvx_leave(outer);
-    }
-    if (more)
-        rvx_ui_timer_start(timer, POST_MS);
-}
-
-static struct rvx_ui_timer post_timer = {.fired = post_event};
-
-/* Binds the timer to the calling task's event queue: on the UI task, at boot,
- * where the extensions' own timers start too. */
-RVX_BOOT void rvx_posts_bind(void)
-{
-    rvx_ui_timer_init(&post_timer);
-}
-
-int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
-{
-    Pkg *p = (Pkg *)self;
-    if (!p || !callback)
-        return BAD_ARGUMENT;
-    int result = OK, start = 0;
-    u32 irq = rvx_lock();
-    u32 i = 0;
-    while (i < post_count &&
-           (posts[i].pkg != p || posts[i].callback != callback || posts[i].arg != arg))
-        i++;
-    if (i == POSTS)
-        result = NO_MEMORY;
-    else if (i == post_count)
-        posts[post_count++] = (struct post){p, callback, arg};
-    if (result == OK && !post_armed)
-        start = post_armed = 1;
-    rvx_unlock(irq);
-    if (start)
-        rvx_ui_timer_start(&post_timer, POST_MS);
-    return result;
-}
-
-/* Drops `p`'s waiting calls whose callback or argument lies in `m`, or all of
- * them for NULL. */
-void rvx_drop_posts(Pkg *p, const struct rvx_module *m)
-{
-    u32 irq = rvx_lock();
-    u32 kept = 0;
-    for (u32 i = 0; i < post_count; i++) {
-        const struct post *c = posts + i;
-        if (c->pkg == p &&
-            (!m || (uintptr_t)c->callback - (uintptr_t)m->image < m->text ||
-             (uintptr_t)c->arg - (uintptr_t)m->image < m->size))
-            continue;
-        posts[kept++] = *c;
-    }
-    post_count = kept;
-    rvx_unlock(irq);
-}
 
 RVX_BOOT void rvx_cleanup(Pkg *p)
 {
@@ -212,8 +14,7 @@ RVX_BOOT void rvx_cleanup(Pkg *p)
         rvx_file_close(p, p->files);
     p->resource_texts = NULL;
     p->log = NULL;
-    while (p->heap)
-        rvx_free(p, p->heap + 1);
+    rvx_free_all(p);
 }
 
 static u32 format(char *out, u32 cap, u32 n, const char *suffix)
@@ -256,229 +57,6 @@ uint32_t rv_format_args(char *out, uint32_t cap, const char *text, va_list args)
     return rv_vformat(out, cap, text, args);
 }
 
-/* The last text logged, for emulator inspection, including early boot. */
-const char *volatile rvx_last_log;
-
-void rv_log(const char *s)
-{
-    rvx_last_log = s;
-}
-
-#define VIEW_TREE_DEPTH 16 /* deeper than any stock screen; bounds a broken tree */
-
-/* A view on its own compositor layer keeps its pixels until its own window is
- * dirtied, so a change to colours or artwork dirties every view. Only container
- * views (their find slot is View_FindViewById) carry the child array. */
-static void invalidate_tree(uint8_t *view, uint32_t depth)
-{
-    NATIVE_CALL(View_InvalidateRect)(view, (const int32_t *)(view + View_bounds));
-    void **vtable = RV_FIELD(view, 0, void **);
-    if (depth > VIEW_TREE_DEPTH ||
-        vtable[View_find_view_method / 4] != (void *)ADDR_View_FindViewById)
-        return;
-    uint32_t count = RV_FIELD(view, View_child_count, uint32_t);
-    uint8_t **children = RV_FIELD(view, View_child_items, uint8_t **);
-    for (uint32_t i = 0; children && i < count; i++)
-        if (children[i])
-            invalidate_tree(children[i], depth + 1);
-}
-
-/* The caller's canvas {top, left, bottom, right} in the root's space, a
- * full-screen one with the strip above its view, or 0 when the caller's
- * canvas is not on top. */
-static int canvas_rect(Pkg *p, int32_t *rect)
-{
-    struct frame *f = rvx_shown();
-    if (!f || f->ctx.self != p || f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->view)
-        return 0;
-    const int32_t *view = (const int32_t *)((const uint8_t *)f->view + View_bounds);
-    for (unsigned i = 0; i < 4; i++)
-        rect[i] = view[i];
-    if (f->screen->canvas.full_screen)
-        rect[0] -= RVX_TITLE_BAR;
-    return 1;
-}
-
-/* How many times ui_redraw has run this boot. */
-static u32 redraw_count;
-
-void rv_ui_redraw(rv_extension_handle self)
-{
-    (void)self;
-    redraw_count++;
-    osos_ui_invalidate();
-    uint8_t *root = NATIVE_CALL(UI_GetRootView)();
-    if (root)
-        invalidate_tree(root, 0);
-}
-
-uint32_t rv_ui_redraw_count(void)
-{
-    return redraw_count;
-}
-
-/* A rect redraws only that part of the canvas, in the root's space; the
- * firmware clips the draw to what it repaints. NULL redraws all of it. */
-void rv_ui_invalidate(rv_extension_handle self, const struct rv_rect *r)
-{
-    int32_t view[4];
-    if (!canvas_rect((Pkg *)self, view))
-        return;
-    if (!r) {
-        rvx_invalidate(view);
-        return;
-    }
-    if (r->width <= 0 || r->height <= 0)
-        return;
-    int32_t part[] = {view[0] + r->y, view[1] + r->x, view[0] + r->y + r->height,
-                      view[1] + r->x + r->width};
-    rvx_invalidate(part);
-}
-
-/* NULL reads every open screen of the extension again, the panes that last
- * showed its rows and its status indicators. */
-void rv_ui_refresh(rv_extension_handle self, const char *s)
-{
-    Pkg *p = (Pkg *)self;
-    for (struct frame *f = rvx_top; f; f = f->parent)
-        if (f->ctx.self == p &&
-            (!s || (f->screen->id && reprise_string_equal(f->screen->id, s)))) {
-            if (f->native)
-                core_lists_ask_available(f->native, f->screen, &f->ctx);
-            rvx_native_refresh(f);
-        }
-    if (!s) {
-        rvx_refresh_pane(p);
-        rvx_indicators_refresh(p);
-    }
-    rv_ui_invalidate(self, NULL);
-}
-
-/* One of the package's 4,096 resource ids, which its strings and bitmaps
- * share; 0 when they run out. */
-static u32 take_id(Pkg *p)
-{
-    static u32 next = 0x72580000;
-    if (!rvx_bank || p->resource_count == 4096)
-        return 0;
-    if (!p->resource_base) {
-        p->resource_base = next;
-        next += 4096;
-    }
-    return p->resource_base + p->resource_count++;
-}
-
-/* The bank's override of `type` under `id`: its length and data words, NULL
- * for none. */
-static u32 *override_of(u32 type, u32 id)
-{
-    u32 *entry;
-    void *map = RV_FIELD(rvx_bank, ResourceBank_overrides, void *);
-    return map && NATIVE_CALL(ResourceOverrides_Find)(map, type, id, &entry) ? entry
-                                                                             : NULL;
-}
-
-/* Stores a copy of `data` under `id`; 0 when the heap has no room for it. */
-static int store(u32 type, u32 id, const void *data, u32 bytes)
-{
-    osos_resource_set(rvx_bank, type, id, data, bytes);
-    return override_of(type, id) != NULL;
-}
-
-/* Stores `id` the package took last, or gives the id back. */
-static u32 store_taken(Pkg *p, u32 type, u32 id, const void *data, u32 bytes)
-{
-    if (store(type, id, data, bytes))
-        return id;
-    p->resource_count--;
-    return 0;
-}
-
-static u32 string_bytes(const char *s)
-{
-    u32 bytes = 0;
-    while (s[bytes])
-        bytes++;
-    return bytes + 1;
-}
-
-uint32_t rv_resource_string(rv_extension_handle self, const char *s)
-{
-    Pkg *p = (Pkg *)self;
-    u32 bytes = s ? string_bytes(s) : 0;
-    if (!bytes || bytes > 65535)
-        return 0;
-    u32 id = take_id(p);
-    return id ? store_taken(p, Resource_String, id, s, bytes) : 0;
-}
-
-/* Only translated resources need a record. The package owns the record
- * and its block is freed with the rest of the package heap. */
-struct rvx_resource_text {
-    struct rvx_resource_text *next;
-    uint16_t offset, text;
-};
-
-uint32_t rv_resource_text(rv_extension_handle self, rv_text_id id)
-{
-    Pkg *p = (Pkg *)self;
-    const char *text = rvx_text(p, id);
-    if (!p || !*text)
-        return 0;
-    struct rvx_resource_text *r = rvx_alloc(p, sizeof *r);
-    if (!r)
-        return 0;
-    u32 resource = rv_resource_string(self, text);
-    if (!resource) {
-        rvx_free(p, r);
-        return 0;
-    }
-    r->offset = resource - p->resource_base;
-    r->text = id;
-    r->next = p->resource_texts;
-    p->resource_texts = r;
-    return resource;
-}
-
-void rvx_resources_relabel(Pkg *p)
-{
-    for (struct rvx_resource_text *r = p->resource_texts; r; r = r->next) {
-        const char *s = rvx_text(p, r->text);
-        store(Resource_String, p->resource_base + r->offset, s, string_bytes(s));
-    }
-}
-
-static u32 bmap_bytes(const void *bmap)
-{
-    return BMap_payload + RV_FIELD(bmap, BMap_payload_bytes, u32);
-}
-
-uint32_t rv_resource_bmap(rv_extension_handle self, const void *bmap)
-{
-    Pkg *p = (Pkg *)self;
-    if (!bmap || !rvx_bmap_whole(bmap))
-        return 0;
-    u32 id = take_id(p);
-    return id ? store_taken(p, Resource_BMap, id, bmap, bmap_bytes(bmap)) : 0;
-}
-
-/* A BMap of the same size goes over the stored copy in place, so the views
- * that borrowed it draw the new pixels; another size replaces the copy. */
-int rv_resource_bmap_update(rv_extension_handle self, uint32_t id, const void *bmap)
-{
-    Pkg *p = (Pkg *)self;
-    if (!bmap || !rvx_bmap_whole(bmap) || !p->resource_base ||
-        id - p->resource_base >= p->resource_count)
-        return 0;
-    u32 bytes = bmap_bytes(bmap), *entry = override_of(Resource_BMap, id);
-    if (!entry || entry[ResourceOverride_length / 4] != bytes)
-        return store(Resource_BMap, id, bmap, bytes);
-    uint8_t *to = (uint8_t *)entry[ResourceOverride_data / 4];
-    for (u32 i = 0; i < bytes; i++)
-        to[i] = ((const uint8_t *)bmap)[i];
-    return 1;
-}
-
 /* The core's exports (rvx-sdk/core.toml) that call the runtime's own
  * functions. A handle is the extension's package. */
 #define PKG ((Pkg *)self)
@@ -493,13 +71,14 @@ int rv_hook_unbind(rv_extension_handle self, const struct rv_hook *hook)
     return rvx_unbind(PKG, (const struct rvx_hook *)hook);
 }
 
-int32_t rv_setting_get_int(rv_extension_handle self, uint16_t key)
+int32_t rv_setting_int_get(rv_extension_handle self, uint16_t key)
 {
     return rvx_shown_value(PKG, key);
 }
 
-int rv_setting_set_int(rv_extension_handle self, uint16_t key, int32_t value)
+int rv_setting_int_set(rv_extension_handle self, uint16_t key, int32_t value)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_set_int(PKG, key, value);
 }
 
@@ -512,6 +91,7 @@ uint32_t rv_setting_read(rv_extension_handle self, uint16_t key, void *out,
 int rv_setting_write(rv_extension_handle self, uint16_t key, uint8_t type,
                      const void *data, uint32_t bytes)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_write_setting(PKG, key, type, data, bytes);
 }
 
@@ -530,14 +110,16 @@ int rv_sleep_timer_get(int *choice, uint32_t *minutes_left)
     return rvx_sleep_timer_get(choice, minutes_left);
 }
 
-int rv_sleep_timer_set(int choice)
+int rv_sleep_timer_set(rv_extension_handle self, int choice)
 {
+    (void)self;
     return rvx_sleep_timer_set(choice);
 }
 
-void rv_setting_flush(void)
+int rv_setting_flush(rv_extension_handle self)
 {
-    rvx_flush();
+    rvx_settings_flush();
+    return rvx_settings_dirty(PKG) ? RV_DISK_ERROR : RV_OK;
 }
 
 void *rv_alloc(rv_extension_handle self, uint32_t bytes)
@@ -567,11 +149,13 @@ void rv_irq_restore(uint32_t state)
 
 int rv_module_load(rv_extension_handle self, uint32_t module)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_load(PKG, module);
 }
 
 void rv_module_unload(rv_extension_handle self, uint32_t module)
 {
+    rvx_ui_call(PKG, __func__);
     rvx_unload(PKG, module, (u32)__builtin_return_address(0));
 }
 
@@ -587,32 +171,39 @@ const void *rv_extension_service(const char *id)
 
 int rv_ui_push(rv_extension_handle self, const char *screen, void *arg)
 {
-    return rvx_push(PKG, screen, arg);
+    rvx_ui_call(PKG, __func__);
+    rvx_push_released = 0;
+    int result = rvx_push(PKG, screen, arg);
+    /* `released` ran and freed `arg`: the caller must not. */
+    return rvx_push_released ? RV_OK : result;
 }
 
 void rv_ui_pop(rv_extension_handle self)
 {
+    rvx_ui_call(PKG, __func__);
     rvx_pop(PKG);
 }
 
 int rv_ui_close(rv_extension_handle self, const char *screen)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_close(PKG, screen);
 }
 
-void rv_ui_select(rv_extension_handle self, const char *screen, uint32_t row)
+int rv_ui_screen_is_top(rv_extension_handle self, const char *screen)
 {
+    return rvx_is_top(PKG, screen);
+}
+
+void rv_ui_highlight(rv_extension_handle self, const char *screen, uint32_t row)
+{
+    rvx_ui_call(PKG, __func__);
     rvx_select(PKG, screen, row);
 }
 
-int rv_ui_set_colors(rv_extension_handle self, const rv_color *roles)
+int rv_ui_look_set(rv_extension_handle self, const struct rv_look *look)
 {
-    return rvx_colors(PKG, roles);
-}
-
-int rv_ui_set_selection_shape(rv_extension_handle self, uint8_t radius, uint8_t margin)
-{
-    return rvx_selection_shape(PKG, radius, margin);
+    return rvx_look(PKG, look);
 }
 
 uint32_t rv_ui_stock_view(uint32_t view)
@@ -631,12 +222,7 @@ int rv_asset_read(rv_extension_handle self, const char *name, uint32_t offset, v
     return rvx_asset_read(PKG, name, offset, out, bytes, got);
 }
 
-int rv_asset_open(rv_extension_handle self, const char *name, struct rv_file **file)
-{
-    return rvx_asset_open(PKG, name, (File **)file);
-}
-
-int rv_asset_set_provider(rv_extension_handle self,
+int rv_asset_provider_set(rv_extension_handle self,
                           const struct rv_asset_provider *provider)
 {
     return rvx_provider(PKG, provider);
@@ -652,13 +238,6 @@ int rv_file_read(rv_extension_handle self, struct rv_file *file, void *out,
                  uint32_t bytes, uint32_t *got)
 {
     return rvx_file_read(PKG, (File *)file, out, bytes, got);
-}
-
-int rv_file_read_async(rv_extension_handle self, struct rv_file *file, void *out,
-                       uint32_t bytes, void (*done)(void *arg, int result, uint32_t got),
-                       void *arg)
-{
-    return rvx_file_read_async(PKG, (File *)file, out, bytes, done, arg);
 }
 
 int rv_file_write(rv_extension_handle self, struct rv_file *file, const void *data,
@@ -682,53 +261,28 @@ int rv_file_delete(rv_extension_handle self, const char *name)
     return rvx_file_delete(PKG, name);
 }
 
-int rv_folder_list(rv_extension_handle self, const char *name,
-                   void (*each)(const char *entry, int is_folder, void *arg), void *arg)
-{
-    return rvx_folder_list(PKG, name, each, arg);
-}
-
-int rv_cache_open(rv_extension_handle self, const char *name, enum rv_file_mode mode,
-                  struct rv_file **file)
-{
-    return rvx_cache_file_open(PKG, name, mode, (File **)file);
-}
-
-int rv_cache_delete(rv_extension_handle self, const char *name)
-{
-    return rvx_cache_file_delete(PKG, name);
-}
-
-int rv_cache_list(rv_extension_handle self, const char *name,
-                  void (*each)(const char *entry, int is_folder, void *arg), void *arg)
-{
-    return rvx_cache_folder_list(PKG, name, each, arg);
-}
-
-int rv_content_open(rv_extension_handle self, const char *name, struct rv_file **file)
-{
-    return rvx_content_open(PKG, name, (File **)file);
-}
-
-int rv_content_list(rv_extension_handle self, const char *name,
-                    void (*each)(const char *entry, int is_folder, void *arg), void *arg)
-{
-    return rvx_content_list(PKG, name, each, arg);
-}
-
-int rv_firmware_open(rv_extension_handle self, struct rv_file **file)
-{
-    return rvx_firmware_open(PKG, (File **)file);
-}
-
-int rv_file_open_path(rv_extension_handle self, const char *path, struct rv_file **file)
-{
-    return rvx_volume_open(PKG, path, (File **)file);
-}
-
 int rv_file_size(rv_extension_handle self, struct rv_file *file, uint32_t *bytes)
 {
     return rvx_file_size(PKG, (File *)file, bytes);
+}
+
+int rv_file_list(rv_extension_handle self, const char *name,
+                 int (*each)(const char *entry, int is_folder, void *arg), void *arg)
+{
+    return rvx_file_list(PKG, name, each, arg);
+}
+
+int rv_file_async(rv_extension_handle self, enum rv_file_when when, int (*work)(void *arg),
+                  void (*done)(void *arg, int result), void *arg)
+{
+    rvx_ui_call(PKG, __func__);
+    return rvx_file_async(PKG, when, work, done, arg);
+}
+
+void rv_file_async_cancel(rv_extension_handle self, const void *arg)
+{
+    rvx_ui_call(PKG, __func__);
+    rvx_file_async_cancel(PKG, arg);
 }
 
 const char *rv_text(rv_extension_handle self, rv_text_id id)
@@ -748,6 +302,7 @@ int rv_language_set(rv_extension_handle self, const char *tag)
 
 int rv_media_library_reload(rv_extension_handle self)
 {
+    rvx_ui_call(PKG, __func__);
     return rvx_library_reload(PKG);
 }
 
@@ -757,7 +312,8 @@ int rv_media_library_reload_offer(rv_extension_handle self, const char *title,
     return rvx_library_reload_offer(PKG, title, detail, later, arg);
 }
 
-int rv_media_library_step(rv_extension_handle self, const struct rv_library_step *step)
+int rv_media_library_step_set(rv_extension_handle self,
+                              const struct rv_library_step *step)
 {
     return rvx_library_step(PKG, step);
 }
@@ -787,14 +343,6 @@ const struct rv_debug_info *rv_debug_info(void)
 {
     debug.heap = *(void **)ADDR_MainHeap;
     return &debug;
-}
-
-/* RepriseOS turns extensions on and off only at boot. */
-int rv_debug_set_enabled(const char *file, int enabled)
-{
-    (void)file;
-    (void)enabled;
-    return RV_UNSUPPORTED;
 }
 
 int rv_debug_site_argc(uint32_t site)

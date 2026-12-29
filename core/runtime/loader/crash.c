@@ -3,20 +3,53 @@
 #include "resident/panic/recovery.h"
 #include "resident/settings/store.h"
 #include "osos-2.0.5.h"
+#include "rv_api.h"
+#include "rv_debug.h"
 
 #define CURRENT_TASK (*(void *volatile *)ADDR_Kernel_current_task)
-/* rvx_enter's result on a task that found the marker held by another. */
+/* rvx_enter's result when it left the marker alone. */
 #define NOT_HELD (~0u)
 
 /* The task that set rvx_running. */
 static void *running_task;
+
+/* The task that ran the boot. */
+static void *ui_task;
+
+RVX_BOOT void rvx_note_ui_task(void)
+{
+    ui_task = CURRENT_TASK;
+}
+
+int rvx_on_ui_task(void)
+{
+    return CURRENT_TASK == ui_task;
+}
+
+static void *file_task;
+
+void rvx_note_file_task(void)
+{
+    file_task = CURRENT_TASK;
+}
+
+int rvx_on_file_task(void)
+{
+    return file_task && CURRENT_TASK == file_task;
+}
+
+void rvx_ui_call(const Pkg *p, const char *name)
+{
+    if (rvx_on_file_task())
+        rv_log_error((rv_extension_handle)p, "%s called in work of rv_file_async", name);
+}
 
 u32 rvx_enter(const Pkg *p)
 {
     void *task = CURRENT_TASK;
     u32 irq = rvx_lock();
     u32 outer = rvx_running;
-    if (outer && running_task != task)
+    if (!p || (outer && running_task != task))
         outer = NOT_HELD;
     else {
         rvx_running = p->owner;
@@ -84,8 +117,15 @@ int rvx_crash_owner(const struct panic_frame *f, struct reprise_crash_owner *out
         p = owner_of(f->registers[i]);
     for (u32 i = 0; !p && i < f->stack_count && i < PANIC_STACK_WORDS; i++)
         p = owner_of(f->stack[i]);
-    if (!p)
-        return 0;
+    if (!p) {
+        /* Apple's code while an interface shows: the next boot asks about it. */
+        const struct rvx_trial_calls *trial = rvx_trial_library(0);
+        u32 content = trial ? trial->on_screen() : 0;
+        if (!content)
+            return 0;
+        *out = (struct reprise_crash_owner){.content = content};
+        return 1;
+    }
     out->hash = p->owner;
     out->size = p->bytes;
     out->content = p->hash;

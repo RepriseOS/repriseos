@@ -6,6 +6,90 @@ A hook site is a place in Apple's code that an extension binds a handler to by i
 
 A named site's id is the 32-bit FNV-1a hash of its name, such as `Preferences_LoadFile_call`. `rv_sites.h` defines each id as `RV_SITE_<name>`. A raw site's id is `RV_RAW_SITE(n)`, for the n-th `[[site]]` of the manifest. See [Raw sites](raw-sites.md).
 
+### Sites that may change
+
+A minor version keeps the named sites, except those that only Firmware Fixes uses. It may change or remove these. Pick another site, or [propose](#adding-a-named-site) to keep the one you need. The names go without `RV_SITE_`:
+
+```
+AnimationEaseOut_Update_slot
+AnimationEndAction_Run_ClearPane_call
+AnimationEndAction_Run_DeleteWindow_call
+Array_GetAt_entry
+ArtworkReflection_PixelCountDown_word
+ArtworkReflection_PixelCountShiftLeft_word
+ArtworkReflection_PixelCountShiftRight_word
+ArtworkThumb_ResolveFilePath_Find_call
+AudioMixer_MixOutputBuffer_entry
+AudioVoice_MixMono16Resampled_slot
+AudioVoice_MixMono8Resampled_slot
+AudioVoice_MixStereo16Resampled_slot
+AudioVoice_MixStereo8Resampled_slot
+BGRA8888_ToYuv420_entry
+BacklightDriver_Enable_slot
+BacklightDriver_SetLevel_slot
+BitmapShowcaseView_CreateStep_entry
+CompositeView_HandleChildLayoutRequest_InvalidateBounds_call
+CoverFlowCover_InitializeBeside_entry
+CoverFlowList_Scroll_Retarget_call
+CoverFlowView_RenderFrame_ClearColor_call
+CoverFlowView_RenderFrame_ClearDepth_call
+DisplayLayer_SetPlanes_CleanRange_call
+Fat_BuildExtentMap_GetClusterRun_call
+FontCache_Resolve_FindScaled_call
+GLAlbumArtView_UseOwnLayer_slot
+GLShaderGenerator_Finish_FlushCode_call
+GLTile_DrawBilinear_literal
+GLTile_DrawNearest_literal
+GLTile_FillPolygon_Tiles_branch
+GLTile_FillTriangle_Tiles_branch
+GLTile_TestDepthSpans_entry
+GLTile_TestDepth_entry
+GlyphCache_Build_entry
+GlyphCache_FreeStrike_entry
+GraphicsContext_MeasureWrappedUtf8_entry
+Heap_AllocateBlock_UnlinkNextSecond_word
+Heap_AllocateBlock_UnlinkNext_word
+Heap_InsertFreeBlock_Abort_word
+Heap_InsertFreeBlock_First_word
+Heap_TakeFreeBlock_Abort_word
+Heap_TakeFreeBlock_First_word
+IAPIncoming_HandleMessage_slot
+IdleClock_Create_literal
+IdleClock_Delete_slot
+IdleClock_Destroy_slot
+MP4Parser_ReadEditEndTest_word
+MP4Parser_ReadEditStartTest_word
+MP4Parser_SeekAudioTrack_entry
+MP4Parser_SeekEditEndTest_word
+NowPlaying_AssignEvents_call
+NowPlaying_ClearEvents_call
+PreferencesService_SyncFromFile_call
+RGB565_ToYuv420_entry
+ScalableFont_Close_entry
+ScalableFont_Init_entry
+ScalableFont_Open_entry
+SleepService_HandleTimer_call
+SongText_CompareByWeight_CompareWeights_call
+Surface_CopyRect_BlendAlpha_call
+Surface_CopyRect_ConvertFormat_call
+Surface_CopyRect_CopyRows_call
+Surface_FillRect_FillRows_call
+Text_DrawLine_entry
+Text_FitWidth_entry
+Text_MeasureCharacters_entry
+UIEventMap_Assign_entry
+UIEventMap_Merge_entry
+UIEventMap_ReadStream_entry
+UI_AnimateSharedInstance_HoldLinkedWindow_call
+UI_AnimateSharedInstance_HoldWindow_call
+View_InvalidateRect_entry
+View_RequestLayout_InvalidateRect_call
+VoiceMemos_DiscardRecording_DeleteFile_call
+Window_CreateBackBitmap_entry
+Window_InvalidateRect_entry
+Window_Present_CopyChild_call
+```
+
 ## Site rows
 
 `core/runtime/hooks/site_table.inc` in the RepriseOS repository lists the named sites. Each row is `{id, address, stock word, kind, chain, argc, copy}`. The id is the site's `RV_SITE_` name. The address is its `SITE_` or `ADDR_` name from `osos-2.0.5.h`.
@@ -53,15 +137,13 @@ A handler must lie in the text of one of the extension's modules. A failed bind 
 
 The core and all extensions share 512 bindings. A removed binding is free again once no call is inside its site.
 
-`rv_sites.h` marks a site added after API 2.21 with its minor. An older core returns `RV_BAD_SITE` for it. Set the manifest's `api` to that minor when a descriptor hook binds the site.
+`rv_sites.h` marks a site added after API 3.0 with its minor. An older core returns `RV_BAD_SITE` for it. Set the manifest's `api` to that minor when a descriptor hook binds the site.
 
 ## Interrupts
 
 `RV_SITE_IRQ_Dispatch_entry` calls its handlers on every interrupt, before Apple's `IRQ_Dispatch`. A handler receives the registers of the interrupted code as an array of words. The `IRQFrame_` names in `osos-2.0.5.h` are their byte offsets.
 
 Every handler on the site runs, lowest priority first. The core ignores the results. Apple's function runs after the last handler has returned. The site takes filters only. A replace hook gets `RV_BAD_ARGUMENT`.
-
-Set `api = "2.41"` or later in `manifest.toml` to bind the site. An older core runs Apple's function only when the handler calls `rv_hook_next`.
 
 Handlers run on Apple's 512-byte interrupt stack with interrupts masked. These rules apply:
 

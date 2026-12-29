@@ -12,6 +12,7 @@ enum {
     REPRISE_STORE_MENU_VISIBILITY = 0x5349564d, /* "MVIS" */
     REPRISE_STORE_NIGHT_SHIFT = 0x5448474e,     /* "NGHT" */
     REPRISE_STORE_CRASHED = 0x48535243,         /* "CRSH" */
+    REPRISE_STORE_INTERFACES = 0x46544e49,      /* "INTF" */
 };
 
 /* The extensions blamed for crashes, as up to REPRISE_CRASH_MARKS struct
@@ -25,6 +26,20 @@ struct reprise_crash_mark {
 
 #define REPRISE_CRASH_MARKS 4
 
+/* What the core knows of each interface's file, as up to REPRISE_INTERFACES struct
+ * reprise_interface: the body hash of the .rvx file and its state (libraries/trial).
+ * States are stored on disk; never reuse one. */
+enum reprise_interface_state {
+    REPRISE_INTERFACE_NEW, /* not stored */
+    REPRISE_INTERFACE_LOADED,
+    REPRISE_INTERFACE_TRIAL,
+    REPRISE_INTERFACE_KEPT,
+};
+struct reprise_interface {
+    uint32_t content, state;
+};
+#define REPRISE_INTERFACES 8
+
 /* Settings live in RAM and reach the disk only through reprise_store_flush(), which
  * runs at boot when no valid store file existed, before sleep and around USB
  * disk mode. */
@@ -36,8 +51,9 @@ void reprise_store_set(uint32_t key, const void *data, uint32_t size);
 /* Drops every record. Reset All Settings calls it so records of features that
  * became extensions are not imported again on the next boot. */
 void reprise_store_clear(void);
-/* Preserves the last valid file in .bak before writing. Failed writes stay dirty. */
-void reprise_store_flush(void);
+/* Preserves the last valid file in .bak before writing. Failed writes stay dirty.
+ * 1 when the file on the disk holds every record. */
+int reprise_store_flush(void);
 
 /* Independent stores share the CFWP envelope, checksum and backup policy.
  * Capacity is in words, including the four-word header. */

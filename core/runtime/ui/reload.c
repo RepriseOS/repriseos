@@ -10,8 +10,7 @@
  * and detail are read on every draw, so they point at the caller's strings
  * until the caller goes. The other texts are the runtime's (text.c). */
 
-#include "runtime/ui/native/native_ui.h"
-#include "runtime/services/files.h"
+#include "screens.h"
 #include "resident/patch.h"
 #include "rv_sites.h"
 
@@ -116,25 +115,26 @@ static u32 handover(const void *next)
     if (reloading)
         return 0;
     rvx_library_disk_mode();
-    rvx_finish_reads();
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 
-/* The last step before Apple waits for every open file. */
+/* The last step before Apple waits for every open file. The databases are gone. One that
+ * follows can lack the ArtworkDB, whose import counts too. */
 static u32 volumes_go(const void *next)
 {
+    rvx_artwork_loads++;
     if (reloading)
         return 0;
     rvx_library_disk_mode();
-    rvx_finish_reads();
-    for (Pkg *p = rvx_packages; p; p = p->next)
-        rvx_files_detach(p);
+    rvx_files_hand_over();
     return rvx_next(next, 0, 0, 0, 0, 0, 0);
 }
 
 static const struct rvx_hook handover_hooks[] = {
-    {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, (u32)handover, 0, 0, 0},
-    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)volumes_go, 0, 0, 0},
+    {RV_SITE_System_PrepareDiskMode_FontCacheCloseAll_call, (u32)handover, 0,
+     RV_HOOK_MODE_FILTER, 0},
+    {RV_SITE_System_PrepareDiskMode_ReleaseVolumes_call, (u32)volumes_go, 0,
+     RV_HOOK_MODE_FILTER, 0},
 };
 
 static void *app(void)
@@ -145,26 +145,35 @@ static void *app(void)
 /* Disk mode leaves Idle for the reload and returns once the load has ended. */
 static int idle(void)
 {
-    return RV_FIELD(app(), App_disk_mode_state, uint8_t) == DiskModeState_Idle;
+    return app() && RV_FIELD(app(), App_disk_mode_state, uint8_t) == DiskModeState_Idle;
 }
 
 /* Only from Idle with the data volume the OS's: a sync or another disk-mode
  * step in progress would ignore the state steps after the library was
  * dropped, and App_StartMusicLoading returns early unless the arbiter's owner
- * is DiskClient. */
+ * is DiskClient. The slideshow of a canvas reads the photo database, which a reload
+ * frees. A voice memo that records would lose the screen with its buttons. */
 static int ready(void)
 {
-    return idle() && RV_FIELD((void *)ADDR_StorageArbiter, StorageArbiter_owner,
-                              void *) == (void *)ADDR_DiskClient;
+    for (const struct frame *f = rvx_top; f; f = f->parent)
+        if (f->stock_above == STOCK_SLIDESHOW)
+            return 0;
+    if (!rvx_ready())
+        return 0;
+    const void *memos = NATIVE_CALL(VoiceMemos_Get)();
+    return !(memos && RV_FIELD(memos, VoiceMemos_recording, uint8_t)) &&
+           rvx_top_controller() && idle() && !rvx_locked() &&
+           RV_FIELD((void *)ADDR_StorageArbiter, StorageArbiter_owner, void *) ==
+               (void *)ADDR_DiskClient;
 }
 
 /* The loading screen goes up first: without it the reload does not start. */
 static int reload(Pkg *p, const char *title)
 {
     if (!ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     copy_title(title ? title : "");
-    if (rvx_open_core(&loading, NULL, NULL) != OK)
+    if (rvx_open_core(&loading, NULL, NULL, 1) != OK)
         return NO_MEMORY;
     void *a = app();
     rvx_library_reloading(p);
@@ -221,14 +230,17 @@ int rvx_library_reload_offer(Pkg *p, const char *title, const char *detail,
 {
     if (!p || !title)
         return BAD_ARGUMENT;
-    if (dialog_open() || !ready())
+    if (dialog_open())
         return CONFLICT;
+    if (!ready())
+        return RV_NOT_READY;
     caller = p;
     later = later_;
     later_arg = arg;
     offer_title = title;
     offer_detail = detail;
-    if (rvx_open_core(&dialog, NULL, rvx_origin ? rvx_origin->controller : NULL) == OK)
+    if (rvx_open_core(&dialog, NULL, rvx_origin ? rvx_origin->controller : NULL, 1) ==
+        OK)
         return OK;
     forget();
     return NO_MEMORY;

@@ -133,4 +133,7 @@ void rvx_paging_artwork(void *db);
 void rvx_paging_imported(uint8_t *owner);
 void rvx_queue_bind(void);
 void rvx_browse_bind(void);
+/* A canvas in place of Search opens with 1 and closes with 0. The lists of the search
+ * service stay filled in between. */
+void rvx_search_shows(int shows);
 void rvx_import_bind(void);

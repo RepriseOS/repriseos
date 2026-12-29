@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/internal.h"
+#include "rv_api.h"
 #include "runtime/runtime.h"
 #include "resident/string_equal.h"
 #include "osos.h"
@@ -23,7 +24,6 @@ struct startup {
 static int ordinary(const Pkg *p)
 {
     return p && p->manifest && !(p->manifest->flags & RVX_MANIFEST_LIBRARY) &&
-           p->manifest->category != RVX_CATEGORY_OLD_LIBRARY &&
            !reprise_string_equal(p->id, RVX_MANAGER_ID);
 }
 
@@ -71,23 +71,35 @@ static u32 locate(const struct startup *s, const char *id)
     return s->size;
 }
 
-static void publish(const struct startup *s)
+/* With `waiting`, a switch whose save has yet to run keeps its state. */
+static void publish(const struct startup *s, int waiting)
 {
-    for (Pkg *p = rvx_packages; p; p = p->next)
-        p->disabled = p->saved_disabled = ordinary(p) && locate(s, p->id) < s->size;
+    for (Pkg *p = rvx_packages; p; p = p->next) {
+        uint8_t disabled = ordinary(p) && locate(s, p->id) < s->size;
+        if (!waiting || p->disabled == p->saved_disabled)
+            p->disabled = disabled;
+        p->saved_disabled = disabled;
+    }
 }
 
+/* After disk mode the volumes are back and the file task is still held. */
 void rvx_refresh_startup(void)
 {
     if (!rvx_packages)
         return;
-    rvx_finish_saves();
+    int waiting = !rvx_finish_saves();
+    /* No computer had the disk, and the file task may write the file now. */
+    if (waiting && !rvx_files_held())
+        return;
     struct startup *s = osos_import_alloc(sizeof *s);
     if (s) {
         if (read_startup(s) > 0)
-            publish(s);
+            publish(s, waiting);
         osos_import_free(s);
     }
+    /* A restart may follow before the file task runs again. */
+    if (waiting)
+        rvx_startup_save();
 }
 
 /* Puts `p` on the list or takes it off. 1 for a change, 0 for none, -1 when
@@ -189,6 +201,19 @@ void rvx_startup_save(void)
         }
 }
 
+int rvx_startup_set(Pkg *p, int on)
+{
+    if (!ordinary(p))
+        return BAD_ARGUMENT;
+    uint8_t disabled = !on;
+    if (p->disabled != disabled) {
+        p->disabled = disabled;
+        save_failed = 0;
+        rvx_save_soon();
+    }
+    return OK;
+}
+
 void rvx_reset_startup(void)
 {
     rvx_finish_saves();
@@ -205,20 +230,12 @@ int reprise_extension_startup(u32 index)
     return p->disabled ? REPRISE_SWITCH_OFF : REPRISE_SWITCH_ON;
 }
 
-int reprise_extension_set_startup(u32 index, int state)
+int reprise_extension_startup_set(u32 index, int state)
 {
     Pkg *p = rvx_extension_at(index);
     if (state != REPRISE_SWITCH_OFF && state != REPRISE_SWITCH_ON)
         return BAD_ARGUMENT;
-    if (!ordinary(p))
-        return BAD_ARGUMENT;
-    uint8_t disabled = state == REPRISE_SWITCH_OFF;
-    if (p->disabled != disabled) {
-        p->disabled = disabled;
-        save_failed = 0;
-        rvx_save_soon();
-    }
-    return OK;
+    return rvx_startup_set(p, state == REPRISE_SWITCH_ON);
 }
 
 /* A crashed package stays quarantined until it changes, so a restart applies
@@ -244,10 +261,17 @@ int reprise_restart_pending(void)
 
 int reprise_restart(void)
 {
-    rvx_finish_saves();
-    if (save_failed)
+    const struct rvx_trial_calls *trial = rvx_trial_library(0);
+    if (!rvx_finish_saves())
+        return RV_NOT_READY;
+    if (save_failed) {
         save_failed = 0;
-    else if (reprise_restart_pending())
+        return RV_DISK_ERROR;
+    }
+    if (reprise_restart_pending()) {
+        if (trial)
+            trial->restart();
         reprise_restart_device();
-    return CONFLICT;
+    }
+    return NOT_FOUND;
 }

@@ -15,7 +15,7 @@ static void bar(const struct rv_context *ctx, uint32_t *value, uint32_t *maximum
 
 static int input(const struct rv_context *ctx, const struct rv_input *event)
 {
-    if (event->kind != RV_INPUT_WHEEL)
+    if (event->kind != RV_INPUT_KIND_WHEEL)
         return 0;
     level += event->delta;
     level = level < 0 ? 0 : level > 100 ? 100 : level;
@@ -32,9 +32,7 @@ static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, RV_SETTINGS_BRIGHTNESS,
                   RV_ROW_PUSH(RV_TEXT(status), "level")),
 };
-static const struct rv_descriptor extension = {
-    .size = sizeof extension, RV_SCREENS(screens), RV_ENTRIES(entries),
-};
+RV_DESCRIPTOR(extension, RV_SCREENS(screens), RV_ENTRIES(entries));
 
 const struct rv_descriptor *rv_module_entry(rv_extension_handle self)
 {

@@ -24,7 +24,7 @@ SDK_OBJECTS := $(addprefix $(OUT)/,$(addsuffix .o,$(basename $(SDK_SOURCES))))
 
 # The id, modules, libraries and assets, as the manifest says; not
 # read for `make clean`, which must work whatever the manifest holds.
-$(OUT)/manifest.mk: manifest.toml $(wildcard credits.toml) $(SDK)/manifest.py $(SDK)/credits.py | $(OUT)
+$(OUT)/manifest.mk: manifest.toml $(wildcard credits.toml) $(SDK)/manifest.py $(SDK)/manifest_lists.py $(SDK)/credits.py | $(OUT)
 	$(PYTHON) $(SDK)/manifest.py makefile $< > $@
 ifneq ($(filter-out clean,$(or $(MAKECMDGOALS),all)),)
 include $(OUT)/manifest.mk
@@ -71,8 +71,7 @@ CFLAGS := -mcpu=arm926ej-s -mthumb -mthumb-interwork -mlong-calls -Os -std=c11 \
 # optional libraries and the core's newer than the manifest's api. A test
 # against NULL is kept, and a bare call to one fails to compile. The header is
 # replaced only when it changes, so an edit elsewhere in the manifest rebuilds
-# nothing. RV_FORMAT_IMPORT makes rv_vformat call the core's formatter, for an api
-# that has it.
+# nothing. RV_FORMAT_IMPORT makes rv_vformat call the core's formatter.
 OPTIONAL_HEADER := $(OUT)/optional.h
 CFLAGS += -include $(OPTIONAL_HEADER)
 $(OPTIONAL_HEADER): manifest.toml $(CORE_MANIFEST) $(OPTIONAL_MANIFESTS) $(SDK)/manifest.py \

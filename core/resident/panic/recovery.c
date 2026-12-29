@@ -96,6 +96,19 @@ uint32_t reprise_recovery_owner(void)
     return reprise_recovery_valid() ? REPRISE_CRASH_RECORD->owner.hash : 0;
 }
 
+uint32_t reprise_recovery_interface(void)
+{
+    if (!reprise_recovery_valid() || REPRISE_CRASH_RECORD->owner.hash)
+        return 0;
+    uint32_t content = REPRISE_CRASH_RECORD->owner.content;
+    if (content) {
+        clear();
+        REPRISE_CRASH_RECORD->owner.content = 0;
+        commit();
+    }
+    return content;
+}
+
 void reprise_recovery_capture(const struct panic_frame *frame,
                               const struct panic_trace *trace,
                               const struct reprise_crash_owner *owner)

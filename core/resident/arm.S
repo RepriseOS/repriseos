@@ -89,6 +89,8 @@ rvx_write:
     mcr p15, 0, r0, c7, c5, 0
     bx lr
 
+/* The constants of the code above. Behind the vectors they are out of its reach. */
+.ltorg
 
 /* One ARM entry per slot. Saving the whole register set also exposes arguments
  * that specific stock call sites keep in callee-saved registers. */

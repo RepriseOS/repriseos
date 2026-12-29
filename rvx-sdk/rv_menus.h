@@ -52,6 +52,7 @@
 #define RV_MAIN_MUSIC_VIDEOS RES_MainMenu_MusicVideos_Item
 #define RV_MAIN_RENTALS RES_MainMenu_Rentals_Item
 #define RV_MAIN_EXTRAS RES_MainMenu_Extras_Item
+#define RV_MAIN_VOICE_MEMOS RES_MainMenu_VoiceMemos_Item
 #define RV_MAIN_CLOCKS RES_MainMenu_Clocks_Item
 #define RV_MAIN_ALARMS RES_MainMenu_Alarms_Item
 #define RV_MAIN_CALENDARS RES_MainMenu_Calendars_Item
@@ -60,8 +61,11 @@
 #define RV_MAIN_NOTES RES_MainMenu_Notes_Item
 #define RV_MAIN_SCREEN_LOCK RES_MainMenu_ScreenLock_Item
 #define RV_MAIN_STOPWATCH RES_MainMenu_Stopwatch_Item
+#define RV_MAIN_SETTINGS RES_MainMenu_Settings_Item
 #define RV_MAIN_SHUFFLE_SONGS RES_MainMenu_ShuffleSongs_Item
+#define RV_MAIN_BACKLIGHT RES_MainMenu_Backlight_Item
 #define RV_MAIN_SLEEP RES_MainMenu_Sleep_Item
+#define RV_MAIN_NOW_PLAYING RES_MainMenu_NowPlaying_Item
 #define RV_MUSIC_COVER_FLOW RES_MusicMenu_CoverFlow_Item
 #define RV_MUSIC_GENIUS_MIXES RES_MusicMenu_GeniusMixes_Item
 #define RV_MUSIC_PLAYLISTS RES_MusicMenu_Playlists_Item

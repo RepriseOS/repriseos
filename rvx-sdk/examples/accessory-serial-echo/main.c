@@ -19,14 +19,14 @@ static void on_received(void *arg, const uint8_t *data, uint32_t bytes)
 }
 
 static const struct rv_accessory_callbacks callbacks = {
-    .struct_size = sizeof callbacks,
+    .size = sizeof callbacks,
     .received = on_received,
 };
 
 /* Rate 0: Apple's autobaud locks on the accessory's first FF. */
 static const struct rv_accessory_config config = {
-    .struct_size = sizeof config,
-    .transport = RV_ACCESSORY_SERIAL,
+    .size = sizeof config,
+    .transport = RV_ACCESSORY_TRANSPORT_SERIAL,
     .identity = RV_ACCESSORY_IDENTITY_IPOD,
     /* FF 55, any length byte, lingo 40. */
     .claims = {{.length = 4,
@@ -40,15 +40,12 @@ static void unload(void)
         rv_accessory_close(self, session);
 }
 
-static const struct rv_descriptor extension = {
-    .size = sizeof extension,
-    .unload = unload,
-};
+RV_DESCRIPTOR(extension, .unload = unload);
 
 const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
 {
     self = handle;
-    if (rv_accessory_capabilities() & RV_ACCESSORY_HAS_SERIAL)
+    if (rv_accessory_capabilities() & RV_ACCESSORY_CAPABILITY_SERIAL)
         rv_accessory_open(self, &config, &callbacks, NULL, &session);
     return &extension;
 }

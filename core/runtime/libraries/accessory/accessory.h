@@ -53,7 +53,7 @@ struct accessory_transport {
     const char *task_name;
     const struct rvx_hook *hooks;
     u32 hook_count;
-    u32 capabilities; /* RV_ACCESSORY_HAS_* */
+    u32 capabilities; /* RV_ACCESSORY_CAPABILITY_* */
     uint8_t store;         /* index of the storage */
     uint16_t message_bytes; /* the longest message the session receives */
     uint16_t state_bytes;  /* the transport's own state in the storage */
@@ -95,7 +95,7 @@ struct rv_accessory {
     void *volatile link; /* the transport's connection; USB: the HID interface */
     volatile uint8_t open, active, high_speed, audio, restarting, paused, calling, busy;
     volatile uint8_t claim_tx;
-    /* USB, for RV_ACCESSORY_SWITCH_ON_VENDOR: a vendor request asked for the
+    /* USB, for RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR: a vendor request asked for the
      * switch, and the plug offers the accessory configuration alone. */
     volatile uint8_t switching, switched;
     uint8_t ticking; /* the accessory task delivered ACTIVE and no INACTIVE since */

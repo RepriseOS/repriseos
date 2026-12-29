@@ -27,8 +27,8 @@ installer = [
 ]
 
 extensions = [
-    "lgreitis",
     "paviro",
+    "lgreitis",
     "kayboll",
     "smspiegel",
     "5pz2sbz8zy-crypto",
@@ -42,12 +42,12 @@ extensions = [
 ]
 
 homebrew = [
-    "lgreitis",
     "paviro",
+    "lgreitis",
 ]
 
 [maintainers]
 firmware = ["lgreitis", "paviro"]
 installer = ["lgreitis", "paviro"]
-extensions = ["lgreitis", "paviro"]
-homebrew = ["lgreitis", "paviro"]
+extensions = ["paviro", "lgreitis"]
+homebrew = ["paviro", "lgreitis"]

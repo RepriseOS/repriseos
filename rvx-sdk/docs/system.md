@@ -7,7 +7,7 @@
 | `rv_clock_us()` | microseconds, for measuring how long something takes. Any context |
 | `rv_task_sleep(ms)` | waits `ms` milliseconds and lets other tasks run. `ms` is 1 or more. Background tasks |
 | `rv_disk_mode_active()` | 1 while a computer has the disk or is getting it, and until the music library has loaded again. Any task. See [Disk mode](#disk-mode) |
-| `rv_stock_bitmap(id)` | Apple's picture `id`, for `rv_gfx_bmap`. NULL when there is none. UI task |
+| `rv_stock_bitmap(id)` | Apple's picture `id`, for `rv_gfx_bitmap`. NULL when there is none. UI task |
 
 ## Measuring time
 
@@ -36,7 +36,7 @@ It also gives 1 during `rv_media_library_reload`. It gives 0 while the iPod star
 ```c
 const void *mark = rv_stock_bitmap(RES_System_ScrollbarTop_Image);
 if (mark)
-    rv_gfx_bmap(x, y, mark);
+    rv_gfx_bitmap(x, y, mark);
 ```
 
 The firmware owns the picture. Do not free or change it. A theme can replace it, so ask on every draw.

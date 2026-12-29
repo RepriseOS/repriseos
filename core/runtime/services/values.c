@@ -1,9 +1,12 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/internal.h"
+#include "runtime/loader/manifest_lists.h"
+#include "runtime/loader/package.h"
 #include "runtime/runtime.h"
 #include "osos.h"
 #include "rv_api.h"
 #include "rv_debug.h"
+#include "reprise.h"
 
 struct rvx_value {
     struct rvx_value *next;
@@ -35,7 +38,7 @@ static int open_record(Pkg *p, uint16_t key, File **f)
 {
     char name[15];
     filename(key, name);
-    return rvx_file_open(p, name, 1, f) == OK;
+    return rvx_file_open(p, name, RV_FILE_READ, f) == OK;
 }
 
 /* Adds the record of `key` with the value in `f`, or an empty one without a
@@ -100,15 +103,17 @@ static uint16_t record_key(const char *name, int folder)
     return name[4] || key == 0xffff ? 0 : (uint16_t)key;
 }
 
-static void load_record(const char *name, int folder, void *arg)
+/* For rvx_file_list. */
+static int load_record(const char *name, int folder, void *arg)
 {
     Pkg *p = arg;
     uint16_t key = record_key(name, folder);
     File *f;
     if (!key || find(p, key))
-        return;
+        return 1;
     if (!open_record(p, key, &f) || !add(p, key, f))
         p->settings_loaded = 0;
+    return 1;
 }
 
 /* Reads every stored setting at the start. A later read may run on the UI
@@ -120,7 +125,7 @@ void rvx_settings_load(Pkg *p)
     if (p->settings_loaded)
         return;
     p->settings_loaded = 1;
-    rvx_folder_list(p, ".settings", load_record, p);
+    rvx_file_list(p, ".settings", load_record, p);
 }
 
 u32 rvx_read_setting(Pkg *p, uint16_t key, void *out, u32 cap)
@@ -171,6 +176,8 @@ static int store(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
     v->dirty = 1;
     if (key == RV_SETTING_KEY_LOGGING)
         rvx_log_refresh(p);
+    if (key == RV_SETTING_KEY_SMOOTH_MOTION)
+        rvx_smooth_motion_refresh(p);
     /* Screens and menus show the new value before the extension hears of it. */
     rvx_setting_updated(p, key);
     const struct rvx_descriptor *d = p->modules[0].desc;
@@ -179,6 +186,7 @@ static int store(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
         d->changed(key);
         rvx_leave(outer);
     }
+    rvx_menus_ask(p);
     return OK;
 }
 
@@ -192,61 +200,95 @@ const struct rvx_setting *rvx_declaration(Pkg *p, uint16_t key)
     return NULL;
 }
 
-/* The Logging switch belongs to the core: an extension reads it only. */
+/* The switches belong to the core: an extension reads them only. */
 int rvx_write_setting(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 n)
 {
-    return key == RV_SETTING_KEY_LOGGING ? BAD_ARGUMENT : store(p, key, type, data, n);
+    return key == RV_SETTING_KEY_LOGGING || key == RV_SETTING_KEY_SMOOTH_MOTION
+               ? BAD_ARGUMENT
+               : store(p, key, type, data, n);
 }
 
-int rvx_set_logging(Pkg *p, int on)
+/* The switches of an extension that Settings > Extensions keeps as settings. */
+static const uint16_t switch_keys[] = {RV_SETTING_KEY_LOGGING, RV_SETTING_KEY_SMOOTH_MOTION};
+enum { SWITCH_LOGGING, SWITCH_SMOOTH_MOTION, SWITCHES };
+
+static int set_switch(Pkg *p, unsigned i, int on)
 {
-    if (!rvx_declaration(p, RV_SETTING_KEY_LOGGING))
-        return NOT_FOUND;
     int32_t n = on != 0;
-    int result = store(p, RV_SETTING_KEY_LOGGING, RV_SETTING_TYPE_BOOL, &n, sizeof n);
+    int result = store(p, switch_keys[i], RV_SETTING_TYPE_BOOL, &n, sizeof n);
     if (result == OK) {
-        p->logging_unsaved = 1;
+        u32 s = rvx_lock();
+        p->switches_unsaved |= 1u << i;
+        rvx_unlock(s);
         rvx_save_soon();
     }
     return result;
 }
 
-/* Writes the Logging switches that changed, on the reader task. The UI task may
- * add or change records meanwhile, so the record is copied under the lock. */
-void rvx_logging_save(void)
+int rvx_set_logging(Pkg *p, int on)
 {
-    for (Pkg *p = rvx_packages; p; p = p->next) {
-        uint8_t record[2 + sizeof(int32_t)];
-        char name[15];
-        File *f;
-        u32 s = rvx_lock();
-        struct rvx_value *v =
-            p->logging_unsaved ? find(p, RV_SETTING_KEY_LOGGING) : NULL;
-        int unsaved = v && v->dirty && v->bytes == sizeof(int32_t);
-        p->logging_unsaved = 0;
-        if (unsaved) {
-            for (unsigned i = 0; i < sizeof record; i++)
-                record[i] = ((uint8_t *)v)[offsetof(struct rvx_value, type) + i];
-            v->dirty = 0;
-        }
-        rvx_unlock(s);
-        if (!unsaved)
-            continue;
-        filename(RV_SETTING_KEY_LOGGING, name);
-        int saved = 0;
-        if (rvx_file_open(p, name, 2, &f) == OK) {
-            saved = rvx_file_write(p, f, record, sizeof record) == OK;
-            rvx_file_close(p, f);
-        }
-        if (saved)
-            continue;
-        /* The next flush tries again. */
-        s = rvx_lock();
-        v = find(p, RV_SETTING_KEY_LOGGING);
-        if (v)
-            v->dirty = 1;
-        rvx_unlock(s);
+    return rvx_declaration(p, RV_SETTING_KEY_LOGGING) ? set_switch(p, SWITCH_LOGGING, on)
+                                                      : NOT_FOUND;
+}
+
+int rvx_set_smooth_motion(Pkg *p, int on)
+{
+    return p->smooth_motion ? set_switch(p, SWITCH_SMOOTH_MOTION, on) : NOT_FOUND;
+}
+
+void rvx_smooth_motion_refresh(Pkg *p)
+{
+    struct rvx_lists lists;
+    rvx_package_lists(p, &lists);
+    p->smooth_motion = REPRISE_SWITCH_NONE;
+    if (!rvx_lists_can(&lists, RVX_CAPABILITY_SMOOTH_MOTION))
+        return;
+    /* The stored value only: a declared fallback cannot turn it on. */
+    const struct rvx_value *v = value(p, RV_SETTING_KEY_SMOOTH_MOTION, 0);
+    p->smooth_motion =
+        v && v->bytes && v->data[0] ? REPRISE_SWITCH_ON : REPRISE_SWITCH_OFF;
+}
+
+/* Writes switch `i` of `p` when it changed, on the file task. The UI task may
+ * add or change records meanwhile, so the record is copied under the lock. */
+static void save_switch(Pkg *p, unsigned i)
+{
+    uint8_t record[2 + sizeof(int32_t)];
+    char name[15];
+    File *f;
+    u32 s = rvx_lock();
+    struct rvx_value *v = p->switches_unsaved & 1u << i ? find(p, switch_keys[i]) : NULL;
+    int unsaved = v && v->dirty && v->bytes == sizeof(int32_t);
+    p->switches_unsaved &= ~(1u << i);
+    if (unsaved) {
+        for (unsigned k = 0; k < sizeof record; k++)
+            record[k] = ((uint8_t *)v)[offsetof(struct rvx_value, type) + k];
+        v->dirty = 0;
     }
+    rvx_unlock(s);
+    if (!unsaved)
+        return;
+    filename(switch_keys[i], name);
+    int saved = 0;
+    if (rvx_file_open(p, name, RV_FILE_WRITE, &f) == OK) {
+        saved = rvx_file_write(p, f, record, sizeof record) == OK;
+        rvx_file_close(p, f);
+    }
+    if (saved)
+        return;
+    /* The next flush tries again. */
+    s = rvx_lock();
+    v = find(p, switch_keys[i]);
+    if (v)
+        v->dirty = 1;
+    rvx_unlock(s);
+}
+
+void rvx_switches_save(void)
+{
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        for (unsigned i = 0; i < SWITCHES; i++)
+            save_switch(p, i);
 }
 
 /* A stored int or bool of four bytes, else the declared fallback. */
@@ -279,7 +321,30 @@ int rvx_set_int(Pkg *p, uint16_t key, int32_t n)
     return rvx_write_setting(p, key, RV_SETTING_TYPE_INT, &n, sizeof n);
 }
 
+int rvx_settings_dirty(const Pkg *p)
+{
+    for (const struct rvx_value *v = p->settings; v; v = v->next)
+        if (v->dirty)
+            return 1;
+    return 0;
+}
+
 void rvx_flush(void)
+{
+    const struct rvx_trial_calls *trial = rvx_trial_library(0);
+    if (trial)
+        trial->saved();
+    /* Apple's save for an event of the player runs on the player's task. The
+     * callbacks of extensions belong to the UI task: what waits there goes with
+     * the next save or once the disk runs. */
+    if (rvx_on_ui_task()) {
+        rvx_events_deliver();
+        rvx_files_save(NULL, NULL);
+    }
+    rvx_settings_flush();
+}
+
+void rvx_settings_flush(void)
 {
     rvx_finish_saves();
     rvx_alarms_flush();
@@ -292,23 +357,24 @@ void rvx_flush(void)
             char name[15];
             filename(v->key, name);
             File *f;
-            rvx_trace(RV_TRACE_FLUSH_BEGIN, 2 + v->bytes);
-            if (rvx_file_open(p, name, 2, &f) == OK) {
+            rvx_trace(RV_TRACE_KIND_FLUSH_BEGIN, 2 + v->bytes);
+            if (rvx_file_open(p, name, RV_FILE_WRITE, &f) == OK) {
                 if (rvx_file_write(p, f, &v->type, 2 + v->bytes) == OK)
                     v->dirty = 0;
                 rvx_file_close(p, f);
             }
-            rvx_trace(RV_TRACE_FLUSH_END, !v->dirty);
+            rvx_trace(RV_TRACE_KIND_FLUSH_END, !v->dirty);
         }
     }
 }
 
-/* The reset deletes the file of every record. */
-static void reset_record(const char *name, int folder, void *arg)
+/* For rvx_file_list. The reset deletes the file of every record. */
+static int reset_record(const char *name, int folder, void *arg)
 {
     uint16_t key = record_key(name, folder);
     if (key && !find(arg, key))
         add(arg, key, NULL);
+    return 1;
 }
 
 /* Reset All Settings empties every package's settings, started or not; menus
@@ -317,7 +383,7 @@ void rvx_reset(void)
 {
     rvx_reset_startup();
     for (Pkg *p = rvx_packages; p; p = p->next) {
-        rvx_folder_list(p, ".settings", reset_record, p);
+        rvx_file_list(p, ".settings", reset_record, p);
         while (p->settings) {
             struct rvx_value *v = p->settings;
             char name[15];
@@ -330,8 +396,10 @@ void rvx_reset(void)
     }
     rvx_menus_settings_reset();
     for (Pkg *p = rvx_packages; p; p = p->next) {
-        if (p->state == 2)
+        if (p->state == 2) {
             rvx_log_refresh(p);
+            rvx_smooth_motion_refresh(p);
+        }
         const struct rvx_descriptor *d = p->state == 2 ? p->modules[0].desc : NULL;
         if (d && d->changed) {
             u32 outer = rvx_enter(p);
@@ -339,4 +407,5 @@ void rvx_reset(void)
             rvx_leave(outer);
         }
     }
+    rvx_menus_ask(NULL);
 }

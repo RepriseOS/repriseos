@@ -9,6 +9,7 @@
 #define _Static_assert(...)
 #include "../../../core/runtime/internal.h"
 #include "../../../rvx-sdk/osos-2.0.5.h"
+#include "../../../rvx-sdk/rv_api.h"
 #undef _Static_assert
 #include "../../../core/resident/panic/recovery.h"
 #include "../../../core/resident/settings/store.h"
@@ -55,6 +56,28 @@ void reprise_recovery_release(uint32_t hash)
     releases++;
 }
 
+static int logged;
+
+uint32_t(rv_log_write)(rv_extension_handle self, uint32_t level, const char *format, ...)
+{
+    (void)self, (void)level, (void)format;
+    logged++;
+    return 0;
+}
+
+static u32 interface_file;
+static u32 interface_on_screen(void)
+{
+    return interface_file;
+}
+
+const struct rvx_trial_calls *rvx_trial_library(int load)
+{
+    static const struct rvx_trial_calls calls = {.on_screen = interface_on_screen};
+    assert(!load);
+    return interface_file ? &calls : NULL;
+}
+
 #include "../../../core/runtime/loader/crash.c"
 
 /* Images are padded so that one past an image lies in no other image. */
@@ -91,6 +114,19 @@ static u32 at(unsigned image, unsigned offset)
 
 int main(void)
 {
+    /* A call of the UI task in the work of rv_file_async is logged. */
+    static int tasks[2];
+    assert(!rvx_on_file_task());
+    current_task = tasks;
+    rvx_note_file_task();
+    current_task = tasks + 1;
+    rvx_ui_call(NULL, "a");
+    assert(!rvx_on_file_task() && !logged);
+    current_task = tasks;
+    rvx_ui_call(NULL, "a");
+    assert(rvx_on_file_task() && logged == 1);
+    current_task = NULL;
+
     Pkg *a = make(0, "alpha", "Alpha Tools", "/Reprise/Extensions/alpha.rvx");
     Pkg *b = make(1, "beta", "Beta", "/Reprise/Extensions/beta.rvx");
     a->next = b;
@@ -101,6 +137,17 @@ int main(void)
     /* The core: addresses in no image. */
     f.exception_lr = 0x08000000;
     assert(!rvx_crash_owner(&f, &out));
+
+    /* The core's crash under an interface names the file and nobody. An
+     * extension's own address wins. */
+    interface_file = 0x77;
+    memset(&out, 0xff, sizeof out);
+    assert(rvx_crash_owner(&f, &out) && !out.hash && !out.size && out.content == 0x77 &&
+           !out.id[0] && !out.name[0] && !out.repository[0] && !out.file[0]);
+    f.exception_lr = at(1, 100);
+    assert(rvx_crash_owner(&f, &out) && out.hash == rvx_hash("alpha") &&
+           out.content == 0x500);
+    interface_file = 0;
 
     /* Exception LR inside the second module of alpha. */
     f.exception_lr = at(1, 100);

@@ -20,16 +20,13 @@ uint32_t core_clone_ids(const struct screen *d)
             return 0;
         /* screen, layout, title, 5 for layout clones, one source per paragraph */
         return 8 + d->text.count;
-    case RV_SCREEN_KIND_SLIDER:
     case RV_SCREEN_KIND_CANVAS:
+        return CORE_CANVAS_IDS;
+    case RV_SCREEN_KIND_SLIDER:
         /* screen, layout, title, 5 for layout clones, the sources of the
          * template's two views, and when it reveals itself the layout without
-         * the status bar and its instance list; a full-screen canvas's layout
-         * takes the list id */
-        return d->transition == RV_TRANSITION_REVEAL ||
-                       (d->kind == RV_SCREEN_KIND_CANVAS && d->canvas.full_screen)
-                   ? CORE_REVEAL_LAYOUT + 2
-                   : 10;
+         * the status bar and its instance list */
+        return d->transition == RV_TRANSITION_REVEAL ? CORE_REVEAL_LAYOUT + 2 : 10;
     case RV_SCREEN_KIND_STOCK:
         /* screen, layout, title, 5 for layout clones */
         return 8;
@@ -284,6 +281,44 @@ int core_clone_screen(uint32_t screen, uint32_t layout, uint32_t controller_scre
     set(Resource_SLst, screen, scratch, w.at);
     set(Resource_CEVT, screen, events, event_bytes);
     return 1;
+}
+
+/* The record of the instance of `template` in `layout`, NULL for none. */
+static uint8_t *instance_of(uint32_t layout, uint32_t template)
+{
+    uint32_t bytes;
+    struct core_block list, instance;
+    const void *slyt = stock(Resource_SLyt, layout, &bytes);
+    for (uint32_t l = 0; slyt && core_block_at(slyt, l, &list); l++) {
+        const void *ssin = stock(Resource_SSin, core_word_at(list.data, 0), &bytes);
+        for (uint32_t n = 0; ssin && core_block_at(ssin, n, &instance); n++)
+            if (core_word_at(instance.data, SsinInstance_template) == template)
+                return (uint8_t *)instance.data;
+    }
+    return NULL;
+}
+
+int core_canvas_slot(uint32_t layout)
+{
+    if (layout >> 24 != 0x71)
+        return -1;
+    for (int slot = 0; slot < 2; slot++)
+        if (core_canvas_built(slot) && instance_of(layout, core_canvas_built(slot)))
+            return slot;
+    return -1;
+}
+
+void core_clone_swap_styles(uint32_t layout, uint32_t template, int16_t styles[2])
+{
+    static const uint8_t at[2] = {SsinInstance_enter_style, SsinInstance_leave_style};
+    uint8_t *words = instance_of(layout, template);
+    for (uint32_t i = 0; words && i < 2; i++) {
+        uint8_t *to = words + at[i];
+        int16_t was = (int16_t)(to[0] | to[1] << 8);
+        to[0] = (uint8_t)styles[i];
+        to[1] = (uint8_t)((uint16_t)styles[i] >> 8);
+        styles[i] = was;
+    }
 }
 
 void core_clone_set_style(uint32_t layout, uint32_t template, int16_t enter,

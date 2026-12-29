@@ -294,8 +294,11 @@ static int share(void *image)
     return drop(image, entry->image);
 }
 
+volatile u32 rvx_artwork_loads;
+
 static u32 import(u32 db, u32 owner, u32 path, u32 a3, const void *next, u32 a4, u32 a5)
 {
+    rvx_artwork_loads++;
     clear();
     forget_duplicates();
     active_db = (void *)db;

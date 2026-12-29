@@ -7,17 +7,15 @@ static const struct rv_indicator indicators[] = {
     {.text = minutes_left, .icon = RV_BITMAP("moon"), .available = running},
 };
 
-static const struct rv_descriptor extension = {
-    .size = sizeof extension,
-    RV_INDICATORS(indicators),
-};
+RV_DESCRIPTOR(extension, RV_INDICATORS(indicators));
 ```
 
 | Field | |
 |---|---|
 | `text` | the text, such as `"30"`; NULL, or a NULL or empty result, for none |
 | `icon` | a `kind = "indicator"` asset, drawn after the text |
-| `available` | 0 hides the indicator; NULL shows it always |
+| `available` | 0 hides the indicator. NULL hides none |
+| `kinds` | limits the indicator to music, podcasts or audiobooks, [as for a control](controls.md#music-podcasts-and-audiobooks). 0 shows it for all |
 
 The core draws the text in bold Helvetica as tall as the glyphs. Text and icon take the shuffle glyph's colour. A theme and dark mode reach the indicators as they reach the glyphs. Indicators follow the extensions' load order, then their order in the list. Only the main module declares indicators.
 
@@ -42,3 +40,7 @@ kind = "indicator"
 ## Memory
 
 The core holds the composed image Now Playing shows and the one before it. Each text is drawn on a scratch that is freed before the next one.
+
+## Interfaces
+
+An [interface](interface.md#indicators) that draws Now Playing shows the indicators in its own look.

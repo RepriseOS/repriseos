@@ -9,8 +9,9 @@ struct cached_bitmap {
     struct cached_bitmap *next;
     uint32_t id;
     const char *name;
-    void *data;
+    void *data; /* NULL when it did not load */
     uint32_t size;
+    void *owner; /* the extension it is an asset of */
 };
 
 static inline int rvx_is_pane_icon(const uint32_t *image, uint32_t bytes)
@@ -24,18 +25,18 @@ static inline int rvx_is_pane_icon(const uint32_t *image, uint32_t bytes)
  * so a view that holds `data` draws the new pixels. The view retains the pointer, so
  * enforce the same pane icon layout as when the view first bound it. */
 static inline void bitmaps_renew(struct cached_bitmap *b,
-                                 void *(*load)(void *arg, const char *name,
+                                 void *(*load)(void *owner, const char *name,
                                                uint32_t *bytes),
-                                 void (*release)(void *arg, void *data), void *arg)
+                                 void (*release)(void *owner, void *data))
 {
     for (; b; b = b->next) {
         uint32_t bytes;
-        uint8_t *fresh = (uint8_t *)load(arg, b->name, &bytes);
+        uint8_t *fresh = (uint8_t *)load(b->owner, b->name, &bytes);
         if (!fresh)
             continue;
         if (bytes == b->size && rvx_is_pane_icon((const uint32_t *)fresh, bytes))
             for (uint32_t i = 0; i < bytes; i++)
                 ((uint8_t *)b->data)[i] = fresh[i];
-        release(arg, fresh);
+        release(b->owner, fresh);
     }
 }

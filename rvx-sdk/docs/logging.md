@@ -11,7 +11,7 @@ static const struct rv_setting settings[] = {
 | Call | |
 |---|---|
 | `rv_log_write(self, level, format, ...)` | adds one line, formatted as `rv_format` does, and returns the bytes waiting for the disk; 0 while logging is off. Any task |
-| `rv_log_debug`, `rv_log_info`, `rv_log_warn`, `rv_log_error(self, format, ...)` | `rv_log_write` with `RV_LOG_DEBUG`, `RV_LOG_INFO`, `RV_LOG_WARN` or `RV_LOG_ERROR` |
+| `rv_log_debug`, `rv_log_info`, `rv_log_warn`, `rv_log_error(self, format, ...)` | `rv_log_write` with `RV_LOG_LEVEL_DEBUG`, `RV_LOG_LEVEL_INFO`, `RV_LOG_LEVEL_WARN` or `RV_LOG_LEVEL_ERROR` |
 | `rv_log_start(self)` | makes the next line open a new file. Any task |
 | `rv_log_flush(self)` | writes the waiting lines to the file: `RV_OK` once they are there, `RV_NOT_FOUND` while logging is off or after a failed write, `RV_CONFLICT` while the core writes them. A task that may use the disk, such as the UI task |
 
@@ -24,6 +24,18 @@ static const struct rv_setting settings[] = {
 - Each line starts with `D`, `I`, `W` or `E` for its level.
 - A line holds at most 512 bytes. The core writes text as valid UTF-8 and turns control characters into spaces.
 
+## A failed start
+
+An extension can show "Could not be loaded" on its page in Settings > Extensions. The core has then written the check that failed to the extension's log. It does so with Logging off too, and for an extension without the switch:
+
+```
+E module 0 did not load: no labels in screen 2
+```
+
+- Screens and hooks count from 0, in the order of the descriptor.
+- Other failures, such as too little memory or a missing library, have a text of their own on the page.
+- A module that loads after the start writes the line only with Logging on.
+
 ## Buffer
 
 - Lines wait in a 4 KiB buffer the core allocates on the first line. It counts against the extension's heap.
@@ -32,4 +44,4 @@ static const struct rv_setting settings[] = {
 - `rv_log_flush` uses the disk. Call it outside any directory lock the extension holds.
 - When a write to disk fails, logging stops until the next `rv_log_start` or until the listener turns Logging on again.
 
-Turning Logging off discards the waiting lines. Reset All Settings sets the switch back to the declared default. `rv_setting_get_int(self, RV_SETTING_KEY_LOGGING)` reads the switch; only the core writes it.
+Turning Logging off discards the waiting lines. Reset All Settings sets the switch back to the declared default. `rv_setting_int_get(self, RV_SETTING_KEY_LOGGING)` reads the switch; only the core writes it.

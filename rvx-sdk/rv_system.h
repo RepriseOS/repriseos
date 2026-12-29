@@ -33,7 +33,7 @@ static inline int rv_disk_mode_active(void)
            RV_FIELD(App, App_disk_mode_state, volatile uint8_t) != DiskModeState_Idle;
 }
 
-/* Apple's picture `id`, a RES_*_Image or RES_*_Bitmap of osos-2.0.5.h, for rv_gfx_bmap.
+/* Apple's picture `id`, a RES_*_Image or RES_*_Bitmap of osos-2.0.5.h, for rv_gfx_bitmap.
  * NULL when there is none. It belongs to the firmware: do not free or change it. A theme
  * can replace it, so ask on every draw. UI task. */
 static inline const void *rv_stock_bitmap(uint32_t id)

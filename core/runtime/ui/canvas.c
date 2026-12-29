@@ -1,50 +1,14 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* Canvas screens: the view and controller classes they use, their ticks and
- * the last draw of one that closes. */
+/* Canvas screens: the view and controller classes they use and their
+ * ticks. */
 
 #include "screens.h"
+#include "pages.h"
 #include "canvas_clock.h"
 #include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "rv_sites.h"
-
-/* The canvas popped last, until the next push or its retirement. A pop
- * deactivates the controller before the transition draws the leaving screen
- * once more, into the copy that slides out. The status bar's children then
- * leave on layers of their own, and the strip they uncover draws the
- * background again; the frame keeps its bitmaps for that until it retires. */
-static struct frame *popped_canvas;
-static uint8_t popped_waiting; /* popped_canvas's `closed` has not run yet */
-
-/* Runs the popped canvas's `closed` once. */
-static void canvas_closed(void)
-{
-    if (popped_canvas && popped_waiting) {
-        popped_waiting = 0;
-        rvx_screen_closed(popped_canvas);
-    }
-}
-
-void rvx_canvas_drop(void)
-{
-    canvas_closed();
-    popped_canvas = NULL;
-}
-
-/* The controller of `f` is gone. Its last draw, a later push or canvas pop, or
- * its retirement runs `closed`. */
-void rvx_canvas_popped(struct frame *f)
-{
-    rvx_canvas_drop();
-    popped_canvas = f;
-    popped_waiting = 1;
-}
-
-void rvx_canvas_retiring(void)
-{
-    if (popped_canvas && popped_canvas->retiring == 1)
-        rvx_canvas_drop();
-}
+#include "reprise.h"
 
 /* Canvas ticks: one timer for the canvas on top, armed for one period at a
  * time. A canvas that leaves the top gets no tick after the next fire. */
@@ -60,9 +24,9 @@ extern volatile u32 reprise_sleep_count;
 static struct frame *tick_target(void)
 {
     struct frame *f = rvx_shown();
-    if (!f || f != ticking || f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->settled ||
-        f->covered || !f->ctx.controller || !f->screen->canvas.tick ||
-        !f->screen->canvas.tick_ms)
+    if (!f || f != ticking || f->ctx.leaving ||
+        f->screen->kind != RV_SCREEN_KIND_CANVAS || !f->settled || f->covered ||
+        !f->ctx.controller || !f->screen->canvas.tick || !f->tick_ms)
         return NULL;
     return f;
 }
@@ -86,19 +50,40 @@ static void canvas_tick(struct rvx_ui_timer *timer)
     u32 elapsed;
     int deliver = canvas_elapsed(&tick_clock, NATIVE_CALL(Clock_GetMicroseconds)(),
                                  reprise_sleep_count, off, &elapsed);
-    rvx_ui_timer_start(timer, off ? LCD_OFF_POLL_MS : f->screen->canvas.tick_ms);
+    rvx_ui_timer_start(timer, off ? LCD_OFF_POLL_MS : f->tick_ms);
     if (deliver)
         f->screen->canvas.tick(&f->ctx, elapsed);
 }
 
 void rvx_canvas_start_tick(struct frame *f)
 {
-    if (!f->screen->canvas.tick || !f->screen->canvas.tick_ms)
+    if (!f->screen->canvas.tick || !f->tick_ms)
         return;
     ticking = f;
     tick_clock = (struct canvas_clock){NATIVE_CALL(Clock_GetMicroseconds)(),
                                        reprise_sleep_count, 0};
-    rvx_ui_timer_start(&tick_timer, f->screen->canvas.tick_ms);
+    rvx_ui_timer_start(&tick_timer, f->tick_ms);
+}
+
+int rv_ui_tick_set(rv_extension_handle self, uint32_t ms)
+{
+    struct frame *f = rvx_shown();
+    if (!f || f->leaving || f->ctx.leaving || f->screen->kind != RV_SCREEN_KIND_CANVAS ||
+        !f->screen->canvas.tick || rvx_drawer(f) != (Pkg *)self)
+        return RV_NOT_FOUND;
+    if (ms > UINT16_MAX)
+        return RV_BAD_ARGUMENT;
+    if (f->tick_ms == ms)
+        return RV_OK;
+    f->tick_ms = (uint16_t)ms;
+    /* `settled` and `uncovered` start the tick of a canvas that waits for them. */
+    if (!f->settled || f->covered || f->push_wait)
+        return RV_OK;
+    if (ms)
+        rvx_canvas_start_tick(f);
+    else
+        rvx_canvas_stop_tick(f);
+    return RV_OK;
 }
 
 void rvx_canvas_stop_tick(const struct frame *f)
@@ -107,51 +92,85 @@ void rvx_canvas_stop_tick(const struct frame *f)
         ticking = NULL;
 }
 
-static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
+/* Apple's main loop passes about every 33 ms while something moves. */
+enum { STOCK_PASS_MS = 33 };
+
+int rv_ui_smooth_motion_active(void)
 {
-    /* Canvas screens share the template's two views, the canvas and the strip
-     * behind the title bar. A transition draws each screen through them in
-     * turn, with the views bound to that screen's sources: the bound property
-     * names the canvas. A popped canvas draws once more, into the copy that
-     * slides out; after its `closed` only its background is painted. */
-    int strip = RV_FIELD(view, View_id, u32) == core_template(CORE_TEMPLATE_CANVAS) + 2;
-    struct frame *f = rvx_owner_of(RV_FIELD(view, View_property, u32));
-    if (f && f->screen->kind != RV_SCREEN_KIND_CANVAS)
-        f = NULL;
-    int full = f && f->screen->canvas.full_screen;
-    int leaving = f && !f->ctx.controller;
-    int waiting = leaving && f == popped_canvas && popped_waiting;
-    if (f && !leaving && !strip)
-        f->view = view;
-    if (!f || !f->screen->canvas.draw) {
-        typedef void (*Draw)(void *, void *, const int32_t *);
-        ((const Draw *)ADDR_View_vtable)[View_draw_method / 4](view, arg, clip);
-        return;
+    if (*(const volatile uint8_t *)ADDR_Backlight_state == BacklightState_Off)
+        return 0;
+    if (rvx_layers_run())
+        return 1; /* a move is short: it needs no switch */
+    const struct frame *f = tick_target();
+    return f && f->tick_ms < STOCK_PASS_MS &&
+           rvx_drawer(f)->smooth_motion == REPRISE_SWITCH_ON;
+}
+
+/* Draws rows `from` to `to` of the screen, those the window repaints of them. */
+static void draw_rows(void *view, struct frame *f, int from, int to)
+{
+    int full = f->screen->canvas.full_screen;
+    if (from < to && from < RVX_TITLE_BAR && !full) {
+        /* Behind Apple's title bar the canvas has only its background. */
+        int end = to < RVX_TITLE_BAR ? to : RVX_TITLE_BAR;
+        if (end < to)
+            draw_rows(view, f, end, to);
+        to = end;
     }
+    if (from >= to)
+        return;
     u32 context[GraphicsContext_bytes / 4];
     int32_t bounds[4];
     osos_graphics_construct(context);
     osos_view_bind_graphics(view, context);
+    int32_t *clip = (int32_t *)context + GraphicsContext_clip_top / 4;
+    int origin = ((const int32_t *)context)[GraphicsContext_origin_y / 4];
+    if (clip[0] < from + origin)
+        clip[0] = from + origin;
+    if (clip[2] > to + origin)
+        clip[2] = to + origin;
+    if (clip[0] >= clip[2])
+        return;
     osos_view_local_rect(view, bounds);
-    /* A full-screen canvas draws through both views with its origin at the
-     * screen's top; each view clips the drawing to its own rows. */
-    if (full) {
-        bounds[0] -= strip ? 0 : RVX_TITLE_BAR;
-        bounds[2] = bounds[0] + RVX_SCREEN_HEIGHT;
-    }
+    bounds[0] += full ? 0 : RVX_TITLE_BAR;
     rvx_begin_draw(context, bounds);
     struct frame *outer = rvx_drawing;
     rvx_drawing = f;
-    rvx_paint_background(strip || full ? 0 : RVX_TITLE_BAR);
-    if ((!strip || full) && (!leaving || waiting))
+    rvx_paint_background(full ? 0 : RVX_TITLE_BAR);
+    if (full || from >= RVX_TITLE_BAR)
         f->screen->canvas.draw(&f->ctx, bounds[3] - bounds[1], bounds[2] - bounds[0]);
     rvx_end_draw();
     rvx_drawing = outer;
-    /* The last call of the draw callback. A full-screen canvas pops as the
-     * whole screen slides, which draws it twice; its `closed` waits for the
-     * frame's retirement. */
-    if (waiting && !strip && !full)
-        canvas_closed();
+}
+
+static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
+{
+    /* A popped canvas draws again, into the copy that moves out. */
+    u32 id = RV_FIELD(view, View_id, u32), over = core_template_built(CORE_TEMPLATE_DRAWN);
+    if (over && id == over + 1) {
+        const struct rvx_pages_calls *pages = rvx_pages_library();
+        struct frame *drawn = pages ? pages->drawn_frame() : NULL;
+        if (drawn)
+            draw_rows(view, drawn, 0, RVX_SCREEN_HEIGHT);
+        return;
+    }
+    int slot = id == core_canvas_built(0) + 1 ? 0 : id == core_canvas_built(1) + 1 ? 1 : -1;
+    struct frame *f = rvx_canvases.in[slot < 0 ? rvx_canvases.shown : slot];
+    if (!f || f->released || !f->screen->canvas.draw) {
+        typedef void (*Draw)(void *, void *, const int32_t *);
+        if (slot >= 0)
+            ((const Draw *)ADDR_View_vtable)[View_draw_method / 4](view, arg, clip);
+        return;
+    }
+    if (slot >= 0) {
+        if (f->ctx.controller)
+            f->view = view;
+        draw_rows(view, f, rvx_canvases.fixed_top,
+                  RVX_SCREEN_HEIGHT - rvx_canvases.fixed_bottom);
+        return;
+    }
+    draw_rows(view, f, 0, rvx_canvases.fixed_top);
+    draw_rows(view, f, RVX_SCREEN_HEIGHT - rvx_canvases.fixed_bottom, RVX_SCREEN_HEIGHT);
 }
 
 /* What the running draw callback asked for: the firmware clears the window's
@@ -171,8 +190,17 @@ void rvx_invalidate(const int32_t *rect)
             next_draw[i] = rect[i];
 }
 
+u32 rvx_ui_pass;
+
 void rvx_canvas_drawn(void)
 {
+    rvx_ui_pass++;
+    const struct rvx_pages_calls *pages = rvx_pages_library();
+    if (pages)
+        pages->drawn_pass();
+    if (rvx_build_wanted_glyphs())
+        osos_ui_invalidate_rect(
+            (const int32_t[]){0, 0, RVX_SCREEN_HEIGHT, RVX_SCREEN_WIDTH});
     if (next_draw[0] >= next_draw[2])
         return;
     osos_ui_invalidate_rect(next_draw);
@@ -216,7 +244,7 @@ u32 rvx_slide_begin(int leaving)
     if (!leaving || kind != LayoutKind_CoverFlow)
         return 1;
     u32 layout = RV_FIELD(manager, LayoutManager_layout, u32);
-    core_clone_set_style(layout, core_template(CORE_TEMPLATE_CANVAS),
+    core_clone_set_style(layout, core_canvas_template(core_canvas_slot(layout)),
                          InstanceStyle_StillLayer2, InstanceStyle_InPlace);
     return layout;
 }
@@ -225,12 +253,11 @@ void rvx_slide_end(u32 slides)
 {
     if (!slides)
         return;
-    uint16_t *saved = &RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(),
-                                LayoutManager_saved_transition, uint16_t);
+    uint16_t *saved = rvx_saved_transition();
     if (*saved == Transition_ScreenPush)
         *saved = Transition_Standard;
     if (slides != 1)
-        core_clone_set_style(slides, core_template(CORE_TEMPLATE_CANVAS),
+        core_clone_set_style(slides, core_canvas_template(core_canvas_slot(slides)),
                              InstanceStyle_StillLayer2, InstanceStyle_StillLayer2);
 }
 
@@ -256,9 +283,14 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
     u32 result = canvas[ScreenController_activate_method / 4](controller, entering);
     rvx_slide_end(slides);
     f = rvx_frame_of(controller);
-    if (!f || !f->covered || f->leaving)
+    if (!f || !f->covered || f->leaving || f->ctx.leaving)
         return result;
-    f->covered = 0;
+    if (f->stock_above == STOCK_SLIDESHOW)
+        rvx_pages_library()->slideshow_ended(f, 0);
+    f->covered = f->stock_above = 0;
+    if (f->pop_pending)
+        rvx_pop_later(f);
+    rvx_forget_missing_bitmaps(&f->bitmaps);
     if (f->screen->canvas.uncovered)
         f->screen->canvas.uncovered(&f->ctx);
     if (rvx_frame_of(controller) != f || f->leaving || f->covered)
@@ -294,15 +326,26 @@ static u32 hold_changed(u32 system, u32 locked, const void *next)
 {
     u32 result = rvx_next(next, system, locked, 0, 0, 0, 0);
     struct frame *f = rvx_shown();
-    if (f && f->screen->kind == RV_SCREEN_KIND_CANVAS && f->screen->canvas.input) {
-        struct input in = {RV_INPUT_HOLD, 0, !!locked};
+    if (f && !f->ctx.leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
+        f->screen->canvas.input) {
+        struct input in = {.kind = RV_INPUT_KIND_HOLD_SWITCH, .delta = !!locked};
         f->screen->canvas.input(&f->ctx, &in);
     }
     return result;
 }
 
 static const struct rvx_hook hold_hook = {RV_SITE_SystemUI_HandleHoldChange_call,
-                                          (u32)hold_changed, 0, 0, 0};
+                                          (u32)hold_changed, 0, RV_HOOK_MODE_FILTER, 0};
+
+/* Whether NowPlayingModel_HandleIdleTimer may open Now Playing over the screen. Apple's
+ * screen behind the canvas answers for it: the idle clock and the notes refuse. */
+static PATCH_ARM int allows_idle_jump(void *controller)
+{
+    const struct frame *f = rvx_frame_of(controller);
+    void *c = f ? f->stock_controller : NULL;
+    return !c ||
+           RV_METHOD(c, ScreenController_allows_idle_jump_method, int (*)(void *))(c);
+}
 
 void rvx_register_controller(void)
 {
@@ -322,10 +365,15 @@ void rvx_register_controller(void)
         (uintptr_t)rvx_screen_deactivate;
     controller_table[VTABLE_PREFIX + ScreenController_activate_method / 4] =
         (uintptr_t)canvas_activate;
+    controller_table[VTABLE_PREFIX + ScreenController_allows_idle_jump_method / 4] =
+        (uintptr_t)allows_idle_jump;
+    controller_table[VTABLE_PREFIX + ResourceScreenController_show_layout_method / 4] =
+        (uintptr_t)rvx_canvas_show_layout;
     RV_FIELD(ADDR_GLAlbumArtView_vtable, View_leave_layer_method, uintptr_t) =
         (uintptr_t)cover_leaves;
     osos_register_view_factory(CORE_VIEW_CANVAS, create_view);
     osos_ui_register_controllers(osos_controller_registry(), CORE_CANVAS_FACTORY, NULL,
                                  create_controller);
     rvx_bind_core(&hold_hook);
+    rvx_moves_bind();
 }

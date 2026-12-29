@@ -39,13 +39,13 @@ int main(void)
     uint8_t icon[ICON_BYTES] = {0}, unchanged[ICON_BYTES] = {0};
     memcpy(icon, header, sizeof header);
     memcpy(unchanged, header, sizeof header);
-    struct cached_bitmap c = {NULL, 3, "gone", unchanged, ICON_BYTES};
-    struct cached_bitmap b = {&c, 2, "wide", unchanged, ICON_BYTES};
-    struct cached_bitmap bad = {&b, 4, "bad_stride", unchanged, ICON_BYTES};
-    struct cached_bitmap a = {&bad, 1, "icon", icon, ICON_BYTES};
     struct decoder d = {9, 0, 0};
+    struct cached_bitmap c = {NULL, 3, "gone", unchanged, ICON_BYTES, &d};
+    struct cached_bitmap b = {&c, 2, "wide", unchanged, ICON_BYTES, &d};
+    struct cached_bitmap bad = {&b, 4, "bad_stride", unchanged, ICON_BYTES, &d};
+    struct cached_bitmap a = {&bad, 1, "icon", icon, ICON_BYTES, &d};
 
-    bitmaps_renew(&a, load, release, &d);
+    bitmaps_renew(&a, load, release);
     assert(d.loads == 4 && d.releases == 3);
     assert(a.data == icon && a.size == ICON_BYTES);
     assert(!memcmp(icon, header, sizeof header));
@@ -53,7 +53,7 @@ int main(void)
     for (size_t i = sizeof header; i < ICON_BYTES; i++)
         assert(icon[i] == 9 && unchanged[i] == 0);
 
-    bitmaps_renew(NULL, load, release, &d);
+    bitmaps_renew(NULL, load, release);
     assert(d.loads == 4);
     return 0;
 }
