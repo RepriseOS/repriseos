@@ -46,6 +46,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_async",
                 "rvx_memory",
                 "rvx_ui_timer",
+                "rvx_pop_to",
                 "rvx_screen_input",
                 "rvx_page_input",
                 "rvx_apple_pages",

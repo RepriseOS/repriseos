@@ -186,14 +186,17 @@ static void *open_controller(u32 screen, const void *until)
  * the dialog after a new lock code to Extras.
  * Such a pop ends on the list the row moved to, or on the screen that opened
  * Apple's. A menu that is not open would take every screen with it and stop the
- * firmware: the pop ends on the Main menu. */
+ * firmware: the pop ends on the Main menu. The unlocked iPod goes there from every
+ * list. */
 static u32 pop_to_screen(u32 screen, u32 push_history, u32 skip_history,
                          const void *next)
 {
     int settings = screen == RES_SettingsMenu_Main_Screen;
     int menu = settings || screen == RES_MainMenus_Main_Screen ||
                screen == RES_ExtrasMenu_Screen;
-    struct frame *f = menu ? rvx_top : NULL;
+    int unlocked = screen == RES_MainMenus_Main_Screen &&
+                   rvx_screen_id(rvx_top_controller()) == RES_LockediPod_Screen;
+    struct frame *f = menu && !unlocked ? rvx_top : NULL;
     for (; f; f = f->parent) {
         if (!f->native)
             continue;
