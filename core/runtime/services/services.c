@@ -4,6 +4,7 @@
 #include "osos.h"
 #include "runtime/ui/native/native_ui.h"
 #include "rv_debug.h"
+#include "rv_libc.h"
 
 RVX_BOOT void rvx_cleanup(Pkg *p)
 {
@@ -49,6 +50,11 @@ uint32_t rv_format_size(char *out, uint32_t cap, uint32_t n)
     u32 tenth = ((n % unit) * 10 + unit / 2) / unit;
     char suffix[] = {'.', '0' + tenth % 10, ' ', unit == 1024 ? 'K' : 'M', 'B', 0};
     return format(out, cap, n / unit + tenth / 10, suffix);
+}
+
+uint32_t rv_format_args(char *out, uint32_t cap, const char *text, va_list args)
+{
+    return rv_vformat(out, cap, text, args);
 }
 
 /* The core's exports (rvx-sdk/core.toml) that call the runtime's own

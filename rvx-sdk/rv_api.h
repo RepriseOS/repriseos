@@ -21,6 +21,7 @@
 #ifndef RV_API_H
 #define RV_API_H
 #include "rv_text.h"
+#include <stdarg.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -1589,6 +1590,8 @@ void (rv_file_async_cancel)(rv_extension_handle self, const void *arg);
  * ("6.0 KB"). Any task. */
 uint32_t (rv_format_number)(char *out, uint32_t capacity, uint32_t value);
 uint32_t (rv_format_size)(char *out, uint32_t capacity, uint32_t bytes);
+/* rv_vformat of rv_libc.h, which calls this in an extension. Any task. */
+uint32_t (rv_format_args)(char *out, uint32_t capacity, const char *format, va_list args);
 /* The text of `id` in the iPod's language (rv_text.h, docs/translations.md):
  * a key of the extension's translations/en.toml, or one of the core's
  * words. "" for 0 and for an id the pool lacks. The pointer stays valid

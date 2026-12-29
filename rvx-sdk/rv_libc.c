@@ -4,6 +4,9 @@
  * call to itself. */
 
 #include "rv_libc.h"
+#ifdef RV_FORMAT_IMPORT
+#include "rv_api.h"
+#endif
 
 size_t strlen(const char *text)
 {
@@ -48,6 +51,12 @@ static uint32_t finish(struct writer *w)
     return (uint32_t)(w->at - w->start);
 }
 
+#ifdef RV_FORMAT_IMPORT
+uint32_t rv_vformat(char *out, uint32_t capacity, const char *format, va_list args)
+{
+    return rv_format_args(out, capacity, format, args);
+}
+#else
 static void pad(struct writer *w, char c, int count)
 {
     while (count-- > 0)
@@ -190,6 +199,7 @@ uint32_t rv_vformat(char *out, uint32_t capacity, const char *format, va_list ar
 #endif
     return finish(&w);
 }
+#endif
 
 uint32_t rv_format(char *out, uint32_t capacity, const char *format, ...)
 {

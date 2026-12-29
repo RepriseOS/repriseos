@@ -120,6 +120,8 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | `rv_format_hz` | "700 Hz", "1.5k Hz" |
 | `rv_copy_utf8` | a copy cut at a UTF-8 sequence boundary |
 
+`rv_format` and `rv_vformat` use the formatter in the core.
+
 The core exports two more in `rv_api.h`:
 
 | Function | Example output |
