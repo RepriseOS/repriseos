@@ -4,7 +4,7 @@
  * (rv_sleep_timer_*). Apple writes the alarms file only from System_SaveAll
  * and only once an alarm was added or removed. The core marks the alarms
  * changed after an edit on Apple's alarm screen, and writes the file before
- * sleep (cfw_rvx_flush). The alarms for extensions are the core library
+ * sleep (rvx_flush). The alarms for extensions are the core library
  * alarms (libraries/alarms). */
 
 #include "runtime/ui/screen.h"

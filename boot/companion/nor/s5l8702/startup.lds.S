@@ -32,7 +32,7 @@ SECTIONS {
     image_limit = APPLE_STARTUP_LIMIT;
     apple_loader_base = APPLE_LOADER_BASE;
     apple_loader_bytes = APPLE_LOADER_BYTES;
-    .cfw.native 0 : { *(.cfw.native) }
+    .reprise.native 0 : { *(.reprise.native) }
 
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }
 }

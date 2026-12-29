@@ -11,7 +11,7 @@
 
 #include "runtime/ui/pages.h"
 #include "runtime/host.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 
 #define OVERLAY_FILE_MAGIC 0x564f5652u /* RVOV */
@@ -89,7 +89,7 @@ uint8_t *rvx_trailer_module(u32 name, u32 *bytes, u32 *stored)
     }
     for (u32 i = h.stored; i < h.memory; i++)
         image[i] = 0;
-    cfw_rvx_sync(image, image + h.stored);
+    rvx_sync(image, image + h.stored);
     rvx_count_alloc(NULL, h.memory);
     *bytes = h.memory;
     *stored = h.stored;
@@ -156,7 +156,7 @@ const struct screen *rvx_overlay_screen(const char *id)
     }
     const struct rvx_overlay *o = overlay();
     for (u32 i = 0; i < o->count; i++)
-        if (cfw_string_equal(o->screens[i].id, id))
+        if (reprise_string_equal(o->screens[i].id, id))
             return o->screens + i;
     rvx_overlay_retire();
     return NULL;

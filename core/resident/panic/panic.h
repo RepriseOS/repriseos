@@ -1,9 +1,9 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#ifndef CFW_PANIC_H
-#define CFW_PANIC_H
+#ifndef REPRISE_PANIC_H
+#define REPRISE_PANIC_H
 
-/* Shared with panic.S. Offsets are bytes from cfw_panic_frame. */
+/* Shared with panic.S. Offsets are bytes from reprise_panic_frame. */
 /* The type the data abort vector passes. */
 #define PANIC_DATA_ABORT 4
 #define PANIC_EXLR 52
@@ -39,7 +39,7 @@ struct panic_frame {
     uint32_t caller; /* LR of the interrupted mode on a CPU exception */
     uint32_t stack_count;
     uint32_t stack[PANIC_STACK_WORDS];
-    /* Filled by cfw_panic_screen; zero when unknown. */
+    /* Filled by reprise_panic_screen; zero when unknown. */
     uint32_t exception_kind; /* the uncaught C++ exception's kind + 1 */
     uint32_t heap_free, heap_total;
 };
@@ -50,9 +50,9 @@ struct panic_trace {
     uint32_t returns[PANIC_RETURN_WORDS];
 };
 
-void cfw_panic_screen(struct panic_frame *frame) __attribute__((noreturn));
+void reprise_panic_screen(struct panic_frame *frame) __attribute__((noreturn));
 /* Turns the backlight on through the PMU; result words go into the crash report. */
-void cfw_panic_backlight(uint32_t result[4]);
-int cfw_panic_hold_locked(void);
+void reprise_panic_backlight(uint32_t result[4]);
+int reprise_panic_hold_locked(void);
 #endif
 #endif

@@ -10,10 +10,10 @@
 #include "../../../core/resident/panic/recovery.h"
 #include "../../../core/resident/settings/store.h"
 
-static struct cfw_crash_record retained;
+static struct reprise_crash_record retained;
 static struct panic_trace retained_trace;
-#undef CFW_CRASH_TRACE
-#define CFW_CRASH_TRACE (&retained_trace)
+#undef REPRISE_CRASH_TRACE
+#define REPRISE_CRASH_TRACE (&retained_trace)
 static uint32_t wheel[8], wheel_buttons, wheel_pins;
 static int hold_locked;
 static unsigned hold_reads;
@@ -91,13 +91,13 @@ static void fake_close(void *handle)
 }
 
 /* The store holds one record, the crash marks. */
-static struct cfw_crash_mark stored_marks[CFW_CRASH_MARKS];
+static struct reprise_crash_mark stored_marks[REPRISE_CRASH_MARKS];
 static uint32_t stored_bytes;
 static unsigned mark_writes;
 
 static uint32_t fake_store_get(uint32_t key, void *data, uint32_t capacity)
 {
-    assert(key == CFW_STORE_CRASHED);
+    assert(key == REPRISE_STORE_CRASHED);
     uint32_t size = stored_bytes < capacity ? stored_bytes : capacity;
     memcpy(data, stored_marks, size);
     return size;
@@ -105,7 +105,7 @@ static uint32_t fake_store_get(uint32_t key, void *data, uint32_t capacity)
 
 static void fake_store_set(uint32_t key, const void *data, uint32_t size)
 {
-    assert(key == CFW_STORE_CRASHED && size <= sizeof stored_marks);
+    assert(key == REPRISE_STORE_CRASHED && size <= sizeof stored_marks);
     memcpy(stored_marks, data, size);
     stored_bytes = size;
     mark_writes++;
@@ -126,7 +126,7 @@ static uint32_t fake_clock(void)
     return 12345;
 }
 
-int cfw_panic_hold_locked(void)
+int reprise_panic_hold_locked(void)
 {
     hold_reads++;
     return hold_locked;
@@ -143,26 +143,26 @@ static void fake_reset(void)
     assert(0);
 }
 
-int cfw_recovery_valid(void);
+int reprise_recovery_valid(void);
 
-void cfw_rvx_sync(const void *start, const void *end)
+void rvx_sync(const void *start, const void *end)
 {
     (void)start;
     (void)end;
     if (retained.commit) {
-        assert(cfw_recovery_valid());
+        assert(reprise_recovery_valid());
         committed_syncs++;
     }
 }
 
-#define cfw_store_get fake_store_get
-#define cfw_store_set fake_store_set
+#define reprise_store_get fake_store_get
+#define reprise_store_set fake_store_set
 #define osos_file_open fake_open
 #define osos_file_read fake_read
 #define osos_file_write fake_write
 #define osos_file_close fake_close
-#undef CFW_CRASH_RECORD
-#define CFW_CRASH_RECORD ((volatile struct cfw_crash_record *)&retained)
+#undef REPRISE_CRASH_RECORD
+#define REPRISE_CRASH_RECORD ((volatile struct reprise_crash_record *)&retained)
 #undef ADDR_Directory_CreateWithParents
 #define ADDR_Directory_CreateWithParents ((uintptr_t)fake_directory)
 #undef ADDR_Clock_GetMicroseconds
@@ -182,17 +182,26 @@ void cfw_rvx_sync(const void *start, const void *end)
 static struct file *report_file(void)
 {
     char path[32];
-    cfw_recovery_path(path, retained.report_id);
+    reprise_recovery_path(path, retained.report_id);
     return find_file(path);
 }
 
-static const struct cfw_crash_owner blamed = {
-    0x1234abcd, 4096, 0x9999, "org.example.crashy", "Crashy Extension", "crashy.rvx",
-    "https://github.com/example/crashy"};
-static const struct cfw_crash_owner other = {0x5555aaaa, 10, 0x77, "other", "Other", "o.rvx",
-                                             "https://github.com/example/other"};
+static const struct reprise_crash_owner blamed = {0x1234abcd,
+                                                  4096,
+                                                  0x9999,
+                                                  "org.example.crashy",
+                                                  "Crashy Extension",
+                                                  "crashy.rvx",
+                                                  "https://github.com/example/crashy"};
+static const struct reprise_crash_owner other = {0x5555aaaa,
+                                                 10,
+                                                 0x77,
+                                                 "other",
+                                                 "Other",
+                                                 "o.rvx",
+                                                 "https://github.com/example/other"};
 
-static void capture_owner(const struct cfw_crash_owner *owner)
+static void capture_owner(const struct reprise_crash_owner *owner)
 {
     struct panic_frame frame = {0};
     frame.type = 4;
@@ -205,11 +214,11 @@ static void capture_owner(const struct cfw_crash_owner *owner)
     trace.return_count = 2;
     trace.returns[0] = 0x0825d624;
     trace.returns[1] = 0x08283164;
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     assert(report_id);
-    cfw_recovery_capture(&frame, &trace, owner);
-    assert(cfw_recovery_valid() && retained.report_id == report_id);
-    assert(cfw_recovery_owner() == (owner ? owner->hash : 0));
+    reprise_recovery_capture(&frame, &trace, owner);
+    assert(reprise_recovery_valid() && retained.report_id == report_id);
+    assert(reprise_recovery_owner() == (owner ? owner->hash : 0));
 }
 
 static unsigned marks(void)
@@ -225,30 +234,30 @@ static void capture(void)
 /* The record names an interface's file once and stays a crash of the core. */
 static void interface_file(void)
 {
-    static const struct cfw_crash_owner shown = {.content = 0x4321};
+    static const struct reprise_crash_owner shown = {.content = 0x4321};
     capture();
-    assert(!cfw_recovery_interface() && cfw_recovery_valid());
-    cfw_recovery_prepare();
+    assert(!reprise_recovery_interface() && reprise_recovery_valid());
+    reprise_recovery_prepare();
     char plain[REPORT_BYTES], named[REPORT_BYTES];
     format(plain);
-    cfw_recovery_prepare();
-    assert(!cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid());
 
     capture_owner(&shown);
     unsigned marks_before = mark_writes;
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     uint32_t id = retained.report_id;
-    assert(retained.written && !cfw_recovery_owner());
-    assert(cfw_recovery_interface() == 0x4321 && cfw_recovery_valid());
-    assert(!cfw_recovery_interface() && retained.report_id == id);
+    assert(retained.written && !reprise_recovery_owner());
+    assert(reprise_recovery_interface() == 0x4321 && reprise_recovery_valid());
+    assert(!reprise_recovery_interface() && retained.report_id == id);
     format(named);
     /* Only the line with the report's number differs. */
     assert(!strcmp(strstr(plain, "Firmware:"), strstr(named, "Firmware:")));
-    cfw_recovery_prepare();
-    assert(!cfw_recovery_valid() && mark_writes == marks_before);
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid() && mark_writes == marks_before);
 
     capture_owner(&blamed);
-    assert(!cfw_recovery_interface() && cfw_recovery_owner() == blamed.hash);
+    assert(!reprise_recovery_interface() && reprise_recovery_owner() == blamed.hash);
     retained.commit = 0;
 }
 
@@ -260,11 +269,11 @@ static void quarantine(void)
     mark_writes = 0;
     capture_owner(&blamed);
     assert(!mark_writes);
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     assert(mark_writes == 1 && marks() == 1);
     assert(stored_marks[0].hash == blamed.hash && stored_marks[0].size == 4096 &&
            stored_marks[0].content == 0x9999);
-    assert(cfw_recovery_valid() && retained.written);
+    assert(reprise_recovery_valid() && retained.written);
     assert(strstr(report_file()->data, "Attributed owner: 1234ABCD\n"));
     assert(strstr(report_file()->data, "SP: 00000000\nCaller LR: 00000000\nStack words: "));
     assert(strstr(report_file()->data, "Extension: Crashy Extension\n"));
@@ -277,63 +286,63 @@ static void quarantine(void)
     assert(strstr(report_file()->data, "Repository: https://github.com/example/crashy\n"));
     assert(!strstr(report_file()->data, "Issue:"));
     retained_trace.returns[0] ^= 1;
-    assert(cfw_recovery_owner() == blamed.hash);
+    assert(reprise_recovery_owner() == blamed.hash);
     /* A lost flush: the mark is written again and the record stays. */
     stored_bytes = 0;
-    cfw_recovery_prepare();
-    assert(mark_writes == 2 && cfw_recovery_valid());
-    cfw_recovery_prepare();
-    assert(mark_writes == 2 && !cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(mark_writes == 2 && reprise_recovery_valid());
+    reprise_recovery_prepare();
+    assert(mark_writes == 2 && !reprise_recovery_valid());
     assert(marks() == 1);
 
     /* A mark of the same id for another file is replaced in place. */
     stored_marks[0].content = 0x1111;
     capture_owner(&blamed);
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     assert(mark_writes == 3 && marks() == 1 && stored_marks[0].content == 0x9999);
-    assert(cfw_recovery_valid());
-    cfw_recovery_prepare();
-    assert(!cfw_recovery_valid());
+    assert(reprise_recovery_valid());
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid());
 
     /* A second extension is added after the first; the fifth drops the oldest. */
     capture_owner(&other);
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     assert(marks() == 2 && stored_marks[0].hash == blamed.hash &&
            stored_marks[1].hash == other.hash);
-    cfw_recovery_prepare();
-    struct cfw_crash_owner third = other;
+    reprise_recovery_prepare();
+    struct reprise_crash_owner third = other;
     for (uint32_t i = 1; i <= 3; i++) {
         third.hash = 0x100 + i;
         capture_owner(&third);
-        cfw_recovery_prepare();
-        cfw_recovery_prepare();
+        reprise_recovery_prepare();
+        reprise_recovery_prepare();
     }
     assert(marks() == 4 && stored_marks[0].hash == other.hash &&
            stored_marks[3].hash == 0x103);
-    cfw_recovery_release(0x102);
+    reprise_recovery_release(0x102);
     assert(marks() == 3 && stored_marks[2].hash == 0x103);
     stored_bytes = 0;
 
     /* The runtime releases a mark whose package is gone or changed. */
     capture_owner(&blamed);
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     assert(marks() == 1 && retained.written);
-    cfw_recovery_release(blamed.hash ^ 1);
-    assert(marks() == 1 && cfw_recovery_valid());
-    cfw_recovery_release(blamed.hash);
-    assert(!stored_bytes && !cfw_recovery_valid());
+    reprise_recovery_release(blamed.hash ^ 1);
+    assert(marks() == 1 && reprise_recovery_valid());
+    reprise_recovery_release(blamed.hash);
+    assert(!stored_bytes && !reprise_recovery_valid());
     /* Before the report is saved, the release drops the mark only. */
     capture_owner(&blamed);
     fail_directory = 1;
-    cfw_recovery_prepare(); /* marks, cannot write */
-    assert(marks() == 1 && cfw_recovery_valid() && !retained.written);
-    cfw_recovery_release(blamed.hash);
-    assert(!stored_bytes && cfw_recovery_valid());
+    reprise_recovery_prepare(); /* marks, cannot write */
+    assert(marks() == 1 && reprise_recovery_valid() && !retained.written);
+    reprise_recovery_release(blamed.hash);
+    assert(!stored_bytes && reprise_recovery_valid());
     fail_directory = 0;
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     assert(marks() == 1 && retained.written);
-    cfw_recovery_release(blamed.hash);
-    assert(!cfw_recovery_valid());
+    reprise_recovery_release(blamed.hash);
+    assert(!reprise_recovery_valid());
     stored_bytes = 0;
 }
 
@@ -343,8 +352,8 @@ static void retry_failed_write(uint32_t partial)
     capture();
     fail_write = 1;
     partial_write = partial;
-    cfw_recovery_prepare();
-    assert(cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(reprise_recovery_valid());
     struct file *old = report_file();
     assert(old && old->bytes == partial);
     uint32_t id = retained.report_id;
@@ -353,11 +362,12 @@ static void retry_failed_write(uint32_t partial)
     memcpy(saved, old->data, sizeof saved);
     assert(!retained.written);
     fail_write = 0;
-    cfw_recovery_prepare();
-    assert(writes == before + 1 && retained.report_id != id && cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(writes == before + 1 && retained.report_id != id &&
+           reprise_recovery_valid());
     assert(!memcmp(saved, old->data, sizeof saved) && old->bytes == partial);
-    cfw_recovery_prepare();
-    assert(!cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid());
 }
 
 static void hold_recovery(void)
@@ -405,27 +415,27 @@ int main(void)
     capture();
     hold_recovery();
     uint32_t backlight[4] = {1, 0x10, 0x90, 0x184};
-    cfw_recovery_backlight(backlight);
-    assert(cfw_recovery_valid());
+    reprise_recovery_backlight(backlight);
+    assert(reprise_recovery_valid());
     assert(retained.backlight[0] == 1 && retained.backlight[3] == 0x184);
     uint32_t commit = retained.commit;
     retained.commit = 0;
-    assert(!cfw_recovery_valid());
+    assert(!reprise_recovery_valid());
     retained.commit = commit;
     retained.frame.dfar ^= 1;
-    assert(!cfw_recovery_valid());
+    assert(!reprise_recovery_valid());
     retained.frame.dfar ^= 1;
     retained.firmware ^= 1;
-    assert(!cfw_recovery_valid());
+    assert(!reprise_recovery_valid());
     retained.firmware ^= 1;
 
     /* Losing all memory below the original reservation only drops the trace. */
     memset(&retained_trace, 0, sizeof retained_trace);
-    assert(cfw_recovery_valid());
+    assert(reprise_recovery_valid());
 
     /* Written at the next boot, kept until a later boot reads it back. */
-    cfw_recovery_prepare();
-    assert(writes == 1 && cfw_recovery_valid() && retained.written);
+    reprise_recovery_prepare();
+    assert(writes == 1 && reprise_recovery_valid() && retained.written);
     assert(!strncmp(report_file()->data, "RepriseOS crash report v1\n", 26));
     assert(!strstr(report_file()->data, "Return address:"));
     assert(strstr(report_file()->data, "Heap free: 00001000\n"));
@@ -435,15 +445,15 @@ int main(void)
     assert(report_id != retained.report_id);
     uint32_t id = retained.report_id;
     fail_read = 1;
-    cfw_recovery_prepare();
-    assert(writes == 1 && cfw_recovery_valid() && retained.report_id == id);
+    reprise_recovery_prepare();
+    assert(writes == 1 && reprise_recovery_valid() && retained.report_id == id);
     fail_read = 0;
     fail_open = 1;
-    cfw_recovery_prepare();
-    assert(writes == 1 && cfw_recovery_valid() && !report_id);
+    reprise_recovery_prepare();
+    assert(writes == 1 && reprise_recovery_valid() && !report_id);
     fail_open = 0;
-    cfw_recovery_prepare();
-    assert(writes == 1 && !cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(writes == 1 && !reprise_recovery_valid());
 
     /* A foreign file under the id moves the report past a taken id. */
     capture();
@@ -451,37 +461,37 @@ int main(void)
     char path[32];
     void *handle;
     struct osos_path native;
-    cfw_recovery_path(path, id);
+    reprise_recovery_path(path, id);
     osos_path_init(&native, path);
     assert(!fake_open(&native, 2, &handle));
     struct file *old = handle;
     strcpy(old->data, "foreign");
     old->bytes = 7;
     uint32_t collision = unused_id(id);
-    cfw_recovery_path(path, collision);
+    reprise_recovery_path(path, collision);
     osos_path_init(&native, path);
     assert(!fake_open(&native, 2, &handle));
     unsigned before = writes;
-    cfw_recovery_prepare();
-    assert(writes == before + 1 && cfw_recovery_valid() && retained.written);
+    reprise_recovery_prepare();
+    assert(writes == before + 1 && reprise_recovery_valid() && retained.written);
     assert(retained.report_id != id && retained.report_id != collision);
     assert(!strcmp(old->data, "foreign"));
-    cfw_recovery_prepare();
-    assert(!cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid());
 
     /* A deleted or edited saved report clears the record without a write. */
     capture();
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     before = writes;
     report_file()->path[0] = 0;
-    cfw_recovery_prepare();
-    assert(writes == before && !cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(writes == before && !reprise_recovery_valid());
     capture();
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     before = writes;
     report_file()->data[0] ^= 1;
-    cfw_recovery_prepare();
-    assert(writes == before && !cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(writes == before && !reprise_recovery_valid());
     retry_failed_write(0);
     retry_failed_write(64);
     retry_failed_write(73);
@@ -490,22 +500,22 @@ int main(void)
     capture();
     short_write = 1;
     partial_write = 64;
-    cfw_recovery_prepare();
-    assert(cfw_recovery_valid() && !retained.written && report_file()->bytes == 64);
+    reprise_recovery_prepare();
+    assert(reprise_recovery_valid() && !retained.written && report_file()->bytes == 64);
     short_write = 0;
-    cfw_recovery_prepare();
-    assert(cfw_recovery_valid() && retained.written);
-    cfw_recovery_prepare();
-    assert(!cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(reprise_recovery_valid() && retained.written);
+    reprise_recovery_prepare();
+    assert(!reprise_recovery_valid());
 
     capture();
     id = retained.report_id;
     before = writes;
     fail_directory = 1;
-    cfw_recovery_prepare();
-    assert(writes == before && retained.report_id == id && cfw_recovery_valid());
+    reprise_recovery_prepare();
+    assert(writes == before && retained.report_id == id && reprise_recovery_valid());
     fail_directory = 0;
-    cfw_recovery_prepare();
+    reprise_recovery_prepare();
     assert(writes == before + 1);
 
     interface_file();

@@ -36,19 +36,19 @@ uint32_t rv_usb_capabilities(void)
  * set no running marker: a crash in one is found by its address. */
 PATCH_ARM const struct rv_usb_function *function_enter(void)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     const struct rv_usb_function *fn = usb_function.fn;
     if (fn)
         usb_function.callers++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return fn;
 }
 
 PATCH_ARM void function_leave(void)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     usb_function.callers--;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 static PATCH_ARM int control(const struct rv_usb_setup *s, uint8_t *data)
@@ -109,10 +109,10 @@ static PATCH_ARM int activate(void *self, int high_speed)
 static PATCH_ARM void deactivate(void *self)
 {
     (void)self;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     usb_function.streaming = 0;
     usb_function.generation++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (usb_function.configured)
         for (u32 i = 0; i < usb_function.endpoints; i++)
             NATIVE_CALL(USB_ReleaseEndpoint)(usb_function.device,
@@ -162,14 +162,14 @@ static PATCH_ARM u32 run(uint8_t *usb, const void *next)
     void **interfaces = (void **)(usb + USBDevice_interfaces);
     void *disk = interfaces[0];
     u32 count = RV_FIELD(usb, USBDevice_configuration_count, u32);
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int mine = usb_function.pending && count == 2;
     usb_function.pending = 0;
     if (mine) {
         usb_function.device = usb;
         usb_function.active = 1;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!mine)
         return rvx_next(next, (u32)usb, 0, 0, 0, 0, 0);
     interfaces[0] = (void *)&interface;
@@ -178,7 +178,7 @@ static PATCH_ARM u32 run(uint8_t *usb, const void *next)
     interfaces[0] = disk;
     RV_FIELD(usb, USBDevice_configuration_count, u32) = count;
     int was_configured = usb_function.configured;
-    irq = cfw_rvx_lock();
+    irq = rvx_lock();
     usb_function.configured = usb_function.streaming = usb_function.active = 0;
     void *raw = usb_function.release_rx ? usb_function.raw_rx : NULL;
     if (raw) {
@@ -186,7 +186,7 @@ static PATCH_ARM u32 run(uint8_t *usb, const void *next)
         usb_function.rx = NULL;
         usb_function.release_rx = 0;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (was_configured)
         event(RV_USB_FUNCTION_EVENT_INACTIVE, 0);
     if (usb_function.work)
@@ -267,7 +267,7 @@ static PATCH_ARM u32 read_request(uint8_t *usb, u32 *length, const void *next)
 
 static PATCH_ARM void set_interface(u32 number, u32 alternate)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     usb_function.alternate[number] = alternate;
     if (number == usb_function.iso_interface) {
         int on = usb_function.iso_alternates >> alternate & 1;
@@ -279,7 +279,7 @@ static PATCH_ARM void set_interface(u32 number, u32 alternate)
             iso_disarm();
         }
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     event(RV_USB_FUNCTION_EVENT_ALTERNATE, number | alternate << 8);
 }
 
@@ -322,7 +322,7 @@ static unsigned bound;
  * the next connect reuses them. */
 static void function_disconnect(int reconnect)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     usb_function.pending = 0;
     usb_function.streaming = 0;
     int active = usb_function.active;
@@ -335,7 +335,7 @@ static void function_disconnect(int reconnect)
         usb_function.raw_rx = NULL;
         usb_function.rx = NULL;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     rvx_irq_detach(USB_Interrupt);
     if (!active) {
         if (raw)
@@ -425,9 +425,9 @@ void rv_usb_close(rv_extension_handle self)
     if (!self || (Pkg *)self != usb_function.owner)
         return;
     rvx_usb_function_ended();
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     usb_function.fn = NULL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     while (usb_function.callers)
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);
     /* The worker ends the queued transfers without `done`. */

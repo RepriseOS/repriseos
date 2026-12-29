@@ -51,8 +51,7 @@ static unsigned append_context(void *menu, unsigned kind, void *controller, int 
     return added;
 }
 
-unsigned cfw_rvx_video_menu(void *menu, void *controller, int row, const void *item,
-                            int tv)
+unsigned rvx_video_menu(void *menu, void *controller, int row, const void *item, int tv)
 {
     menu_kind = tv ? RV_MENU_TV_EPISODE_CONTEXT : RV_MENU_MOVIE_CONTEXT;
     menu_source = 0;
@@ -183,7 +182,7 @@ CANCEL_HANDLER(book_cancel, RV_MENU_AUDIOBOOK_CONTEXT, 0)
 static u32 compare(const char *a, const char *b, const void *next)
 {
     for (struct installed *i = rvx_installed; i; i = i->next)
-        if (i->entry->row.kind == RV_ROW_KIND_PUSH && cfw_string_equal(a, i->action)) {
+        if (i->entry->row.kind == RV_ROW_KIND_PUSH && reprise_string_equal(a, i->action)) {
             pop_hidden = 1;
             return 0;
         }

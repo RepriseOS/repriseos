@@ -31,7 +31,7 @@ enum { hold_changed };
 #pragma GCC diagnostic ignored "-Wattributes"
 #include "../../../core/runtime/ui/canvas.c"
 
-volatile u32 cfw_sleep_count;
+volatile u32 reprise_sleep_count;
 struct frame *rvx_drawing;
 static struct frame *shown;
 static uint32_t now_us, due_ms, starts;

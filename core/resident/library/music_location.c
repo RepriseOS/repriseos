@@ -154,9 +154,9 @@ static __attribute__((noinline)) void remember_library(const struct osos_path *p
     }
 }
 
-PATCH_ARM int cfw_music_import_library(void *database, const struct osos_path *path,
-                                       void *a, void *b, void *c, void *d, void *e,
-                                       void *f, void *g)
+PATCH_ARM int reprise_music_import_library(void *database, const struct osos_path *path,
+                                           void *a, void *b, void *c, void *d, void *e,
+                                           void *f, void *g)
 {
     remember_library(path);
     return ((import_library_fn)ADDR_ITunesDB_ImportLibrary)(database, path, a, b, c, d,
@@ -179,8 +179,8 @@ static __attribute__((noinline)) void begin_location(void *reader)
     }
 }
 
-PATCH_ARM int cfw_music_import_location(void *reader, void *buffer, int kind, int type,
-                                        void *record)
+PATCH_ARM int reprise_music_import_location(void *reader, void *buffer, int kind,
+                                            int type, void *record)
 {
     begin_location(reader);
     int status = ((import_location_fn)ADDR_ITunesDB_ImportLocation)(
@@ -208,7 +208,8 @@ static __attribute__((noinline)) int store_location(void *record, const char *lo
     return store(record, marker, n);
 }
 
-PATCH_ARM int cfw_music_store_location(void *record, const char *location, int length)
+PATCH_ARM int reprise_music_store_location(void *record, const char *location,
+                                           int length)
 {
     return store_location(record, location, length);
 }
@@ -294,8 +295,8 @@ static __attribute__((noinline)) int location_path(const struct song_location *l
     return ((location_path_fn)ADDR_SongRecord_GetFullPath)(location, out);
 }
 
-PATCH_ARM int cfw_music_location_path(const struct song_location *location,
-                                      struct osos_path *out)
+PATCH_ARM int reprise_music_location_path(const struct song_location *location,
+                                          struct osos_path *out)
 {
     return location_path(location, out);
 }
@@ -328,8 +329,8 @@ static __attribute__((noinline)) int lookup_path(const struct song_location *loc
     return location_path(location, out);
 }
 
-PATCH_ARM int cfw_music_lookup_path(const struct song_location *location,
-                                    struct osos_path *out)
+PATCH_ARM int reprise_music_lookup_path(const struct song_location *location,
+                                        struct osos_path *out)
 {
     return lookup_path(location, out);
 }

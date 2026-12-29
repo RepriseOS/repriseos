@@ -10,11 +10,11 @@
  * it is built again once there is room, while the disk runs. The first UI
  * message also reads the runtime's icons, and each message reads one entry. The
  * UI task builds it. Any task may read or drop it: `bitmaps`, `wanted`,
- * `fill.cache` and `fill.busy` change under cfw_rvx_lock. */
+ * `fill.cache` and `fill.busy` change under rvx_lock. */
 
 #include "runtime/services/files.h"
 #include "runtime/runtime.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "rv_debug.h"
 #include "osos-2.0.5.h"
@@ -59,9 +59,9 @@ void rvx_cache_release(struct bitmap_cache *cache)
 {
     if (!cache)
         return;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int last = --cache->readers == 0;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (last)
         rvx_free(NULL, cache);
 }
@@ -69,7 +69,7 @@ void rvx_cache_release(struct bitmap_cache *cache)
 static int drop(void)
 {
     int again = hard_disk();
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct bitmap_cache *cache = bitmaps, *building = NULL;
     if (cache) {
         bitmaps = NULL;
@@ -79,7 +79,7 @@ static int drop(void)
             fill.cache = NULL;
         }
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     rvx_cache_release(building);
     rvx_cache_release(cache);
     return cache != NULL;
@@ -109,11 +109,11 @@ const uint8_t *rvx_cache_take(const Pkg *p, const struct entry *e,
 const struct stored_bitmap *rvx_cache_find(const Pkg *p, u32 name, int themed,
                                            struct bitmap_cache **held)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     *held = bitmaps;
     if (*held)
         (*held)->readers++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!*held)
         return NULL;
     const struct stored_bitmap *b = bitmap_find(*held, p, name, themed);
@@ -238,9 +238,9 @@ static int begin(void)
                 read_core(a.file, &e, b->data))
                 add(b, NULL, &e);
         }
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         bitmaps = cache;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
     }
     rvx_core_assets_close(&a);
     return cache != NULL;
@@ -251,15 +251,15 @@ static int step(void)
 {
     struct entry e;
     struct stored_bitmap *b;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     fill.busy = fill.cache != NULL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!fill.busy)
         return 0;
     int more = next_entry(&fill.at, &e);
     if (more && (b = place(&e)) && read_entry(fill.at.p, &e, b->data))
         add(b, fill.at.p, &e);
-    irq = cfw_rvx_lock();
+    irq = rvx_lock();
     struct bitmap_cache *cache = fill.cache;
     int kept = bitmaps == cache;
     fill.busy = 0;
@@ -269,7 +269,7 @@ static int step(void)
         fill.cache = NULL;
     else
         cache = NULL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     rvx_cache_release(cache);
     return kept && more;
 }
@@ -291,11 +291,11 @@ static int plain(void)
 {
     struct entry e;
     int themed = 0;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct bitmap_cache *cache = bitmaps;
     if (cache)
         cache->readers++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!cache)
         return 0;
     for (u32 at = 0, used = cache->used; at < used && !themed;) {

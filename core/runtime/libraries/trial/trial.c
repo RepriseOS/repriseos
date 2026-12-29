@@ -25,7 +25,7 @@
 #include "runtime/services/ui_timer.h"
 #include "resident/panic/recovery.h"
 #include "resident/settings/store.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 
 enum { ASK_MS = 500 };
@@ -33,30 +33,30 @@ enum { ASK_MS = 500 };
 /* The first extension that waits for the answer. */
 static Pkg *held;
 
-static u32 load(struct cfw_interface *all)
+static u32 load(struct reprise_interface *all)
 {
-    return cfw_store_get(CFW_STORE_INTERFACES, all, CFW_INTERFACES * sizeof *all) /
+    return reprise_store_get(REPRISE_STORE_INTERFACES, all, REPRISE_INTERFACES * sizeof *all) /
            sizeof *all;
 }
 
 static u32 state_of(const Pkg *p)
 {
-    struct cfw_interface all[CFW_INTERFACES];
+    struct reprise_interface all[REPRISE_INTERFACES];
     u32 count = load(all);
     for (u32 i = 0; i < count; i++)
         if (all[i].content == p->hash)
             return all[i].state;
-    return CFW_INTERFACE_NEW;
+    return REPRISE_INTERFACE_NEW;
 }
 
-/* CFW_INTERFACE_NEW forgets the file. With no room left a file stays new. */
+/* REPRISE_INTERFACE_NEW forgets the file. With no room left a file stays new. */
 static void set(u32 content, u32 state)
 {
-    struct cfw_interface all[CFW_INTERFACES + 1];
+    struct reprise_interface all[REPRISE_INTERFACES + 1];
     u32 count = load(all), at = 0;
     while (at < count && all[at].content != content)
         at++;
-    if (at == count && (!state || count == CFW_INTERFACES))
+    if (at == count && (!state || count == REPRISE_INTERFACES))
         return;
     if (at == count)
         count++;
@@ -64,20 +64,20 @@ static void set(u32 content, u32 state)
         for (count--; at < count; at++)
             all[at] = all[at + 1];
     else
-        all[at] = (struct cfw_interface){content, state};
-    cfw_store_set(CFW_STORE_INTERFACES, all, count * sizeof *all);
+        all[at] = (struct reprise_interface){content, state};
+    reprise_store_set(REPRISE_STORE_INTERFACES, all, count * sizeof *all);
 }
 
 static void forget_missing(void)
 {
-    struct cfw_interface all[CFW_INTERFACES];
+    struct reprise_interface all[REPRISE_INTERFACES];
     u32 count = load(all);
     for (u32 i = 0; i < count; i++) {
         const Pkg *p = rvx_packages;
         while (p && p->hash != all[i].content)
             p = p->next;
         if (!p)
-            set(all[i].content, CFW_INTERFACE_NEW);
+            set(all[i].content, REPRISE_INTERFACE_NEW);
     }
 }
 
@@ -95,29 +95,29 @@ static void hold(Pkg *p)
 static void boot(void)
 {
     forget_missing();
-    u32 content = cfw_recovery_interface();
+    u32 content = reprise_recovery_interface();
     int fresh = 0;
     for (Pkg *p = rvx_packages; p; p = p->next) {
         if (p->state || !rvx_is_interface(p))
             continue;
         if (p->hash == content)
-            set(content, CFW_INTERFACE_TRIAL);
+            set(content, REPRISE_INTERFACE_TRIAL);
         u32 state = state_of(p);
-        if (state == CFW_INTERFACE_TRIAL)
+        if (state == REPRISE_INTERFACE_TRIAL)
             hold(p);
-        if (state == CFW_INTERFACE_NEW) {
-            set(p->hash, CFW_INTERFACE_TRIAL);
+        if (state == REPRISE_INTERFACE_NEW) {
+            set(p->hash, REPRISE_INTERFACE_TRIAL);
             fresh = 1;
         }
     }
     if (!fresh)
         return;
-    int written = cfw_store_flush();
+    int written = reprise_store_flush();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         if (p->state || !rvx_is_interface(p))
             continue;
         u32 state = state_of(p);
-        if (state == CFW_INTERFACE_NEW || (state == CFW_INTERFACE_TRIAL && !written))
+        if (state == REPRISE_INTERFACE_NEW || (state == REPRISE_INTERFACE_TRIAL && !written))
             hold(p);
     }
 }
@@ -147,8 +147,8 @@ static int chosen(const struct context *ctx, u32 index)
     if (index) {
         rvx_startup_set(p, 0);
     } else {
-        set(p->hash, CFW_INTERFACE_NEW);
-        cfw_restart_device();
+        set(p->hash, REPRISE_INTERFACE_NEW);
+        reprise_restart_device();
     }
     return 1;
 }
@@ -199,9 +199,9 @@ static struct rvx_ui_timer timer = {.fired = ask};
 static void started(void)
 {
     for (const Pkg *p = rvx_packages; p; p = p->next)
-        if (!p->boot_disabled && state_of(p) == CFW_INTERFACE_TRIAL &&
+        if (!p->boot_disabled && state_of(p) == REPRISE_INTERFACE_TRIAL &&
             !rvx_interface_role(p))
-            set(p->hash, CFW_INTERFACE_LOADED);
+            set(p->hash, REPRISE_INTERFACE_LOADED);
     if (held)
         rvx_ui_timer_start(&timer, ASK_MS);
 }
@@ -209,21 +209,21 @@ static void started(void)
 /* Previous was held at boot: the user may have been trapped. */
 static void ask_again(void)
 {
-    struct cfw_interface all[CFW_INTERFACES];
+    struct reprise_interface all[REPRISE_INTERFACES];
     u32 count = load(all);
     for (u32 i = 0; i < count; i++)
-        if (all[i].state == CFW_INTERFACE_KEPT)
-            set(all[i].content, CFW_INTERFACE_TRIAL);
+        if (all[i].state == REPRISE_INTERFACE_KEPT)
+            set(all[i].content, REPRISE_INTERFACE_TRIAL);
 }
 
 /* `p` becomes the interface. UI task. */
 static int take(const Pkg *p)
 {
     u32 before = state_of(p);
-    if (before >= CFW_INTERFACE_TRIAL)
+    if (before >= REPRISE_INTERFACE_TRIAL)
         return OK;
-    set(p->hash, CFW_INTERFACE_TRIAL);
-    if (state_of(p) == CFW_INTERFACE_TRIAL && cfw_store_flush())
+    set(p->hash, REPRISE_INTERFACE_TRIAL);
+    if (state_of(p) == REPRISE_INTERFACE_TRIAL && reprise_store_flush())
         return OK;
     set(p->hash, before);
     return CONFLICT;
@@ -237,13 +237,13 @@ static void saved(void)
     if (!rvx_on_ui_task())
         return;
     for (const Pkg *p = rvx_packages; p; p = p->next) {
-        if (p->state != 2 || state_of(p) != CFW_INTERFACE_TRIAL)
+        if (p->state != 2 || state_of(p) != REPRISE_INTERFACE_TRIAL)
             continue;
         int role = rvx_interface_role(p);
         if (!role)
-            set(p->hash, CFW_INTERFACE_LOADED);
+            set(p->hash, REPRISE_INTERFACE_LOADED);
         else if (role == RVX_INTERFACE_RUNS && p->used)
-            set(p->hash, CFW_INTERFACE_KEPT);
+            set(p->hash, REPRISE_INTERFACE_KEPT);
     }
 }
 
@@ -251,8 +251,8 @@ static void saved(void)
 static void restart(void)
 {
     for (const Pkg *p = rvx_packages; p; p = p->next)
-        if (p->boot_disabled && !p->disabled && state_of(p) == CFW_INTERFACE_TRIAL)
-            set(p->hash, CFW_INTERFACE_NEW);
+        if (p->boot_disabled && !p->disabled && state_of(p) == REPRISE_INTERFACE_TRIAL)
+            set(p->hash, REPRISE_INTERFACE_NEW);
 }
 
 /* The file of the interface whose screen shows, 0 for none. In the panic
@@ -266,7 +266,7 @@ static u32 on_screen(void)
     for (const Pkg *p = rvx_packages; p && walked < 64; p = p->next, walked++)
         if (p == drawer)
             return f->screen->kind == RV_SCREEN_KIND_CANVAS &&
-                           state_of(p) >= CFW_INTERFACE_TRIAL
+                           state_of(p) >= REPRISE_INTERFACE_TRIAL
                        ? p->hash
                        : 0;
     return 0;
@@ -274,7 +274,7 @@ static u32 on_screen(void)
 
 static int on_trial(const Pkg *p)
 {
-    return state_of(p) != CFW_INTERFACE_KEPT;
+    return state_of(p) != REPRISE_INTERFACE_KEPT;
 }
 
 const struct rvx_trial_calls rvx_trial_calls = {boot,  started, ask_again, take,

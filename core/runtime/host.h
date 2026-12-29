@@ -84,7 +84,7 @@ struct rvx_host {
     uint32_t (*visible_locate)(unsigned, uint32_t, uint32_t *);
     void (*refresh_startup)(void);
     void (*library_steps)(int (*skip)(void *), void *arg);
-    int (*crash_owner)(const struct panic_frame *, struct cfw_crash_owner *);
+    int (*crash_owner)(const struct panic_frame *, struct reprise_crash_owner *);
     void (*sleep)(void), (*wake)(void); /* around Apple's sleep */
 };
 /* The runtime's, the first thing in its image. */

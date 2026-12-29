@@ -235,12 +235,12 @@ const struct rvx_trial_calls *rvx_trial_library(int load)
 
 #include "../../../core/runtime/services/values.c"
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     return 0;
 }
 
-void cfw_rvx_unlock(u32 s)
+void rvx_unlock(u32 s)
 {
     (void)s;
 }
@@ -311,7 +311,7 @@ int main(void)
     assert(rvx_set_int(p, 4, 6) == OK && changed_key == 4);
     assert(!opens && rvx_get_int(p, 4) == 6);
     assert(rvx_write_setting(p, 0x77, 4, blob, sizeof blob) == OK);
-    cfw_rvx_flush();
+    rvx_flush();
     assert(opens == 2 && lookup(".settings/0004") && lookup(".settings/0077"));
     rvx_settings_load(p);
     assert(lists == 1);
@@ -323,14 +323,14 @@ int main(void)
     assert(!rvx_settings_dirty(p));
     assert(rvx_set_int(p, 4, 5) == OK && rvx_settings_dirty(p));
     fail_write = 1;
-    cfw_rvx_flush();
+    rvx_flush();
     assert(rvx_settings_dirty(p) && !rvx_settings_dirty(&other) && writes == 1);
     fail_write = 0;
-    cfw_rvx_flush();
+    rvx_flush();
     assert(!rvx_settings_dirty(p) && writes == 2);
     assert(rvx_set_int(p, 4, 6) == OK);
-    cfw_rvx_flush();
-    cfw_rvx_flush();
+    rvx_flush();
+    rvx_flush();
     assert(writes == 3);
     /* The Logging switch moves before its file, which takes no other record along. */
     p = boot();
@@ -342,10 +342,10 @@ int main(void)
     filename(RV_SETTING_KEY_LOGGING, log_name);
     rvx_finish_saves();
     assert(opens == 1 && lookup(log_name) && lookup(log_name)->data[2] == 1);
-    cfw_rvx_flush();
+    rvx_flush();
     assert(opens == 2);
     assert(rvx_set_int(p, 4, 6) == OK);
-    cfw_rvx_flush();
+    rvx_flush();
     lookup(log_name)->exists = 0;
     p = boot();
     lists = 1;
@@ -384,7 +384,7 @@ int main(void)
     p = boot();
     p->state = 0;
     put(".settings/0012", RV_SETTING_TYPE_INT, &n, sizeof n);
-    cfw_rvx_reset();
+    rvx_reset();
     assert(!lookup(".settings/0004") && !lookup(".settings/0012") && !opens && !blocks);
 
     /* It also deletes one added after the start. */
@@ -392,7 +392,7 @@ int main(void)
     p = boot();
     rvx_settings_load(p);
     put(".settings/0012", RV_SETTING_TYPE_INT, &n, sizeof n);
-    cfw_rvx_reset();
+    rvx_reset();
     for (unsigned i = 0; i < 16; i++)
         assert(!files[i].exists);
     assert(!blocks && !counted && changed_key == 0xffff);

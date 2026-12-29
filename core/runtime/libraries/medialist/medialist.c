@@ -212,7 +212,7 @@ static void add_or_remove(struct list *l)
 static void choose(struct list *l, const struct osos_string *event, const char *action)
 {
     /* Apple's handler reads the row from the list on screen. */
-    if (cfw_string_equal(action, "HandleAddToOTG"))
+    if (reprise_string_equal(action, "HandleAddToOTG"))
         add_or_remove(l);
     else
         run(l, event);
@@ -503,8 +503,8 @@ static PATCH_ARM void keep_rows(void *controller, void *menu)
          r += ContextMenuItem_bytes) {
         const char *action = RV_FIELD(r, ContextMenuItem_action, const char *);
         /* Genius answers with pages of Apple's Now Playing. */
-        if (cfw_string_equal(action, "HandleCancel") ||
-            (prepared.playing && cfw_string_equal(action, "HandleStartGenius")))
+        if (reprise_string_equal(action, "HandleCancel") ||
+            (prepared.playing && reprise_string_equal(action, "HandleStartGenius")))
             continue;
         prepared.rows[prepared.count].item = RV_FIELD(r, ContextMenuItem_item, u32);
         prepared.rows[prepared.count++].action = action;
@@ -574,7 +574,7 @@ int rv_media_menu_prepare(rv_extension_handle self,
 static const struct installed *entry_of(const char *action)
 {
     const struct installed *i = rvx_installed;
-    while (i && !cfw_string_equal(i->action, action))
+    while (i && !reprise_string_equal(i->action, action))
         i = i->next;
     return i;
 }

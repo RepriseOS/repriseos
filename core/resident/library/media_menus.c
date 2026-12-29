@@ -19,7 +19,7 @@ static int video_menu(void *controller, int row, int tv)
     uint32_t storage[6]; /* Native menus live on the caller's stack (24 bytes). */
     struct osos_context_menu *list = (struct osos_context_menu *)storage;
     osos_context_menu_init(list);
-    if (cfw_rvx_video_menu(list, controller, row, &item, tv)) {
+    if (rvx_video_menu(list, controller, row, &item, tv)) {
         osos_context_menu_append(list, RES_ContextMenu_Cancel_String, "HandleCancel", 0);
         osos_context_menu_show(controller, list);
     }
@@ -27,12 +27,12 @@ static int video_menu(void *controller, int row, int tv)
     return 1;
 }
 
-PATCH_ARM int cfw_movie_menu(void *controller, int row)
+PATCH_ARM int reprise_movie_menu(void *controller, int row)
 {
     return video_menu(controller, row, 0);
 }
 
-PATCH_ARM int cfw_tv_episode_menu(void *controller, int row)
+PATCH_ARM int reprise_tv_episode_menu(void *controller, int row)
 {
     return video_menu(controller, row, 1);
 }

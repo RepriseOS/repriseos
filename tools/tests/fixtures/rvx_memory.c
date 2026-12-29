@@ -24,13 +24,13 @@ static int locked, logging, lines;
 static Pkg *logged;
 static char line[128];
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     assert(!locked);
     return locked = 1;
 }
 
-void cfw_rvx_unlock(u32 state)
+void rvx_unlock(u32 state)
 {
     assert(locked && state);
     locked = 0;

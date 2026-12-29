@@ -29,7 +29,7 @@ pub struct Compatibility {
 }
 
 impl Compatibility {
-    // Model prefixes and installed Apple versions do not select the CFW base.
+    // Model prefixes and installed Apple versions do not select the RepriseOS base.
     pub fn matches_hardware(&self, hardware: u32) -> bool {
         self.hardware_versions.contains(&hardware)
     }

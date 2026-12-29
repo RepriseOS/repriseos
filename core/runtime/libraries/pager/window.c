@@ -260,7 +260,7 @@ static void l1_write(const struct pager *g);
  * library without it (runtime/memory/paging.c). */
 static void die(void)
 {
-    cfw_rvx_lock();
+    rvx_lock();
     dead = 1;
     l1_write(NULL);
     for (;;)
@@ -326,12 +326,12 @@ static void map(struct pager *g, uint32_t page, uint8_t *frame)
 static void unmap(struct pager *g, uint32_t page)
 {
     uint8_t *address = pager_address(page);
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     flush(address, address + PAGE);
     g->tables[page] = 0;
     clean(g->tables + page, g->tables + page + 1);
     tlb_drop(address);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 /* In abort mode with interrupts off, from panic.S for every data abort while
@@ -607,9 +607,9 @@ PATCH_ARM __attribute__((used)) static void pager_fill(uint32_t address)
         if (++g->stale_run > STALE_LIMIT)
             die();
     }
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     g->active_fills--;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     pager_unlock();
 }
 
@@ -785,12 +785,12 @@ int pager_start(void)
     if (!pager_moves_bind())
         return fail(block, g->file);
 
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     clean(g->tables, g->tables + PAGES);
     l1_write(g);
     pager = g;
     rvx_pager_abort(pager_abort);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return 1;
 }
 
@@ -799,14 +799,14 @@ int pager_stop(void)
     struct pager *g = pager;
     if (!g)
         return 1;
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     int busy = g->active_fills != 0;
     if (!busy) {
         rvx_pager_abort(NULL);
         pager = NULL;
         l1_write(NULL);
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (busy)
         return 0;
     pager_moves_unbind();
@@ -832,13 +832,13 @@ u32 pager_drain(u32 volume, u32 ref, const void *next)
         osos_file_close(g->file);
         g->file = NULL;
     }
-    uint32_t irq = cfw_rvx_lock();
+    uint32_t irq = rvx_lock();
     draining++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     pager_unlock();
     u32 status = rvx_next(next, volume, ref, 0, 0, 0, 0);
-    irq = cfw_rvx_lock();
+    irq = rvx_lock();
     draining--;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return status;
 }

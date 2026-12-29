@@ -217,11 +217,11 @@ static u32 process_message(u32 wait, u32 quit, const void *next)
 
 int rvx_disk_idle_tick(void)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     u32 ticks = idle_ticks;
     if (ticks)
         idle_ticks = ticks - 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (ticks != 1)
         return ticks != 0;
 

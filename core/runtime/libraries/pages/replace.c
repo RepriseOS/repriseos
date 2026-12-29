@@ -456,7 +456,7 @@ static const char *own_id(const Pkg *p, const char *id, const struct screen **fo
     *found = NULL;
     for (u32 i = 0; d && i < d->screen_count; i++) {
         const struct screen *s = (const struct screen *)d->screens + i;
-        if (s->id && cfw_string_equal(s->id, id)) {
+        if (s->id && reprise_string_equal(s->id, id)) {
             *found = s;
             return s->id;
         }
@@ -464,7 +464,7 @@ static const char *own_id(const Pkg *p, const char *id, const struct screen **fo
     for (u32 i = 0; i < p->manifest->modules; i++) {
         const char *s = p->strings + p->records[i].first_screen;
         for (u32 j = 0; p->records[i].trigger == 1 && j < p->records[i].screens; j++) {
-            if (cfw_string_equal(s, id))
+            if (reprise_string_equal(s, id))
                 return s;
             while (*s++) {
             }
@@ -515,7 +515,7 @@ int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_replaceable 
     if (result != RV_OK)
         return result;
     if (which == RV_STOCK_MAIN_MENU && replaced[which].owner &&
-        !cfw_string_equal(replaced[which].id, id))
+        !reprise_string_equal(replaced[which].id, id))
         give_back(which);
     replaced[which].owner = p;
     replaced[which].id = id;

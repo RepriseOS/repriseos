@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "runtime/services/directory.h"
 #include "rv_api.h"
@@ -128,12 +128,12 @@ static struct rvx_log *buffer(Pkg *p)
     struct rvx_log *log = rvx_alloc(p, sizeof *log);
     if (!log)
         return NULL;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (!p->log) {
         p->log = log;
         log = NULL;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (log)
         rvx_free(p, log);
     return p->log;
@@ -155,7 +155,7 @@ static u32 log_write(Pkg *p, u32 level, const char *format, va_list args)
         return 0;
     char line[RVX_LOG_LINE];
     u32 n = rv_vformat(line, sizeof line, format, args);
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     u32 room = RVX_LOG_BYTES - log->used;
     u32 cap = room < RVX_LOG_LINE ? room : RVX_LOG_LINE;
     char *out = log->data + log->used;
@@ -174,7 +174,7 @@ static u32 log_write(Pkg *p, u32 level, const char *format, va_list args)
         log->dropped++;
     }
     u32 used = log->used;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return used;
 }
 
@@ -184,12 +184,12 @@ static void log_start(Pkg *p)
     struct rvx_log *log = buffer(p);
     if (!log)
         return;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     log->start = 1;
     log->failed = 0;
     log->split = log->used;
     log->starts++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 static u32 put(char *out, u32 at, const char *s)
@@ -237,7 +237,7 @@ static u32 log_number(const char *name)
         n = n * 10 + (u32)(*name++ - '0');
         digits++;
     }
-    return digits && cfw_string_equal(name, ".log") ? n : 0;
+    return digits && reprise_string_equal(name, ".log") ? n : 0;
 }
 
 struct scan {
@@ -389,19 +389,19 @@ static int log_drain(Pkg *p)
     struct rvx_log *log = p->log;
     if (p->logging != 2) {
         if (log) {
-            u32 irq = cfw_rvx_lock();
+            u32 irq = rvx_lock();
             if (!log->draining) {
                 log->used = log->dropped = log->split = 0;
                 log->start = 0;
             }
-            cfw_rvx_unlock(irq);
+            rvx_unlock(irq);
         }
         return NOT_FOUND;
     }
     if (!log)
         return OK;
     /* One drain at a time: a second one returns at once. */
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int busy = log->draining;
     u32 used = log->used, dropped = log->dropped, split = log->split;
     u32 starts = log->starts;
@@ -410,7 +410,7 @@ static int log_drain(Pkg *p)
         log->draining = 1;
         log->dropped = 0;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (busy)
         return CONFLICT;
     if (failed)
@@ -432,7 +432,7 @@ static int log_drain(Pkg *p)
         result = append(p, log, log->data + split, used - split, fresh);
     if (result == OK)
         result = append(p, log, marker, marker_bytes, fresh && used == split);
-    irq = cfw_rvx_lock();
+    irq = rvx_lock();
     if (result != OK) {
         log->failed = 1;
         log->used = log->dropped = log->split = 0;
@@ -452,7 +452,7 @@ static int log_drain(Pkg *p)
             log->split = 0;
     }
     log->draining = 0;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return result;
 }
 
@@ -461,9 +461,9 @@ static void log_resume(Pkg *p)
 {
     if (!p->log)
         return;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     p->log->failed = 0;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 const struct rvx_log_calls rvx_log_calls = {log_write, log_start, log_drain, log_resume};

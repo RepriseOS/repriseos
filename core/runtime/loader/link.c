@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/loader/package.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "rvx_libraries.inc"
 #include "rv_debug.h"
@@ -106,7 +106,7 @@ static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
                                      imp->symbol);
                 if ((*value == (u32)reprise_restart ||
                      *value == (u32)reprise_extension_startup_set) &&
-                    !cfw_string_equal(p->id, RVX_MANAGER_ID))
+                    !reprise_string_equal(p->id, RVX_MANAGER_ID))
                     *value = 0;
                 return *value || unresolved(p, i, weak);
             }
@@ -212,7 +212,7 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
             return 0;
     rvx_file_close(p, file);
     *source = NULL;
-    cfw_rvx_sync(m->image, m->image + code);
+    rvx_sync(m->image, m->image + code);
     typedef const struct rvx_descriptor *(*entry_fn)(Pkg *);
     m->loading = RVX_RUNNING_CODE;
     u32 outer = rvx_enter(p);

@@ -48,11 +48,11 @@ RVX_BOOT void rvx_boot_files_begin(void)
 /* Another task may still read a package: the last reader frees the block. */
 void rvx_boot_release(void)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int last = !--readers;
     if (last)
         held = NULL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (last)
         osos_import_free(block);
 }
@@ -90,11 +90,11 @@ u32 rvx_boot_files_bytes(void)
 
 const uint8_t *rvx_boot_take(const Pkg *p, const struct entry *e)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     const uint8_t *file = find(p, e);
     if (file)
         readers++;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return file;
 }
 
@@ -119,7 +119,7 @@ RVX_BOOT int rvx_boot_read(Pkg *p, void *file, u32 bytes, u32 header, u32 expect
             n = bytes - done;
         if (osos_file_read(file, to, n, &got) || got != n)
             return 0;
-        hash = cfw_hash(hash, to + skip, n - skip);
+        hash = reprise_hash(hash, to + skip, n - skip);
         if (keep) {
             held->files[held->count].pkg = p;
             held->files[held->count].at = held->used;

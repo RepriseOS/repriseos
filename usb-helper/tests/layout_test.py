@@ -120,7 +120,7 @@ static int ata_read_sectors(uint32_t lba, unsigned count, void *out) {
 #define IF_MD_DRV(x) 0
 #define IPOD_6G
 #define BOOTLOADER
-#define IPOD_CFW_FILE_BOOT
+#define IPOD_REPRISE_FILE_BOOT
 struct partinfo { uint32_t start, size; unsigned type; };
 struct storage_info { unsigned sector_size; uint64_t num_sectors; };
 static unsigned disk_sector_multiplier[1];

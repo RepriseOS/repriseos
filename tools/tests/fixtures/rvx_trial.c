@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define _Static_assert(...)
-#define CFW_PATCH_H
+#define REPRISE_PATCH_H
 #define PATCH_ARM
 #include "../../../core/runtime/internal.h"
 #include "../../../core/runtime/ui/screens.h"
@@ -27,20 +27,20 @@ struct frame *rvx_top;
 static uint8_t memory[128], disk[128];
 static u32 memory_bytes, disk_bytes, flushes;
 static int broken;
-uint32_t cfw_store_get(uint32_t key, void *out, uint32_t capacity)
+uint32_t reprise_store_get(uint32_t key, void *out, uint32_t capacity)
 {
-    assert(key == CFW_STORE_INTERFACES);
+    assert(key == REPRISE_STORE_INTERFACES);
     u32 n = memory_bytes < capacity ? memory_bytes : capacity;
     memcpy(out, memory, n);
     return n;
 }
-void cfw_store_set(uint32_t key, const void *data, uint32_t size)
+void reprise_store_set(uint32_t key, const void *data, uint32_t size)
 {
-    assert(key == CFW_STORE_INTERFACES && size <= CFW_INTERFACES * 8);
+    assert(key == REPRISE_STORE_INTERFACES && size <= REPRISE_INTERFACES * 8);
     memcpy(memory, data, size);
     memory_bytes = size;
 }
-int cfw_store_flush(void)
+int reprise_store_flush(void)
 {
     flushes++;
     if (broken)
@@ -50,15 +50,15 @@ int cfw_store_flush(void)
     return 1;
 }
 static u32 crashed, capability = ~0u, off, restarts;
-uint32_t cfw_recovery_interface(void) { u32 c = crashed; crashed = 0; return c; }
+uint32_t reprise_recovery_interface(void) { u32 c = crashed; crashed = 0; return c; }
 int rvx_is_interface(const Pkg *p) { return capability >> (p->hash & 31) & 1; }
 int rvx_startup_set(Pkg *p, int on) { assert(!on); off = p->hash; return OK; }
 static const Pkg *holder;
 static int role;
 int rvx_interface_role(const Pkg *p) { return p == holder ? role : 0; }
 const char *rvx_text(const Pkg *p, uint16_t id) { (void)id; return p ? "Renew" : "Keep using %s?"; }
-static int cfw_restart(void) { restarts++; return 0; }
-int cfw_restart_device(void) { return cfw_restart(); }
+static int reprise_restart(void) { restarts++; return 0; }
+int reprise_restart_device(void) { return reprise_restart(); }
 static struct rvx_ui_timer *armed;
 void rvx_ui_timer_start(struct rvx_ui_timer *t, uint32_t ms) { (void)ms; armed = t; }
 void *rvx_top_controller(void) { return controller; }
@@ -126,7 +126,7 @@ int main(void)
     /* No turns it off, Yes makes it new and restarts. */
     assert(opened->dialog.chosen(&asked, 1) && off == a->hash && !restarts);
     assert(opened->dialog.chosen(&asked, 0) && restarts == 1);
-    cfw_store_flush();
+    reprise_store_flush();
     fresh_boot(2);
     boot();
     assert(!a->state && flushes == 1);
@@ -134,8 +134,8 @@ int main(void)
     /* It never became the interface: not asked, and new code is watched later. */
     run();
     started();
-    assert(state_of(a) == CFW_INTERFACE_LOADED && !armed);
-    cfw_store_flush();
+    assert(state_of(a) == REPRISE_INTERFACE_LOADED && !armed);
+    reprise_store_flush();
     fresh_boot(2);
     boot();
     assert(!flushes && !a->state);
@@ -145,18 +145,18 @@ int main(void)
     role = RVX_INTERFACE_WAITS;
     started();
     saved();
-    assert(state_of(a) == CFW_INTERFACE_TRIAL);
+    assert(state_of(a) == REPRISE_INTERFACE_TRIAL);
     role = RVX_INTERFACE_RUNS;
     /* Nobody used it, as with a black screen. */
     saved();
-    assert(state_of(a) == CFW_INTERFACE_TRIAL && on_trial(a));
+    assert(state_of(a) == REPRISE_INTERFACE_TRIAL && on_trial(a));
     a->used = 1;
     ui = 0;
     saved();
-    assert(state_of(a) == CFW_INTERFACE_TRIAL);
+    assert(state_of(a) == REPRISE_INTERFACE_TRIAL);
     ui = 1;
     saved();
-    assert(state_of(a) == CFW_INTERFACE_KEPT && !on_trial(a));
+    assert(state_of(a) == REPRISE_INTERFACE_KEPT && !on_trial(a));
     /* The crash handler names it while its canvas shows. */
     struct screen canvas = {.kind = RV_SCREEN_KIND_CANVAS}, list = {.kind = RV_SCREEN_KIND_LIST};
     struct frame f = {.ctx.self = a, .screen = &canvas};
@@ -172,7 +172,7 @@ int main(void)
     f.screen = &canvas;
     f.covered = 1;
     assert(!on_screen());
-    cfw_store_flush();
+    reprise_store_flush();
     fresh_boot(2);
     boot();
     assert(!flushes && !a->state);
@@ -183,22 +183,22 @@ int main(void)
     assert(a->state == 3 && !flushes);
     fresh_boot(0);
     ask_again();
-    cfw_store_flush();
+    reprise_store_flush();
     fresh_boot(2);
     boot();
     assert(a->state == 3);
     /* The restart from Extensions starts it again. */
     restart();
-    assert(state_of(a) == CFW_INTERFACE_NEW);
+    assert(state_of(a) == REPRISE_INTERFACE_NEW);
 
     /* One that gave the menus back is no interface at the next save. */
     fresh_boot(2);
     disk_bytes = 0;
     memory_bytes = 0;
     run();
-    assert(take(a) == OK && state_of(a) == CFW_INTERFACE_TRIAL);
+    assert(take(a) == OK && state_of(a) == REPRISE_INTERFACE_TRIAL);
     saved();
-    assert(state_of(a) == CFW_INTERFACE_LOADED);
+    assert(state_of(a) == REPRISE_INTERFACE_LOADED);
 
     /* No write, no start. */
     disk_bytes = 0;
@@ -208,7 +208,7 @@ int main(void)
     assert(a->state == 3 && held == a);
     disk_bytes = 0;
     fresh_boot(1);
-    assert(take(a) == CONFLICT && state_of(a) == CFW_INTERFACE_NEW);
+    assert(take(a) == CONFLICT && state_of(a) == REPRISE_INTERFACE_NEW);
     broken = 0;
 
     /* Another build is new; the old one's state goes. */

@@ -7,7 +7,7 @@
 #include "runtime/loader/package.h"
 #include "runtime/loader/manifest_lists.h"
 #include "runtime/runtime.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "resident/settings/store.h"
 #include "runtime/services/directory.h"
 #include "osos.h"
@@ -115,7 +115,7 @@ RVX_BOOT static int content_valid(const struct draft *d, unsigned off, unsigned 
         if (n < 1 || n > 15)
             return 0;
         for (unsigned i = 0; i < sizeof own / sizeof own[0]; i++)
-            if (cfw_string_equal(folder, own[i]))
+            if (reprise_string_equal(folder, own[i]))
                 return 0;
         off += n + 2;
     }
@@ -237,7 +237,7 @@ RVX_BOOT static int inspect(Pkg *p, struct draft *d, void *f)
                 return RVX_FAIL_UNREADABLE;
     }
     if (!strings_valid(d, d->records[0].name, 1) ||
-        !cfw_string_equal(d->strings + d->records[0].name, "main"))
+        !reprise_string_equal(d->strings + d->records[0].name, "main"))
         return RVX_FAIL_UNREADABLE;
     int lists = inspect_lists(p, d);
     if (lists != RVX_RUNNING)
@@ -292,7 +292,7 @@ RVX_BOOT static u32 put(char *to, u32 *at, const char *from, u32 count)
 RVX_BOOT static const char *shared(const Pkg *before, unsigned field, const char *text)
 {
     for (const Pkg *p = rvx_packages; field >= 3 && p && p != before; p = p->next)
-        if (cfw_string_equal(p->manifest->text[field], text))
+        if (reprise_string_equal(p->manifest->text[field], text))
             return p->manifest->text[field];
     return *text ? NULL : "";
 }
@@ -418,7 +418,7 @@ RVX_BOOT void rvx_find_packages(void)
             osos_file_close(f);
         }
         for (Pkg *prior = rvx_packages; !failure && prior != p; prior = prior->next)
-            if (cfw_string_equal(prior->id, p->id))
+            if (reprise_string_equal(prior->id, p->id))
                 failure = RVX_FAIL_DUPLICATE;
         if (!failure && !keep(link, &draft))
             failure = RVX_FAIL_NO_MEMORY;

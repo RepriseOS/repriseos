@@ -351,7 +351,7 @@ impl Artifacts {
         [
             ("reprise.bin", &self.osos),
             ("loader.bin", &self.companion),
-            ("install-rockbox-cfw.dfu", &self.nor_installer),
+            ("install-rockbox-reprise.dfu", &self.nor_installer),
         ]
     }
 

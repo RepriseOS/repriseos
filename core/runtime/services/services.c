@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "runtime/ui/native/native_ui.h"
 #include "rv_debug.h"
@@ -133,12 +133,12 @@ uint32_t rv_heap_free_bytes(void)
 
 uint32_t rv_irq_save(void)
 {
-    return cfw_rvx_lock();
+    return rvx_lock();
 }
 
 void rv_irq_restore(uint32_t state)
 {
-    cfw_rvx_unlock(state);
+    rvx_unlock(state);
 }
 
 int rv_module_load(rv_extension_handle self, uint32_t module)
@@ -318,7 +318,7 @@ int rv_media_library_step_stop(void)
  * matches for every first-party extension. Rejected packages are on their
  * own list and absent here. */
 static struct rv_debug_info debug = {
-    CFW_BUILD_ID,
+    REPRISE_BUILD_ID,
     &rvx_packages,
     offsetof(struct rvx_package, next),
     offsetof(struct rvx_package, owner),

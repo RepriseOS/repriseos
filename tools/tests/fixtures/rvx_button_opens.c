@@ -6,7 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 #define _Static_assert(...)
-#define CFW_PATCH_H
+#define REPRISE_PATCH_H
 #define PATCH_ARM
 #include "../../../rvx-sdk/osos-2.0.5.h"
 

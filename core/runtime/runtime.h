@@ -4,14 +4,14 @@
 
 /* PreferencesFile_* offsets use the native object base. Preferences_LoadFile
  * receives the file data at object + 4. */
-void cfw_rvx_boot(const void *preferences);
-void cfw_rvx_flush(void);
+void rvx_boot(const void *preferences);
+void rvx_flush(void);
 /* On the UI task, right before and after Apple's sleep. */
-void cfw_rvx_sleep(void);
-void cfw_rvx_wake(void);
-void cfw_rvx_register_ui(void *bank);
-void cfw_rvx_menu_row(void *list, uint32_t table, uint32_t item, const void *row,
-                      uint32_t bytes, uint32_t metadata);
+void rvx_sleep(void);
+void rvx_wake(void);
+void rvx_register_ui(void *bank);
+void rvx_append_menu_row(void *list, uint32_t table, uint32_t item, const void *row,
+                         uint32_t bytes, uint32_t metadata);
 
 /* The runtime image after the resident payload's limit in
  * /Reprise/Firmware/reprise.bin:
@@ -24,45 +24,46 @@ extern const struct rvx_trailer_spec rvx_trailer;
 
 /* Adds the extensions' bindings for `screen` and `layout` to a layout's event
  * map; `screen` is 0 for a layout without one. */
-void cfw_rvx_menu_events(void *map, uint32_t screen, uint32_t layout);
+void rvx_menu_events(void *map, uint32_t screen, uint32_t layout);
 
 /* Appends the extensions' rows to a movie or TV episode menu; returns how many. */
-unsigned cfw_rvx_video_menu(void *menu, void *controller, int row, const void *item,
-                            int tv);
+unsigned rvx_video_menu(void *menu, void *controller, int row, const void *item,
+                        int tv);
 
-int cfw_rvx_indexed_property(uint32_t type, uint32_t property, uint32_t index,
-                             uintptr_t *out);
-int cfw_rvx_property(uint32_t type, uint32_t property, uintptr_t *out);
+int rvx_indexed_property(uint32_t type, uint32_t property, uint32_t index,
+                         uintptr_t *out);
+int rvx_property(uint32_t type, uint32_t property, uintptr_t *out);
 /* The stock view a view of a template the runtime copied was copied from;
  * any other view id unchanged. Code that treats a view specially by its id
  * sees the copy as the original. */
-uint32_t cfw_rvx_stock_view(uint32_t view);
-void cfw_rvx_reset(void);
+uint32_t rvx_gate_stock_view(uint32_t view);
+void rvx_reset(void);
 
 /* Continues the FNV-1a hash `hash` over `bytes` of word-aligned data. */
-uint32_t cfw_hash(uint32_t hash, const void *data, uint32_t bytes);
+uint32_t reprise_hash(uint32_t hash, const void *data, uint32_t bytes);
 
-unsigned cfw_rvx_visible_rows(unsigned menu);
+unsigned rvx_visible_rows(unsigned menu);
 /* Settings > Main Menu and Music Menu positions of extension toggle rows. */
-#define CFW_RVX_TOGGLE_ROW 0x40000000u
-uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor);
-int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int selected,
-                             uintptr_t *out);
-void cfw_rvx_toggle_row(unsigned menu, unsigned row);
+#define RVX_TOGGLE_ROW 0x40000000u
+uint32_t rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor);
+int rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int selected,
+                         uintptr_t *out);
+void rvx_toggle_row(unsigned menu, unsigned row);
 
 /* The id hash of the extension whose code the runtime entered directly (module
  * entry, unload, changed); 0 otherwise. The runtime keeps it current. */
-extern uint32_t cfw_rvx_running;
+extern uint32_t rvx_running;
 /* Fills `out` with the extension the crash is attributed to and returns 1; 0
  * when the runtime is down or no extension owns the running marker, the
  * exception LR, a saved register or a stack word. */
 struct panic_frame;
-struct cfw_crash_owner;
-int cfw_rvx_crash_owner(const struct panic_frame *frame, struct cfw_crash_owner *out);
+struct reprise_crash_owner;
+int rvx_gate_crash_owner(const struct panic_frame *frame,
+                         struct reprise_crash_owner *out);
 
-void cfw_rvx_refresh_startup(void);
+void rvx_refresh_startup(void);
 /* The extensions' work before the library loads, on Apple's loading task.
  * `skip` is asked with the volumes mounted; nonzero drops the work. */
-void cfw_rvx_library_steps(int (*skip)(void *), void *arg);
+void rvx_library_steps(int (*skip)(void *), void *arg);
 void rvx_reset_startup(void);
-int cfw_restart_device(void);
+int reprise_restart_device(void);

@@ -13,7 +13,7 @@ typedef int (*ListFn)(const char *, int, void *);
 #define NATIVE_CALL(name) ((__typeof__(&name))ADDR_##name)
 
 /* Code and constants only the boot uses. They lie at the end of the runtime's
- * image, and cfw_rvx_boot frees them when it returns. Nothing else may refer to
+ * image, and rvx_boot frees them when it returns. Nothing else may refer to
  * them, which the build checks. A hook the core binds may be one: a binding
  * without an extension only tests its pointer. */
 #ifdef __arm__
@@ -253,10 +253,10 @@ u32 rvx_site_call(u32 id, u32 a, u32 b, u32 c);
 /* What a filter on named site `id` receives (rv_debug_site_argc); -1 for an
  * unknown id and for word, inserted, observed and no-return sites. */
 int rvx_site_argc(u32 id);
-u32 cfw_rvx_lock(void);
-void cfw_rvx_unlock(u32);
-void cfw_rvx_sync(const void *, const void *);
-void cfw_rvx_write(uintptr_t, u32);
+u32 rvx_lock(void);
+void rvx_unlock(u32);
+void rvx_sync(const void *, const void *);
+void rvx_write(uintptr_t, u32);
 
 /* 1 for a flash adapter, 0 for a hard disk or when `identify` (the 256 words of
  * ATA IDENTIFY) is empty. */
@@ -510,7 +510,7 @@ u32 rvx_read_setting(Pkg *, uint16_t, void *, u32);
 int rvx_write_setting(Pkg *, uint16_t, uint8_t, const void *, u32);
 /* Before a sleep, disk mode and a restart: rvx_settings_flush and the files
  * that wait. */
-void cfw_rvx_flush(void);
+void rvx_flush(void);
 /* Saves alarms, the logs and the settings. */
 void rvx_settings_flush(void);
 /* The saving of Apple's alarms, and Sleep Timer (alarms.c). */
@@ -618,7 +618,7 @@ void rvx_indicators_refresh(Pkg *p);
  * outside every extension image is attributed to it. One task holds the
  * marker at a time: rvx_enter on another task leaves it alone, as it does for
  * NULL, the core. Pass rvx_enter's result to rvx_leave on the same task. */
-extern u32 cfw_rvx_running;
+extern u32 rvx_running;
 u32 rvx_enter(const Pkg *p);
 void rvx_leave(u32 outer);
 /* The boot runs on the UI task and notes it. rvx_on_ui_task is 1 on that task
@@ -633,8 +633,8 @@ int rvx_on_file_task(void);
 void rvx_ui_call(const Pkg *p, const char *name);
 
 struct panic_frame;
-struct cfw_crash_owner;
-int rvx_crash_owner(const struct panic_frame *, struct cfw_crash_owner *);
+struct reprise_crash_owner;
+int rvx_crash_owner(const struct panic_frame *, struct reprise_crash_owner *);
 /* Skips the package the crash mark names while its file is unchanged, and
  * releases the mark once the package is missing or its file differs. */
 void rvx_quarantine(void);

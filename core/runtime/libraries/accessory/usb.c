@@ -77,7 +77,7 @@ static void mark_active(struct rv_accessory *s, void *hid, u32 deactivations)
 {
     void *map = (uint8_t *)hid + USBHID_report_map;
     uint16_t bytes = (uint16_t)NATIVE_CALL(USBReportMap_GetLargestReport)(map, 1);
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int start = s->deactivations == deactivations && RV_FIELD(hid, USBHID_active, uint8_t);
     if (start) {
         s->report_bytes = bytes;
@@ -90,7 +90,7 @@ static void mark_active(struct rv_accessory *s, void *hid, u32 deactivations)
         s->active = 1;
         accessory_queue_event(s, RV_ACCESSORY_EVENT_ACTIVE, s->high_speed);
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (start)
         accessory_wake(s);
 }
@@ -117,7 +117,7 @@ static void set_hid_paused(void *hid, uint8_t paused)
 static PATCH_ARM u32 on_deactivate(void *hid, const void *next)
 {
     struct rv_accessory *s = accessory_store(RV_ACCESSORY_TRANSPORT_USB_HID);
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (s)
         s->deactivations++;
     int ours = s && s->link == hid && s->active;
@@ -128,7 +128,7 @@ static PATCH_ARM u32 on_deactivate(void *hid, const void *next)
             s->rx[s->filling].state = MESSAGE_FREE;
         s->filling = RX_SLOTS;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     u32 result = rvx_next(next, (u32)hid, 0, 0, 0, 0, 0);
     if (ours) {
         set_hid_paused(hid, 0);
@@ -144,11 +144,11 @@ static PATCH_ARM u32 on_deactivate(void *hid, const void *next)
 static u32 finish_report(struct rv_accessory *s, void *hid)
 {
     set_hid_paused(hid, 1);
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     int wait = s->rx[s->rx_next].state != MESSAGE_FREE;
     if (wait)
         s->paused = 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (wait)
         return (u32)REPORT_PAUSE;
     set_hid_paused(hid, 0);
@@ -169,19 +169,19 @@ static PATCH_ARM u32 on_control_write(void *hid, const uint8_t *setup, u32 lengt
     u32 bytes = length - 2;
     struct message *m;
     if (link == LINK_WHOLE || link == LINK_FIRST) {
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         if (s->filling < RX_SLOTS)
             s->rx[s->filling].state = MESSAGE_FREE;
         s->filling = RX_SLOTS;
         s->discarding = 0;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (!accessory_claims(s, payload, bytes)) {
-            irq = cfw_rvx_lock();
+            irq = rvx_lock();
             s->passed++;
-            cfw_rvx_unlock(irq);
+            rvx_unlock(irq);
             return rvx_next(next, (u32)hid, (u32)setup, length, 0, 0, 0);
         }
-        irq = cfw_rvx_lock();
+        irq = rvx_lock();
         m = s->rx + s->rx_next;
         int taken = m->state != MESSAGE_FREE;
         if (taken) {
@@ -194,7 +194,7 @@ static PATCH_ARM u32 on_control_write(void *hid, const uint8_t *setup, u32 lengt
             m->state = MESSAGE_FILLING;
             s->filling = s->rx_next;
         }
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         /* A message from an earlier connection can hold the slot here. The
          * link protocol sends the dropped message again. */
         if (taken)
@@ -221,7 +221,7 @@ static PATCH_ARM u32 on_control_write(void *hid, const uint8_t *setup, u32 lengt
     }
     if (!last)
         return 0;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     s->filling = RX_SLOTS;
     int ready = !m->overflow && m->state == MESSAGE_FILLING;
     if (ready) {
@@ -231,7 +231,7 @@ static PATCH_ARM u32 on_control_write(void *hid, const uint8_t *setup, u32 lengt
         m->state = MESSAGE_FREE;
         s->dropped++;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (!ready)
         return 0;
     accessory_wake(s);
@@ -355,21 +355,21 @@ static PATCH_ARM u32 on_configuration_order(void *usb, u32 mode, const void *nex
 static PATCH_ARM u32 on_disk_request(void *scsi, const void *next)
 {
     /* One step with close, which passes a waiting request on. */
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     struct rv_accessory *s = open_session();
     int wait = s && (s->config.flags & RV_ACCESSORY_FLAG_SWITCH_ON_VENDOR);
     if (wait)
         disk_waiting = scsi;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return wait ? 0 : rvx_next(next, (u32)scsi, 0, 0, 0, 0, 0);
 }
 
 static void request_disk(void)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     void *scsi = disk_waiting;
     disk_waiting = NULL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (scsi)
         NATIVE_CALL(SCSI_RequestMedium)(scsi);
 }

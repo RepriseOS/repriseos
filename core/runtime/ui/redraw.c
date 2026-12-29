@@ -2,7 +2,7 @@
 #include "runtime/ui/pages.h"
 #include "osos.h"
 #include "runtime/ui/native/native_ui.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 
 #define VIEW_TREE_DEPTH 16 /* deeper than any stock screen; bounds a broken tree */
 
@@ -89,7 +89,7 @@ void rv_ui_refresh(rv_extension_handle self, const char *s)
     Pkg *p = (Pkg *)self;
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p && !f->ctx.leaving &&
-            (!s || (rvx_page_of(f)->id && cfw_string_equal(rvx_page_of(f)->id, s)))) {
+            (!s || (rvx_page_of(f)->id && reprise_string_equal(rvx_page_of(f)->id, s)))) {
             if (f->native && !f->page)
                 core_lists_ask_available(f->native, f->screen, &f->ctx);
             rvx_native_refresh(f);

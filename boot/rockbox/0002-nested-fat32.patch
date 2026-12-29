@@ -42,7 +42,7 @@ index 4a660eb705..2f81b4b95d 100644
 +    uint8_t outer[512] __attribute__((aligned(32)));
 +    uint8_t bpb[512] __attribute__((aligned(32)));
 +    struct ipod_nested_partition p;
-+#ifdef IPOD_CFW_FILE_BOOT
++#ifdef IPOD_REPRISE_FILE_BOOT
 +    const bool boot_recovery = true;
 +#else
 +    const bool boot_recovery = false;

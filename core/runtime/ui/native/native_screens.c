@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "native_ui.h"
 #include "runtime/ui/pages.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "resident/patch.h"
 
 static struct core_screen *layouts;
@@ -59,7 +59,7 @@ const struct core_screen *rvx_native_find(const Pkg *owner, const struct screen 
 {
     for (const struct core_screen *s = layouts; s; s = s->next)
         if (s->owner == owner && s->kind == d->kind && d->id &&
-            cfw_string_equal(s->name, d->id))
+            reprise_string_equal(s->name, d->id))
             return s;
     return NULL;
 }
@@ -86,7 +86,7 @@ int rvx_prepare_native(struct frame *f, u32 *screen_id, u32 *layout_id)
     struct core_screen *s;
     for (s = layouts; s; s = s->next)
         if (s->owner == rvx_drawer(f) && s->kind == d->kind && s->key == key &&
-            cfw_string_equal(name, s->name))
+            reprise_string_equal(name, s->name))
             break;
     if (!s) {
         unsigned length = 0;
@@ -446,7 +446,7 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
     return 1;
 }
 
-int cfw_rvx_indexed_property(u32 type, u32 id, u32 index, uintptr_t *out)
+int rvx_indexed_property(u32 type, u32 id, u32 index, uintptr_t *out)
 {
     struct frame *f = rvx_owner_of(id);
     if (!f || id - CORE_SCREEN_ROWS(f->native) > 1 ||

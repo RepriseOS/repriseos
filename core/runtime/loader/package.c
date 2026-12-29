@@ -4,7 +4,7 @@
 #include "runtime/runtime.h"
 #include "runtime/host.h"
 #include "runtime/services/text.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "resident/settings/store.h"
 #include "osos.h"
 #include "rv_debug.h"
@@ -198,7 +198,7 @@ const void *rvx_service(Pkg *p, u32 i)
 const void *rvx_extension_service(const char *id)
 {
     for (Pkg *p = rvx_packages; id && p; p = p->next)
-        if (cfw_string_equal(p->id, id))
+        if (reprise_string_equal(p->id, id))
             return p->state == 2 && !p->modules[0].loading ? rvx_service(p, 0) : NULL;
     return NULL;
 }
@@ -229,7 +229,7 @@ RVX_BOOT static int start(Pkg *p)
                 continue;
             const char *name = other->strings + other->manifest->content;
             for (unsigned n = 0; n < other->manifest->content_count; n++) {
-                if (cfw_string_equal(folder, name)) {
+                if (reprise_string_equal(folder, name)) {
                     p->failure = RVX_FAIL_CONFLICT;
                     p->holder = other;
                     goto failed;
@@ -319,7 +319,7 @@ RVX_BOOT static void load_extensions(void)
 {
     rvx_find_packages();
     rvx_quarantine();
-    cfw_rvx_refresh_startup();
+    rvx_refresh_startup();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         p->boot_disabled = p->disabled;
         if (p->disabled && !p->state) {
@@ -355,7 +355,7 @@ RVX_BOOT static void load_extensions(void)
 
 RVX_BOOT static void boot(const void *preferences)
 {
-    struct cfw_interface stored;
+    struct reprise_interface stored;
     const struct rvx_trial_calls *trial;
     rvx_note_ui_task();
     rvx_text_boot(preferences);
@@ -373,7 +373,7 @@ RVX_BOOT static void boot(const void *preferences)
     if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) &
           WheelButton_Previous))
         load_extensions();
-    else if (cfw_store_get(CFW_STORE_INTERFACES, &stored, sizeof stored) &&
+    else if (reprise_store_get(REPRISE_STORE_INTERFACES, &stored, sizeof stored) &&
              (trial = rvx_trial_library(1)))
         trial->ask_again();
     rvx_fat_names_bind();
@@ -383,7 +383,7 @@ RVX_BOOT static void boot(const void *preferences)
     rvx_boot_files_end();
 }
 
-void cfw_rvx_boot(const void *preferences)
+void rvx_boot(const void *preferences)
 {
     static int booted;
     if (booted)

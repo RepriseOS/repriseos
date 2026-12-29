@@ -57,7 +57,7 @@ static Handler *table(void)
 
 static PATCH_ARM void install(void *controller, u32 number, Handler handler)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     for (unsigned i = 0; i < SLOTS; i++)
         if (slots[i].core && slots[i].number == number) {
             slots[i].apple = handler;
@@ -66,7 +66,7 @@ static PATCH_ARM void install(void *controller, u32 number, Handler handler)
             break;
         }
     NATIVE_CALL(InterruptController_SetHandler)(controller, number, handler);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 static const struct rvx_hook route = {
@@ -95,14 +95,14 @@ int rvx_irq_attach(u32 number, void (*core)(Handler apple))
             return result;
     }
     attached++;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     Handler *entry = table() + number;
     free->number = number;
     free->apple = *entry;
     free->core = core;
     if (*entry)
         *entry = runners[free - slots];
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return OK;
 }
 
@@ -113,12 +113,12 @@ void rvx_irq_detach(u32 number)
         struct slot *s = slots + i;
         if (!s->core || s->number != number)
             continue;
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         Handler *entry = table() + number;
         if (*entry == runners[i])
             *entry = s->apple;
         s->core = NULL;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (!--attached)
             rvx_unbind_core(&route);
         return;

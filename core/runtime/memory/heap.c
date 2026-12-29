@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "runtime/runtime.h"
 #include "runtime/host.h"
@@ -28,7 +28,7 @@ static u32 heap_cost(u32 bytes)
 /* Masked: an extension may allocate and free on the USB task. */
 void rvx_count_alloc(Pkg *p, u32 bytes)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     if (!p) {
         core_bytes += heap_cost(bytes);
     } else {
@@ -37,7 +37,7 @@ void rvx_count_alloc(Pkg *p, u32 bytes)
         if (p->memory && p->live > p->memory && !p->memory_told)
             over = 1;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 /* The log takes memory and a lock, so the count above leaves the warning to the UI
@@ -58,9 +58,9 @@ void rvx_memory_tick(void)
 
 void rvx_count_free(Pkg *p, u32 bytes)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     *(p ? &p->live : &core_bytes) -= heap_cost(bytes);
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 extern const uint8_t __rvx_boot_start[];
@@ -90,13 +90,13 @@ void *rvx_alloc(Pkg *p, u32 bytes)
     b->bytes = bytes;
     rvx_count_alloc(p, sizeof *b + bytes);
     /* Masked: an extension may allocate and free on the USB task. */
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     b->next = *heap;
     b->link = heap;
     if (b->next)
         b->next->link = &b->next;
     *heap = b;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return b + 1;
 }
 
@@ -105,12 +105,12 @@ void rvx_free(Pkg *p, void *data)
     struct rvx_block *b = data ? (struct rvx_block *)data - 1 : NULL;
     if (!b || b->owner != p || !b->link)
         return;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     *b->link = b->next;
     if (b->next)
         b->next->link = b->link;
     b->link = NULL;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (p) {
         rvx_forget_colors(p, data, b->bytes);
         rvx_forget_provider(p, data, b->bytes);

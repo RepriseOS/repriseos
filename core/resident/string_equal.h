@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#ifndef CFW_H
-#define CFW_H
+#ifndef REPRISE_STRING_EQUAL_H
+#define REPRISE_STRING_EQUAL_H
 
 /* The candidate may be null; expected must point to a string. */
-static inline int cfw_string_equal(const char *candidate, const char *expected)
+static inline int reprise_string_equal(const char *candidate, const char *expected)
 {
     if (!candidate)
         return 0;

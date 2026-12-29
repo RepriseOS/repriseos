@@ -4,7 +4,7 @@
 #include <string.h>
 /* The runtime's layout assertions assume 32-bit pointers. */
 #define _Static_assert(...)
-#define CFW_PATCH_H
+#define REPRISE_PATCH_H
 #define PATCH_ARM
 #define optimize(...)
 #include "../../../core/runtime/ui/screen.h"

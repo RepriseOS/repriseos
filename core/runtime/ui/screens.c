@@ -5,7 +5,7 @@
 #include "menus.h"
 #include "pages.h"
 #include "runtime/services/ui_timer.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 
 struct frame *rvx_top;
@@ -545,7 +545,7 @@ int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
         if (!m->image && p->records[i].trigger == 1) {
             const char *s = p->strings + p->records[i].first_screen;
             for (unsigned j = 0; j < p->records[i].screens; j++) {
-                if (cfw_string_equal(s, id)) {
+                if (reprise_string_equal(s, id)) {
                     if (rvx_load_module(p, i) != OK)
                         return NOT_FOUND;
                     break;
@@ -558,7 +558,7 @@ int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
             continue;
         const struct screen *screens = m->desc->screens;
         for (u32 j = 0; j < m->desc->screen_count; j++)
-            if (cfw_string_equal(screens[j].id, id)) {
+            if (reprise_string_equal(screens[j].id, id)) {
                 struct frame *f = rvx_new_frame(p, arg);
                 if (!f)
                     return NO_MEMORY;
@@ -657,7 +657,7 @@ int rvx_close(Pkg *p, const char *id)
 {
     for (struct frame *f = rvx_top; id && f; f = f->parent)
         if (f->ctx.self == p && !f->leaving && !f->ctx.leaving &&
-            cfw_string_equal(rvx_page_of(f)->id, id)) {
+            reprise_string_equal(rvx_page_of(f)->id, id)) {
             rvx_pop_frame(f);
             return OK;
         }
@@ -669,7 +669,7 @@ int rvx_is_top(const Pkg *p, const char *id)
     const struct frame *f = rvx_shown();
     return f && f->ctx.self == p && !f->ctx.leaving &&
            f->ctx.controller == rvx_top_controller() &&
-           (!id || cfw_string_equal(rvx_page_of(f)->id, id));
+           (!id || reprise_string_equal(rvx_page_of(f)->id, id));
 }
 
 /* ui_select: a dynamic list's row, clamped to its count; on a covered list it
@@ -679,7 +679,7 @@ void rvx_select(Pkg *p, const char *id, u32 row)
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->ctx.self == p && id && !f->ctx.leaving &&
             rvx_page_of(f)->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
-            cfw_string_equal(rvx_page_of(f)->id, id)) {
+            reprise_string_equal(rvx_page_of(f)->id, id)) {
             if (f->page || f->ctx.controller == rvx_top_controller()) {
                 rvx_highlight(f, row);
             } else {

@@ -20,13 +20,13 @@ static uint32_t native_count(unsigned menu)
     return menu ? MusicMenuSettings_row_count : MainMenuSettings_row_count;
 }
 
-enum { RVX_VISIBILITY_ROW = CFW_RVX_TOGGLE_ROW };
+enum { RVX_VISIBILITY_ROW = RVX_TOGGLE_ROW };
 
 static uint32_t locate(unsigned menu, uint32_t position, uint32_t *anchor)
 {
-    if (!cfw_rvx_visible_rows(menu))
+    if (!rvx_visible_rows(menu))
         return position < native_count(menu) ? position : UINT32_MAX;
-    return cfw_rvx_visible_locate(menu, position, anchor);
+    return rvx_visible_locate(menu, position, anchor);
 }
 
 static uint32_t displayed_index(unsigned menu, uint32_t row)
@@ -35,15 +35,16 @@ static uint32_t displayed_index(unsigned menu, uint32_t row)
     return locate(menu, row, &anchor);
 }
 
-void cfw_ui_visibility_adjust_property(uint32_t type, uint32_t property, uintptr_t *out)
+void reprise_ui_visibility_adjust_property(uint32_t type, uint32_t property,
+                                           uintptr_t *out)
 {
     if (type == OSOS_PROPERTY_COUNT &&
         (property == SettingsProperty_MainMenuRows || property == SettingsProperty_MusicMenuRows))
-        *out += cfw_rvx_visible_rows(property == SettingsProperty_MusicMenuRows);
+        *out += rvx_visible_rows(property == SettingsProperty_MusicMenuRows);
 }
 
-int cfw_ui_visibility_property(void *model, uint32_t type, uint32_t property,
-                               uint32_t index, uintptr_t *out)
+int reprise_ui_visibility_property(void *model, uint32_t type, uint32_t property,
+                                   uint32_t index, uintptr_t *out)
 {
     if (property != SettingsProperty_MainMenuRows && property != SettingsProperty_MusicMenuRows)
         return osos_settings_indexed_property(model, type, property, index, out);
@@ -54,8 +55,8 @@ int cfw_ui_visibility_property(void *model, uint32_t type, uint32_t property,
         return 0;
     if (original & RVX_VISIBILITY_ROW) {
         unsigned selected = index == osos_selection_index(osos_ui_selection());
-        if (cfw_rvx_visible_property(menu, original - RVX_VISIBILITY_ROW, type,
-                                     selected, out))
+        if (rvx_visible_property(menu, original - RVX_VISIBILITY_ROW, type, selected,
+                                 out))
             return 1;
         /* Drawn like the row it follows: top level or indented. */
         return osos_settings_indexed_property(model, type, property, anchor, out);
@@ -74,12 +75,12 @@ int cfw_ui_visibility_property(void *model, uint32_t type, uint32_t property,
     return result;
 }
 
-PATCH_ARM uint32_t cfw_ui_main_menu_index(void *selection)
+PATCH_ARM uint32_t reprise_ui_main_menu_index(void *selection)
 {
     return displayed_index(0, osos_selection_index(selection));
 }
 
-PATCH_ARM uint32_t cfw_ui_music_menu_index(void *selection)
+PATCH_ARM uint32_t reprise_ui_music_menu_index(void *selection)
 {
     return displayed_index(1, osos_selection_index(selection));
 }
@@ -87,7 +88,7 @@ PATCH_ARM uint32_t cfw_ui_music_menu_index(void *selection)
 static void toggle(void *model, unsigned menu, uint32_t index)
 {
     if (index != UINT32_MAX && (index & RVX_VISIBILITY_ROW)) {
-        cfw_rvx_toggle_row(menu, index - RVX_VISIBILITY_ROW);
+        rvx_toggle_row(menu, index - RVX_VISIBILITY_ROW);
         osos_model_notify(model, OSOS_NOTIFY_ALL, settings_items[menu]);
         return;
     }
@@ -95,12 +96,12 @@ static void toggle(void *model, unsigned menu, uint32_t index)
         osos_menu_toggle(model, menu, index);
 }
 
-PATCH_ARM void cfw_ui_main_menu_toggle(void *model, uint32_t index)
+PATCH_ARM void reprise_ui_main_menu_toggle(void *model, uint32_t index)
 {
     toggle(model, 0, index);
 }
 
-PATCH_ARM void cfw_ui_music_menu_toggle(void *model, uint32_t index)
+PATCH_ARM void reprise_ui_music_menu_toggle(void *model, uint32_t index)
 {
     toggle(model, 1, index);
 }

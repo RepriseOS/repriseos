@@ -54,43 +54,44 @@ static int valid(const uint32_t *record, uint32_t capacity)
 
 static int read_store(const char *name, uint32_t *record, uint32_t capacity)
 {
-    int status = cfw_preferences_read_status(name, record, HEADER * 4);
-    if (status != CFW_PREFERENCES_OK)
+    int status = reprise_preferences_read_status(name, record, HEADER * 4);
+    if (status != REPRISE_PREFERENCES_OK)
         return status;
     if (record[2] < HEADER * 4 || record[2] > capacity * 4)
-        return CFW_PREFERENCES_SHORT;
-    status = cfw_preferences_read_status(name, record, record[2]);
-    return status == CFW_PREFERENCES_OK && !valid(record, capacity)
-               ? CFW_PREFERENCES_SHORT
+        return REPRISE_PREFERENCES_SHORT;
+    status = reprise_preferences_read_status(name, record, record[2]);
+    return status == REPRISE_PREFERENCES_OK && !valid(record, capacity)
+               ? REPRISE_PREFERENCES_SHORT
                : status;
 }
 
-int cfw_records_load(const char *primary, const char *bak, uint32_t *data,
-                     uint32_t capacity)
+int reprise_records_load(const char *primary, const char *bak, uint32_t *data,
+                         uint32_t capacity)
 {
     int first = read_store(primary, data, capacity);
-    if (first == CFW_PREFERENCES_OK)
-        return CFW_RECORDS_PRIMARY;
+    if (first == REPRISE_PREFERENCES_OK)
+        return REPRISE_RECORDS_PRIMARY;
     int second = read_store(bak, data, capacity);
-    int error = first == CFW_PREFERENCES_IO_ERROR || second == CFW_PREFERENCES_IO_ERROR;
-    if (second == CFW_PREFERENCES_OK)
-        return CFW_RECORDS_BACKUP | (error ? CFW_RECORDS_BLOCKED : 0);
+    int error =
+        first == REPRISE_PREFERENCES_IO_ERROR || second == REPRISE_PREFERENCES_IO_ERROR;
+    if (second == REPRISE_PREFERENCES_OK)
+        return REPRISE_RECORDS_BACKUP | (error ? REPRISE_RECORDS_BLOCKED : 0);
     data[0] = MAGIC;
     data[1] = VERSION;
     data[2] = HEADER * 4;
     data[3] = checksum(data);
-    return CFW_RECORDS_EMPTY | (error ? CFW_RECORDS_BLOCKED : 0);
+    return REPRISE_RECORDS_EMPTY | (error ? REPRISE_RECORDS_BLOCKED : 0);
 }
 
-void cfw_store_load(void)
+void reprise_store_load(void)
 {
-    int status = cfw_records_load(file, backup, store, CAPACITY);
-    dirty = status != CFW_RECORDS_PRIMARY;
-    migrating = !!(status & CFW_RECORDS_EMPTY);
-    blocked = !!(status & CFW_RECORDS_BLOCKED);
+    int status = reprise_records_load(file, backup, store, CAPACITY);
+    dirty = status != REPRISE_RECORDS_PRIMARY;
+    migrating = !!(status & REPRISE_RECORDS_EMPTY);
+    blocked = !!(status & REPRISE_RECORDS_BLOCKED);
 }
 
-uint32_t cfw_store_get(uint32_t key, void *data, uint32_t capacity)
+uint32_t reprise_store_get(uint32_t key, void *data, uint32_t capacity)
 {
     uint32_t i = find(key);
     if (i >= store[2] / 4)
@@ -102,7 +103,7 @@ uint32_t cfw_store_get(uint32_t key, void *data, uint32_t capacity)
     return size;
 }
 
-void cfw_store_set(uint32_t key, const void *data, uint32_t size)
+void reprise_store_set(uint32_t key, const void *data, uint32_t size)
 {
     if (size > (CAPACITY - HEADER - 2) * 4)
         return;
@@ -135,33 +136,33 @@ void cfw_store_set(uint32_t key, const void *data, uint32_t size)
     dirty = 1;
 }
 
-void cfw_store_clear(void)
+void reprise_store_clear(void)
 {
     if (store[2] > HEADER * 4)
         dirty = 1;
     store[2] = HEADER * 4;
 }
 
-int cfw_records_save(const char *primary, const char *bak, uint32_t *data,
-                     uint32_t *previous, uint32_t capacity)
+int reprise_records_save(const char *primary, const char *bak, uint32_t *data,
+                         uint32_t *previous, uint32_t capacity)
 {
     int status = read_store(primary, previous, capacity);
-    if (status == CFW_PREFERENCES_IO_ERROR)
+    if (status == REPRISE_PREFERENCES_IO_ERROR)
         return 0;
     /* A torn primary leaves the backup intact until recovery succeeds. */
-    if (status == CFW_PREFERENCES_OK &&
-        !cfw_preferences_write(bak, previous, previous[2]))
+    if (status == REPRISE_PREFERENCES_OK &&
+        !reprise_preferences_write(bak, previous, previous[2]))
         return 0;
     data[3] = checksum(data);
-    return cfw_preferences_write(primary, data, data[2]);
+    return reprise_preferences_write(primary, data, data[2]);
 }
 
-int cfw_store_flush(void)
+int reprise_store_flush(void)
 {
     if (!dirty)
         return 1;
     uint32_t previous[CAPACITY];
-    if (blocked || !cfw_records_save(file, backup, store, previous, CAPACITY))
+    if (blocked || !reprise_records_save(file, backup, store, previous, CAPACITY))
         return 0;
     dirty = migrating = 0;
     return 1;

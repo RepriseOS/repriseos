@@ -574,7 +574,7 @@ int rv_ui_renderer_set(rv_extension_handle self, const char *screen, uint32_t ki
     for (u32 i = 0; d && i < d->screen_count; i++) {
         const struct screen *s = (const struct screen *)d->screens + i;
         if (s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.draw &&
-            cfw_string_equal(s->id, screen)) {
+            reprise_string_equal(s->id, screen)) {
             int result = kinds & RV_PAGES_STOCK ? page_bind_hooks() : RV_OK;
             if (result == RV_OK)
                 result = page_take_interface(p);

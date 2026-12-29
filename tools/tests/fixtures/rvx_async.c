@@ -28,14 +28,14 @@ Pkg *rvx_packages;
 
 static int locked;
 
-u32 cfw_rvx_lock(void)
+u32 rvx_lock(void)
 {
     assert(!locked);
     locked = 1;
     return 0;
 }
 
-void cfw_rvx_unlock(u32 s)
+void rvx_unlock(u32 s)
 {
     (void)s;
     assert(locked);

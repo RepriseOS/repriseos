@@ -6,26 +6,26 @@
 #include "patch.h"
 
 extern const unsigned char __payload_limit[], __payload_start[];
-extern void cfw_rvx_sync(const void *, const void *);
+extern void rvx_sync(const void *, const void *);
 static const struct rvx_host *host;
 
 uint32_t rvx_insert_slot;
 struct chain *rvx_chains[RVX_HOOK_SLOTS];
-uint32_t cfw_rvx_running;
+uint32_t rvx_running;
 
 static int read_and_hash(void *f, void *dest, uint32_t n, uint32_t *hash)
 {
     uint32_t got;
     if (osos_file_read(f, dest, n, &got) || got != n)
         return 0;
-    *hash = cfw_hash(*hash, dest, n);
+    *hash = reprise_hash(*hash, dest, n);
     return 1;
 }
 
 static struct rvx_host *read_runtime(void *f)
 {
     const struct rvx_trailer_spec *s = &rvx_trailer;
-    uint32_t offset = CFW_PAYLOAD_FILE_OFFSET + (uintptr_t)__payload_limit -
+    uint32_t offset = REPRISE_PAYLOAD_FILE_OFFSET + (uintptr_t)__payload_limit -
                       (uintptr_t)__payload_start;
     if (osos_file_seek(f, offset, 0))
         return NULL;
@@ -60,7 +60,7 @@ static struct rvx_host *read_runtime(void *f)
         goto failed;
     for (unsigned i = s->stored; i < s->memory; i++)
         image[i] = 0;
-    cfw_rvx_sync(image, image + s->stored);
+    rvx_sync(image, image + s->stored);
     return (void *)image;
 failed:
     osos_import_free(allocation);
@@ -69,7 +69,7 @@ failed:
 
 static void *resource_bank;
 
-void cfw_rvx_boot(const void *preferences)
+void rvx_boot(const void *preferences)
 {
     static int started;
     if (started)
@@ -89,95 +89,95 @@ void cfw_rvx_boot(const void *preferences)
     }
 }
 
-void cfw_rvx_register_ui(void *bank)
+void rvx_register_ui(void *bank)
 {
     resource_bank = bank;
     if (host)
         host->register_ui(bank);
 }
 
-void cfw_rvx_sleep(void)
+void rvx_sleep(void)
 {
     if (host)
         host->sleep();
 }
 
-void cfw_rvx_wake(void)
+void rvx_wake(void)
 {
     if (host)
         host->wake();
 }
 
-void cfw_rvx_flush(void)
+void rvx_flush(void)
 {
     if (host)
         host->flush();
 }
 
-void cfw_rvx_reset(void)
+void rvx_reset(void)
 {
     if (host)
         host->reset();
 }
 
-void cfw_rvx_menu_row(void *list, uint32_t table, uint32_t item, const void *row,
-                      uint32_t bytes, uint32_t metadata)
+void rvx_append_menu_row(void *list, uint32_t table, uint32_t item, const void *row,
+                         uint32_t bytes, uint32_t metadata)
 {
     if (host)
         host->row(list, table, item, row, bytes, metadata);
 }
 
-void cfw_rvx_menu_events(void *map, uint32_t screen, uint32_t layout)
+void rvx_menu_events(void *map, uint32_t screen, uint32_t layout)
 {
     if (host)
         host->events(map, screen, layout);
 }
 
-unsigned cfw_rvx_video_menu(void *menu, void *controller, int row, const void *item,
-                            int tv)
+unsigned rvx_video_menu(void *menu, void *controller, int row, const void *item, int tv)
 {
     return host ? host->video(menu, controller, row, item, tv) : 0;
 }
 
-int cfw_rvx_indexed_property(uint32_t type, uint32_t property, uint32_t index,
-                             uintptr_t *out)
+int rvx_indexed_property(uint32_t type, uint32_t property, uint32_t index,
+                         uintptr_t *out)
 {
     return host && host->indexed_property(type, property, index, out);
 }
 
-int cfw_rvx_property(uint32_t type, uint32_t property, uintptr_t *out)
+int rvx_property(uint32_t type, uint32_t property, uintptr_t *out)
 {
     return host && host->property(type, property, out);
 }
 
-unsigned cfw_rvx_visible_rows(unsigned menu)
+unsigned rvx_visible_rows(unsigned menu)
 {
     return host ? host->visible(menu) : 0;
 }
 
-int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int selected,
-                             uintptr_t *out)
+int rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int selected,
+                         uintptr_t *out)
 {
     return host && host->visibility(menu, row, type, selected, out);
 }
 
-void cfw_rvx_toggle_row(unsigned menu, unsigned row)
+void rvx_toggle_row(unsigned menu, unsigned row)
 {
     if (host)
         host->toggle(menu, row);
 }
 
-uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor)
+uint32_t rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor)
 {
     return host ? host->visible_locate(menu, position, anchor) : position;
 }
 
-uint32_t cfw_rvx_stock_view(uint32_t view)
+uint32_t rvx_gate_stock_view(uint32_t view)
 {
     return host ? host->stock_view(view) : view;
 }
 
-int cfw_rvx_crash_owner(const struct panic_frame *frame, struct cfw_crash_owner *out)
+int rvx_gate_crash_owner(const struct panic_frame *frame,
+                         struct reprise_crash_owner *out)
 {
     return host && host->crash_owner(frame, out);
 }
@@ -187,13 +187,13 @@ void rvx_leave_chain(struct chain *c)
     host->leave_chain(c);
 }
 
-void cfw_rvx_refresh_startup(void)
+void rvx_refresh_startup(void)
 {
     if (host)
         host->refresh_startup();
 }
 
-void cfw_rvx_library_steps(int (*skip)(void *), void *arg)
+void rvx_library_steps(int (*skip)(void *), void *arg)
 {
     if (host)
         host->library_steps(skip, arg);

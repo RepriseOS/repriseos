@@ -18,7 +18,7 @@ static void canvas_tick(struct rvx_ui_timer *);
 static struct rvx_ui_timer tick_timer = {.fired = canvas_tick};
 static struct frame *ticking;
 static struct canvas_clock tick_clock;
-extern volatile u32 cfw_sleep_count;
+extern volatile u32 reprise_sleep_count;
 
 /* The canvas the tick is for: open, on top, settled and uncovered. */
 static struct frame *tick_target(void)
@@ -49,7 +49,7 @@ static void canvas_tick(struct rvx_ui_timer *timer)
     int off = *(const volatile u32 *)ADDR_Lcd_powered_off != 0;
     u32 elapsed;
     int deliver = canvas_elapsed(&tick_clock, NATIVE_CALL(Clock_GetMicroseconds)(),
-                                 cfw_sleep_count, off, &elapsed);
+                                 reprise_sleep_count, off, &elapsed);
     rvx_ui_timer_start(timer, off ? LCD_OFF_POLL_MS : f->tick_ms);
     if (deliver)
         f->screen->canvas.tick(&f->ctx, elapsed);
@@ -61,7 +61,7 @@ void rvx_canvas_start_tick(struct frame *f)
         return;
     ticking = f;
     tick_clock = (struct canvas_clock){NATIVE_CALL(Clock_GetMicroseconds)(),
-                                       cfw_sleep_count, 0};
+                                       reprise_sleep_count, 0};
     rvx_ui_timer_start(&tick_timer, f->tick_ms);
 }
 

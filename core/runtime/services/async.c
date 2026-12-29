@@ -25,7 +25,7 @@ enum { JOB_WAITS, JOB_QUEUED, JOB_RUNNING, JOB_ENDED, JOB_DUE };
 enum { HOLD_NONE, HOLD_BEGUN, HOLD_AWAY };
 
 /* In the order of the calls. The list and every state change under
- * cfw_rvx_lock: the worker takes QUEUED to RUNNING to ENDED, the UI task
+ * rvx_lock: the worker takes QUEUED to RUNNING to ENDED, the UI task
  * everything else. */
 struct job {
     struct job *next;
@@ -59,22 +59,22 @@ static PATCH_ARM int worker_main(int argc, char **argv)
     for (;;) {
         NATIVE_CALL(Semaphore_Wait)(work_ready);
         struct job *next = NULL;
-        u32 s = cfw_rvx_lock();
+        u32 s = rvx_lock();
         /* A job to save goes first: the UI task may wait for it. */
         for (struct job *j = jobs; j && !hold && !resting; j = j->next)
             if (j->state == JOB_QUEUED && (!next || (j->save && !next->save)))
                 next = j;
         if (next)
             next->state = JOB_RUNNING;
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         /* A dropped or held job leaves its post behind. */
         if (!next)
             continue;
         int result = next->work(next->arg);
-        s = cfw_rvx_lock();
+        s = rvx_lock();
         next->result = result;
         next->state = JOB_ENDED;
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         rvx_post_core(RVX_CORE_POST_FILES, finish);
     }
     return 0;
@@ -103,20 +103,20 @@ static void release(struct job *j)
 static void finish(void)
 {
     save_late = 0;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     for (struct job *j = jobs; j; j = j->next)
         if (j->state == JOB_ENDED)
             j->state = JOB_DUE;
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     for (;;) {
         /* From the start each time: a `done` can add and cancel. */
-        s = cfw_rvx_lock();
+        s = rvx_lock();
         struct job **at = &jobs, *j;
         while ((j = *at) && j->state != JOB_DUE)
             at = &j->next;
         if (j)
             *at = j->next;
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         if (!j)
             return;
         struct job ended = *j;
@@ -139,14 +139,14 @@ static void wake(u32 count)
 static void queue_waiting(const Pkg *p, const struct rvx_module *m)
 {
     u32 count = 0;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     for (struct job *j = jobs; j; j = j->next)
         if (j->state == JOB_WAITS && belongs(j, p, m)) {
             j->state = JOB_QUEUED;
             waits--;
             count++;
         }
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     wake(count);
 }
 
@@ -166,7 +166,7 @@ static int add(Pkg *p, int when, int save, int (*work)(void *), void (*done)(voi
                       when == RV_FILE_WHEN_NOW ? JOB_QUEUED : JOB_WAITS,
                       (uint8_t)save};
     u32 post = when == RV_FILE_WHEN_NOW;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     struct job **at = &jobs, *it;
     for (; (it = *at); at = &it->next)
         if (it->state <= JOB_QUEUED && it->pkg == p && it->work == work &&
@@ -183,7 +183,7 @@ static int add(Pkg *p, int when, int save, int (*work)(void *), void (*done)(voi
     } else {
         post = 0;
     }
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     if (it)
         osos_import_free(j);
     else
@@ -264,7 +264,7 @@ static void drop(Pkg *p, const void *arg, const struct rvx_module *m)
     for (;;) {
         struct job *dropped = NULL;
         int running = 0;
-        u32 s = cfw_rvx_lock();
+        u32 s = rvx_lock();
         for (struct job **at = &jobs, *j; (j = *at);) {
             if (j->pkg != p || (m ? !belongs(j, p, m) : j->arg != arg)) {
                 at = &j->next;
@@ -278,7 +278,7 @@ static void drop(Pkg *p, const void *arg, const struct rvx_module *m)
                 dropped = j;
             }
         }
-        cfw_rvx_unlock(s);
+        rvx_unlock(s);
         while (dropped) {
             struct job *j = dropped;
             dropped = j->next;
@@ -302,10 +302,10 @@ void rvx_file_async_cancel(Pkg *p, const void *arg)
 static int unsaved(const Pkg *p, const struct rvx_module *m, int state)
 {
     int found = 0;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     for (const struct job *j = jobs; j && !found; j = j->next)
         found = j->save && j->state <= state && belongs(j, p, m);
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     return found;
 }
 
@@ -313,11 +313,11 @@ static int unsaved(const Pkg *p, const struct rvx_module *m, int state)
 static void overdue(void)
 {
     Pkg *p = NULL;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     for (const struct job *j = jobs; j && !p; j = j->next)
         if (j->state == JOB_RUNNING)
             p = j->pkg;
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     if (p)
         rv_log_error((rv_extension_handle)p,
                      "work of rv_file_async did not end within %u seconds",
@@ -360,10 +360,10 @@ void rvx_drop_jobs(Pkg *p, const struct rvx_module *m)
 static int running(void)
 {
     int found = 0;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     for (const struct job *j = jobs; j && !found; j = j->next)
         found = j->state == JOB_RUNNING;
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     return found;
 }
 
@@ -371,11 +371,11 @@ static int running(void)
 static void resume(volatile uint8_t *reason)
 {
     u32 count = 0;
-    u32 s = cfw_rvx_lock();
+    u32 s = rvx_lock();
     *reason = 0;
     for (const struct job *j = jobs; j; j = j->next)
         count += j->state == JOB_QUEUED;
-    cfw_rvx_unlock(s);
+    rvx_unlock(s);
     wake(count);
 }
 

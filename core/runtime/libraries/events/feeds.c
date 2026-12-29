@@ -292,12 +292,12 @@ static uint32_t bind(uint32_t wanted)
 
 static uint32_t lock(void)
 {
-    return cfw_rvx_lock();
+    return rvx_lock();
 }
 
 static void unlock(uint32_t state)
 {
-    cfw_rvx_unlock(state);
+    rvx_unlock(state);
 }
 
 static void post(void)

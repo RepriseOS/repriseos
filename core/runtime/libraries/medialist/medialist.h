@@ -3,7 +3,7 @@
 #pragma once
 #include "runtime/internal.h"
 #include "osos.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
 

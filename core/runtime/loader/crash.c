@@ -10,7 +10,7 @@
 /* rvx_enter's result when it left the marker alone. */
 #define NOT_HELD (~0u)
 
-/* The task that set cfw_rvx_running. */
+/* The task that set rvx_running. */
 static void *running_task;
 
 /* The task that ran the boot. */
@@ -47,22 +47,22 @@ void rvx_ui_call(const Pkg *p, const char *name)
 u32 rvx_enter(const Pkg *p)
 {
     void *task = CURRENT_TASK;
-    u32 irq = cfw_rvx_lock();
-    u32 outer = cfw_rvx_running;
+    u32 irq = rvx_lock();
+    u32 outer = rvx_running;
     if (!p || (outer && running_task != task))
         outer = NOT_HELD;
     else {
-        cfw_rvx_running = p->owner;
+        rvx_running = p->owner;
         running_task = task;
     }
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return outer;
 }
 
 void rvx_leave(u32 outer)
 {
     if (outer != NOT_HELD)
-        cfw_rvx_running = outer;
+        rvx_running = outer;
 }
 
 /* The lookups run inside the exception handler over a heap the crash may have
@@ -91,9 +91,9 @@ static Pkg *running(void)
     unsigned walked = 0;
     if (running_task != CURRENT_TASK)
         return NULL;
-    for (Pkg *p = rvx_packages; cfw_rvx_running && p && walked < WALK_LIMIT;
+    for (Pkg *p = rvx_packages; rvx_running && p && walked < WALK_LIMIT;
          p = p->next, walked++)
-        if (p->owner == cfw_rvx_running && p->manifest)
+        if (p->owner == rvx_running && p->manifest)
             return p;
     return NULL;
 }
@@ -106,7 +106,7 @@ static void copy_text(char *out, const char *in, u32 capacity)
     out[i] = 0;
 }
 
-int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
+int rvx_crash_owner(const struct panic_frame *f, struct reprise_crash_owner *out)
 {
     Pkg *p = owner_of(f->exception_lr);
     if (!p)
@@ -123,7 +123,7 @@ int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
         u32 content = trial ? trial->on_screen() : 0;
         if (!content)
             return 0;
-        *out = (struct cfw_crash_owner){.content = content};
+        *out = (struct reprise_crash_owner){.content = content};
         return 1;
     }
     out->hash = p->owner;
@@ -142,8 +142,9 @@ int rvx_crash_owner(const struct panic_frame *f, struct cfw_crash_owner *out)
 
 RVX_BOOT void rvx_quarantine(void)
 {
-    struct cfw_crash_mark marks[CFW_CRASH_MARKS];
-    unsigned count = cfw_store_get(CFW_STORE_CRASHED, marks, sizeof marks) / sizeof *marks;
+    struct reprise_crash_mark marks[REPRISE_CRASH_MARKS];
+    unsigned count =
+        reprise_store_get(REPRISE_STORE_CRASHED, marks, sizeof marks) / sizeof *marks;
     for (unsigned i = 0; i < count; i++) {
         Pkg *p = rvx_packages;
         while (p && p->owner != marks[i].hash)
@@ -152,6 +153,6 @@ RVX_BOOT void rvx_quarantine(void)
             p->state = 3;
             p->failure = RVX_FAIL_CRASHED;
         } else
-            cfw_recovery_release(marks[i].hash);
+            reprise_recovery_release(marks[i].hash);
     }
 }

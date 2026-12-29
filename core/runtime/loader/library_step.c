@@ -2,7 +2,7 @@
 
 /* Work an extension does before the music library loads: after disk mode, or
  * in a reload it asked for itself (rv_media_library_step_set). Apple's loading
- * task calls cfw_rvx_library_steps from the patched Library_LoadDatabases call,
+ * task calls rvx_library_steps from the patched Library_LoadDatabases call,
  * with no library in memory. Screens, glyphs
  * and modules belong to the UI task, which polls the loading task and never
  * blocks on it, so the loading task may wait for it. */
@@ -168,7 +168,7 @@ static int pending(void)
     return 0;
 }
 
-void cfw_rvx_library_steps(int (*skip)(void *), void *arg)
+void rvx_library_steps(int (*skip)(void *), void *arg)
 {
     int reload = next_load == LOAD_RELOAD, run = pending();
     /* Library_LoadDatabases mounts the volumes itself; a second mount is

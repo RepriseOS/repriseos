@@ -128,7 +128,7 @@ static unsigned start_transfer(unsigned mode)
     return error | (1u << 8);
 }
 
-void cfw_panic_backlight(uint32_t result[4])
+void reprise_panic_backlight(uint32_t result[4])
 {
     result[0] = 3;
     result[1] = CLOCK_GATES;
@@ -157,7 +157,7 @@ void cfw_panic_backlight(uint32_t result[4])
 }
 
 /* A failed PMU read must not disable the only warm restart path. */
-int cfw_panic_hold_locked(void)
+int reprise_panic_hold_locked(void)
 {
     if (start_transfer(I2C_STATUS_MASTER_TRANSMIT) != 1)
         return 0;

@@ -5,9 +5,9 @@
 /* The grouped browser compares each track's name with a copy of the previous
  * group name. The caller has already checked their lengths. Preserve native
  * collation for distinct spellings and its lazy initialization on first use. */
-PATCH_ARM int cfw_compare_group_name(void *context, const uint16_t *previous,
-                                     uint32_t units, const uint16_t *current,
-                                     uint32_t current_units)
+PATCH_ARM int reprise_compare_group_name(void *context, const uint16_t *previous,
+                                         uint32_t units, const uint16_t *current,
+                                         uint32_t current_units)
 {
     if (*(volatile uint32_t *)ADDR_SongText_CompareOptions) {
         uint32_t i = 0;
@@ -21,7 +21,7 @@ PATCH_ARM int cfw_compare_group_name(void *context, const uint16_t *previous,
 }
 
 PATCH_CALL(SITE_MediaBrowser_BuildGroupedValues_CompareUtf16_call,
-           ADDR_SongText_CompareUtf16, cfw_compare_group_name);
+           ADDR_SongText_CompareUtf16, reprise_compare_group_name);
 
 /* These branches in MediaBrowser_EvaluateEntryFilters follow an empty filter.
  * The match bits are still the ones the preceding predicate tested. Continue

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "resident/patch.h"
 #include "files.h"
@@ -24,10 +24,10 @@ static File *add_file(Pkg *p, void *handle, const uint8_t *memory, File **out)
     rvx_count_alloc(p, sizeof *f);
     f->handle = handle;
     f->memory = memory;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     f->next = p->files;
     p->files = f;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return *out = f;
 }
 
@@ -147,22 +147,22 @@ RVX_BOOT void rvx_content_create(Pkg *p)
 static int claim(const Pkg *p, File *f)
 {
     int result = BAD_ARGUMENT;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     for (const File *it = p->files; f && it; it = it->next)
         if (it == f)
             result = f->busy ? CONFLICT : OK;
     if (result == OK)
         f->busy = 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     return result;
 }
 
 /* The lock keeps the file's other fields written before `busy`. */
 static void let_go(File *f)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     f->busy = 0;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }
 
 /* Disk mode closed the handle (rvx_files_detach). */
@@ -292,12 +292,12 @@ void rvx_file_close(Pkg *p, File *f)
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);
     if (result != OK)
         return;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     File **it = &p->files;
     while (*it != f)
         it = &(*it)->next;
     *it = f->next;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (f->cache)
         rvx_cache_release(f->cache);
     else if (f->memory)
@@ -313,7 +313,7 @@ void rvx_files_detach(Pkg *p)
     for (;;) {
         File *f;
         int waiting = 0;
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         for (f = p->files; f; f = f->next) {
             /* The call of another task may be about to open the file. */
             if (!f->memory && f->busy)
@@ -323,7 +323,7 @@ void rvx_files_detach(Pkg *p)
         }
         if (f)
             f->busy = 1;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (f) {
             osos_file_close(f->handle);
             f->handle = NULL;
@@ -614,7 +614,8 @@ int rvx_core_assets_open(struct core_assets *a)
         a->file = NULL;
         return 0;
     }
-    u32 runtime = CFW_PAYLOAD_FILE_OFFSET + (u32)(__payload_limit - __payload_start);
+    u32 runtime =
+        REPRISE_PAYLOAD_FILE_OFFSET + (u32)(__payload_limit - __payload_start);
     u32 base = (runtime + rvx_trailer.stored + rvx_trailer.relocations * 2 + 3) & ~3u;
     struct core_assets_header h;
     u32 size;

@@ -1,30 +1,31 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-#ifndef CFW_PATCH_H
-#define CFW_PATCH_H
+#ifndef REPRISE_PATCH_H
+#define REPRISE_PATCH_H
 #include <stdint.h>
 
 /* Native ARM call sites can enter marked C functions directly. */
 #define PATCH_ARM __attribute__((target("arm")))
 
 /* Build metadata retained in the ELF, outside the installed payload. */
-struct cfw_patch {
+struct reprise_patch {
     uint32_t kind, address, expected, extra, value;
     char symbol[64];
 };
 
-_Static_assert(sizeof(struct cfw_patch) == 84, "Patch metadata layout changed");
+_Static_assert(sizeof(struct reprise_patch) == 84, "Patch metadata layout changed");
 #define PATCH_NAME_(a, b) a##b
 #define PATCH_NAME(a, b) PATCH_NAME_(a, b)
 #define PATCH_RECORD(kind, address, expected, extra, value, symbol)                    \
-    static const struct cfw_patch PATCH_NAME(cfw_patch_, __COUNTER__)                  \
-        __attribute__((used, section(".cfw.patch"), aligned(4))) = {                   \
+    static const struct reprise_patch PATCH_NAME(reprise_patch_, __COUNTER__)          \
+        __attribute__((used, section(".reprise.patch"), aligned(4))) = {               \
             kind, address, expected, extra, value, symbol}
 
 /* Runtime raw hooks must leave every RepriseOS patch alone, including both jump words. */
 #define PATCH_WRITE(kind, address, expected, extra, value, symbol)                     \
-    static const uint32_t PATCH_NAME(cfw_reserved_, __COUNTER__)                       \
-        __attribute__((used, section(".cfw.reserved"))) = (address) | ((kind) == 4);   \
+    static const uint32_t PATCH_NAME(reprise_reserved_, __COUNTER__)                   \
+        __attribute__((used, section(".reprise.reserved"))) =                          \
+            (address) | ((kind) == 4);                                                 \
     PATCH_RECORD(kind, address, expected, extra, value, symbol)
 
 #define PATCH_WORD(address, expected, value)                                           \

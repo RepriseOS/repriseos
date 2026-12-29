@@ -14,7 +14,7 @@ static struct installed *visibility_entry(unsigned menu, unsigned index)
     return NULL;
 }
 
-unsigned cfw_rvx_visible_rows(unsigned menu)
+unsigned rvx_visible_rows(unsigned menu)
 {
     unsigned n = 0;
     for (struct installed *i = rvx_installed; i; i = i->next)
@@ -22,8 +22,8 @@ unsigned cfw_rvx_visible_rows(unsigned menu)
     return n;
 }
 
-int cfw_rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int selected,
-                             uintptr_t *out)
+int rvx_visible_property(unsigned menu, unsigned row, uint32_t type, int selected,
+                         uintptr_t *out)
 {
     struct installed *i = visibility_entry(menu, row);
     if (!i)
@@ -62,9 +62,9 @@ static int toggle_anchored(unsigned menu, u32 after)
     return 0;
 }
 
-/* The list position as Apple's index or CFW_RVX_TOGGLE_ROW plus a toggle row,
+/* The list position as Apple's index or RVX_TOGGLE_ROW plus a toggle row,
  * UINT32_MAX past the end; *anchor is the Apple index a toggle row follows. */
-uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor)
+uint32_t rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anchor)
 {
     u32 count = toggle_count(menu), at = 0;
     for (u32 a = 0; a < count; a++) {
@@ -80,7 +80,7 @@ uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anch
                              : after == toggle_table(menu)[a * 5];
             if (here && at++ == position) {
                 *anchor = reset ? a - 1 : a;
-                return CFW_RVX_TOGGLE_ROW + n;
+                return RVX_TOGGLE_ROW + n;
             }
             n++;
         }
@@ -90,7 +90,7 @@ uint32_t cfw_rvx_visible_locate(unsigned menu, uint32_t position, uint32_t *anch
     return UINT32_MAX;
 }
 
-void cfw_rvx_toggle_row(unsigned menu, unsigned row)
+void rvx_toggle_row(unsigned menu, unsigned row)
 {
     struct installed *i = visibility_entry(menu, row);
     if (i)

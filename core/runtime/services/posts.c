@@ -1,13 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/ui/screen.h"
 #include "ui_timer.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "rv_api.h"
 #include "resident/patch.h"
 
 /* Calls for the UI task (rv_ui_post). The queue and `post_armed` change under
- * cfw_rvx_lock. The task that sets `post_armed` starts the timer, and the
+ * rvx_lock. The task that sets `post_armed` starts the timer, and the
  * flag stays set until the timer's event has run the calls, so one task at a
  * time is in Timer_Start: TimeManager_Arm tests the timer's armed flag before
  * it takes its lock. Timer_Start takes Apple's timer locks with Lock_Acquire,
@@ -30,10 +30,10 @@ static uint8_t post_armed;
 static void post_event(struct rvx_ui_timer *timer)
 {
     for (u32 i = 0; i < RVX_CORE_POSTS; i++) {
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         void (*core)(void) = core_calls[i];
         core_calls[i] = NULL;
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (core)
             core();
     }
@@ -41,7 +41,7 @@ static void post_event(struct rvx_ui_timer *timer)
     int more;
     for (;;) {
         struct post call = {0};
-        u32 irq = cfw_rvx_lock();
+        u32 irq = rvx_lock();
         /* An unload inside a call may have dropped the rest. */
         if (!post_count)
             left = 0;
@@ -56,7 +56,7 @@ static void post_event(struct rvx_ui_timer *timer)
         } else {
             post_armed = more;
         }
-        cfw_rvx_unlock(irq);
+        rvx_unlock(irq);
         if (!left)
             break;
         left--;
@@ -83,7 +83,7 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
     if (!p || !callback)
         return BAD_ARGUMENT;
     int result = OK, start = 0;
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     u32 i = 0;
     while (i < post_count &&
            (posts[i].pkg != p || posts[i].callback != callback || posts[i].arg != arg))
@@ -94,7 +94,7 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
         posts[post_count++] = (struct post){p, callback, arg};
     if (result == OK && !post_armed)
         start = post_armed = 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (start)
         rvx_ui_timer_start(&post_timer, POST_MS);
     return result;
@@ -102,11 +102,11 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *arg), void *arg)
 
 void rvx_post_core(enum rvx_core_post place, void (*call)(void))
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     core_calls[place] = call;
     int start = !post_armed;
     post_armed = 1;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
     if (start)
         rvx_ui_timer_start(&post_timer, POST_MS);
 }
@@ -115,7 +115,7 @@ void rvx_post_core(enum rvx_core_post place, void (*call)(void))
  * them for NULL. */
 void rvx_drop_posts(Pkg *p, const struct rvx_module *m)
 {
-    u32 irq = cfw_rvx_lock();
+    u32 irq = rvx_lock();
     u32 kept = 0;
     for (u32 i = 0; i < post_count; i++) {
         const struct post *c = posts + i;
@@ -126,5 +126,5 @@ void rvx_drop_posts(Pkg *p, const struct rvx_module *m)
         posts[kept++] = *c;
     }
     post_count = kept;
-    cfw_rvx_unlock(irq);
+    rvx_unlock(irq);
 }

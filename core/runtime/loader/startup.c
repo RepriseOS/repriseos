@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/internal.h"
 #include "runtime/runtime.h"
-#include "resident/cfw.h"
+#include "resident/string_equal.h"
 #include "osos.h"
 #include "resident/settings/store.h"
 #include "reprise.h"
@@ -23,16 +23,16 @@ struct startup {
 static int ordinary(const Pkg *p)
 {
     return p && p->manifest && !(p->manifest->flags & RVX_MANIFEST_LIBRARY) &&
-           !cfw_string_equal(p->id, RVX_MANAGER_ID);
+           !reprise_string_equal(p->id, RVX_MANAGER_ID);
 }
 
 /* 1 for a valid list, 0 for invalid contents, -1 when no file can be read.
  * A valid backup still counts after a read error on the primary; saving then
- * fails in cfw_records_save. */
+ * fails in reprise_records_save. */
 static int read_startup(struct startup *s)
 {
-    int status = cfw_records_load(PRIMARY, BACKUP, s->header, WORDS);
-    if ((status & CFW_RECORDS_BLOCKED) && (status & CFW_RECORDS_EMPTY))
+    int status = reprise_records_load(PRIMARY, BACKUP, s->header, WORDS);
+    if ((status & REPRISE_RECORDS_BLOCKED) && (status & REPRISE_RECORDS_EMPTY))
         return -1;
     if (s->header[2] == 16) {
         s->key = OFF1;
@@ -62,7 +62,7 @@ static int read_startup(struct startup *s)
 static u32 locate(const struct startup *s, const char *id)
 {
     for (u32 i = 0; i < s->size;) {
-        if (cfw_string_equal(s->ids + i, id))
+        if (reprise_string_equal(s->ids + i, id))
             return i;
         while (s->ids[i++]) {
         }
@@ -76,7 +76,7 @@ static void publish(const struct startup *s)
         p->disabled = p->saved_disabled = ordinary(p) && locate(s, p->id) < s->size;
 }
 
-void cfw_rvx_refresh_startup(void)
+void rvx_refresh_startup(void)
 {
     if (!rvx_packages)
         return;
@@ -152,7 +152,7 @@ static int save(int clear)
         s->header[2] = 24 + ((s->size + 3) & ~3u);
         ((int (*)(const char *, u32))ADDR_Directory_CreateWithParents)(
             "/Reprise/Data/Core", 0);
-        if (!cfw_records_save(PRIMARY, BACKUP, s->header, s[1].header, WORDS))
+        if (!reprise_records_save(PRIMARY, BACKUP, s->header, s[1].header, WORDS))
             goto done;
     }
     /* A switch the listener moved during the write differs from the file
@@ -255,7 +255,7 @@ int reprise_restart(void)
     } else if (reprise_restart_pending()) {
         if (trial)
             trial->restart();
-        cfw_restart_device();
+        reprise_restart_device();
     }
     return CONFLICT;
 }
