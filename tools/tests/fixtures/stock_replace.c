@@ -312,6 +312,17 @@ void rvx_pop_later(struct frame *f)
 
 static int waits;
 
+static struct frame *slideshow;
+
+struct frame *page_slideshow_below(uint32_t screen)
+{
+    return screen == RES_PhotosMenu_Screen ? slideshow : NULL;
+}
+
+void page_slideshow_makes_way(void *controller)
+{
+}
+
 void page_lock_opens(void *controller)
 {
 }
@@ -372,6 +383,7 @@ static const struct {
      RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
     {RES_ChargingMode_Screen, RV_STOCK_SCREEN_CHARGING, 0},
     {RES_NowPlaying_Idle_Screen, RV_STOCK_SCREEN_IDLE_CLOCK, 0},
+    {RES_PhotosMenu_Screen, RV_STOCK_SCREEN_PHOTOS, 0},
 };
 
 static struct apple controller_of(uint32_t screen)
@@ -679,6 +691,16 @@ static void test_locked_pop(void)
         assert(pops_passed == 1 && !controllers_popped && !page_asked.close);
     }
     apple_runs = 0;
+    /* The slideshow goes back to the canvas that opened it. */
+    f.stock_screen = 0;
+    slideshow = &f;
+    needs_combination = 0;
+    top = &above;
+    pops_passed = controllers_popped = 0;
+    pop(navigator, RES_PhotosMenu_Screen, 0, NULL);
+    assert(top == &own && controllers_popped == 1 && !pops_passed);
+    slideshow = NULL;
+    needs_combination = 1;
     /* Another screen's place still ends its pop. */
     f.stock_screen = RES_MainMenus_Music_Screen;
     top = &above;

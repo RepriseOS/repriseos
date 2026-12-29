@@ -48,4 +48,19 @@ int (rv_photo_album_get)(uint32_t album, struct rv_photo_album *info);
 int (rv_photo_picture_get)(rv_extension_handle self, uint32_t album, uint32_t photo,
                            int size, const void **bitmap);
 
+/* Opens Apple's slideshow of `album` above your canvas, which is on top, and starts it at
+ * `photo`. With Shuffle on in the settings of Photos Apple starts at another one. The
+ * settings of Photos also choose the time, the music, the transitions and TV Out.
+ *
+ * Menu goes back to the canvas. The slideshow stays on its last photo with Repeat off.
+ * This call is part of the library `pages`.
+ *
+ * RV_NOT_FOUND: there is no such album or photo.
+ * RV_NOT_READY: the library loads, a computer uses the disk, or the iPod is locked.
+ * RV_CONFLICT: Apple's Photos is open below the canvas.
+ * RV_BAD_CONTEXT: in a draw, `covered` or `uncovered` callback, or your canvas is not on
+ * top.
+ * RV_NO_MEMORY: Apple's screen did not open. */
+int (rv_photo_slideshow_open)(rv_extension_handle self, uint32_t album, uint32_t photo);
+
 #endif

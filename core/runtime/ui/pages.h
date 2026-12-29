@@ -47,6 +47,8 @@ struct rvx_pages_calls {
     /* The interface that drew the lock screen in front, NULL for none. Reads memory
      * only. */
     const Pkg *(*lock_drawer)(void);
+    /* The slideshow that `f` opened is over: `f` shows again, or it leaves. */
+    void (*slideshow_ended)(struct frame *f, int leaves);
 };
 /* The calls of the library, NULL while it is not loaded (library.c). A frame
  * with a `page` keeps the library loaded. */

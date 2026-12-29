@@ -133,6 +133,7 @@ exports = [
     { name = "rv_photo_album_count", since = "3.0" },
     { name = "rv_photo_album_get", since = "3.0" },
     { name = "rv_photo_picture_get", since = "3.0" },
+    { name = "rv_photo_slideshow_open", since = "3.0" },
     # Player and queue
     { name = "rv_player_get", since = "3.0" },
     { name = "rv_player_item", since = "3.0" },

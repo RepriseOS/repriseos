@@ -642,6 +642,7 @@ static const struct rvx_pages_calls calls = {
     wrap,        start, event,     refresh,        page_count,   progress,
     take_layout, dead,  free_page, forget_bitmaps, rows_changed, page_stand_in_closed,
     role,        page_lock_frame, page_lock_pass, page_lock_drawer,
+    page_slideshow_ended,
 };
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {

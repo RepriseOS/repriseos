@@ -151,9 +151,13 @@ static int idle(void)
 /* Only from Idle with the data volume the OS's: a sync or another disk-mode
  * step in progress would ignore the state steps after the library was
  * dropped, and App_StartMusicLoading returns early unless the arbiter's owner
- * is DiskClient. */
+ * is DiskClient. The slideshow of a canvas reads the photo database, which a reload
+ * frees. */
 static int ready(void)
 {
+    for (const struct frame *f = rvx_top; f; f = f->parent)
+        if (f->stock_above == STOCK_SLIDESHOW)
+            return 0;
     return rvx_ready() && rvx_top_controller() && idle() && !rvx_locked() &&
            RV_FIELD((void *)ADDR_StorageArbiter, StorageArbiter_owner, void *) ==
                (void *)ADDR_DiskClient;

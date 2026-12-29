@@ -83,7 +83,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | `rv_audio.h` | Shared [audio effect](audio.md) helpers: format check, `rv_fracmul`, `rv_saturate16`, handoff, fade and `struct rv_effect`; the limiter is in the `dsp` library |
 | `rv_media.h` | [Media items](media.md): the item, the player and a song model's rows |
 | `rv_player.h` | [Player and queue](player.md): the player's state, playing a list, the queue |
-| `rv_photos.h` | [Photos](photos.md): the photo albums and their pictures |
+| `rv_photos.h` | [Photos](photos.md): the photo albums, their pictures and the slideshow |
 | `rv_calendar.h` | [Calendars](calendar.md): the events between two times, the To Do's and their texts |
 | `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
 | `rv_contacts.h` | [Contacts](contacts.md): the number of contacts and the fields of one |

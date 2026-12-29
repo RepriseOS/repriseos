@@ -253,7 +253,7 @@ for (uint32_t i = 0; rv_menu_row(self, RV_MENU_EXTRAS, i, &row) == RV_OK; i++)
 - The canvas redraws when a row appears, goes or shows another value. Call `rv_ui_invalidate` yourself after `rv_player_order_set` or `rv_stock_setting_set`, for the values of Apple's rows.
 - `row.extension` is `""` for Apple's rows and `"reprise"` for those of RepriseOS.
 - Open your own canvas for `RV_MAIN_EXTRAS` when you draw Extras yourself, and for `RV_MAIN_SETTINGS` when you draw Settings.
-- Photos lists its Settings row and the rows of extensions. `RV_MAIN_PHOTOS` opens Apple's menu with the albums.
+- Photos lists its Settings row and the rows of extensions. `RV_MAIN_PHOTOS` opens Apple's menu with the albums. [`rv_photo_album_get`](photos.md) reads the albums.
 - Texts are valid until the next of these calls.
 - `rv_menu_row_select` takes the rows that are shown. `rv_stock_screen_open` also opens Apple's hidden ones.
 
@@ -295,6 +295,7 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 | `RV_STOCK_SCREEN_AUDIOBOOKS` | the audiobooks |
 | `RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS` | the chapters of an audiobook that has two or more. Any other plays when it is chosen |
 | `RV_STOCK_SCREEN_MOVIES` | the movies |
+| `RV_STOCK_SCREEN_PHOTOS` | the albums of [Photos](photos.md). An iPod without photos shows the page `"empty"` |
 | `RV_STOCK_SCREEN_TV_SHOWS`, `RV_STOCK_SCREEN_TV_EPISODES` | the TV shows, the episodes of a show or a season |
 | `RV_STOCK_SCREEN_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
 | `RV_STOCK_SCREEN_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |

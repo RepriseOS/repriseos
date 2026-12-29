@@ -61,6 +61,7 @@ static const struct {
                                                  RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
     [RV_STOCK_SCREEN_CHARGING] = {RES_ChargingMode_Screen, 0},
     [RV_STOCK_SCREEN_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
+    [RV_STOCK_SCREEN_PHOTOS] = {RES_PhotosMenu_Screen, 0},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -381,6 +382,7 @@ static u32 on_push(void *navigator, void *controller, u32 flags, const void *nex
     const void *top = rvx_top_controller(), *hidden = top == hidden_top ? top : NULL;
     hidden_top = NULL;
     page_lock_opens(controller);
+    page_slideshow_makes_way(controller);
     void *stand_in = page_stand_in_aside();
     u32 result = push(navigator, controller, flags, next);
     page_stand_in_back(stand_in);
@@ -410,7 +412,10 @@ static int on_stack(u32 screen)
 static u32 on_pop_until(void *navigator, u32 screen, u32 count, const void *next)
 {
     int locks = screen == RES_MainMenus_Main_Screen && rvx_combination_needed();
-    struct frame *f = count || locks ? NULL : stand_in(screen);
+    /* The slideshow asks for the album list, which can be closed. */
+    struct frame *f = count || locks ? NULL : page_slideshow_below(screen);
+    if (!f && !count && !locks)
+        f = stand_in(screen);
     if (!f && !count && page_apple_runs() && !on_stack(screen)) {
         page_asked.close = 1;
         return 0;

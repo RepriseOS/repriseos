@@ -282,6 +282,8 @@ static PATCH_ARM u32 canvas_activate(void *controller, u32 entering)
     f = rvx_frame_of(controller);
     if (!f || !f->covered || f->leaving || f->ctx.leaving)
         return result;
+    if (f->stock_above == STOCK_SLIDESHOW)
+        rvx_pages_library()->slideshow_ended(f, 0);
     f->covered = f->stock_above = 0;
     if (f->pop_pending)
         rvx_pop_later(f);

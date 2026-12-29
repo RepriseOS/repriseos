@@ -216,7 +216,7 @@ rv_gfx_bitmap(6, y, cover);
 | Returns | When |
 |---|---|
 | `RV_OK` | the reload started |
-| `RV_NOT_READY` | a sync, disk mode or a load is in progress, the iPod is locked, or the first screen has yet to open |
+| `RV_NOT_READY` | a sync, disk mode, a load or a [slideshow](photos.md#slideshow) of a canvas is in progress, the iPod is locked, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the loading screen fails to open |
 
 Call it when the extension's import hooks missed a library that loaded before the extension started. Its hooks then see every record.
@@ -232,7 +232,7 @@ Call it when the extension's import hooks missed a library that loaded before th
 |---|---|
 | `RV_OK` | the dialog opened |
 | `RV_CONFLICT` | the dialog is open |
-| `RV_NOT_READY` | the library is busy, the iPod is locked, or the first screen has yet to open |
+| `RV_NOT_READY` | the library is busy, a slideshow of a canvas is open, the iPod is locked, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the dialog fails to open |
 | `RV_BAD_ARGUMENT` | `title` is NULL |
 

@@ -68,6 +68,15 @@ static inline int page_take_interface(const Pkg *p)
 
 /* stock.c */
 int page_choose_stock(u32 item);
+/* RV_OK when a screen of Apple's can open above the one on top. `page_opening` is set
+ * while one does: `covered` runs inside the push. */
+int page_may_open(void);
+extern uint8_t page_opening;
+/* The canvas that opened Apple's slideshow, when a pop asks for its album list. */
+struct frame *page_slideshow_below(u32 screen);
+void page_slideshow_ended(struct frame *f, int leaves);
+/* `controller` is about to open. Apple's album list opens a session of its own. */
+void page_slideshow_makes_way(void *controller);
 /* Whether page_choose_stock opens this row of Music, Extras, Videos or Photos. */
 int page_opens_row(u32 item);
 /* The text of Apple's Settings row `item` that goes to `destination`

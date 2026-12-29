@@ -306,13 +306,20 @@ static int player_stopped(void)
                      Method)(player);
 }
 
+uint8_t page_opening;
+
+int page_may_open(void)
+{
+    if (rvx_drawing || page_opening)
+        return RV_BAD_CONTEXT;
+    return pages_busy() || !rvx_top_controller() || rvx_locked() ? RV_NOT_READY : RV_OK;
+}
+
 int page_choose_stock(u32 item)
 {
-    static uint8_t opening; /* `covered` runs inside the push */
-    if (rvx_drawing || opening)
-        return RV_BAD_CONTEXT;
-    if (pages_busy() || !rvx_top_controller() || rvx_locked())
-        return RV_NOT_READY;
+    int may = page_may_open();
+    if (may != RV_OK)
+        return may;
     const struct pushed *pushed = pushed_by(item);
     item = main_copy(item);
     /* Now Playing opens without a song too, which Apple's menu never does. */
@@ -335,11 +342,11 @@ int page_choose_stock(u32 item)
     if (instant)
         *saved = Transition_Instant;
     u32 slides = f && f->screen->kind == RV_SCREEN_KIND_CANVAS ? rvx_slide_begin(1) : 0;
-    opening = 1;
+    page_opening = 1;
     int result = setting  ? choose_setting(item)
                  : pushed ? choose_pushed(pushed)
                           : choose_main(item, slides != 0);
-    opening = 0;
+    page_opening = 0;
     rvx_slide_end(slides);
     if (f && rvx_top_controller() == top)
         f->stock_above = 0;

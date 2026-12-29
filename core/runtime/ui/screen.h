@@ -233,7 +233,8 @@ struct frame {
     u32 stock_screen;
     void *stock_controller;
 };
-enum { STOCK_SETTING = 1, STOCK_MAIN }; /* `stock_above`: by which menu's row */
+/* `stock_above`: by which menu's row, or rv_photo_slideshow_open. */
+enum { STOCK_SETTING = 1, STOCK_MAIN, STOCK_SLIDESHOW };
 extern struct frame *rvx_top;
 /* Apple's screen the next frame opens in place of. While `opening`, a pop waits
  * for the message loop: the push can come from a controller that a pop frees. */

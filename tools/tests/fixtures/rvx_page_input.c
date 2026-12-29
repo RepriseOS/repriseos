@@ -53,6 +53,7 @@ void page_lock_pass(void) {}
 const Pkg *page_lock_drawer(void) { return NULL; }
 void page_lock_forget_bitmaps(void) {}
 void page_lock_give_up(void) {}
+void page_slideshow_ended(struct frame *f, int leaves) { (void)f, (void)leaves; }
 int page_choose_stock(u32 item) { (void)item; return 0; }
 void page_read_rows(struct frame *f) { (void)f; }
 int page_read_bar(struct frame *f) { (void)f; return 0; }

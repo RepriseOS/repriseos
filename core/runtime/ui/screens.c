@@ -901,6 +901,8 @@ PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving)
     u32 result = stock(controller, leaving);
     if (f && f->screen->kind == RV_SCREEN_KIND_CANVAS && !f->covered)
         rvx_canvas_leaves();
+    if (f && leaving && f->stock_above == STOCK_SLIDESHOW)
+        rvx_pages_library()->slideshow_ended(f, 1);
     if (f && leaving)
         f->leaving = 1;
     /* Without `leaving` another screen came over this one. */
