@@ -170,10 +170,11 @@ void rvx_library_steps(int (*skip)(void *), void *arg)
 {
     int reload = next_load == LOAD_RELOAD, run = pending();
     /* Library_LoadDatabases mounts the volumes itself; a second mount is
-     * harmless. The steps need them earlier. */
-    if (run) {
+     * harmless. The eject request and the steps need them earlier. */
+    if (run || next_load == LOAD_DISK_MODE) {
         NATIVE_CALL(Library_MountBuiltInVolume)();
-        run = !skip(arg);
+        if (next_load == LOAD_DISK_MODE && skip(arg))
+            run = 0;
     }
     next_load = LOAD_OTHER;
     for (u32 i = 0; run && i < step_count; i++) {

@@ -5,7 +5,7 @@
 use super::{read_bounded, CliResult};
 use std::{
     fs::{self, File},
-    io::{self, Read, Write},
+    io::{self, Read, Seek, SeekFrom, Write},
     path::{Path, PathBuf},
     process::Command,
     thread::sleep,
@@ -340,6 +340,50 @@ pub(super) fn eject(volume: &Path) -> CliResult<()> {
     }
 }
 
+const REBOOT_REQUEST: &str = "iPod_Control/Device/RepriseReboot1.req";
+
+/// Check the installed core before replacing it. The installer uses the same
+/// path in the resident payload to recognize reboot-on-eject support.
+pub(super) fn supports_eject_restart(volume: &Path) -> bool {
+    fn check(mut file: File) -> io::Result<bool> {
+        const PATH: &[u8] = b"iPod_Control\\Device\\RepriseReboot1.req\0";
+        // Only read the tail containing the payload over USB.
+        let start = file.metadata()?.len().saturating_sub(1 << 20);
+        file.seek(SeekFrom::Start(start))?;
+        let mut bytes = Vec::new();
+        file.take(1 << 20).read_to_end(&mut bytes)?;
+        Ok(bytes.windows(PATH.len()).any(|part| part == PATH))
+    }
+    File::open(volume.join(FIRMWARE).join("reprise.bin"))
+        .and_then(check)
+        .unwrap_or(false)
+}
+
+/// Arm the restart only after every install write succeeded. Never overwrite
+/// an existing file or leave our request on a still-mounted failed eject.
+fn request_restart(volume: &Path, eject: impl FnOnce(&Path) -> CliResult<()>) -> CliResult<()> {
+    let path = volume.join(REBOOT_REQUEST);
+    let mut file = File::create_new(&path)?;
+    let written = file.write_all(b"RBR1").and_then(|_| file.sync_all());
+    drop(file);
+    if let Err(error) = written {
+        let _ = fs::remove_file(path);
+        return Err(error.into());
+    }
+    if let Err(error) = eject(volume) {
+        if is_ipod(volume) && read_bounded(&path, 4).is_ok_and(|bytes| bytes == b"RBR1") {
+            fs::remove_file(path)
+                .map_err(|e| format!("{error}. Could not cancel the restart request: {e}"))?;
+        }
+        return Err(error);
+    }
+    Ok(())
+}
+
+pub(super) fn eject_and_restart(volume: &Path) -> CliResult<()> {
+    request_restart(volume, eject)
+}
+
 /// loader.bin starts only the iPod it was built for.
 fn check_loader(volume: &Path, bytes: &[u8]) -> CliResult<()> {
     let installed = read_bounded(volume.join(FIRMWARE).join(LOADER), MAX_FILE)
@@ -461,6 +505,31 @@ mod tests {
         let mut bytes = vec![0; LOADER_BYTES];
         bytes[LOADER_IDENTITY[0].start] = serial;
         bytes
+    }
+
+    #[test]
+    fn restart_on_eject_requires_support_and_cancels_on_failure() {
+        let ipod = Folder::ipod("restart");
+        let root = &ipod.0;
+        let path = root.join(REBOOT_REQUEST);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        assert!(!supports_eject_restart(root));
+        ipod.file(
+            "Reprise/Firmware/reprise.bin",
+            b"iPod_Control\\Device\\RepriseReboot1.req\0",
+        );
+        assert!(supports_eject_restart(root));
+        assert!(request_restart(root, |_| {
+            assert_eq!(fs::read(&path).unwrap(), b"RBR1");
+            Err("busy".into())
+        })
+        .is_err());
+        assert!(!path.exists());
+        request_restart(root, |_| Ok(())).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"RBR1");
+        fs::write(&path, b"other").unwrap();
+        assert!(request_restart(root, |_| panic!()).is_err());
+        assert_eq!(fs::read(path).unwrap(), b"other");
     }
 
     #[test]

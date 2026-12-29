@@ -588,6 +588,8 @@ fn eject_unmounted() -> CliResult<()> {
 fn install(args: &Args, files: &[String], restart: bool, json: bool) -> CliResult<()> {
     let items = volume::read_items(files)?;
     let path = mount(args)?;
+    let needed = items.iter().any(volume::Item::needs_restart);
+    let on_eject = needed && restart && volume::supports_eject_restart(&path);
     volume::install(&path, &items)?;
     let paths: Vec<_> = items.iter().map(volume::Item::path).collect();
     let mut out = io::stdout().lock();
@@ -597,15 +599,29 @@ fn install(args: &Args, files: &[String], restart: bool, json: bool) -> CliResul
         }
         out.flush()?;
     }
-    let debugger = unmount(&path)?;
-    let needed = items.iter().any(volume::Item::needs_restart);
-    let boot = match debugger {
-        Some(mut debugger) if needed && restart => {
-            debugger.reset()?;
-            let mut debugger = debugger.reconnect(RECONNECT_TIMEOUT)?;
-            Some((debugger.boot_times()?, debugger.info().clock_hz))
+    let reconnect = if on_eject {
+        Debugger::open(None).ok()
+    } else {
+        None
+    };
+    let restarting = if let Some(debugger) = reconnect {
+        eprintln!("Restarting the iPod on eject");
+        volume::eject_and_restart(&path)?;
+        Some(debugger)
+    } else {
+        match unmount(&path)? {
+            Some(mut debugger) if needed && restart => {
+                debugger.reset()?;
+                Some(debugger)
+            }
+            _ => None,
         }
-        _ => None,
+    };
+    let boot = if let Some(debugger) = restarting {
+        let mut debugger = debugger.reconnect(RECONNECT_TIMEOUT)?;
+        Some((debugger.boot_times()?, debugger.info().clock_hz))
+    } else {
+        None
     };
     if json {
         drop(out);
