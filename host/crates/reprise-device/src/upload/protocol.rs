@@ -220,6 +220,7 @@ pub(super) fn helper_error(rc: i32, errno: u32) -> Error {
         -324 => "Unsupported or inconsistent HFS+ volume or catalog",
         -325 => "HFS+ disk read, write, or verification failed",
         -326 => "The HFS+ volume was not cleanly unmounted. Mount it on the Mac, then eject it before entering DFU",
+        -327 => "The iPod's disk did not confirm the last writes",
         -330 => "Failed to locate or validate the HFS+ partition in the Apple Partition Map",
         -331 => "Unsupported HFS+ volume signature or version",
         -332 => "HFS+ volume is marked inconsistent",
