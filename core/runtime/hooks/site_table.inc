@@ -420,7 +420,7 @@
     {RV_SITE_EQ_ResourceTable_literal, SITE_EQ_ResourceTable_literal,
      ADDR_EQ_Presets, WORD, 0, 0, 0x0},
     {RV_SITE_MediaList_OnTheGoAdd_call, SITE_MediaList_OnTheGoAdd_call,
-     0xebfbe709, CALL, 0, 4, 0x0},
+     0xebfbe709, CALL, 1, 4, 0x0},
     {RV_SITE_PodcastEpisodes_CancelAppend_call, SITE_PodcastEpisodes_CancelAppend_call,
      0xebfcc65e, CALL, 1, 4, 0x0},
     {RV_SITE_PodcastEpisodes_Action_slot, SITE_PodcastEpisodes_Action_slot,

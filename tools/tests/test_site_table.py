@@ -15,6 +15,8 @@ from recipe import rvx_sites  # noqa: E402
 
 TABLE = ROOT / "core/runtime/hooks/site_table.inc"
 SITES = ROOT / "rvx-sdk/rv_sites.h"
+HOOK = re.compile(r"\bRV_(?:CORE_)?SITE_\w+")
+CHAIN = re.compile(r"\{(RV_(?:CORE_)?SITE_\w+),[^,]+,[^,]+,\s*\w+,\s*([01]),")
 ROW = re.compile(r"\{RV_SITE_(\w+),\s*([^,]+),")
 PROGRAM = """
 #include <stdint.h>
@@ -56,6 +58,21 @@ class SiteTableTests(unittest.TestCase):
             )
             output = subprocess.check_output([str(binary)], text=True)
         cls.rows = [tuple(map(int, line.split())) for line in output.splitlines()]
+
+    def test_shared_sites_take_several_hooks(self):
+        """A site that two files of the core hook has `chain` set. A site without
+        it refuses the second hook."""
+        users = {}
+        for source in (ROOT / "core/runtime").rglob("*.c"):
+            for name in set(HOOK.findall(source.read_text())):
+                users.setdefault(name, []).append(source.name)
+        tables = TABLE.read_text() + TABLE.with_name("site_table_core.inc").read_text()
+        chains = dict(CHAIN.findall(tables))
+        shared = {name: files for name, files in users.items() if len(files) > 1}
+        self.assertIn("RV_CORE_SITE_Model_Notify_entry", shared)
+        self.assertIn("RV_SITE_MediaList_OnTheGoAdd_call", shared)
+        for name, files in shared.items():
+            self.assertEqual(chains[name], "1", (name, files))
 
     def test_every_row_names_its_site(self):
         self.assertEqual(len(self.names), len(self.rows))
