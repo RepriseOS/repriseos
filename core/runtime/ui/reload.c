@@ -170,6 +170,11 @@ static int reload(Pkg *p, const char *title)
     rvx_library_reloading(p);
     reloading = 1;
     NATIVE_CALL(App_PrepareDiskMode)(a);
+    /* That stopped the player and freed the songs, but the Now Playing model
+     * still has the last one. Its progress bar would read the freed song when the
+     * next one starts. Before real disk mode DiskMode_ClientsAllowEntry drops the
+     * item, and this reload does not run it. */
+    rvx_refresh_now_playing();
     reloading = 0;
     NATIVE_CALL(App_SetDiskModeState)(a, DiskModeState_Requested);
     NATIVE_CALL(App_SetDiskModeState)(a, DiskModeState_Waiting);
