@@ -13,15 +13,17 @@ typedef void (*ListFn)(const char *, int, void *);
 #define NATIVE_CALL(name) ((__typeof__(&name))ADDR_##name)
 
 /* Code and constants only the boot uses. They lie at the end of the runtime's
- * image, and rvx_boot frees them when it returns. Nothing else may refer to
+ * image, and rvx_boot_end frees them when the UI starts. Nothing else may refer to
  * them, which the build checks. A hook the core binds may be one: a binding
  * without an extension only tests its pointer. */
 #ifdef __arm__
 #define RVX_BOOT __attribute__((noinline, section(".rvx.boot.text")))
 #define RVX_BOOT_DATA __attribute__((section(".rvx.boot.rodata")))
+#define RVX_BOOT_STATE __attribute__((section(".rvx.boot.data")))
 #else
 #define RVX_BOOT
 #define RVX_BOOT_DATA
+#define RVX_BOOT_STATE
 #endif
 
 struct rvx_hook {
@@ -225,6 +227,7 @@ void rvx_count_alloc(Pkg *p, u32 bytes);
 void rvx_count_free(Pkg *p, u32 bytes);
 /* The runtime image without what only the boot uses. */
 u32 rvx_kept_bytes(void);
+void rvx_boot_end(void);
 /* That and the heap of the runtime's own screens. */
 u32 rvx_core_bytes(void);
 
@@ -599,6 +602,12 @@ void rvx_library_disk_mode(void);
 void rvx_library_reloading(Pkg *);
 /* The lock around the glyph work of Apple's fonts (font_lock.c). */
 void rvx_font_lock_bind(void);
+/* boot_progress.c */
+void rvx_boot_progress_bind(void);
+void rvx_boot_progress_extensions(u32 done, u32 total);
+void rvx_boot_progress_layout(void);
+void rvx_boot_progress_disk(void);
+void rvx_boot_progress_end(void);
 /* The core pool's and every extension's characters in every font. UI task. */
 void rvx_text_build(void);
 int rvx_decode(const uint8_t *, u32, uint8_t *, u32);

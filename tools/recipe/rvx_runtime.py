@@ -37,8 +37,8 @@ def relocation_words(raw, mirror, base, memory_size):
 
 def check_boot_references(raw, moved, symbols, kept):
     """`moved` is the image with its boot part (RVX_BOOT, core/runtime/internal.h)
-    further on. In the part that stays only rvx_boot, which runs and frees the
-    boot part, may differ."""
+    further on. In the part that stays only rvx_boot, which runs the boot
+    part, may differ."""
     names = sorted(
         (address & ~1, name)
         for name, address in symbols.items()
@@ -244,7 +244,7 @@ SECTIONS {
      * linker's stubs for the code above out of it. */
     __rvx_boot_start = .;
     . += RVX_BOOT_GAP;
-    .boot : { *(.rvx.boot.text) *(.glue_7*) *(.rvx.boot.rodata) . = ALIGN(4); }
+    .boot : { *(.rvx.boot.text) *(.glue_7*) *(.rvx.boot.rodata) *(.rvx.boot.data) . = ALIGN(4); }
     __runtime_end = .;
     /DISCARD/ : { *(.comment) *(.ARM.attributes) *(.ARM.exidx*) *(.ARM.extab*) }
 }
