@@ -54,21 +54,6 @@ void rvx_input_covered(const struct frame *f)
         p->used = 1;
 }
 
-int rvx_slide(struct frame *f, int steps)
-{
-    const struct screen *s = rvx_page_of(f);
-    int value = rvx_shown_value(f->ctx.self, s->choice.key);
-    int last = (int)s->choice.count - 1;
-    if (last < 0)
-        return 0;
-    value = value < 0 ? 0 : value > last ? last : value;
-    int next = value + steps < 0 ? 0 : value + steps > last ? last : value + steps;
-    if (next == value)
-        return 0;
-    rvx_set_int(f->ctx.self, s->choice.key, next);
-    return 1;
-}
-
 static int key_of(u32 key)
 {
     switch (key) {

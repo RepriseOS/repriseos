@@ -148,8 +148,10 @@ enum rv_setting_type {
 
 /* A declared setting: the core applies `fallback` when the store has no record
  * and clears the record on Reset All Settings. An RV_ROW_SETTING row shows a
- * bool or an int without `labels` as On or Off and flips it between 0 and 1;
- * an int with `labels` shows the chosen label (nothing for a multi-choice) and
+ * bool or an int without `labels` and `step` as On or Off and flips it between 0 and 1.
+ * An int with a `step` is a range (RV_SETTING_RANGE). Its row shows the number.
+ * With RV_SCREEN_KIND_SLIDER as `screen` the row opens a slider.
+ * An int with `labels` shows the chosen label (nothing for a multi-choice) and
  * steps to the next one, or with one of these kinds as `screen` opens a
  * screen of that kind titled `label`:
  * RV_SCREEN_KIND_CHOICE (the value is the chosen index), RV_SCREEN_KIND_SLIDER
@@ -169,7 +171,7 @@ struct rv_setting {
     int32_t minimum;
     int32_t maximum;
     rv_text_id label;
-    uint16_t reserved;
+    uint16_t step; /* of a range (RV_SETTING_RANGE), else 0 */
     const rv_text_id *labels; /* one per value; at most 32 for a multi-choice */
     uint32_t label_count;
     const rv_text_id *captions; /* one per label, or NULL; a 0 entry shows the label */
@@ -178,14 +180,14 @@ struct rv_setting {
      * choice or multi-choice screen and a stepping row skips it. Outside a
      * multi-choice, a stored value that is hidden reads as the fallback, or
      * as the first shown value when that is hidden too, on rows, panes and in
-     * rv_setting_int_get. A slider shows every value. */
-    int (*available)(const struct rv_context *ctx, uint32_t value);
+     * rv_setting_int_get. A slider and a range show every value. */
+    int (*available)(const struct rv_context *ctx, int32_t value);
     /* The label or caption of value `value` as it is now; NULL keeps the
-     * declared one. Asked with only ctx->self set whenever a row, pane or
+     * declared one, or the number of a range. Asked with only ctx->self set whenever a row, pane or
      * screen shows the value: rows and a slider for the label, a pane with
      * caption_setting and a choice screen's pane for the caption. */
-    const char *(*label_text)(const struct rv_context *ctx, uint32_t value);
-    const char *(*caption_text)(const struct rv_context *ctx, uint32_t value);
+    const char *(*label_text)(const struct rv_context *ctx, int32_t value);
+    const char *(*caption_text)(const struct rv_context *ctx, int32_t value);
 };
 
 enum rv_row_kind {
@@ -268,7 +270,7 @@ enum rv_screen_kind {
                                the int setting `choice.key` and pops */
     RV_SCREEN_KIND_MULTI_CHOICE, /* a checkmark per label; bit n of the int setting `choice.key`
                                is label n (at most 32), Select flips it */
-    RV_SCREEN_KIND_SLIDER,       /* a bar over `choice.labels`; wheel and Previous/Next change
+    RV_SCREEN_KIND_SLIDER,       /* a bar over the setting's labels or range; wheel and Previous/Next change
                                the int setting `choice.key` */
     RV_SCREEN_KIND_TEXT,         /* the paragraphs of `text` */
     RV_SCREEN_KIND_CANVAS,       /* the extension draws and reads input */

@@ -356,8 +356,8 @@ static int present(struct frame *f, void *parent)
             rvx_row_of_choice(f, rvx_shown_value(f->ctx.self, f->screen->choice.key));
         f->selected = row >= 0 && (u32)row < rvx_row_count(f) ? (u32)row : 0;
     } else if (f->screen->kind == RV_SCREEN_KIND_SLIDER) {
-        u32 value = rvx_shown_value(f->ctx.self, f->screen->choice.key);
-        f->selected = value < f->screen->choice.count ? value : 0;
+        f->selected = rvx_shown_position(
+            f->ctx.self, rvx_declaration(f->ctx.self, f->screen->choice.key));
     }
     if (rvx_pages_library())
         rvx_pages_library()->wrap(f);

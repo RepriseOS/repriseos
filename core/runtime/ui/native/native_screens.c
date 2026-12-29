@@ -222,8 +222,17 @@ const char *rvx_choice_text(const struct frame *f, u32 index, int caption)
     const struct screen *d = rvx_page_of(f);
     const struct rvx_setting *s =
         f->ctx.self ? rvx_declaration(f->ctx.self, d->choice.key) : NULL;
+    if (d->kind == RV_SCREEN_KIND_SLIDER) {
+        if (index >= rvx_positions(s))
+            return "";
+        /* The value itself can lie between two steps. */
+        int32_t value = index == rvx_shown_position(f->ctx.self, s)
+                            ? rvx_shown_value(f->ctx.self, s->key)
+                            : rvx_position_value(s, index);
+        return rvx_value_text(f->ctx.self, s, value, caption);
+    }
     if (s && index < s->label_count)
-        return rvx_value_text(f->ctx.self, s, index, caption);
+        return rvx_value_text(f->ctx.self, s, (int32_t)index, caption);
     return rvx_text(f->ctx.self, d->choice.labels[index]);
 }
 
@@ -356,10 +365,8 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         text = id == rows ? screen_text(f, d->progress.message, d->progress.message_text)
                           : screen_text(f, d->progress.detail, d->progress.detail_text);
     } else if (d->kind == RV_SCREEN_KIND_SLIDER && id - rows < 2) {
-        u32 count = d->choice.count;
-        u32 value = (u32)rvx_shown_value(f->ctx.self, d->choice.key);
-        if (value >= count)
-            value = 0;
+        const struct rvx_setting *s = rvx_declaration(f->ctx.self, d->choice.key);
+        u32 count = rvx_positions(s), value = rvx_shown_position(f->ctx.self, s);
         if (id == rows && type == Property_Control) {
             f->range[0] = value;
             f->range[1] = 0;
@@ -369,7 +376,7 @@ int rvx_native_property(u32 type, u32 id, uintptr_t *out)
         }
         if (id != rows + 1 || type != Property_String)
             return 0;
-        text = count ? rvx_choice_text(f, value, 0) : "";
+        text = rvx_choice_text(f, value, 0);
     } else if (d->kind == RV_SCREEN_KIND_LIST && index < d->list.count) {
         const struct row *row = d->list.rows + index;
         if (type == Property_Count) {

@@ -61,9 +61,11 @@
 #define RV_SCREEN_MULTI_CHOICE(id_, title_, key_, labels_, ...)                                 \
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_MULTI_CHOICE,                       \
      .choice = {(key_), 0, (labels_), RV_COUNT(labels_)} __VA_OPT__(, ) __VA_ARGS__}
-#define RV_SCREEN_SLIDER(id_, title_, key_, labels_, ...)                                       \
+/* Over an RV_SETTING_SLIDER, an RV_SETTING_LABELLED or an RV_SETTING_RANGE. The setting
+ * gives the texts. */
+#define RV_SCREEN_SLIDER(id_, title_, key_, ...)                                                \
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_SLIDER,                             \
-     .choice = {(key_), 0, (labels_), RV_COUNT(labels_)} __VA_OPT__(, ) __VA_ARGS__}
+     .choice = {.key = (key_)} __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SCREEN_STOCK(id_, title_, screen_, ...)                                              \
     {.id = (id_), .title = (title_), .kind = RV_SCREEN_KIND_STOCK,                              \
      .stock = {(screen_)} __VA_OPT__(, ) __VA_ARGS__}
@@ -145,6 +147,18 @@
     {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = RV_SCREEN_KIND_SLIDER,               \
      .fallback = (fallback_), .maximum = RV_COUNT(labels_) - 1, .label = (label_),              \
      .labels = (labels_), .label_count = RV_COUNT(labels_) __VA_OPT__(, ) __VA_ARGS__}
+/* A number from `minimum_` to `maximum_` on a slider that moves by `step_`. Rows show
+ * the number, or what `.label_text = fn` returns for it. */
+#define RV_SETTING_RANGE(key_, label_, fallback_, minimum_, maximum_, step_, ...)               \
+    {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = RV_SCREEN_KIND_SLIDER,               \
+     .fallback = (fallback_), .minimum = (minimum_), .maximum = (maximum_), .label = (label_),  \
+     .step = (step_) + 0 * sizeof(struct {                                                      \
+                 char unused;                                                                   \
+                 _Static_assert((step_) > 0 && (step_) <= 0xffff && (minimum_) < (maximum_) &&  \
+                                    ((long long)(maximum_) - (minimum_)) / (step_) < 0x3fffff,  \
+                                "a range needs a step of 1 to 65535, a minimum below its "      \
+                                "maximum and less than 4194303 steps");                         \
+             }) __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SETTING_MULTI(key_, label_, fallback_, labels_, ...)                                 \
     {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = RV_SCREEN_KIND_MULTI_CHOICE,         \
      .fallback = (fallback_), .label = (label_), .labels = (labels_),                           \

@@ -35,7 +35,8 @@ int rvx_present(struct frame *f, void *parent) { (void)f, (void)parent; abort();
 int rvx_set_int(Pkg *p, uint16_t k, int32_t v) { (void)p, (void)k, (void)v; abort(); }
 int32_t rvx_shown_value(Pkg *p, uint16_t k) { (void)p, (void)k; abort(); }
 void *rvx_top_controller(void) { abort(); }
-int rvx_value_shown(Pkg *p, const struct rvx_setting *s, u32 v) { (void)p, (void)s, (void)v; abort(); }
+u32 rvx_positions(const struct rvx_setting *s) { (void)s; abort(); }
+int rvx_value_shown(Pkg *p, const struct rvx_setting *s, int32_t v) { (void)p, (void)s, (void)v; abort(); }
 int rvx_write_setting(Pkg *p, uint16_t k, uint8_t t, const void *v, u32 n)
 {
     (void)p, (void)k, (void)t, (void)v, (void)n;

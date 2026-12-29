@@ -29,11 +29,7 @@ static uint32_t ui_key(void *event)
 #include "../../../core/runtime/ui/pages.h"
 #undef _Static_assert
 
-int32_t rvx_shown_value(Pkg *p, uint16_t key)
-{
-    (void)p, (void)key;
-    return 0;
-}
+int rvx_slide(struct frame *f, int steps) { (void)f, (void)steps; return 0; }
 int rvx_set_int(Pkg *p, uint16_t key, int32_t n)
 {
     (void)p, (void)key, (void)n;

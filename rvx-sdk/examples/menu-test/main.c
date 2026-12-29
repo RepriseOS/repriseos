@@ -3,7 +3,7 @@
 #include "rv_canvas.h"
 #include "rv_ui.h"
 
-enum { MODE = 1, LEVEL, FLAGS, SWITCH, PLAYING };
+enum { MODE = 1, LEVEL, FLAGS, SWITCH, PLAYING, RANGE };
 /* Every text is a key of translations/en.toml; the track names are data. */
 static const rv_text_id labels[] = {RV_TEXT(choices, first), RV_TEXT(choices, second),
                                     RV_TEXT(choices, third)};
@@ -128,6 +128,7 @@ static int input(const struct rv_context *ctx, const struct rv_input *event)
 static const struct rv_setting settings[] = {
     RV_SETTING_CHOICE(MODE, RV_TEXT(choice), 1, labels),
     RV_SETTING_SLIDER(LEVEL, RV_TEXT(slider), 2, levels),
+    RV_SETTING_RANGE(RANGE, RV_TEXT(range), 0, -12, 12, 1),
     RV_SETTING_MULTI(FLAGS, RV_TEXT(multiple_choice), 5, labels),
     RV_SETTING_BOOL(SWITCH, RV_TEXT(switch), 0),
     RV_SETTING_INT(PLAYING, RV_TEXT(current_track), 2, 0, RV_COUNT(tracks) - 1),
@@ -157,6 +158,7 @@ static const struct rv_row pickers[] = {
     RV_ROW_PUSH(RV_TEXT(full_choice), "full"),
     RV_ROW_SETTING(RV_TEXT(multiple_choice), FLAGS),
     RV_ROW_SETTING(RV_TEXT(slider), LEVEL),
+    RV_ROW_SETTING(RV_TEXT(range), RANGE),
     RV_ROW_SETTING(RV_TEXT(switch), SWITCH),
     RV_ROW_ACTION(RV_TEXT(toggle_switch), toggle),
     RV_ROW_INFO(RV_TEXT(switch_state), status),

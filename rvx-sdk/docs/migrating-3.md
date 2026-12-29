@@ -165,6 +165,13 @@ These calls take the extension's handle first.
 | `ctx->item` of `struct rv_context` | `ctx->selection`, see [What a context menu opened on](#what-a-context-menu-opened-on) |
 | `.menus_high` of `struct rv_menu_entry` | `.menus` holds every menu. `RV_MENU_BIT` gives a `uint32_t` |
 
+### Settings (`rv_api.h`, `rv_ui.h`)
+
+| 2.x | 3.0 |
+|---|---|
+| `uint32_t value` of `.available`, `.label_text` and `.caption_text` of a setting | `int32_t value` |
+| `RV_SCREEN_SLIDER(id, title, key, labels)` | `RV_SCREEN_SLIDER(id, title, key)`. The setting gives the labels: declare it with `RV_SETTING_SLIDER`, `RV_SETTING_LABELLED` or `RV_SETTING_RANGE` |
+
 ### Media (`rv_media.h`, `rv_api.h`)
 
 | 2.x | 3.0 |

@@ -31,7 +31,7 @@ static const struct rv_row rows[] = {
 
 ## Settings
 
-`RV_SETTING_BOOL`, `RV_SETTING_INT`, `RV_SETTING_LABELLED`, `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` and `RV_SETTING_MULTI` declare a setting. The last four take its labels. An `RV_ROW_SETTING` row shows it. Choice, multi-choice and slider settings get a generated screen. See [Settings](settings.md).
+`RV_SETTING_BOOL`, `RV_SETTING_INT`, `RV_SETTING_RANGE`, `RV_SETTING_LABELLED`, `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` and `RV_SETTING_MULTI` declare a setting. The last four take its labels. An `RV_ROW_SETTING` row shows it. Range, choice, multi-choice and slider settings get a generated screen. See [Settings](settings.md).
 
 ## Screens
 
@@ -39,7 +39,7 @@ static const struct rv_row rows[] = {
 |---|---|
 | `RV_SCREEN_LIST(id, title, rows)` | a menu, full width or beside the Settings preview pane as the screen it opens from decides; `.layout` overrides |
 | `RV_SCREEN_LIST_PANES(id, title, rows, panes)` | the same with an `rv_pane` per row, shown while the row is highlighted; see [List panes](#list-panes) |
-| `RV_SCREEN_CHOICE(id, title, key, labels)`, `RV_SCREEN_MULTI_CHOICE(...)`, `RV_SCREEN_SLIDER(...)` | a screen over the setting `key`, with its own title; see [Setting screens](#setting-screens) |
+| `RV_SCREEN_CHOICE(id, title, key, labels)`, `RV_SCREEN_MULTI_CHOICE(...)`, `RV_SCREEN_SLIDER(id, title, key)` | a screen over the setting `key`, with its own title; see [Setting screens](#setting-screens) |
 | `RV_SCREEN_TEXT(id, title, paragraphs)` | a text page with every paragraph of `paragraphs` |
 | `RV_SCREEN_DYNAMIC_LIST(id, title, count, row)` | rows from callbacks, with an inline or stacked detail; `.dynamic.select` when choosing a row does something |
 | `RV_SCREEN_CANVAS(id, title, draw, input)` | the extension draws and reads wheel and key input |

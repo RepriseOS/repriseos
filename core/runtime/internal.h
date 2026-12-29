@@ -36,13 +36,14 @@ struct rvx_setting {
     uint16_t key;
     uint8_t type, screen;
     int32_t fallback, minimum, maximum;
-    uint16_t label, reserved;
+    uint16_t label;
+    uint16_t step;          /* of a range, 0 for any other setting */
     const uint16_t *labels; /* text ids (text.c) */
     u32 label_count;
     const uint16_t *captions;
-    int (*available)(const struct context *, u32);
-    const char *(*label_text)(const struct context *, u32);
-    const char *(*caption_text)(const struct context *, u32);
+    int (*available)(const struct context *, int32_t);
+    const char *(*label_text)(const struct context *, int32_t);
+    const char *(*caption_text)(const struct context *, int32_t);
 };
 
 struct rvx_descriptor {

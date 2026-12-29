@@ -38,6 +38,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_push",
                 "rvx_prepare",
                 "rvx_row_data",
+                "rvx_ranges",
                 "rvx_log",
                 "osos_file_open",
                 "rvx_names",

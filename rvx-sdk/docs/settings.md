@@ -19,7 +19,8 @@ The core reads the stored settings when the extension starts. Reading a setting 
 | Macro | Declares |
 |---|---|
 | `RV_SETTING_BOOL(key, label, fallback)` | an on/off setting |
-| `RV_SETTING_INT(key, label, fallback, minimum, maximum)` | an int setting; an `RV_ROW_SETTING` row shows it as On or Off and flips it between 0 and 1 |
+| `RV_SETTING_INT(key, label, fallback, minimum, maximum)` | an int setting; an `RV_ROW_SETTING` row shows it as On or Off and flips it between 0 and 1. For a number the user sets use `RV_SETTING_RANGE` |
+| `RV_SETTING_RANGE(key, label, fallback, minimum, maximum, step)` | a number from `minimum` to `maximum`; its `RV_ROW_SETTING` row shows the number and opens a slider that moves by `step`, see [Ranges](#ranges) |
 | `RV_SETTING_LABELLED(key, label, fallback, labels)` | an int setting with named values and no screen; its `RV_ROW_SETTING` row shows the chosen label and steps to the next one when chosen, after the last back to the first, as Settings > Shuffle does |
 | `RV_SETTING_CHOICE` | a labelled setting with a choice screen, which the row opens |
 | `RV_SETTING_SLIDER` | a labelled setting with a slider screen, which the row opens |
@@ -29,7 +30,7 @@ Keys are unique within the extension. Keys 0, 0xfffd, 0xfffe and 0xffff belong t
 
 The setting's own `label` titles the screen the core generates for a choice, slider or multi-choice setting when the main module declares none for the key. Nothing else shows it. An `RV_ROW_SETTING` row shows the row's label. Settings > Main Menu and Music Menu show the menu entry's label. Any other setting can take 0 as its label. Translators then get no string for it.
 
-A pane with `.caption_setting = key`, a menu entry's or a list row's, shows the value's label as its caption. With `.captions` it shows the value's caption (see below). For a bool or an unlabelled int it shows On or Off.
+A pane with `.caption_setting = key`, a menu entry's or a list row's, shows the value's label as its caption. With `.captions` it shows the value's caption (see below). For a range it shows the number. For a bool or any other unlabelled int it shows On or Off.
 
 The generated screen shows the picture of the pane that opened it, the menu entry's or the list row's. A computed `.bitmap_for` gives it none. Declare an `RV_SCREEN_CHOICE`, `RV_SCREEN_SLIDER` or `RV_SCREEN_MULTI_CHOICE` for the key to give it an id, a transition, callbacks, a title, a picture or a caption of its own. A screen the main module declares for the key takes the generated one's place.
 
@@ -57,6 +58,29 @@ static const struct rv_setting settings[] = {
     RV_SETTING_CHOICE(KEY_ORDER, RV_TEXT(order), 0, order_labels, .captions = order_captions),
 };
 ```
+
+### Ranges
+
+```c
+static const char *decibels(const struct rv_context *ctx, int32_t value)
+{
+    static char text[16];
+    rv_format(text, sizeof text, "%d dB", (int)value);
+    return text;
+}
+
+static const struct rv_setting settings[] = {
+    RV_SETTING_RANGE(KEY_VOLUME, RV_TEXT(volume), 50, 0, 100, 5),
+    RV_SETTING_RANGE(KEY_GAIN, RV_TEXT(gain), 0, -12, 12, 1, .label_text = decibels),
+};
+```
+
+- Rows, panes and the slider show the number.
+- `.label_text` returns a text to show for a number. NULL keeps the number.
+- `step` is 1 to 65535. A range has less than 4194303 steps. The last step is shorter when `maximum` is no multiple of it.
+- `minimum` and `maximum` can be negative.
+- A stored value outside the ends reads as the nearer end.
+- `rv_setting_int_set` and the fallback take values between two steps too. The slider goes from there to the next step.
 
 ## `setting_changed`
 

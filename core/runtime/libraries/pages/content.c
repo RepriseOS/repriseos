@@ -46,7 +46,7 @@ u32 page_count(struct frame *f)
     case RV_SCREEN_KIND_DIALOG:
         return page_is_question(d) ? page_question_count(f) : d->dialog.count;
     case RV_SCREEN_KIND_SLIDER:
-        return d->choice.count;
+        return rvx_positions(rvx_declaration(f->ctx.self, d->choice.key));
     default:
         return f->drawn->rows;
     }
@@ -57,8 +57,8 @@ void page_sync(struct frame *f)
     struct rvx_page *p = f->drawn;
     u32 rows = page_count(f);
     if (f->page->kind == RV_SCREEN_KIND_SLIDER) {
-        u32 value = (u32)rvx_shown_value(f->ctx.self, f->page->choice.key);
-        f->selected = value < rows ? value : 0;
+        f->selected = rvx_shown_position(
+            f->ctx.self, rvx_declaration(f->ctx.self, f->page->choice.key));
         p->page.value = (int32_t)f->selected;
         p->page.maximum = rows ? (int32_t)rows - 1 : 0;
     } else if (f->selected >= rows) {

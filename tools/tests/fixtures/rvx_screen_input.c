@@ -38,7 +38,7 @@ static void set_max(void *w, int m) { (void)w; (void)m; }
 #include "../../../core/runtime/ui/screen_input.c"
 
 struct frame *rvx_frame_of(void *c) { return c ? open_frame : NULL; }
-int32_t rvx_shown_value(Pkg *p, uint16_t k) { (void)p; (void)k; return 0; }
+int rvx_slide(struct frame *f, int steps) { (void)f, (void)steps; return 0; }
 int rvx_set_int(Pkg *p, uint16_t k, int32_t v) { (void)p; (void)k; (void)v; return 0; }
 
 static int input(const struct context *ctx, const struct input *in)

@@ -43,7 +43,7 @@ int rvx_act(const struct context *ctx, const struct row *r, const struct pane *p
         break;
     case RV_ROW_KIND_SETTING: {
         /* A choice, multi-choice or slider screen of the setting opens: a
-         * declared one, else the one a labelled int with a screen kind makes.
+         * declared one, else the one a range or a labelled int with a screen kind makes.
          * Otherwise Select steps a labelled int from the label the row shows
          * to the next shown one, as stock Shuffle and Repeat do, and flips
          * anything else. */
@@ -51,7 +51,7 @@ int rvx_act(const struct context *ctx, const struct row *r, const struct pane *p
         unsigned module = 0;
         const struct screen *declared = declared_setting_screen(p, r->key, &module);
         int generated =
-            s && s->type == RV_SETTING_TYPE_INT && s->labels && s->label_count &&
+            s && s->type == RV_SETTING_TYPE_INT && rvx_positions(s) &&
             (s->screen == RV_SCREEN_KIND_CHOICE || s->screen == RV_SCREEN_KIND_SLIDER ||
              s->screen == RV_SCREEN_KIND_MULTI_CHOICE);
         if (!declared && !generated) {
@@ -59,7 +59,7 @@ int rvx_act(const struct context *ctx, const struct row *r, const struct pane *p
             if (s && s->labels && s->label_count) {
                 for (u32 n = 0; n < s->label_count; n++) {
                     v = (u32)v + 1 >= s->label_count ? 0 : v + 1;
-                    if (rvx_value_shown(p, s, (u32)v))
+                    if (rvx_value_shown(p, s, v))
                         break;
                 }
             } else {

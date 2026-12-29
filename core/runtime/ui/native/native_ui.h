@@ -112,6 +112,7 @@ _Static_assert(RVX_SAME(title, title) && RVX_SAME(caption, caption) &&
 _Static_assert(sizeof(struct rvx_setting) == sizeof(struct rv_setting) &&
                    offsetof(struct rvx_setting, captions) ==
                        offsetof(struct rv_setting, captions) &&
+                   offsetof(struct rvx_setting, step) == offsetof(struct rv_setting, step) &&
                    offsetof(struct rvx_setting, available) ==
                        offsetof(struct rv_setting, available) &&
                    offsetof(struct rvx_setting, label_text) ==

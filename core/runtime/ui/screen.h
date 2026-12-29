@@ -366,15 +366,23 @@ const char *rvx_setting_label(Pkg *, uint16_t);
 const char *rvx_setting_caption(Pkg *, uint16_t);
 /* The text of value `value` of setting `s` of the package: its label_text or,
  * with `caption`, caption_text answer, else with `caption` its caption when it
- * has one, else its label. `value` is below label_count. */
-const char *rvx_value_text(Pkg *, const struct rvx_setting *s, u32 value, int caption);
+ * has one, else its label. A range without an answer gives the number, valid until
+ * the next call. For any other setting `value` is below label_count. */
+const char *rvx_value_text(Pkg *, const struct rvx_setting *s, int32_t value, int caption);
+int rvx_is_range(const struct rvx_setting *s);
+/* The positions of a slider over setting `s`: the steps of a range or the labels. 0
+ * without a setting. */
+u32 rvx_positions(const struct rvx_setting *s);
+/* The value at `position` of a slider over `s`, and the position of the value shown. */
+int32_t rvx_position_value(const struct rvx_setting *s, u32 position);
+u32 rvx_shown_position(Pkg *, const struct rvx_setting *s);
 /* Whether setting `s` of the package shows value `value`: its `available`,
  * 1 without one or for a NULL setting. */
-int rvx_value_shown(Pkg *, const struct rvx_setting *s, u32 value);
+int rvx_value_shown(Pkg *, const struct rvx_setting *s, int32_t value);
 /* The value a labelled setting's rows show: the fallback for a value without
  * a label or one `available` hides (a slider hides none), the first shown
- * value when the fallback is hidden too. A multi-choice or unlabelled
- * setting's value as stored. */
+ * value when the fallback is hidden too. A range's value within its ends. A
+ * multi-choice or unlabelled setting's value as stored. */
 int32_t rvx_shown_value(Pkg *, uint16_t);
 /* 1 while a setting of the package waits for a write. */
 int rvx_settings_dirty(const Pkg *);
