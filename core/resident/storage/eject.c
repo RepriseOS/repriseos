@@ -58,9 +58,12 @@ int reprise_restart_device(void)
     return 0;
 }
 
-/* Leaves the request for reprise_disk_mode_reload. */
-static int reboot_requested(void *path)
+/* System_PrepareDiskMode saved the player and browser before freeing the
+ * databases. Once the disk is mounted again we can flush and restart without
+ * rebuilding them. If deletion or flushing fails, let Apple load normally. */
+static int restart_if_requested(void *arg)
 {
+    struct osos_path *path = arg;
     void *file;
     if (osos_file_open(path, 1, &file))
         return 0;
@@ -70,6 +73,10 @@ static int reboot_requested(void *path)
                     !osos_file_read(file, &value, sizeof(value), &read) &&
                     read == sizeof(value) && value == 0x31524252; /* RBR1 */
     osos_file_close(file);
+    if (requested && !osos_file_delete(path)) {
+        rvx_refresh_startup();
+        restart(path->volume);
+    }
     return requested;
 }
 
@@ -79,10 +86,10 @@ PATCH_ARM int reprise_disk_mode_reload(void *database)
 {
     struct osos_path path;
     osos_path_init(&path, "iPod_Control\\Device\\RepriseReboot1.req");
-    rvx_library_steps(reboot_requested, &path);
+    rvx_library_steps(restart_if_requested, &path);
     int result = reprise_reload_database(database);
     rvx_refresh_startup();
-    if (reboot_requested(&path) && !osos_file_delete(&path))
-        restart(path.volume);
+    /* Without the runtime there was no early mount or request check. */
+    restart_if_requested(&path);
     return result;
 }

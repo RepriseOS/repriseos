@@ -52,7 +52,8 @@ mount the iPod.
 `reprise debug mount` mounts the iPod once, and `reprise debug unmount` ejects it.
 The iPod keeps its disk after the eject, and Debugging goes on without a restart.
 `reprise debug install` copies `reprise.bin`, `loader.bin`, `.rvx` and `.rvt` files
-to the iPod and restarts it. Themes alone need no restart. These commands run on
+to the iPod and restarts it. With a compatible core the iPod restarts on eject before loading the library.
+Themes alone and `--no-restart` keep the normal library reload. These commands run on
 macOS and Linux, with one iPod connected. Linux needs `udisksctl` and `busctl`.
 
 The wire protocol is in the extension's

@@ -149,7 +149,7 @@ disk-mode sets Disk Mode in Settings > Developer > USB Debug. While it is on, a 
 mounts the iPod. The iPod answers only while Debugging is on in the same menu.
 mount lets this computer mount the iPod once and prints the volume. unmount ejects it and
 waits until the iPod keeps its disk again. The Disk Mode setting stays as it is.
-The iPod loads its library after each eject. A large library takes over a minute.
+Without a restart, the iPod reloads its library after eject. A large library can take over a minute.
 install mounts the iPod if needed, copies the files, compares them, ejects, restarts
 the iPod and prints boot. It takes reprise.bin, loader.bin, .rvx extensions and .rvt themes.
 A loader.bin must be built for this iPod.

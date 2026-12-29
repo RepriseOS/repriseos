@@ -140,8 +140,9 @@ static int load(void)
 int main(void)
 {
     struct rv_library_step step = {sizeof step, 1, "import", wanted};
-    /* No step: the load stays as Apple's, without a mount. */
+    /* Eject checks for a restart even without an extension step. */
     rvx_library_disk_mode();
+    assert(!load() && mounted && skips == 1);
     assert(!load() && !mounted && !skips);
 
     struct rv_library_step bad = step;
@@ -169,7 +170,7 @@ int main(void)
 
     /* A reload runs only its own extension's step. */
     rvx_library_reloading(&second);
-    assert(load() == 1 && ran == &second && seen == RV_LIBRARY_LOAD_RELOAD);
+    assert(load() == 1 && ran == &second && seen == RV_LIBRARY_LOAD_RELOAD && !skips);
     static Pkg other;
     rvx_library_reloading(&other);
     assert(!load() && !mounted);
