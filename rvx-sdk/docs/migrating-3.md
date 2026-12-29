@@ -105,6 +105,9 @@ The place of a file is part of its name. See [Files](#files).
 | `rv_content_open(self, "Themes/a.rvt", &file)` | `rv_file_open(self, "content:Themes/a.rvt", RV_FILE_READ, &file)` |
 | `rv_firmware_open(self, &file)` | `rv_file_open(self, "firmware:", RV_FILE_READ, &file)` |
 | `rv_file_open_path(self, path, &file)` | `rv_file_open(self, name, RV_FILE_READ, &file)`. `name` is the path with a `/` in front |
+| `rv_cache_open(self, "a.bin", mode, &file)` | `rv_file_open(self, "cache:a.bin", mode, &file)` |
+| `rv_cache_delete(self, "a.bin")` | `rv_file_delete(self, "cache:a.bin")` |
+| `rv_cache_list(self, "covers", each, arg)` | `rv_file_list(self, "cache:covers", each, arg)`. `each` returns an `int` |
 | `rv_folder_list(self, "presets", each, arg)` | `rv_file_list(self, "presets", each, arg)`. `each` returns an `int` |
 | `rv_content_list(self, "Themes", each, arg)` | `rv_file_list(self, "content:Themes", each, arg)`. `each` returns an `int` |
 | `rv_file_read_async` | `rv_file_async`, see [Reading off the UI task](#reading-off-the-ui-task) |

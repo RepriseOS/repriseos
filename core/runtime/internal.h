@@ -171,7 +171,11 @@ struct rvx_package {
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
     uint8_t smooth_motion; /* its Smooth Motion switch: enum reprise_switch */
-    uint8_t disabled, boot_disabled;
+    /* The Startup switch, as the file holds it, and as it was at boot
+     * (startup.c). */
+    uint8_t disabled, saved_disabled, boot_disabled;
+    uint8_t startup_tried; /* a write of its switch runs or failed */
+    uint8_t logging_unsaved; /* its record waits for rvx_logging_save */
     uint8_t memory_told; /* its log has the warning about `memory` */
     uint8_t used; /* a button opened a screen from it (rvx_input_covered) */
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
@@ -306,6 +310,13 @@ int rvx_file_async(Pkg *, int when, int (*work)(void *), void (*done)(void *, in
 void rvx_file_async_cancel(Pkg *, const void *arg);
 /* The same for the core, at once. */
 int rvx_core_async(int (*work)(void *), void (*done)(void *, int), void *arg);
+/* Writes the changed Startup and Logging switches on the file task (async.c).
+ * rvx_finish_saves waits until they are on the disk or have failed. */
+void rvx_save_soon(void);
+void rvx_finish_saves(void);
+/* The two saves, for the file task. */
+void rvx_startup_save(void);
+void rvx_logging_save(void);
 void rvx_files_save(Pkg *, const struct rvx_module *);
 void rvx_files_sleep(void);
 void rvx_files_wake(void);
@@ -569,7 +580,7 @@ struct rvx_trial_calls {
 extern const struct rvx_trial_calls rvx_trial_calls;
 const struct rvx_trial_calls *rvx_trial_library(int load);
 /* The Startup switch of `p`: OK once saved. */
-int rvx_startup_set(const Pkg *p, int on);
+int rvx_startup_set(Pkg *p, int on);
 /* Reads the Smooth Motion switch into p->smooth_motion, as rvx_log_refresh. */
 void rvx_smooth_motion_refresh(Pkg *);
 int rvx_set_smooth_motion(Pkg *, int on);

@@ -218,9 +218,15 @@ static int set_switch(Pkg *p, uint16_t key, int on)
 
 int rvx_set_logging(Pkg *p, int on)
 {
-    return rvx_declaration(p, RV_SETTING_KEY_LOGGING)
-               ? set_switch(p, RV_SETTING_KEY_LOGGING, on)
-               : NOT_FOUND;
+    if (!rvx_declaration(p, RV_SETTING_KEY_LOGGING))
+        return NOT_FOUND;
+    int32_t n = on != 0;
+    int result = store(p, RV_SETTING_KEY_LOGGING, RV_SETTING_TYPE_BOOL, &n, sizeof n);
+    if (result == OK) {
+        p->logging_unsaved = 1;
+        rvx_save_soon();
+    }
+    return result;
 }
 
 int rvx_set_smooth_motion(Pkg *p, int on)
@@ -240,6 +246,44 @@ void rvx_smooth_motion_refresh(Pkg *p)
     const struct rvx_value *v = value(p, RV_SETTING_KEY_SMOOTH_MOTION, 0);
     p->smooth_motion =
         v && v->bytes && v->data[0] ? REPRISE_SWITCH_ON : REPRISE_SWITCH_OFF;
+}
+
+/* Writes the Logging switches that changed, on the reader task. The UI task may
+ * add or change records meanwhile, so the record is copied under the lock. */
+void rvx_logging_save(void)
+{
+    for (Pkg *p = rvx_packages; p; p = p->next) {
+        uint8_t record[2 + sizeof(int32_t)];
+        char name[15];
+        File *f;
+        u32 s = cfw_rvx_lock();
+        struct rvx_value *v =
+            p->logging_unsaved ? find(p, RV_SETTING_KEY_LOGGING) : NULL;
+        int unsaved = v && v->dirty && v->bytes == sizeof(int32_t);
+        p->logging_unsaved = 0;
+        if (unsaved) {
+            for (unsigned i = 0; i < sizeof record; i++)
+                record[i] = ((uint8_t *)v)[offsetof(struct rvx_value, type) + i];
+            v->dirty = 0;
+        }
+        cfw_rvx_unlock(s);
+        if (!unsaved)
+            continue;
+        filename(RV_SETTING_KEY_LOGGING, name);
+        int saved = 0;
+        if (rvx_file_open(p, name, 2, &f) == OK) {
+            saved = rvx_file_write(p, f, record, sizeof record) == OK;
+            rvx_file_close(p, f);
+        }
+        if (saved)
+            continue;
+        /* The next flush tries again. */
+        s = cfw_rvx_lock();
+        v = find(p, RV_SETTING_KEY_LOGGING);
+        if (v)
+            v->dirty = 1;
+        cfw_rvx_unlock(s);
+    }
 }
 
 /* A stored int or bool of four bytes, else the declared fallback. */
@@ -297,6 +341,7 @@ void cfw_rvx_flush(void)
 
 void rvx_settings_flush(void)
 {
+    rvx_finish_saves();
     rvx_alarms_flush();
     for (Pkg *p = rvx_packages; p; p = p->next) {
         if (p->log)

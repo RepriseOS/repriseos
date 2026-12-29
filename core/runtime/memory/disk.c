@@ -143,6 +143,62 @@ static u32 transfer(u32 drive, u32 lba, u32 count, u32 buffer, const void *next)
     return result;
 }
 
+/* Flash storage stays powered while the backlight is on, for up to 30 s after the
+ * backlight timer last started: a read of flash that sleeps takes about half a second.
+ * Input restarts that timer whatever the Backlight setting, except in a game. A screen
+ * that keeps the backlight on restarts it too. */
+enum {
+    AWAKE_US = 30 * 1000 * 1000,
+    END_NOW = -1, /* TaskMessage_PostEndAfter adds 1, and 0 ends the hold at once */
+};
+static volatile uint8_t awake_held;
+
+static int wants_awake(void)
+{
+    void *app = *(void **)ADDR_App;
+    uint8_t *power = *(uint8_t **)ADDR_PowerController_Instance;
+    if (*(const volatile uint8_t *)ADDR_Backlight_state != BacklightState_On || !app ||
+        RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle || !power ||
+        RV_FIELD(power, PowerController_awake, uint8_t) != 1)
+        return 0;
+    const uint8_t *timer = power + PowerController_backlight_timer;
+    u32 start = RV_FIELD(timer, EventTimer_deadline_us, u32) -
+                RV_FIELD(timer, EventTimer_period_ms, u32) * 1000;
+    return NATIVE_CALL(Clock_GetMicroseconds)() - start < AWAKE_US;
+}
+
+static void end_awake(void)
+{
+    awake_held = 0;
+    NATIVE_CALL(TaskMessage_PostEndAfter)(TaskMessageClient_Unused, END_NOW);
+}
+
+/* UI task, at least once per pass of its loop. TaskMessage_PostBegin waits until the
+ * iPod is awake, so the backlight hook cannot call it. The backlight may go off on
+ * another task before the hold begins. */
+static void update_awake(void)
+{
+    if (!rvx_flash_disk() || wants_awake() == awake_held)
+        return;
+    if (!awake_held) {
+        NATIVE_CALL(TaskMessage_PostBegin)(TaskMessageClient_Unused, 0);
+        awake_held = 1;
+        if (wants_awake())
+            return;
+    }
+    end_awake();
+}
+
+/* Backlight_SetState: (state). PowerController_HandleEnteringSleep turns the
+ * backlight off and then looks for holds. */
+static u32 set_backlight(u32 state, const void *next)
+{
+    u32 result = rvx_next(next, state, 0, 0, 0, 0, 0);
+    if (state == BacklightState_Off && awake_held)
+        end_awake();
+    return result;
+}
+
 /* Only the UI task touches the grace timer. Never send a synchronous disk
  * message from inside the storage lock. */
 static u32 process_message(u32 wait, u32 quit, const void *next)
@@ -153,6 +209,7 @@ static u32 process_message(u32 wait, u32 quit, const void *next)
     rvx_canvas_drawn();
     rvx_files_tick();
     rvx_memory_tick();
+    update_awake();
     if (idle_ticks)
         rvx_retire_later();
     return result;
@@ -190,6 +247,8 @@ RVX_BOOT void rvx_disk_bind(void)
 {
     RVX_BOOT_DATA static const struct rvx_hook hooks[] = {
         {RV_SITE_UI_ProcessMessage_call, (u32)process_message, 0,
+         RV_HOOK_MODE_FILTER, 0},
+        {RV_SITE_Backlight_SetState_entry, (u32)set_backlight, 0,
          RV_HOOK_MODE_FILTER, 0},
         {RV_SITE_ATA_DriverTable_ReadSectors_slot, (u32)transfer, 0,
          RV_HOOK_MODE_FILTER, 0},

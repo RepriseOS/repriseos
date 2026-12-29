@@ -52,7 +52,7 @@ int cfw_store_flush(void)
 static u32 crashed, capability = ~0u, off, restarts;
 uint32_t cfw_recovery_interface(void) { u32 c = crashed; crashed = 0; return c; }
 int rvx_is_interface(const Pkg *p) { return capability >> (p->hash & 31) & 1; }
-int rvx_startup_set(const Pkg *p, int on) { assert(!on); off = p->hash; return OK; }
+int rvx_startup_set(Pkg *p, int on) { assert(!on); off = p->hash; return OK; }
 static const Pkg *holder;
 static int role;
 int rvx_interface_role(const Pkg *p) { return p == holder ? role : 0; }

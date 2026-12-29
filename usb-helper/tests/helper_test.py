@@ -21,16 +21,15 @@ def inventory_rows(data, offered=1):
     digest = hashlib.sha256(data).hexdigest()
     damaged = hashlib.sha256(data[:-1] + bytes([data[-1] ^ 1])).hexdigest()
     return {
-        f"1 renamed.rvx homebrew {version} {digest}",
+        f"1 renamed.RVX homebrew {version} {digest}",
         f"1 damaged.rvx   {damaged}",
-        f"2 legacy.RVX homebrew {version} {digest}",
         f"end=3 offered={offered}",
     }
 
 
 def inventory_files(data, offered=None):
     return [
-        ("/Reprise/Extensions/renamed.rvx", data),
+        ("/Reprise/Extensions/renamed.RVX", data),
         ("/Reprise/Extensions/damaged.rvx", data[:-1] + bytes([data[-1] ^ 1])),
         ("/Reprise/Extensions/._ignored.rvx", data),
         ("/Revola/Extensions/legacy.RVX", data),
@@ -165,7 +164,7 @@ int ata_flush(void) {
     return fault==23 ? -1 : 0;
 }
 int hfs_upload_mount(uint64_t s, uint64_t *a, uint64_t *b, uint64_t *f) {(void)s;(void)a;(void)b;(void)f;abort();}
-int hfs_upload_list(const char *p,hfs_list_file c,void *a){(void)p;(void)c;(void)a;abort();}
+int hfs_upload_list(const char *p,hfs_list_file c){(void)p;(void)c;abort();}
 int hfs_upload_fork_read(const uint8_t *f,uint32_t p,void *d,unsigned n){(void)f;(void)p;(void)d;(void)n;abort();}
 int hfs_upload_exists(const char *p) {(void)p;abort();}
 int hfs_upload_plan(const char *p, uint32_t s, bool o) {(void)p;(void)s;(void)o;abort();}
@@ -195,7 +194,7 @@ static bool present(const char *p) {return access(p,F_OK)==0;}
 static void mkdirs(const char *p) {char b[256];strcpy(b,p);for(char *s=strchr(b+1,'/');;s=strchr(s+1,'/')){if(s)*s=0;if(mkdir(b,0700))assert(errno==EEXIST);if(!s)break;*s='/';}}
 /* Faults 14, 15 and 18 start from a partial installation: the companion loader alone,
    nothing, the root files of a release through 0.4.0. Fault 17 keeps every state.bin;
-   fault 19 leaves nothing of the user's under /Revola and /themes. */
+   fault 19 leaves nothing of the user's under /themes. /Revola always stays. */
 static void installation(void) {
     mkdirs("iPod_Control/Music");touch("iPod_Control/Music/song.m4a");touch("unrelated-notes.part");
     if(fault==15)return;
@@ -211,7 +210,7 @@ static void installation(void) {
     mkdirs("themes/default");touch("themes/default/theme.bin");
     mkdirs("themes/dark");touch("themes/dark/theme.bin");
     if(fault==19)return;
-    touch("Revola/keep.txt");touch("themes/dark/notes.txt");
+    touch("themes/dark/notes.txt");
 }
 static void removal(void) {
     assert(test_result.state==4);assert(!test_result.rc);
@@ -219,18 +218,19 @@ static void removal(void) {
     assert(!upload_write_allowed(394224,1));
     assert(!present("Reprise/Firmware/loader.bin")&&!present("Reprise/Firmware/reprise.bin")&&!present("Reprise/Firmware"));
     assert(!present("cfw-loader.bin")&&!present("osos-cfw.bin"));
-    assert(!present("Reprise/Extensions")&&!present("Revola/Extensions")&&!present("themes/default"));
+    assert(!present("Reprise/Extensions")&&!present("themes/default"));
     if(fault==17){
-        assert(present("Reprise/Data/Extensions/eq/state.bin")&&present("Revola/Data/Extensions/old/state.bin"));
+        assert(present("Reprise/Data/Extensions/eq/state.bin"));
     } else {
-        assert(!present("Reprise")&&!present("Revola/Data"));
+        assert(!present("Reprise"));
     }
     if(fault==0||fault==8||fault==17){
-        assert(present("Revola/keep.txt")&&present("themes/dark/notes.txt")&&!present("themes/dark/theme.bin"));
+        assert(present("themes/dark/notes.txt")&&!present("themes/dark/theme.bin"));
     } else {
-        assert(!present("Reprise")&&!present("Revola")&&!present("themes"));
+        assert(!present("Reprise")&&!present("themes"));
     }
-    if(fault==19)assert(!present("Revola")&&!present("themes"));
+    if(fault!=14&&fault!=15&&fault!=18)
+        assert(present("Revola/Extensions/old/main.rvx")&&present("Revola/Data/Extensions/old/state.bin"));
     assert(!present(".reprise-00112233445566778899aabbccddeeff.part"));
     assert(present("iPod_Control/Music/song.m4a")&&present("unrelated-notes.part"));
     close_repeatedly();

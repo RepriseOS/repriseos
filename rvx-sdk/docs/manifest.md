@@ -13,7 +13,7 @@
 | `library` | optional: `true` for a library, which other extensions call and Settings > Extensions lists under Libraries; see [Libraries](modules.md#libraries) |
 | `stability` | optional: `alpha`, `beta` or `stable`, the author's word |
 | `note` | optional: one line under the version, such as "Ported from Rockbox" |
-| `content` | optional: a folder under `/Reprise/` the extension reads, or a list of up to four. A name is a capital letter and 1 to 15 lower-case letters or digits, such as `Themes`. `Extensions`, `Data`, `Settings`, `Firmware`, `Crashes` and `Logs` are the core's. RepriseOS creates a missing folder when the extension starts. One extension owns a folder: a second extension that names it fails to start |
+| `content` | optional: a folder under `/Reprise/` the extension reads, or a list of up to four. A name is a capital letter and 1 to 15 lower-case letters or digits, such as `Themes`. `Extensions`, `Data`, `Settings`, `Firmware`, `Crashes`, `Logs` and `Cache` are the core's. RepriseOS creates a missing folder when the extension starts. One extension owns a folder: a second extension that names it fails to start |
 | `capabilities` | what the extension uses of the iPod, see [Capabilities](#capabilities) |
 | `memory` | optional: the most memory the extension should hold, such as `256k` or `1m`, see [Memory](#memory) |
 | `writes` | optional: up to eight files and folders on the disk the extension writes to, such as `/iPod_Control/iTunes`. A `*` at the end stands for the rest of a name, as in `/playback-v3*`. See [Files](files.md#writing-outside-the-data-folder) |

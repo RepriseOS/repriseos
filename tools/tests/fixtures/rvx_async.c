@@ -210,6 +210,69 @@ static void more(void *arg, int result)
     }
 }
 
+static int startup_saves, logging_saves, asks_again;
+
+void rvx_startup_save(void)
+{
+    startup_saves++;
+    if (asks_again) {
+        asks_again = 0;
+        saves_asked++; /* a switch moves while the file is written */
+    }
+}
+
+void rvx_logging_save(void)
+{
+    logging_saves++;
+}
+
+/* The Startup and Logging switches of Settings > Extensions. */
+static void test_switches(void)
+{
+    rvx_save_soon();
+    rvx_save_soon(); /* one pass serves both */
+    assert(!startup_saves);
+    rvx_finish_saves();
+    assert(startup_saves == 1 && logging_saves == 1 && saves_done == saves_asked);
+    rvx_finish_saves();
+    assert(startup_saves == 1);
+
+    /* A request made during a save gets a save of its own. */
+    asks_again = 1;
+    rvx_save_soon();
+    run_worker();
+    assert(startup_saves == 2 && saves_done != saves_asked);
+    rvx_save_soon();
+    rvx_finish_saves();
+    assert(startup_saves == 3 && saves_done == saves_asked);
+
+    /* A sleep holds the job and nobody waits for it. */
+    resting = 1;
+    rvx_save_soon();
+    rvx_finish_saves();
+    assert(startup_saves == 3);
+    rvx_files_wake();
+    rvx_finish_saves();
+    assert(startup_saves == 4);
+
+    /* A disk that hangs does not hold the UI task for good. */
+    stuck = 1;
+    rvx_save_soon();
+    u32 began = clock_us;
+    rvx_finish_saves();
+    assert(clock_us - began == SAVE_US && saves_done != saves_asked);
+    stuck = 0;
+    rvx_files_save(NULL, NULL); /* the next save runs it */
+    assert(startup_saves == 5 && saves_done == saves_asked);
+
+    no_memory = 1;
+    rvx_save_soon();
+    assert(startup_saves == 6);
+    no_memory = 0;
+    deliver();
+    assert(!jobs && !core_bytes);
+}
+
 static void cancels(void *arg, int result)
 {
     done(arg, result);
@@ -534,5 +597,6 @@ int main(void)
     deliver();
     assert(works == 1 && dones == 1);
     clean();
+    test_switches();
     return 0;
 }

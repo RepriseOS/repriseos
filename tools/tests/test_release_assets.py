@@ -50,7 +50,7 @@ class ReleaseAssetsTests(unittest.TestCase):
         self.key.write_text(report["public_key"])
         (package / "manifest.json.sig").unlink()
         for name in (
-            "osos-lab-source.tar.gz",
+            "repriseos-source.tar.gz",
             "rockbox-source.tar.gz",
             f"{release.sdk_name()}.tar.gz",
         ):

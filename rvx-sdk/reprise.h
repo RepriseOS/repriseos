@@ -8,13 +8,12 @@
 #include <stdint.h>
 
 /* Whether an installed extension runs, or why it stopped. The core reads
- * every .rvx file in /Reprise/Extensions at boot. It
- * starts extensions in path order, loading their libraries first. RUNNING
- * includes packages yet to start and unused libraries. Check
- * reprise_extension_loaded for the actual load state. A file
- * it refuses has no manifest. Its category is NONE, its kind is EXTENSION, it
- * has a path and at most an id, and its state is NO_MEMORY or one from
- * INCOMPATIBLE to DUPLICATE. */
+ * every .rvx file in /Reprise/Extensions at boot. It starts extensions in path
+ * order, loading their libraries first. RUNNING includes packages yet to start
+ * and unused libraries. Check reprise_extension_loaded for the actual load
+ * state. A file it refuses has no manifest. Its category is NONE, its kind is
+ * EXTENSION, it has a path and at most an id, and its state is NO_MEMORY or one
+ * from INCOMPATIBLE to DUPLICATE. */
 enum reprise_extension_state {
     REPRISE_EXTENSION_STATE_RUNNING,
     REPRISE_EXTENSION_STATE_CONFLICT,       /* `holder` (NULL: the core) holds a content
@@ -110,9 +109,11 @@ int (reprise_extension_smooth_motion)(uint32_t index);
 int (reprise_extension_smooth_motion_set)(uint32_t index, int state);
 
 /* The Startup switch: NONE for a library, a refused file and the Extensions
- * manager. Pending compares the saved choice with the state the extension
- * booted with. It is 0 for a crashed extension, which stays quarantined. The
- * setter returns RV_OK after saving. Restart returns only on failure. */
+ * manager. Pending compares the choice with the state the extension booted
+ * with. It is 0 for a crashed extension, which stays quarantined. The setter
+ * returns RV_OK at once and the core saves the choice on a task of its own.
+ * When that fails, the switch goes back to the saved state. Restart waits for
+ * the save and returns only on failure. */
 int (reprise_extension_startup)(uint32_t index);
 int (reprise_extension_startup_set)(uint32_t index, int state);
 int (reprise_extension_pending)(uint32_t index);

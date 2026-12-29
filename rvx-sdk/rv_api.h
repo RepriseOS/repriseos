@@ -1345,13 +1345,16 @@ int (rv_asset_provider_set)(rv_extension_handle self, const struct rv_asset_prov
 /* Files. A name starts at one of these places:
  *
  *   presets/rock.bin       the extension's data folder
+ *   cache:covers/a.bin     the extension's cache folder
  *   content:Themes/a.rvt   a folder the manifest lists in `content`
  *   asset:song             an asset with `compress = false, preload = "never"`
  *   firmware:              the booted firmware image
  *   /iPod_Control/...      the disk from its root
  *
  * "/" and "\" both separate the parts. The extension can write in its data
- * folder, and on the disk where the manifest's `writes` says so. Nothing under
+ * and cache folders, and on the disk where the manifest's `writes` says so.
+ * The cache folder is for what the extension can make again: the user may
+ * delete it at any time. Nothing under
  * /Reprise opens by a disk name.
  *
  * Opening an asset reads no disk. Its first read opens the file, on the task
@@ -1390,7 +1393,7 @@ int (rv_file_size)(rv_extension_handle self, struct rv_file *file, uint32_t *byt
 void (rv_file_close)(rv_extension_handle self, struct rv_file *file);
 int (rv_file_delete)(rv_extension_handle self, const char *name);
 /* Calls `each` for every entry of a folder until it returns 0. "" is the data
- * folder, "content:Themes" a content folder, "/" the disk. `entry` is the name
+ * folder, "cache:" the cache folder, "content:Themes" a content folder, "/" the disk. `entry` is the name
  * alone and valid during the call. `each` must not delete or create entries of
  * the folder. RV_OK also for a missing folder, which has no entries. */
 int (rv_file_list)(rv_extension_handle self, const char *name,

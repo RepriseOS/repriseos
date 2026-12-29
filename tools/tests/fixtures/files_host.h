@@ -216,3 +216,12 @@ static inline void run_worker(void)
         worker_main(0, NULL);
     on_worker = 0;
 }
+
+/* The switches of Settings > Extensions, which async.c saves. */
+void rvx_startup_save(void)
+{
+}
+
+void rvx_logging_save(void)
+{
+}

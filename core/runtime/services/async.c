@@ -35,7 +35,7 @@ struct job {
     void *arg;
     int result;
     volatile uint8_t state;
-    uint8_t save; /* RV_FILE_WHEN_DISK_RUNS: an unload runs it, except in disk mode */
+    uint8_t save;
 };
 
 static struct job *jobs;
@@ -150,7 +150,9 @@ static void queue_waiting(const Pkg *p, const struct rvx_module *m)
     wake(count);
 }
 
-static int add(Pkg *p, int when, int (*work)(void *), void (*done)(void *, int), void *arg)
+/* `save`: an unload, a sleep and a restart run it first, except in disk mode. */
+static int add(Pkg *p, int when, int save, int (*work)(void *), void (*done)(void *, int),
+               void *arg)
 {
     if (!work_ready && !(work_ready = NATIVE_CALL(Semaphore_Create)()))
         return NO_MEMORY;
@@ -162,7 +164,7 @@ static int add(Pkg *p, int when, int (*work)(void *), void (*done)(void *, int),
         return NO_MEMORY;
     *j = (struct job){NULL, p, work, done, arg, OK,
                       when == RV_FILE_WHEN_NOW ? JOB_QUEUED : JOB_WAITS,
-                      when == RV_FILE_WHEN_DISK_RUNS};
+                      (uint8_t)save};
     u32 post = when == RV_FILE_WHEN_NOW;
     u32 s = cfw_rvx_lock();
     struct job **at = &jobs, *it;
@@ -213,12 +215,46 @@ int rvx_file_async(Pkg *p, int when, int (*work)(void *), void (*done)(void *, i
     }
     if (found != 1 + (done != NULL))
         return BAD_ARGUMENT;
-    return add(p, when, work, done, arg);
+    return add(p, when, when == RV_FILE_WHEN_DISK_RUNS, work, done, arg);
 }
 
 int rvx_core_async(int (*work)(void *), void (*done)(void *, int), void *arg)
 {
-    return add(NULL, RV_FILE_WHEN_NOW, work, done, arg);
+    return add(NULL, RV_FILE_WHEN_NOW, 0, work, done, arg);
+}
+
+/* The saves asked for, and the last one that has run. */
+static volatile u32 saves_asked, saves_done;
+
+/* Writes the switches of Settings > Extensions that changed. One pass serves
+ * every request made before it. */
+static int save_switches(void *arg)
+{
+    (void)arg;
+    u32 asked = saves_asked;
+    if (asked != saves_done) {
+        rvx_startup_save();
+        rvx_logging_save();
+        saves_done = asked;
+    }
+    return OK;
+}
+
+/* Without memory for the job the caller saves. UI task. */
+void rvx_save_soon(void)
+{
+    saves_asked++;
+    if (add(NULL, RV_FILE_WHEN_NOW, 1, save_switches, NULL, NULL) != OK)
+        save_switches(NULL);
+}
+
+/* In disk mode and during a sleep the job waits for the end of those. */
+void rvx_finish_saves(void)
+{
+    u32 began = NATIVE_CALL(Clock_GetMicroseconds)();
+    while (saves_done != saves_asked && !hold && !resting && !rvx_on_file_task() &&
+           NATIVE_CALL(Clock_GetMicroseconds)() - began < SAVE_US)
+        NATIVE_CALL(Scheduler_YieldOrDelay)(1);
 }
 
 /* Drops the jobs of `p` with `arg`, or those of `p` that refer to `m`, without
@@ -261,8 +297,8 @@ void rvx_file_async_cancel(Pkg *p, const void *arg)
         drop(p, arg, NULL);
 }
 
-/* Whether a job of RV_FILE_WHEN_DISK_RUNS is left in one of the states up to
- * `state`, of `p` and `m` or of all. */
+/* Whether a job to save is left in one of the states up to `state`, of `p` and
+ * `m` or of all. */
 static int unsaved(const Pkg *p, const struct rvx_module *m, int state)
 {
     int found = 0;

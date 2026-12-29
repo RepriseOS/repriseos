@@ -87,7 +87,15 @@ SITE_KEYS = {"stack"}
 ID_PATTERN = re.compile(r"[a-z][a-z0-9_-]{0,31}")
 CONTENT_PATTERN = re.compile(r"[A-Z][a-z0-9]{1,15}")
 # The core's folders; the pattern fixes the case, so an exact match covers FAT's.
-CONTENT_RESERVED = {"Extensions", "Data", "Settings", "Firmware", "Crashes", "Logs"}
+CONTENT_RESERVED = {
+    "Extensions",
+    "Data",
+    "Settings",
+    "Firmware",
+    "Crashes",
+    "Logs",
+    "Cache",
+}
 TEXT_FIELDS = (
     "id",
     "name",

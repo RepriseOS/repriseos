@@ -5,6 +5,7 @@ One set of calls reads and writes every file. The start of the name says where t
 | Name | Place | Writing |
 |---|---|---|
 | `presets/rock.bin` | the extension's data folder, `/Reprise/Data/Extensions/<id>/` | yes |
+| `cache:covers/a.bin` | the extension's cache folder, `/Reprise/Cache/Extensions/<id>/` | yes |
 | `content:Themes/a.rvt` | a folder the manifest lists in `content`, `/Reprise/Themes/` | no |
 | `asset:song` | an asset with `compress = false` and `preload = "never"` | no |
 | `firmware:` | the booted firmware, `/Reprise/Firmware/reprise.bin` | no |
@@ -64,7 +65,7 @@ The location of a track in the iTunesDB has `:` between its parts, as in `:iPod_
 
 ## Work off the UI task
 
-A hard disk sleeps a few seconds after its last use. The next file call waits about two seconds. On the UI task the screen stands still for that time.
+Flash storage stays on while the backlight is on, for up to 30 s after the last input. A call that wakes it takes about half a second. A hard disk sleeps a few seconds after its last use. The next file call waits about two seconds. On the UI task the screen stands still for that time.
 
 `rv_file_async` runs `work(arg)` on a task of the core. `done(arg, result)` then runs on the UI task with the value `work` returned.
 

@@ -235,6 +235,30 @@ const struct rvx_trial_calls *rvx_trial_library(int load)
 
 #include "../../../core/runtime/services/values.c"
 
+u32 cfw_rvx_lock(void)
+{
+    return 0;
+}
+
+void cfw_rvx_unlock(u32 s)
+{
+    (void)s;
+}
+
+static int saves_wanted;
+
+void rvx_save_soon(void)
+{
+    saves_wanted = 1;
+}
+
+void rvx_finish_saves(void)
+{
+    if (saves_wanted)
+        rvx_logging_save();
+    saves_wanted = 0;
+}
+
 static void changed(uint16_t key)
 {
     changed_key = key;
@@ -242,10 +266,11 @@ static void changed(uint16_t key)
 
 static const struct rvx_setting declared[] = {
     {.key = 4, .type = RV_SETTING_TYPE_INT, .fallback = 3, .maximum = 9},
+    {.key = RV_SETTING_KEY_LOGGING, .type = RV_SETTING_TYPE_BOOL, .maximum = 1},
     {.key = 0xab, .type = RV_SETTING_TYPE_INT, .fallback = 1, .maximum = 9},
 };
 static const struct rvx_descriptor descriptor = {
-    .settings = declared, .setting_count = 2, .changed = changed};
+    .settings = declared, .setting_count = 3, .changed = changed};
 static struct rvx_module module = {.desc = &descriptor};
 
 /* A package as after a boot, with an empty memory. */
@@ -307,6 +332,23 @@ int main(void)
     cfw_rvx_flush();
     cfw_rvx_flush();
     assert(writes == 3);
+    /* The Logging switch moves before its file, which takes no other record along. */
+    p = boot();
+    rvx_settings_load(p);
+    opens = 0;
+    assert(rvx_set_int(p, 4, 5) == OK && rvx_set_logging(p, 1) == OK);
+    assert(!opens && rvx_get_int(p, RV_SETTING_KEY_LOGGING) == 1);
+    char log_name[15];
+    filename(RV_SETTING_KEY_LOGGING, log_name);
+    rvx_finish_saves();
+    assert(opens == 1 && lookup(log_name) && lookup(log_name)->data[2] == 1);
+    cfw_rvx_flush();
+    assert(opens == 2);
+    assert(rvx_set_int(p, 4, 6) == OK);
+    cfw_rvx_flush();
+    lookup(log_name)->exists = 0;
+    p = boot();
+    lists = 1;
 
     /* Stored values come back at the start; later reads open nothing. */
     put(".settings/00AB", RV_SETTING_TYPE_INT, &n, sizeof n);

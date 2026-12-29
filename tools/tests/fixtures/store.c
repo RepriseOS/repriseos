@@ -237,8 +237,13 @@ static void check_read_failures(void)
 #include "../../../rvx-sdk/osos-2.0.5.h"
 #undef _Static_assert
 
+static Pkg *moved; /* a switch the listener moves during the next write */
+
 static int make_dir(const char *path, u32 volume)
 {
+    if (moved)
+        moved->disabled = !moved->disabled;
+    moved = NULL;
     assert(!strcmp(path, "/Reprise/Data/Core") && !volume);
     return 0;
 }
@@ -279,6 +284,23 @@ const struct rvx_trial_calls *rvx_trial_library(int load)
     return &calls;
 }
 
+/* The reader task: a request waits while `reader_busy`. */
+static int reader_busy, asked;
+
+void rvx_finish_saves(void)
+{
+    if (asked)
+        rvx_startup_save();
+    asked = 0;
+}
+
+void rvx_save_soon(void)
+{
+    asked = 1;
+    if (!reader_busy)
+        rvx_finish_saves();
+}
+
 static void check_startup(void)
 {
     empty_disk();
@@ -310,7 +332,8 @@ static void check_startup(void)
     assert(restarts == 1 && answers == 1);
     assert(!store_file());
     fake_fail_write = 1;
-    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) != OK && first.disabled);
+    /* A failed write puts the switch back. */
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK && first.disabled);
     fake_fail_write = 0;
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK &&
            !reprise_restart_pending());
@@ -332,8 +355,7 @@ static void check_startup(void)
     fake_fail_read = PRIMARY;
     cfw_rvx_refresh_startup();
     assert(first.disabled && second.disabled);
-    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == CONFLICT &&
-           first.disabled);
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK && first.disabled);
     fake_fail_read = NULL;
     /* A valid envelope around an invalid list: a toggle and a reset repair it. */
     uint32_t bad[8] = {MAGIC, VERSION, 32, 0, OFF1, 8};
@@ -341,11 +363,59 @@ static void check_startup(void)
     bad[3] = checksum(bad);
     fake_put(PRIMARY, bad, sizeof bad);
     fake_put(BACKUP, bad, sizeof bad);
+    second.disabled = second.saved_disabled = 0;
     assert(reprise_extension_startup_set(1, REPRISE_SWITCH_OFF) == OK &&
-           second.disabled);
+           second.disabled && fake_find(PRIMARY, 0)->data[8] == 32);
     fake_put(PRIMARY, bad, sizeof bad);
     rvx_reset_startup();
     assert(!reprise_restart_pending() && fake_find(PRIMARY, 0)->data[8] == 24);
+    /* The switch moves before the write. Two changes share one, and a change
+     * taken back needs none. */
+    reader_busy = 1;
+    fake_writes = 0;
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
+    assert(reprise_extension_startup_set(1, REPRISE_SWITCH_OFF) == OK);
+    assert(first.disabled && second.disabled && reprise_restart_pending() &&
+           !fake_writes);
+    rvx_finish_saves();
+    unsigned once = fake_writes;
+    assert(once && first.saved_disabled && second.saved_disabled);
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK);
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
+    rvx_finish_saves();
+    assert(fake_writes == once);
+    /* Disk mode's reread and a restart wait for the write. */
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK);
+    cfw_rvx_refresh_startup();
+    assert(!first.disabled && second.disabled);
+    /* A failed save keeps an older pending change from restarting. */
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
+    fake_fail_write = 1;
+    assert(reprise_restart_pending() && reprise_restart() == CONFLICT);
+    assert(restarts == 1 && !first.disabled && second.disabled);
+    fake_fail_write = 0;
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
+    reprise_restart();
+    assert(restarts == 2 && first.saved_disabled);
+    /* A failed write leaves a switch moved during it to its own request. */
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK);
+    fake_fail_write = 1;
+    moved = &second;
+    int before = second.disabled;
+    rvx_finish_saves();
+    assert(first.disabled && second.disabled == !before && save_failed);
+    fake_fail_write = 0;
+    asked = 1;
+    rvx_finish_saves();
+    assert(second.saved_disabled == !before && save_failed);
+    /* One taken back during its failed write leaves nothing to report. */
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK);
+    fake_fail_write = 1;
+    moved = &first;
+    rvx_finish_saves();
+    fake_fail_write = 0;
+    assert(first.disabled && !save_failed);
+    reader_busy = 0;
     rvx_packages = NULL;
 }
 

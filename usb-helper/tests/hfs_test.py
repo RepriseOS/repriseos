@@ -898,13 +898,12 @@ extern struct storage_result test_storage;
         self.assertEqual(seen, {False, True})
 
     def test_legacy_layout_goes_and_user_files_keep_their_folders(self):
-        """The folders and files of releases through 0.4.0: /Revola holds only
-        the extension folders, /themes the theme packs, the disk root the
-        firmware files. Anything else in those folders keeps them."""
+        """The files of releases through 0.4.0: /themes holds the theme packs, the
+        disk root the firmware files. Anything else in /themes keeps it, and
+        /Revola stays."""
         files = {
             "/Revola/Extensions/a.rvx": b"a",
             "/Revola/Data/eq/state.bin": b"s",
-            "/Revola/notes.txt": b"n",
             "/themes/default/theme.bin": b"t",
             "/themes/default/preview.png": b"p",
             "/themes/dark/theme.bin": b"d",
@@ -920,7 +919,11 @@ extern struct storage_result test_storage;
                 [p for p in tree(mount) if not p.startswith("/iPod_Control")],
                 [
                     "/Revola",
-                    "/Revola/notes.txt",
+                    "/Revola/Data",
+                    "/Revola/Data/eq",
+                    "/Revola/Data/eq/state.bin",
+                    "/Revola/Extensions",
+                    "/Revola/Extensions/a.rvx",
                     "/themes",
                     "/themes/default",
                     "/themes/default/preview.png",

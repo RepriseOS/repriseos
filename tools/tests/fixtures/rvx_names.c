@@ -96,6 +96,13 @@ int main(void)
     same("a:b", BAD_ARGUMENT, NULL);
 
     /* Content folders. */
+    check("cache:a/b", READ, OK, "/Reprise/Cache/Extensions/sample/a/b");
+    check("cache:a/b", WRITE, OK, "/Reprise/Cache/Extensions/sample/a/b");
+    check("cache:", LIST, OK, "/Reprise/Cache/Extensions/sample");
+    check("cache:", READ, BAD_ARGUMENT, NULL);
+    check("cache:", WRITE, BAD_ARGUMENT, NULL);
+    same("cache:../x", BAD_ARGUMENT, NULL);
+    same("cache:/a", BAD_ARGUMENT, NULL);
     check("content:Themes/a.rvt", READ, OK, "/Reprise/Themes/a.rvt");
     check("CONTENT:themes/a.rvt", READ, OK, "/Reprise/themes/a.rvt");
     check("content:Fonts", LIST, OK, "/Reprise/Fonts");

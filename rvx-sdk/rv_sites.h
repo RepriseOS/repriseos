@@ -408,3 +408,8 @@
  * timer of a lingo: (thread, message), on the task that answers accessories. The handler
  * may wait. */
 #define RV_SITE_IAPIncoming_HandleMessage_slot 0x86ec3968
+/* Apple reads the saved settings, at boot and after Reset Settings: (service). */
+#define RV_SITE_PreferencesService_SyncFromFile_call 0xb828a355
+/* The backlight goes on or off: (state), a BacklightState_* value, on the task that
+ * asks for it. */
+#define RV_SITE_Backlight_SetState_entry 0x6442d099

@@ -136,7 +136,10 @@ int rvx_file_resolve(Pkg *p, const char *name, int use, struct osos_path *path)
                : use == RVX_FILE_WRITE         ? RV_READ_ONLY
                                                : OK;
     }
-    if (!put(path, &used, "/Reprise/Data/Extensions/") || !put(path, &used, p->id))
+    n = rvx_name_starts(name, "cache:");
+    name += n;
+    if (!put(path, &used, n ? "/Reprise/Cache/Extensions/" : "/Reprise/Data/Extensions/") ||
+        !put(path, &used, p->id))
         return BAD_ARGUMENT;
     if (!*name)
         return use == RVX_FILE_LIST ? OK : BAD_ARGUMENT;
