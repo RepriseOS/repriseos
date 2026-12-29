@@ -23,7 +23,7 @@ Hold a button at startup to choose the system:
 | Button | System |
 | --- | --- |
 | None | RepriseOS |
-| Previous | RepriseOS without extensions |
+| Previous | RepriseOS in Safe Mode, without extensions |
 | Menu, or the Hold switch on | Apple OS |
 | Play/Pause | Rockbox |
 

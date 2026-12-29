@@ -676,8 +676,10 @@ RVX_BOOT static void boot(const void *preferences)
     rvx_alarms_bind();
     rvx_posts_bind();
     /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
-     * held at start boots without extensions. */
-    if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous))
+     * held at start is Safe Mode, without extensions. */
+    if (*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous)
+        rvx_safe_mode_start();
+    else
         load_extensions();
     rvx_fat_names_bind();
     rvx_install_menus();
@@ -706,6 +708,7 @@ void rvx_boot_end(void)
         return;
     boot_code = 0;
     rvx_boot_progress_end();
+    rvx_safe_mode_menu();
     /* gate.c rounds the image up to 8 bytes, as Apple's heap already does. */
     osos_import_shrink((void *)&rvx_exports, rvx_kept_bytes());
 }

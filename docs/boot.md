@@ -7,7 +7,7 @@ Buttons held at startup select the system:
 | No buttons | RepriseOS |
 | Menu or Hold switch | Original Apple OS |
 | Play/Pause | Rockbox |
-| Previous | RepriseOS without extensions |
+| Previous | RepriseOS in Safe Mode |
 
 The patched Rockbox bootloader reads the first three; RepriseOS reads Previous
 once it has started.
@@ -19,6 +19,14 @@ the bar by the time it should take, whenever it reads the disk. The bar stands
 still while such a step only computes. It is full a few seconds before the menu
 appears. The bar uses the artwork of Apple's Disk Mode screen from the iPod's own
 firmware. `core/runtime/ui/boot_progress.c` draws it.
+
+## Safe Mode
+
+Hold Previous while RepriseOS starts to use it without extensions. No extension
+loads for that start. "Safe Mode" appears under the progress bar once the button
+is registered. A label at the bottom of the screen shows it until the next
+restart. The memory rules and the disk wake apply in Safe Mode too.
+`core/runtime/ui/safe_mode.c` draws both.
 
 ## After a crash
 
@@ -35,9 +43,7 @@ A crash inside an extension names it on the screen and in the report, with the
 extension's repository as the place to open an issue. A crash in RepriseOS
 itself points to the RepriseOS issues. The extension is skipped at every start
 until its `.rvx` file changes: replace it with another build, or delete it,
-start once and copy it back. Holding Previous while RepriseOS starts loads no
-extension for that start. The memory rules and the disk wake apply on that start
-too.
+start once and copy it back. [Safe Mode](#safe-mode) starts without any extension.
 
 ## RepriseOS boot
 

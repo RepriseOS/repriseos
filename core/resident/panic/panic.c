@@ -414,7 +414,7 @@ static void render_line(const struct panic_frame *frame)
         } else {
             text(12, 52, 1, "REPRISEOS");
             text(12, 76, 1, "CENTER WILL RESTART. HOLD PREVIOUS");
-            text(12, 90, 1, "AT START TO SKIP EXTENSIONS.");
+            text(12, 90, 1, "AT START FOR SAFE MODE.");
         }
         char path[32];
         reprise_recovery_path(path, REPRISE_CRASH_RECORD->report_id);

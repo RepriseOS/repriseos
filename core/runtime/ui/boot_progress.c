@@ -96,6 +96,7 @@ RVX_BOOT_STATE static struct {
     u32 ms[PARTS];             /* what each part should take */
     uint8_t first, end[PARTS]; /* where the parts begin and each ends, in pixels */
     uint16_t fill, templates, layouts;
+    uint16_t from; /* the first column of the current write */
     uint8_t running, drawn, planned, part;
 } bar;
 
@@ -128,7 +129,8 @@ RVX_BOOT static u32 strip_pixel(u32 left, u32 width, u32 x, u32 y)
                      : piece_pixel(left + 2, x - right, y);
 }
 
-RVX_BOOT static u32 blend(u32 below, u32 above)
+/* `above`, 0xAARRGGBB, on `below`. */
+RVX_BOOT u32 rvx_boot_blend(u32 below, u32 above)
 {
     u32 alpha = above >> 24, out = 0;
     for (u32 shift = 0; shift < 24; shift += 8) {
@@ -146,24 +148,27 @@ RVX_BOOT static u32 backdrop(u32 y)
 
 RVX_BOOT static u32 bar_pixel(u32 x, u32 y)
 {
-    u32 color = blend(backdrop(y), strip_pixel(EMPTY_LEFT, BAR_WIDTH, x, y));
+    x += bar.from;
+    u32 color = rvx_boot_blend(backdrop(y), strip_pixel(EMPTY_LEFT, BAR_WIDTH, x, y));
     if (x < bar.fill)
-        color = blend(color, strip_pixel(FULL_LEFT, bar.fill, x, y));
-    return (color >> 8 & 0xf800) | (color >> 5 & 0x7e0) | (color >> 3 & 0x1f);
+        color = rvx_boot_blend(color, strip_pixel(FULL_LEFT, bar.fill, x, y));
+    return color;
 }
 
-/* Writes the columns from `x` up to `end` to the panel. Returns 0 once Apple's
- * display pipe shows a layer: the UI owns the screen from then on.
+/* Writes `width` x `height` pixels to the panel at (x, y), with an even `width`.
+ * `pixel` gives the colour of one, counted from there. Returns RVX_PANEL_UI once
+ * Apple's display pipe shows a layer: the UI owns the screen from then on.
  * DisplayPipe_Open turns on the pipe's clock and opens the panel's port to it,
  * so the pipe's registers are read only with both on. The port closes for
  * the write and opens again as DisplayPipe_Open leaves it, on the full window. */
-RVX_BOOT static int draw(u32 x, u32 end)
+RVX_BOOT int rvx_boot_panel_write(u32 x, u32 y, u32 width, u32 height,
+                                  u32 (*pixel)(u32, u32))
 {
     const u32 *state = (const u32 *)ADDR_LcdPanel_state;
     const uint8_t *panel = (const uint8_t *)state[LcdPanelState_descriptor / 4];
     void *panel_lock = (void *)state[LcdPanelState_lock / 4];
     if (!panel || !panel_lock)
-        return 1;
+        return RVX_PANEL_OFF;
     NATIVE_CALL(Lock_Acquire)(panel_lock);
     u32 clock = NATIVE_CALL(LCD_ClockAcquire)();
     u32 port = REG32(LCD_BASE + LcdRegs_pipe_open);
@@ -172,16 +177,20 @@ RVX_BOOT static int draw(u32 x, u32 end)
                           (DisplayLayerEnable_Layer0 | DisplayLayerEnable_Layer1 |
                            DisplayLayerEnable_Layer2 | DisplayLayerEnable_Layer3 |
                            DisplayLayerEnable_Layer4 | DisplayLayerEnable_Video));
-    if (ours && state[LcdPanelState_powered / 4]) {
+    int powered = state[LcdPanelState_powered / 4] != 0;
+    if (ours && powered) {
         typedef void (*SetWindow)(u32, u32, u32, u32, u32);
         SetWindow window = *(const SetWindow *)(panel + LcdPanelDescriptor_set_window);
         u32 orientation = panel[LcdPanelDescriptor_orientation];
         if (port)
             REG32(LCD_BASE + LcdRegs_pipe_open) = 0;
-        window(orientation, BAR_X + x, BAR_Y, end - x, BAR_HEIGHT);
-        for (u32 y = 0; y < BAR_HEIGHT; y++)
-            for (u32 at = x; at < end; at++)
-                NATIVE_CALL(LCD_WriteData)(bar_pixel(at, y));
+        window(orientation, x, y, width, height);
+        for (u32 row = 0; row < height; row++)
+            for (u32 column = 0; column < width; column++) {
+                u32 color = pixel(column, row);
+                NATIVE_CALL(LCD_WriteData)((color >> 8 & 0xf800) |
+                                           (color >> 5 & 0x7e0) | (color >> 3 & 0x1f));
+            }
         /* The panel has every pixel before its clock may stop. */
         while (!(REG32(LCD_BASE + LcdRegs_status) & 2)) {
         }
@@ -189,11 +198,10 @@ RVX_BOOT static int draw(u32 x, u32 end)
             window(orientation, 0, 0, PANEL_WIDTH, PANEL_HEIGHT);
             REG32(LCD_BASE + LcdRegs_pipe_open) = port;
         }
-        bar.drawn = 1;
     }
     NATIVE_CALL(LCD_ClockRestore)(clock);
     NATIVE_CALL(Lock_Release)(panel_lock);
-    return ours;
+    return !ours ? RVX_PANEL_UI : powered ? RVX_PANEL_WRITTEN : RVX_PANEL_OFF;
 }
 
 /* 1 on the task that starts the UI, until the bar is full. */
@@ -214,7 +222,13 @@ RVX_BOOT static void move(u32 from, u32 to, u32 done, u32 total)
     /* The old right cap becomes fill. */
     u32 x = bar.drawn ? (bar.fill - piece_width(FULL_RIGHT)) & ~1u : 0;
     bar.fill = (uint16_t)fill;
-    bar.running = draw(x, bar.drawn ? fill : BAR_WIDTH) && fill < BAR_WIDTH;
+    u32 end = bar.drawn ? fill : BAR_WIDTH;
+    bar.from = (uint16_t)x;
+    int written =
+        rvx_boot_panel_write(BAR_X + x, BAR_Y, end - x, BAR_HEIGHT, bar_pixel);
+    if (written == RVX_PANEL_WRITTEN)
+        bar.drawn = 1;
+    bar.running = written != RVX_PANEL_UI && fill < BAR_WIDTH;
 }
 
 /* Divides the rest of the bar by the time each part should take. */
@@ -328,6 +342,7 @@ RVX_BOOT static u32 report(u32 progress, u32 stage, u32 value, const void *next)
     u32 result = rvx_next(next, progress, stage, value, 0, 0, 0);
     if (!active())
         return result;
+    rvx_safe_mode_note();
     const u32 *weights = (const u32 *)(progress + LoadProgress_weights);
     NATIVE_CALL(Lock_Acquire)(lock);
     if (!bar.planned)

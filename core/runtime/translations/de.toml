@@ -63,3 +63,6 @@ version = "Version %s"
 version_by = "Version %s von %s"
 unknown = "unbekannt"
 reprise_only = "Läuft nur mit RepriseOS."
+
+[startup]
+safe_mode = "Sicherer Modus"
