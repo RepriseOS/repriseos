@@ -66,8 +66,8 @@ class CoreAssetsTests(unittest.TestCase):
         licence = core_assets.rvx.lz_decode(trailer[offset : offset + stored], size)
         self.assertTrue(
             licence.startswith(
-                b"GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\nRepriseOS\n"
-                b"Copyright (C) lgreitis and RepriseOS contributors\n"
+                b"GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\n"
+                b"Copyright (C) 2007 Free Software Foundation"
             )
         )
         self.assertIn(
