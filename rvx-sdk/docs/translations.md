@@ -78,19 +78,19 @@ Settings > Extensions names an extension from ids 1 and 2 of its pool, also when
 
 Screen ids, row ids, `host`, `host_screen`, `host_after`, asset names, extension ids, paths and file names, such as a theme's `.rvt` names, stay strings.
 
-## Stock words
+## Core words
 
-The core has a pool of its own. It holds words many extensions show. `RV_TEXT_STOCK(key)` is the id of one. A stock word takes no space in the extension's pool.
+The core has a pool of its own. It holds words many extensions show. `RV_TEXT_CORE(key)` is the id of one. A core word takes no space in the extension's pool.
 
 ```c
-static const rv_text_id labels[] = {RV_TEXT_STOCK(off), RV_TEXT_STOCK(on), RV_TEXT_STOCK(auto)};
+static const rv_text_id labels[] = {RV_TEXT_CORE(off), RV_TEXT_CORE(on), RV_TEXT_CORE(auto)};
 ```
 
-`rv_text.h` lists every stock word with its English and its meaning. A stock word has one meaning. Use it only for that meaning. A text with the same English and another meaning gets a key in the extension's own `en.toml`. The stock `mono` is the audio mode. Appearance names its Mono accent `RV_TEXT(accent, mono)`.
+`rv_text.h` lists every core word with its English and its meaning. A core word has one meaning. Use it only for that meaning. A text with the same English and another meaning gets a key in the extension's own `en.toml`. The core word `mono` is the audio mode. Appearance names its Mono accent `RV_TEXT(accent, mono)`.
 
-In the core's `en.toml`, a `#` comment after each stock word states its meaning. The build refuses a stock word without one. Translators translate that meaning.
+In the core's `en.toml`, a `#` comment after each core word states its meaning. The build refuses a core word without one. Translators translate that meaning.
 
-A stock word's id is compiled into the extension. The core adds new stock words at the end of its list. A stock word keeps its id. On a core that lacks the word, it shows as empty text.
+A core word's id is compiled into the extension. The core adds new core words at the end of its list. A core word keeps its id. On a core that lacks the word, it shows as empty text.
 
 ## Text at run time
 
@@ -166,7 +166,7 @@ It warns about:
 
 ## The runtime's texts
 
-`core/runtime/translations/en.toml` in the RepriseOS repository names the runtime's own texts. The words of its `[stock]` table take the first ids. The language files beside it translate them. They list the stock words as bare keys, outside a table. The firmware build appends one pool per language to the asset trailer of `reprise.bin`, after the bitmaps. It writes `rv_text.h` from the `[stock]` table. The runtime reads its pool at boot, in the language the preferences file holds. It reads it again on a switch to a language it holds no pool for.
+`core/runtime/translations/en.toml` in the RepriseOS repository names the runtime's own texts. The words of its `[stock]` table take the first ids. The language files beside it translate them. They list the core words as bare keys, outside a table. The firmware build appends one pool per language to the asset trailer of `reprise.bin`, after the bitmaps. It writes `rv_text.h` from the `[stock]` table. The runtime reads its pool at boot, in the language the preferences file holds. It reads it again on a switch to a language it holds no pool for.
 
 ## Credits
 

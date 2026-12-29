@@ -74,7 +74,7 @@ static u32 on_volume(void *volume, u32 level, u32 notify, const void *next)
 static u32 on_hold(void *system, u32 locked, const void *next)
 {
     u32 result = rvx_next(next, (u32)system, locked, 0, 0, 0, 0);
-    events_feed(RV_EVENT_HOLD, locked != 0);
+    events_feed(RV_EVENT_HOLD_SWITCH, locked != 0);
     return result;
 }
 
@@ -215,7 +215,7 @@ static const struct feed {
     {BIT(TRACK_ENDED), FILTER(RV_SITE_TrackSession_Complete_entry, tracks_complete)},
     {BIT(QUEUE), FILTER(RV_SITE_MediaList_OnTheGoAdd_call, on_the_go)},
     {BIT(VOLUME), FILTER(RV_CORE_SITE_Volume_Apply_entry, on_volume)},
-    {BIT(HOLD), FILTER(RV_SITE_SystemUI_HandleHoldChange_call, on_hold)},
+    {BIT(HOLD_SWITCH), FILTER(RV_SITE_SystemUI_HandleHoldChange_call, on_hold)},
     {BIT(DISK_MODE) | BIT(LIBRARY),
      FILTER(RV_CORE_SITE_App_SetDiskModeState_entry, on_disk_mode)},
     {BIT(BACKLIGHT) | DARK_EVENTS,

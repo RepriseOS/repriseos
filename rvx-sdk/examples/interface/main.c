@@ -5,7 +5,7 @@
 #include "rv_canvas.h"
 #include "rv_libc.h"
 #include "rv_menus.h"
-#include "rv_page.h"
+#include "rv_interface.h"
 #include "rv_ui.h"
 
 enum { DRAWN = 1, MAIN = 2 };
@@ -192,7 +192,7 @@ static void draw_text(struct rv_page *page)
     if (photo) {
         int width, height;
         rv_bitmap_size(photo, &width, &height);
-        rv_gfx_bmap(EDGE, y, photo);
+        rv_gfx_bitmap(EDGE, y, photo);
         y += height + GAP;
     }
     for (uint32_t i = 0; i < page->count; i++) {
@@ -236,7 +236,7 @@ static void draw_message(const struct rv_page *page)
     const void *icon = rv_page_bitmap(page);
     int y = 64;
     if (icon) {
-        rv_gfx_bmap(EDGE, 44, icon);
+        rv_gfx_bitmap(EDGE, 44, icon);
         y = 120;
     }
     rv_gfx_text_in(&(struct rv_rect){EDGE, y, WIDTH - 2 * EDGE, 24}, RV_FONT_LARGE, ink,
@@ -362,10 +362,10 @@ static int menu_input(const struct rv_context *ctx, const struct rv_input *input
 static void changed(uint16_t key)
 {
     if (key == DRAWN || key == RV_SETTING_KEY_ALL)
-        rv_ui_renderer_set(me, rv_setting_int_get(me, DRAWN) ? "page" : NULL,
-                           RV_PAGES_ALL);
+        rv_interface_set(me, rv_setting_int_get(me, DRAWN) ? "page" : NULL,
+                         RV_PAGES_ALL);
     if (key == MAIN || key == RV_SETTING_KEY_ALL)
-        rv_stock_screen_replace(me, RV_STOCK_MAIN_MENU,
+        rv_stock_screen_replace(me, RV_STOCK_SCREEN_MAIN_MENU,
                                 rv_setting_int_get(me, MAIN) ? "main" : NULL);
 }
 

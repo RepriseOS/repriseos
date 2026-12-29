@@ -25,7 +25,7 @@ enum rv_event {
     RV_EVENT_PLAY_ORDER,
     RV_EVENT_QUEUE,
     RV_EVENT_VOLUME,    /* the level */
-    RV_EVENT_HOLD,      /* 1 locked, 0 unlocked */
+    RV_EVENT_HOLD_SWITCH, /* 1 locked, 0 unlocked */
     RV_EVENT_DISK_MODE, /* 1 started, 0 ended */
     RV_EVENT_LIBRARY,
     RV_EVENT_BACKLIGHT, /* the backlight state */

@@ -400,7 +400,7 @@ static int function_connected(void)
 int rv_usb_open(rv_extension_handle self, const struct rv_usb_function *fn, void *arg)
 {
     Pkg *p = (Pkg *)self;
-    if (!p || !fn || fn->struct_size < sizeof *fn || !fn->descriptors ||
+    if (!p || !fn || fn->size < sizeof *fn || !fn->descriptors ||
         !fn->descriptor_bytes || fn->descriptor_bytes > RV_USB_DESCRIPTOR_BYTES ||
         fn->string_count > RV_USB_STRINGS || (fn->string_count && !fn->strings) ||
         (fn->serial_suffix && (fn->serial_suffix < 'A' || fn->serial_suffix > 'Z')))

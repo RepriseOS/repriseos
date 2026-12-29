@@ -333,36 +333,41 @@ void rvx_ui_timer_start(struct rvx_ui_timer *timer, uint32_t ms)
 static const struct {
     uint32_t screen, which, list;
 } table[] = {
-    {RES_MainMenus_Main_Screen, RV_STOCK_MAIN_MENU, 0},
-    {RES_MainMenus_Music_Screen, RV_STOCK_MUSIC, 0},
-    {RES_NowPlaying_Screen, RV_STOCK_NOW_PLAYING, 0},
-    {RES_MediaLists_Playlists_Screen, RV_STOCK_PLAYLISTS, RV_MEDIA_LIST_PLAYLISTS},
-    {RES_MediaLists_Artists_Screen, RV_STOCK_ARTISTS, RV_MEDIA_LIST_ARTISTS},
-    {RES_MediaLists_Albums_Screen, RV_STOCK_ALBUMS, RV_MEDIA_LIST_ALBUMS},
-    {RES_MediaLists_Songs_Screen, RV_STOCK_SONGS, RV_MEDIA_LIST_SONGS},
-    {RES_MediaLists_Genres_Screen, RV_STOCK_GENRES, RV_MEDIA_LIST_GENRES},
-    {RES_MediaLists_Composers_Screen, RV_STOCK_COMPOSERS, RV_MEDIA_LIST_COMPOSERS},
-    {RES_MediaLists_NestedPlaylists_Screen, RV_STOCK_PLAYLIST_CONTENTS,
+    {RES_MainMenus_Main_Screen, RV_STOCK_SCREEN_MAIN_MENU, 0},
+    {RES_MainMenus_Music_Screen, RV_STOCK_SCREEN_MUSIC, 0},
+    {RES_NowPlaying_Screen, RV_STOCK_SCREEN_NOW_PLAYING, 0},
+    {RES_MediaLists_Playlists_Screen, RV_STOCK_SCREEN_PLAYLISTS,
+     RV_MEDIA_LIST_PLAYLISTS},
+    {RES_MediaLists_Artists_Screen, RV_STOCK_SCREEN_ARTISTS, RV_MEDIA_LIST_ARTISTS},
+    {RES_MediaLists_Albums_Screen, RV_STOCK_SCREEN_ALBUMS, RV_MEDIA_LIST_ALBUMS},
+    {RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_SONGS, RV_MEDIA_LIST_SONGS},
+    {RES_MediaLists_Genres_Screen, RV_STOCK_SCREEN_GENRES, RV_MEDIA_LIST_GENRES},
+    {RES_MediaLists_Composers_Screen, RV_STOCK_SCREEN_COMPOSERS,
+     RV_MEDIA_LIST_COMPOSERS},
+    {RES_MediaLists_NestedPlaylists_Screen, RV_STOCK_SCREEN_PLAYLIST_CONTENTS,
      RV_MEDIA_LIST_PLAYLIST_CONTENTS},
-    {RES_MediaLists_Podcasts_Screen, RV_STOCK_PODCASTS, RV_MEDIA_LIST_PODCASTS},
-    {RES_MediaLists_PodcastEpisodes_Screen, RV_STOCK_PODCAST_EPISODES,
+    {RES_MediaLists_Podcasts_Screen, RV_STOCK_SCREEN_PODCASTS, RV_MEDIA_LIST_PODCASTS},
+    {RES_MediaLists_PodcastEpisodes_Screen, RV_STOCK_SCREEN_PODCAST_EPISODES,
      RV_MEDIA_LIST_PODCAST_EPISODES},
-    {RES_MediaLists_iTunesU_Screen, RV_STOCK_ITUNES_U, RV_MEDIA_LIST_ITUNES_U},
-    {RES_MediaLists_iTunesUEpisodes_Screen, RV_STOCK_ITUNES_U_EPISODES,
+    {RES_MediaLists_iTunesU_Screen, RV_STOCK_SCREEN_ITUNES_U, RV_MEDIA_LIST_ITUNES_U},
+    {RES_MediaLists_iTunesUEpisodes_Screen, RV_STOCK_SCREEN_ITUNES_U_EPISODES,
      RV_MEDIA_LIST_ITUNES_U_EPISODES},
-    {RES_MediaLists_Audiobooks_Screen, RV_STOCK_AUDIOBOOKS, RV_MEDIA_LIST_AUDIOBOOKS},
-    {RES_MediaLists_AudiobookChapters_Screen, RV_STOCK_AUDIOBOOK_CHAPTERS,
+    {RES_MediaLists_Audiobooks_Screen, RV_STOCK_SCREEN_AUDIOBOOKS,
+     RV_MEDIA_LIST_AUDIOBOOKS},
+    {RES_MediaLists_AudiobookChapters_Screen, RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS,
      RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
-    {RES_MediaLists_Movies_Screen, RV_STOCK_MOVIES, RV_MEDIA_LIST_MOVIES},
-    {RES_MediaLists_TVShows_Screen, RV_STOCK_TV_SHOWS, RV_MEDIA_LIST_TV_SHOWS},
-    {RES_MediaLists_TVSeasons_Screen, RV_STOCK_TV_SEASONS, RV_MEDIA_LIST_TV_SEASONS},
-    {RES_MediaLists_TVEpisodes_Screen, RV_STOCK_TV_EPISODES, RV_MEDIA_LIST_TV_EPISODES},
-    {RES_MediaLists_VideoPlaylists_Screen, RV_STOCK_VIDEO_PLAYLISTS,
+    {RES_MediaLists_Movies_Screen, RV_STOCK_SCREEN_MOVIES, RV_MEDIA_LIST_MOVIES},
+    {RES_MediaLists_TVShows_Screen, RV_STOCK_SCREEN_TV_SHOWS, RV_MEDIA_LIST_TV_SHOWS},
+    {RES_MediaLists_TVSeasons_Screen, RV_STOCK_SCREEN_TV_SEASONS,
+     RV_MEDIA_LIST_TV_SEASONS},
+    {RES_MediaLists_TVEpisodes_Screen, RV_STOCK_SCREEN_TV_EPISODES,
+     RV_MEDIA_LIST_TV_EPISODES},
+    {RES_MediaLists_VideoPlaylists_Screen, RV_STOCK_SCREEN_VIDEO_PLAYLISTS,
      RV_MEDIA_LIST_VIDEO_PLAYLISTS},
-    {RES_MediaLists_MixedVideoTracks_Screen, RV_STOCK_VIDEO_PLAYLIST_CONTENTS,
+    {RES_MediaLists_MixedVideoTracks_Screen, RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS,
      RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
-    {RES_ChargingMode_Screen, RV_STOCK_CHARGING, 0},
-    {RES_NowPlaying_Idle_Screen, RV_STOCK_IDLE_CLOCK, 0},
+    {RES_ChargingMode_Screen, RV_STOCK_SCREEN_CHARGING, 0},
+    {RES_NowPlaying_Idle_Screen, RV_STOCK_SCREEN_IDLE_CLOCK, 0},
 };
 
 static struct apple controller_of(uint32_t screen)
@@ -390,29 +395,31 @@ static void is(uint32_t screen, uint32_t which, uint32_t list)
 
 static void test_screens(void)
 {
-    /* Music Videos shares the screens of Artists and Songs and has no row. */
-    assert(sizeof table / sizeof *table == RV_STOCK_REPLACEABLE - 2);
+    /* Music Videos shares the screens of Artists and Songs and has no row. Games cannot
+     * be replaced. */
+    assert(sizeof table / sizeof *table == RV_STOCK_SCREEN_COUNT - 3);
     library_of(MediaKind_Music);
     for (unsigned i = 0; i < sizeof table / sizeof *table; i++)
         is(table[i].screen, table[i].which, table[i].list);
-    is(0, RV_STOCK_NONE, 0);
-    is(RES_MediaLists_Rentals_Screen, RV_STOCK_NONE, 0);
+    is(0, RV_STOCK_SCREEN_NONE, 0);
+    is(RES_MediaLists_Rentals_Screen, RV_STOCK_SCREEN_NONE, 0);
     library_of(MediaKind_Music | MediaKind_MusicVideo);
-    is(RES_MediaLists_Artists_Screen, RV_STOCK_ARTISTS, RV_MEDIA_LIST_ARTISTS);
-    is(RES_MediaLists_Songs_Screen, RV_STOCK_SONGS, RV_MEDIA_LIST_SONGS);
+    is(RES_MediaLists_Artists_Screen, RV_STOCK_SCREEN_ARTISTS, RV_MEDIA_LIST_ARTISTS);
+    is(RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_SONGS, RV_MEDIA_LIST_SONGS);
 
     library_of(MediaKind_MusicVideo);
-    is(RES_MediaLists_Artists_Screen, RV_STOCK_MUSIC_VIDEOS,
+    is(RES_MediaLists_Artists_Screen, RV_STOCK_SCREEN_MUSIC_VIDEOS,
        RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS);
-    is(RES_MediaLists_Songs_Screen, RV_STOCK_MUSIC_VIDEOS, RV_MEDIA_LIST_MUSIC_VIDEOS);
-    is(RES_MediaLists_Albums_Screen, RV_STOCK_ALBUMS, RV_MEDIA_LIST_ALBUMS);
+    is(RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_MUSIC_VIDEOS,
+       RV_MEDIA_LIST_MUSIC_VIDEOS);
+    is(RES_MediaLists_Albums_Screen, RV_STOCK_SCREEN_ALBUMS, RV_MEDIA_LIST_ALBUMS);
 
     /* A list without a library is one of music. */
     memset(model, 0, sizeof model);
-    is(RES_MediaLists_Songs_Screen, RV_STOCK_SONGS, RV_MEDIA_LIST_SONGS);
+    is(RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_SONGS, RV_MEDIA_LIST_SONGS);
     struct apple bare = {.screen = RES_MediaLists_Artists_Screen};
     uintptr_t list;
-    assert(shown_by(&bare, &list) == RV_STOCK_ARTISTS);
+    assert(shown_by(&bare, &list) == RV_STOCK_SCREEN_ARTISTS);
     assert(list == RV_MEDIA_LIST_ARTISTS);
     library_of(MediaKind_Music);
 }
@@ -446,21 +453,23 @@ static int replace(struct rvx_package *p, uint32_t which, const char *id)
 
 static void test_replace(void)
 {
-    assert(replace(&extension, RV_STOCK_NONE, "own") == RV_BAD_ARGUMENT);
-    assert(replace(&extension, RV_STOCK_REPLACEABLE, "own") == RV_BAD_ARGUMENT);
-    assert(replace(&extension, RV_STOCK_PODCASTS, "none") == RV_NOT_FOUND);
-    assert(replace(&extension, RV_STOCK_PODCASTS, NULL) == RV_NOT_FOUND);
+    assert(replace(&extension, RV_STOCK_SCREEN_NONE, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_STOCK_SCREEN_COUNT, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_STOCK_SCREEN_GAMES, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_STOCK_SCREEN_PODCASTS, "none") == RV_NOT_FOUND);
+    assert(replace(&extension, RV_STOCK_SCREEN_PODCASTS, NULL) == RV_NOT_FOUND);
     /* The power controller's screens take a canvas, the others any kind. */
     own_screen.kind = RV_SCREEN_KIND_LIST;
-    for (uint32_t i = RV_STOCK_MUSIC; i < RV_STOCK_REPLACEABLE; i++)
+    for (uint32_t i = RV_STOCK_SCREEN_MUSIC; i < RV_STOCK_SCREEN_GAMES; i++)
         assert(replace(&extension, i, "own") ==
-               (i == RV_STOCK_CHARGING || i == RV_STOCK_IDLE_CLOCK ? RV_BAD_ARGUMENT
-                                                                   : RV_OK));
+               (i == RV_STOCK_SCREEN_CHARGING || i == RV_STOCK_SCREEN_IDLE_CLOCK
+                    ? RV_BAD_ARGUMENT
+                    : RV_OK));
     own_screen.kind = RV_SCREEN_KIND_CANVAS;
-    for (uint32_t i = RV_STOCK_MUSIC; i < RV_STOCK_REPLACEABLE; i++)
+    for (uint32_t i = RV_STOCK_SCREEN_MUSIC; i < RV_STOCK_SCREEN_GAMES; i++)
         assert(replace(&extension, i, "own") == RV_OK);
-    assert(replace(&another, RV_STOCK_PODCASTS, "own") == RV_ALREADY_BOUND);
-    assert(replace(&another, RV_STOCK_PODCASTS, NULL) == RV_NOT_FOUND);
+    assert(replace(&another, RV_STOCK_SCREEN_PODCASTS, "own") == RV_ALREADY_BOUND);
+    assert(replace(&another, RV_STOCK_SCREEN_PODCASTS, NULL) == RV_NOT_FOUND);
 
     struct apple below = {.screen = RES_MediaLists_Rentals_Screen};
     for (unsigned i = 1; i < sizeof table / sizeof *table; i++) {
@@ -482,12 +491,12 @@ static void test_replace(void)
 
     /* Music Videos goes to its own screen, also with Songs given back. */
     c = controller_of(RES_MediaLists_Songs_Screen);
-    assert(replace(&extension, RV_STOCK_SONGS, NULL) == RV_OK);
+    assert(replace(&extension, RV_STOCK_SCREEN_SONGS, NULL) == RV_OK);
     assert(!own_shows(&c, &below));
     library_of(MediaKind_MusicVideo);
     assert(own_shows(&c, &below) && listed == RV_MEDIA_LIST_MUSIC_VIDEOS);
     library_of(MediaKind_Music);
-    assert(replace(&extension, RV_STOCK_SONGS, "own") == RV_OK);
+    assert(replace(&extension, RV_STOCK_SCREEN_SONGS, "own") == RV_OK);
 
     /* Apple's list opens after a failure, and its rows are given up. */
     uint32_t closed = lists_closed;
@@ -580,8 +589,8 @@ static void test_closed(void)
     top = NULL;
     for (unsigned i = 1; i < sizeof table / sizeof *table; i++) {
         struct apple c = controller_of(table[i].screen);
-        int opened_by_power = table[i].which == RV_STOCK_CHARGING ||
-                              table[i].which == RV_STOCK_IDLE_CLOCK;
+        int opened_by_power = table[i].which == RV_STOCK_SCREEN_CHARGING ||
+                              table[i].which == RV_STOCK_SCREEN_IDLE_CLOCK;
         uint32_t closed = lists_closed;
         close_own(&c, &c);
         assert(held_screen() == (opened_by_power ? NULL : &c));
@@ -648,8 +657,8 @@ static void test_locked_pop(void)
         .root = 1, .ctx.controller = &own, .stock_screen = RES_MainMenus_Main_Screen};
     framed = &own;
     frame_of_framed = &f;
-    replaced[RV_STOCK_MAIN_MENU].owner = &extension;
-    replaced[RV_STOCK_MAIN_MENU].id = "own";
+    replaced[RV_STOCK_SCREEN_MAIN_MENU].owner = &extension;
+    replaced[RV_STOCK_SCREEN_MAIN_MENU].id = "own";
     request = NULL;
 
     top = &above;

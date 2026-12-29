@@ -179,7 +179,7 @@ for (uint32_t i = 0; rv_media_menu_row(self, i, &row) == RV_OK; i++)
 ```c
 const void *cover;
 rv_cover_get(self, kept[i].artwork, 55, &cover);
-rv_gfx_bmap(6, y, cover);
+rv_gfx_bitmap(6, y, cover);
 ```
 
 - The call never waits for the disk. A cover that is not loaded yet shows as Apple's empty cover. The canvas draws again when it is there.
@@ -203,7 +203,7 @@ rv_gfx_bmap(6, y, cover);
 | `RV_BAD_CONTEXT` | outside a draw callback of the extension | NULL |
 | `RV_BAD_ARGUMENT` | a wrong size | NULL |
 
-`bitmap` is NULL too when there is no memory for the empty cover. `rv_gfx_bmap` draws nothing then.
+`bitmap` is NULL too when there is no memory for the empty cover. `rv_gfx_bitmap` draws nothing then.
 
 ## Library reload
 

@@ -200,13 +200,13 @@ class TranslationsTests(unittest.TestCase):
         self.assertEqual(c.texts("de")[3:], ["On", "Aus", "Speicher"])
         header = translations.stock_header(c)
         self.assertIn("typedef uint16_t rv_text_id;", header)
-        self.assertIn("#define RV_TEXT_STOCK_BIT 0x8000", header)
+        self.assertIn("#define RV_TEXT_CORE_BIT 0x8000", header)
         self.assertIn("#define RV_TEXT_2(a, b) RV_TEXT_##a##_##b", header)
         self.assertIn(
-            '/* runs */\n#define RV_TEXT_STOCK_on (RV_TEXT_STOCK_BIT | 3) /* "On" */\n',
+            '/* runs */\n#define RV_TEXT_CORE_on (RV_TEXT_CORE_BIT | 3) /* "On" */\n',
             header,
         )
-        self.assertIn("#define RV_TEXT_STOCK_off (RV_TEXT_STOCK_BIT | 4)", header)
+        self.assertIn("#define RV_TEXT_CORE_off (RV_TEXT_CORE_BIT | 4)", header)
         self.assertIn("#define RV_TEXT_MANIFEST_NAME 1", header)
         with self.assertRaisesRegex(ValueError, "names two texts"):
             self.catalog(
@@ -243,12 +243,12 @@ class TranslationsTests(unittest.TestCase):
         self.assertEqual(c.keys, ["on", "move_up", "zoom_in", "usage"])
         header = translations.stock_header(c)
         self.assertIn(
-            '#define RV_TEXT_STOCK_move_up (RV_TEXT_STOCK_BIT | 4) /* "Move Up" */',
+            '#define RV_TEXT_CORE_move_up (RV_TEXT_CORE_BIT | 4) /* "Move Up" */',
             header,
         )
-        self.assertIn("#define RV_TEXT_STOCK_zoom_in (RV_TEXT_STOCK_BIT | 5)", header)
+        self.assertIn("#define RV_TEXT_CORE_zoom_in (RV_TEXT_CORE_BIT | 5)", header)
         self.assertEqual(c.meanings["move_up"], "one row up")
-        self.assertIn("/* closer */\n#define RV_TEXT_STOCK_zoom_in", header)
+        self.assertIn("/* closer */\n#define RV_TEXT_CORE_zoom_in", header)
         self.assertNotIn("usage", header)
 
     def test_the_sdk_header_is_the_runtimes_stock_table(self):

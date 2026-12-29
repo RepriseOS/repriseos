@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* What a drawn page shows: its rows, texts and picture (rv_page.h). */
+/* What a drawn page shows: its rows, texts and picture (rv_interface.h). */
 
 #include "page.h"
 

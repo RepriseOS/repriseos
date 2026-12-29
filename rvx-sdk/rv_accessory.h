@@ -129,7 +129,7 @@ struct rv_accessory_serial {
 };
 
 struct rv_accessory_config {
-    uint32_t struct_size; /* sizeof(struct rv_accessory_config) */
+    uint32_t size;        /* sizeof(struct rv_accessory_config) */
     uint8_t transport;    /* rv_accessory_transport */
     uint8_t identity;     /* rv_accessory_identity; IPOD on the serial pins */
     uint8_t flags;        /* rv_accessory_flag bits; only CLAIM_TX on the serial pins */
@@ -171,7 +171,7 @@ enum rv_accessory_event {
  * to the connection that was active when they started; after INACTIVE, those
  * of the earlier connection are dropped or fail. */
 struct rv_accessory_callbacks {
-    uint32_t struct_size; /* sizeof(struct rv_accessory_callbacks) */
+    uint32_t size; /* sizeof(struct rv_accessory_callbacks) */
     void (*event)(void *arg, enum rv_accessory_event event, uint32_t value);
     void (*received)(void *arg, const uint8_t *data, uint32_t bytes);
     void (*sent)(void *arg, uint32_t token, int result);
@@ -186,10 +186,10 @@ enum { RV_ACCESSORY_TICK_MS = 20 };
  * resampled: 8000 and 16000 at 32000, 11025 and 22050 at 44100, 12000 and
  * 24000 at 48000. The stock interface sends playback while sample_rate
  * equals host_rate, and silence otherwise.
- * The caller sets struct_size, and rv_accessory_status writes at most that
+ * The caller sets size, and rv_accessory_status writes at most that
  * many bytes. */
 struct rv_accessory_status {
-    uint32_t struct_size;  /* sizeof(struct rv_accessory_status) */
+    uint32_t size;        /* sizeof(struct rv_accessory_status) */
     uint8_t active;        /* 1 between ACTIVE and INACTIVE */
     uint8_t high_speed;    /* 1 at high speed */
     uint8_t audio;         /* 1 while digital audio is on */
@@ -230,7 +230,7 @@ uint32_t (rv_accessory_capabilities)(void);
  * RV_NOT_READY while the last session's callback or send runs.
  * RV_UNSUPPORTED for a transport, a USB identity or flag, or a serial rate
  * this core lacks. RV_BAD_ARGUMENT for a bad config, or for a config or
- * callbacks struct_size below the struct's size.
+ * callbacks whose `size` is below the struct's.
  * RV_NO_MEMORY. The first USB open takes about 20.5 KiB of heap, and the
  * first serial open about 13 KiB. Both stay until the iPod restarts. UI task. */
 int (rv_accessory_open)(rv_extension_handle self, const struct rv_accessory_config *config,
@@ -286,7 +286,7 @@ int (rv_accessory_reconnect)(rv_extension_handle self, struct rv_accessory *sess
  * RV_UNSUPPORTED on USB. UI task. */
 int (rv_accessory_power_set)(rv_extension_handle self, struct rv_accessory *session, int on);
 
-/* Writes the session's state into the first `status->struct_size` bytes of
+/* Writes the session's state into the first `status->size` bytes of
  * `status`. Without a session the fields are 0. Any task. */
 void (rv_accessory_status)(rv_extension_handle self, const struct rv_accessory *session,
                            struct rv_accessory_status *status);

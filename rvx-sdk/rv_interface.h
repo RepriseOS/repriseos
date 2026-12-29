@@ -2,15 +2,15 @@
 
 /* An interface: one extension draws the screens the others declare, and those
  * of RepriseOS. It gives the core a canvas screen of its main module
- * (rv_ui_renderer_set). Each list, choice, slider, text page, dialog, progress
+ * (rv_interface_set). Each list, choice, slider, text page, dialog, progress
  * and status screen that opens from then on is a page: that canvas, drawn once
  * per open page. */
 
-#ifndef RV_PAGE_H
-#define RV_PAGE_H
+#ifndef RV_INTERFACE_H
+#define RV_INTERFACE_H
 #include "rv_api.h"
 
-/* The kinds an interface draws, as bits of rv_ui_renderer_set's `kinds`. A
+/* The kinds an interface draws, as bits of rv_interface_set's `kinds`. A
  * screen of any other kind opens in the stock look. */
 #define RV_PAGE_BIT(screen_kind) (1u << (screen_kind))
 enum {
@@ -113,14 +113,14 @@ enum rv_page_text {
  *
  * A screen opens in the stock look while the music library loads and without
  * memory for the page. */
-int (rv_ui_renderer_set)(rv_extension_handle self, const char *screen, uint32_t kinds);
+int (rv_interface_set)(rv_extension_handle self, const char *screen, uint32_t kinds);
 
 /* Row `index` of the page. RV_NOT_FOUND past the last one, RV_BAD_ARGUMENT for a
  * `size` below the struct's. */
 int (rv_page_row)(const struct rv_page *page, uint32_t index, struct rv_page_row *row);
 /* A text of the page, "" for none. It stays valid as a row's texts do. */
 const char *(rv_page_text)(const struct rv_page *page, enum rv_page_text text);
-/* The picture that belongs to the page now, for rv_gfx_bmap: the icon of a
+/* The picture that belongs to the page now, for rv_gfx_bitmap: the icon of a
  * status page, the photo of a contact, or the one the preview pane shows for the
  * highlighted row. NULL for none. Valid until the callback returns: ask again in
  * every draw. */
@@ -188,7 +188,7 @@ int (rv_menu_row_select)(rv_extension_handle self, uint32_t item);
 struct rv_indicator_info {
     uint32_t size;
     const char *text;      /* "" for none */
-    const void *icon;      /* a coverage mask of at most 32x14 for rv_gfx_bmap_rows, NULL
+    const void *icon;      /* a coverage mask of at most 32x14 for rv_gfx_mask, NULL
                               for none and while the caller has no open canvas. Valid
                               until the callback returns */
     const char *extension; /* the id of its extension */
@@ -200,44 +200,10 @@ struct rv_indicator_info {
 int (rv_indicator_get)(rv_extension_handle self, uint32_t index,
                        struct rv_indicator_info *info);
 
-/* Apple's screens an extension can replace. */
-enum rv_stock_replaceable {
-    RV_STOCK_NONE,
-    RV_STOCK_MAIN_MENU,
-    RV_STOCK_MUSIC,       /* the Music menu */
-    RV_STOCK_NOW_PLAYING, /* not for a video, which plays on Apple's screen */
-    RV_STOCK_PLAYLISTS,   /* the list of playlists */
-    RV_STOCK_ARTISTS,     /* all artists, or those of a genre */
-    RV_STOCK_ALBUMS,      /* all albums, those of an artist or a composer, and Compilations */
-    RV_STOCK_SONGS,       /* all songs, or those of an album or an artist */
-    RV_STOCK_GENRES,
-    RV_STOCK_COMPOSERS,
-    RV_STOCK_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists. A saved Genius
-                                 * playlist keeps Apple's */
-    RV_STOCK_PODCASTS,
-    RV_STOCK_PODCAST_EPISODES,
-    RV_STOCK_ITUNES_U, /* the collections of iTunes U */
-    RV_STOCK_ITUNES_U_EPISODES,
-    RV_STOCK_AUDIOBOOKS,
-    RV_STOCK_AUDIOBOOK_CHAPTERS, /* of an audiobook that has two or more. Any other plays
-                                  * when it is chosen */
-    RV_STOCK_MOVIES,
-    RV_STOCK_TV_SHOWS,
-    RV_STOCK_TV_SEASONS, /* of a show that has two or more. Any other opens its episodes */
-    RV_STOCK_TV_EPISODES,
-    RV_STOCK_MUSIC_VIDEOS, /* its artists, and the videos of an artist. `list` of
-                            * rv_media_list_info tells them apart */
-    RV_STOCK_VIDEO_PLAYLISTS,
-    RV_STOCK_VIDEO_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists */
-    RV_STOCK_CHARGING,   /* Charging or Charged, in place of sleep on external power. The
-                          * button that closes it does not reach the screen */
-    RV_STOCK_IDLE_CLOCK, /* the clock a minute after the backlight went off, while music
-                          * plays on battery. The button that closes it reaches the
-                          * screen first */
-    RV_STOCK_REPLACEABLE, /* their number, not a screen */
-};
-
-/* Opens the extension's `screen` wherever one of Apple's would open: from a menu,
+/* Replaces one of Apple's screens, any of enum rv_stock_screen (rv_api.h) but
+ * RV_STOCK_SCREEN_GAMES, which returns RV_BAD_ARGUMENT.
+ *
+ * Opens the extension's `screen` wherever Apple's would open: from a menu,
  * after a song starts and from another extension. NULL gives the screen back. The
  * screen gets no `arg`. In place of a list its ctx->selection stands for the rows, for
  * rv_media_list_get, rv_media_row, rv_media_row_select and rv_media_menu_open. Its
@@ -266,7 +232,7 @@ enum rv_stock_replaceable {
  * RV_NO_MEMORY and RV_CONFLICT when the core cannot watch Apple's screens.
  * RV_DISK_ERROR for the Main menu when the core cannot save that the interface is on
  * trial. Apple's screen then stays. UI task. */
-int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_replaceable which,
+int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_screen which,
                               const char *screen);
 
 #endif

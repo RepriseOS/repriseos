@@ -6,7 +6,7 @@
 |---|---|
 | `rv_photo_album_count(&count)` | how many albums the iPod has |
 | `rv_photo_album_get(album, &info)` | the name of an album and how many photos it has |
-| `rv_photo_picture_get(self, album, photo, size, &bitmap)` | a photo as a picture for `rv_gfx_bmap` |
+| `rv_photo_picture_get(self, album, photo, size, &bitmap)` | a photo as a picture for `rv_gfx_bitmap` |
 
 ## Albums
 
@@ -35,7 +35,7 @@ for (uint32_t i = 0; rv_photo_album_get(i, &info) == RV_OK; i++)
 ```c
 const void *picture;
 if (rv_photo_picture_get(self, album, photo, 64, &picture) == RV_OK)
-    rv_gfx_bmap(x, y, picture);
+    rv_gfx_bitmap(x, y, picture);
 else
     draw_placeholder(x, y);
 ```

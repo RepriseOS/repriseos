@@ -88,7 +88,9 @@ Replace the name on the left with the one on the right. The arguments are the sa
 |---|---|
 | `rv_setting_get_int` | `rv_setting_int_get` |
 | `rv_setting_set_int` | `rv_setting_int_set` |
-| `RV_SETTING_LABELLED_SCREEN` | `RV_SETTING_LABELLED`, `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` or `RV_SETTING_MULTI`. For a `maximum` of your own write the fields of `struct rv_setting` |
+| `RV_SETTING_LABELLED_SCREEN` | `RV_SETTING_LABELLED`, `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` or `RV_SETTING_MULTI_CHOICE`. For a `maximum` of your own write the fields of `struct rv_setting` |
+| `RV_SETTING_MULTI` | `RV_SETTING_MULTI_CHOICE` |
+| `RV_TEXT_STOCK(key)` | `RV_TEXT_CORE(key)` |
 | `rv_timer_cancel` | `rv_timer_stop`, see [Timers](#timers) |
 | `rv_asset_set_provider` | `rv_asset_provider_set` |
 | `rv_resource_string` | `rv_resource_text`. It takes a text id such as `RV_TEXT(title)` |
@@ -120,8 +122,15 @@ The place of a file is part of its name. See [Files](#files).
 
 | 2.x | 3.0 |
 |---|---|
-| `rv_gfx_selection(&rect)` | `rv_gfx_bar(&rect, radius)` with the `radius` of `rv_ui_selection_shape` |
-| `rv_gfx_bar(&rect)` | `rv_gfx_bar(&rect, 0)` |
+| `rv_gfx_selection(&rect)` | `rv_gfx_selection_bar(&rect, radius)` with the `radius` of `rv_ui_selection_shape` |
+| `rv_gfx_bar(&rect)` | `rv_gfx_selection_bar(&rect, 0)` |
+| `rv_gfx_bitmap(x, y, asset)` | `rv_gfx_asset(x, y, asset)`. The compiler reports an asset given to `rv_gfx_bitmap` |
+| `rv_gfx_bmap(x, y, bmap)` | `rv_gfx_bitmap(x, y, bmap)` |
+| `rv_gfx_bmap_rows(x, y, mask, rows, tint)` of a mask | `rv_gfx_mask(x, y, mask, tint)`. It draws every row |
+| `rv_gfx_bmap_rows(x, y, bmap, rows, 0)` of a picture | `rv_gfx_bitmap_rows(x, y, bmap, rows)` |
+| `rv_gfx_bmap_rows_blend` | `rv_gfx_bitmap_rows_blend` |
+| `rv_gfx_bmap_tile` | `rv_gfx_bitmap_tile` |
+| `rv_ui_select` | `rv_ui_highlight` |
 | `rv_ui_set_colors` | `rv_ui_look_set`, see [Colours and the selection bar](#colours-and-the-selection-bar) |
 | `rv_ui_set_selection_shape` | `rv_ui_look_set` |
 | `RV_COLOR_BACKGROUND` | `RV_COLOR_ROLE_BACKGROUND` |
@@ -141,7 +150,7 @@ The place of a file is part of its name. See [Files](#files).
 | `RV_INPUT_WHEEL` | `RV_INPUT_KIND_WHEEL` |
 | `RV_INPUT_PRESS` | `RV_INPUT_KIND_PRESS` |
 | `RV_INPUT_RELEASE` | `RV_INPUT_KIND_RELEASE` |
-| `RV_INPUT_HOLD` | `RV_INPUT_KIND_HOLD` |
+| `RV_INPUT_HOLD` | `RV_INPUT_KIND_HOLD_SWITCH` |
 | `RV_INPUT_LONG_PRESS` | `RV_INPUT_KIND_LONG_PRESS` |
 | `RV_INPUT_DOUBLE_CLICK` | `RV_INPUT_KIND_DOUBLE_CLICK` |
 | `RV_INPUT_TRIPLE_CLICK` | `RV_INPUT_KIND_TRIPLE_CLICK` |
@@ -167,6 +176,7 @@ These calls take the extension's handle first.
 | 2.x | 3.0 |
 |---|---|
 | `ctx->item` of `struct rv_context` | `ctx->selection`, see [What a context menu opened on](#what-a-context-menu-opened-on) |
+| `.struct_size` of the USB, accessory and PCM structs | `.size` |
 | `.menus_high` of `struct rv_menu_entry` | `.menus` holds every menu. `RV_MENU_BIT` gives a `uint32_t` |
 
 ### Settings (`rv_api.h`, `rv_ui.h`)
@@ -192,15 +202,16 @@ These calls take the extension's handle first.
 
 | 2.x | 3.0 |
 |---|---|
-| `RV_CANVAS_BACKGROUND` | `RV_CANVAS_COLOR_BACKGROUND` |
-| `RV_CANVAS_ACCENT` | `RV_CANVAS_COLOR_ACCENT` |
-| `RV_CANVAS_ACCENT_WASH` | `RV_CANVAS_COLOR_ACCENT_WASH` |
-| `RV_CANVAS_TEXT` | `RV_CANVAS_COLOR_TEXT` |
-| `RV_CANVAS_ON_BAR` | `RV_CANVAS_COLOR_ON_BAR` |
-| `RV_CANVAS_PARAGRAPH` | `RV_CANVAS_COLOR_PARAGRAPH` |
-| `RV_CANVAS_DIM` | `RV_CANVAS_COLOR_DIM` |
-| `RV_CANVAS_SEPARATOR` | `RV_CANVAS_COLOR_SEPARATOR` |
-| `RV_CANVAS_FILL` | `RV_CANVAS_COLOR_FILL` |
+| `enum rv_canvas_color` | `uint8_t` with a `RV_COLOR_ROLE_` value or `RV_CANVAS_COLOR_ZERO` |
+| `RV_CANVAS_BACKGROUND` | `RV_COLOR_ROLE_BACKGROUND` |
+| `RV_CANVAS_ACCENT` | `RV_COLOR_ROLE_ACCENT_TEXT` |
+| `RV_CANVAS_ACCENT_WASH` | `RV_COLOR_ROLE_ACCENT_WASH` |
+| `RV_CANVAS_TEXT` | `RV_COLOR_ROLE_TEXT` |
+| `RV_CANVAS_ON_BAR` | `RV_COLOR_ROLE_HIGHLIGHT_TEXT` |
+| `RV_CANVAS_PARAGRAPH` | `RV_COLOR_ROLE_PARAGRAPH` |
+| `RV_CANVAS_DIM` | `RV_COLOR_ROLE_DIM` |
+| `RV_CANVAS_SEPARATOR` | `RV_COLOR_ROLE_SEPARATOR` |
+| `RV_CANVAS_FILL` | `RV_COLOR_ROLE_FILL` |
 | `RV_CANVAS_ZERO` | `RV_CANVAS_COLOR_ZERO` |
 | `RV_CELL_IDLE` | `RV_CELL_STATE_IDLE` |
 | `RV_CELL_SELECTED` | `RV_CELL_STATE_SELECTED` |
@@ -590,7 +601,7 @@ rv_file_async(self, RV_FILE_WHEN_NOW, header_get, header_in, h);
 
 ### Colours and the selection bar
 
-One call sets the colours and the shape of the selection bar together. It needs the capability `colors`. Each call replaces the whole look. Keep one struct and change its fields.
+One call sets the colours and the shape of the selection bar together. It needs the capability `look`. Each call replaces the whole look. Keep one struct and change its fields.
 
 ```c
 /* 2.x */

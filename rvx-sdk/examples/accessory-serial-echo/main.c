@@ -19,13 +19,13 @@ static void on_received(void *arg, const uint8_t *data, uint32_t bytes)
 }
 
 static const struct rv_accessory_callbacks callbacks = {
-    .struct_size = sizeof callbacks,
+    .size = sizeof callbacks,
     .received = on_received,
 };
 
 /* Rate 0: Apple's autobaud locks on the accessory's first FF. */
 static const struct rv_accessory_config config = {
-    .struct_size = sizeof config,
+    .size = sizeof config,
     .transport = RV_ACCESSORY_TRANSPORT_SERIAL,
     .identity = RV_ACCESSORY_IDENTITY_IPOD,
     /* FF 55, any length byte, lingo 40. */

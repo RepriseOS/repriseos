@@ -3,7 +3,7 @@
 
 #include "runtime/ui/native/native_ui.h"
 #include "pages.h"
-#include "rv_page.h"
+#include "rv_interface.h"
 
 int rvx_value_shown(Pkg *p, const struct rvx_setting *s, int32_t value)
 {

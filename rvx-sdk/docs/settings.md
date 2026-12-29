@@ -24,7 +24,7 @@ The core reads the stored settings when the extension starts. Reading a setting 
 | `RV_SETTING_LABELLED(key, label, fallback, labels)` | an int setting with named values and no screen; its `RV_ROW_SETTING` row shows the chosen label and steps to the next one when chosen, after the last back to the first, as Settings > Shuffle does |
 | `RV_SETTING_CHOICE` | a labelled setting with a choice screen, which the row opens |
 | `RV_SETTING_SLIDER` | a labelled setting with a slider screen, which the row opens |
-| `RV_SETTING_MULTI` | a labelled setting with a multi-choice screen, which the row opens |
+| `RV_SETTING_MULTI_CHOICE` | a labelled setting with a multi-choice screen, which the row opens |
 
 Keys are unique within the extension. Keys 0, 0xfffd, 0xfffe and 0xffff belong to the core. 0xfffe is the [Logging](logging.md) switch. 0xfffd is the Smooth Motion switch, see [Canvases](ui.md#canvases). A multi-choice value is a bit mask: bit n is label n, at most 32 labels, and the fallback is a mask too.
 

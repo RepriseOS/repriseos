@@ -1,6 +1,6 @@
 # User interface
 
-An extension declares its UI in the descriptor and the core draws it as stock screens. Each setting, screen and entry is one `rv_ui.h` macro, named after the kind it builds: `RV_ROW_PUSH` builds an `RV_ROW_KIND_PUSH` row, `RV_SCREEN_LIST` an `RV_SCREEN_KIND_LIST` screen. Every label, title, caption, paragraph, message and button is a text id, `RV_TEXT(key)` from the extension's `translations/en.toml` or a stock word of the core's; see [Translations](translations.md). The `_text` callbacks beside them give text made at run time.
+An extension declares its UI in the descriptor and the core draws it as stock screens. Each setting, screen and entry is one `rv_ui.h` macro, named after the kind it builds: `RV_ROW_PUSH` builds an `RV_ROW_KIND_PUSH` row, `RV_SCREEN_LIST` an `RV_SCREEN_KIND_LIST` screen. Every label, title, caption, paragraph, message and button is a text id, `RV_TEXT(key)` from the extension's `translations/en.toml` or one of the core's words; see [Translations](translations.md). The `_text` callbacks beside them give text made at run time.
 
 ## Rows
 
@@ -31,7 +31,7 @@ static const struct rv_row rows[] = {
 
 ## Settings
 
-`RV_SETTING_BOOL`, `RV_SETTING_INT`, `RV_SETTING_RANGE`, `RV_SETTING_LABELLED`, `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` and `RV_SETTING_MULTI` declare a setting. The last four take its labels. An `RV_ROW_SETTING` row shows it. Range, choice, multi-choice and slider settings get a generated screen. See [Settings](settings.md).
+`RV_SETTING_BOOL`, `RV_SETTING_INT`, `RV_SETTING_RANGE`, `RV_SETTING_LABELLED`, `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` and `RV_SETTING_MULTI_CHOICE` declare a setting. The last four take its labels. An `RV_ROW_SETTING` row shows it. Range, choice, multi-choice and slider settings get a generated screen. See [Settings](settings.md).
 
 ## Screens
 
@@ -184,7 +184,7 @@ Every UI callback receives a `struct rv_context`.
 | `.dynamic.status(ctx, index)` | `RV_ROW_STATUS_NONE` or `RV_ROW_STATUS_PLAYING`; the core supplies the stock speaker icons |
 | `.dynamic.empty` | a centred message (an id) when the row count is zero |
 | `rv_ui_refresh(self, id)` | re-reads the rows and the empty message |
-| `rv_ui_select(self, id, row)` | highlights a row, clamped to the count, immediately or when a covered screen becomes active again |
+| `rv_ui_highlight(self, id, row)` | highlights a row, clamped to the count, immediately or when a covered screen becomes active again |
 
 An empty list has no selection.
 
@@ -218,7 +218,7 @@ The core's own Reload/Later dialog for the music library is `rv_media_library_re
 
 `RV_SCREEN_STATUS` shows Apple's disk-mode Connected layout: an icon, a large line, and a small line or a value bar. Set `.bitmap` to a colour bitmap asset (no `kind`) of at most 128 by 128, or `.status.stock_icon` to a stock bitmap id. The bitmap sits where the stock Connected icon does: a 94 by 101 bitmap with a 94-pixel disc from row 7 lines up with the disk-mode screen's disc. For a Settings icon mask or a larger bitmap the screen shows `.status.stock_icon`, or no icon without one. The first line is required. Use `.status.message_text` and `.status.detail_text` for dynamic text.
 
-The optional `.status.bar(ctx, &value, &maximum)` supplies the value bar. With a detail line, a zero maximum shows that line. Call `rv_ui_refresh` when the values change: the screen reads the lines and the bar then. With both a detail line and a bar, the core also asks `bar` every 250 ms. The `.status.input` callback gets wheel and button events, not `RV_INPUT_KIND_HOLD`, and consumes one by returning 1. Unconsumed events follow the system bindings, and a held Menu goes to the main menu.
+The optional `.status.bar(ctx, &value, &maximum)` supplies the value bar. With a detail line, a zero maximum shows that line. Call `rv_ui_refresh` when the values change: the screen reads the lines and the bar then. With both a detail line and a bar, the core also asks `bar` every 250 ms. The `.status.input` callback gets wheel and button events, not `RV_INPUT_KIND_HOLD_SWITCH`, and consumes one by returning 1. Unconsumed events follow the system bindings, and a held Menu goes to the main menu.
 
 By default the screen follows the Backlight setting and the iPod sleeps as on any screen. `.status.keep_awake` changes that. With `RV_KEEP_AWAKE_BACKLIGHT_ON` the backlight stays on and the iPod stays awake, as on the stock disk-mode screen. With `RV_KEEP_AWAKE_BACKLIGHT_SETTING` the iPod stays awake and the backlight follows the Backlight setting. With either value the iPod stays awake for as long as the screen is open, also while another screen covers it. The backlight stays on only while the screen is on top. A progress screen takes the same values in `.progress.keep_awake`.
 
@@ -249,15 +249,16 @@ A canvas draws with the `rv_gfx_` exports inside its draw callback. Outside it t
 | Call | Draws or returns |
 |---|---|
 | `rv_gfx_fill(&rect, color)` | a rectangle; an alpha below 0xff blends |
-| `rv_gfx_bar(&rect, radius)` | the selection bar across any rectangle, square for a `radius` of 0 |
+| `rv_gfx_selection_bar(&rect, radius)` | the selection bar across any rectangle, square for a `radius` of 0 |
 | `rv_gfx_text`, `rv_gfx_text_in` | text in a stock font, at a point or on one line in a rectangle |
 | `rv_gfx_measure`, `rv_gfx_line_height` | a text's width and a font's line height |
 | `rv_gfx_paragraph` | text wrapped at spaces; a word wider than the line breaks between characters, and `\n` starts a new line; returns the y below the last line |
 | `rv_gfx_row` | a list row, `RV_GFX_ROW_HEIGHT` tall |
-| `rv_gfx_bitmap` | a bitmap asset |
-| `rv_gfx_bmap` | a BMap the extension made or holds |
-| `rv_gfx_bmap_rows`, `rv_gfx_bmap_rows_blend` | the top rows of a BMap, tinted or at an opacity |
-| `rv_gfx_bmap_tile` | a BMap repeated across a width |
+| `rv_gfx_asset` | a bitmap asset |
+| `rv_gfx_bitmap` | a BMap the extension made or holds |
+| `rv_gfx_mask` | a coverage mask in a colour |
+| `rv_gfx_bitmap_rows`, `rv_gfx_bitmap_rows_blend` | the top rows of a BMap, the second at an opacity |
+| `rv_gfx_bitmap_tile` | a BMap repeated across a width |
 | `rv_gfx_about_top` | the top of Settings > About, at `RV_GFX_ABOUT_TOP_Y` where stock has it |
 | `rv_gfx_title_bar(&bar)` | Apple's title bar on a full-screen canvas, see [Title bar](#title-bar) |
 | `rv_gfx_clip()` | the part of the canvas this draw covers |
@@ -270,7 +271,7 @@ Fonts are `RV_FONT_TITLE` (the title bar's), `RV_FONT_TEXT` (the text pages') an
 
 `rv_ui_look_set` replaces the colour roles for every canvas. A theme and an [interface](interface.md#colours) may each set them. The interface's show while it has some. The `RV_COLOR_ROLE_SELECTION_*` roles are the selection bar's top line, gradient and bottom line. Fixed colours stay as given.
 
-A theme can round the selection bar in lists. `rv_ui_selection_shape` returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values passes the radius to `rv_gfx_bar`. `rv_gfx_row` stays square. `rv_ui_selection_padding(radius)` gives the padding for a radius of your own. `rv_ui_look_set` sets the shape together with the colours. The call tells other pages about the shape. The extension changes Apple's lists itself.
+A theme can round the selection bar in lists. `rv_ui_selection_shape` returns the corner radius, the gap to the screen's edges and the extra text padding. A page that places its rows by these values passes the radius to `rv_gfx_selection_bar`. `rv_gfx_row` stays square. `rv_ui_selection_padding(radius)` gives the padding for a radius of your own. `rv_ui_look_set` sets the shape together with the colours. The call tells other pages about the shape. The extension changes Apple's lists itself.
 
 The [canvas kit](canvas.md) adds palettes, plots, value cells and [computed pictures](canvas.md#pictures).
 
@@ -280,7 +281,7 @@ The core paints a canvas's background over the whole screen before each draw. Th
 - A bitmap background has its top left at the screen's. A full-screen bitmap is 320 x 240.
 - The bitmap stays decoded while the screen is open and while it closes.
 
-Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_KIND_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_KIND_HOLD`, 1 when the switch locked). A long press of Menu goes to the system unless the canvas has [`.canvas.menu_long_press`](#held-menu). `RV_INPUT_KIND_LONG_PRESS` arrives after a key is held for half a second, with no release after it. `RV_INPUT_KIND_HOLD` arrives when the hold switch moves, also while an Apple screen covers the canvas. [`rv_canvas_step`](canvas.md#input) moves the selection of a canvas. It plays the click wheel sound. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
+Input is wheel and key events. A `struct rv_input` has `kind` (`RV_INPUT_KIND_WHEEL`, `_PRESS`, `_RELEASE`, `_HOLD_SWITCH`, `_LONG_PRESS`), `button` (`RV_BUTTON_CENTER`, `_MENU`, `_PREVIOUS`, `_NEXT`, `_PLAY`) and `delta` (signed wheel steps; for `RV_INPUT_KIND_HOLD_SWITCH`, 1 when the switch locked). A long press of Menu goes to the system unless the canvas has [`.canvas.menu_long_press`](#held-menu). `RV_INPUT_KIND_LONG_PRESS` arrives after a key is held for half a second, with no release after it. `RV_INPUT_KIND_HOLD_SWITCH` arrives when the hold switch moves, also while an Apple screen covers the canvas. [`rv_canvas_step`](canvas.md#input) moves the selection of a canvas. It plays the click wheel sound. The input callback returns 1 for a consumed event. A release goes where its press went, whatever the callback returns.
 
 A headphone remote has buttons of its own. `RV_BUTTON_VOLUME_UP` and `RV_BUTTON_VOLUME_DOWN` are its volume keys, and those of an accessory. `RV_BUTTON_REMOTE_CENTER` is its centre button. A volume key the callback leaves moves the iPod's volume. A centre button event it leaves controls the iPod's player.
 

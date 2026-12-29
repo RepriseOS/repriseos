@@ -180,7 +180,7 @@ int main(void)
     module.desc = &descriptor;
     own.modules = &module;
     app_block[App_disk_mode_state] = DiskModeState_Idle;
-    assert(rv_ui_renderer_set((rv_extension_handle)&own, "page", RV_PAGES_ALL) == RV_OK);
+    assert(rv_interface_set((rv_extension_handle)&own, "page", RV_PAGES_ALL) == RV_OK);
 
     open_page(&f, &list);
     assert(f.screen->transition == RV_TRANSITION_INSTANT);

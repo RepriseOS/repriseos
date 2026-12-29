@@ -108,7 +108,7 @@ struct rv_usb_transfer {
 /* The function. It stays valid and unchanged until rv_usb_close, and its
  * callbacks lie in the extension's code. */
 struct rv_usb_function {
-    uint32_t struct_size; /* sizeof(struct rv_usb_function) */
+    uint32_t size; /* sizeof(struct rv_usb_function) */
     /* The interface association, interface, class and endpoint descriptors
      * at high speed, without the configuration descriptor. The core writes
      * that one (configuration 1, bus powered, 500 mA) and the full-speed set:

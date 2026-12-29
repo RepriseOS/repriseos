@@ -59,7 +59,7 @@ enum rv_pcm_flag {
 /* Exactly one of `ring` and `pull`. The source stays valid until
  * rv_pcm_close. */
 struct rv_pcm_source {
-    uint32_t struct_size; /* sizeof(struct rv_pcm_source) */
+    uint32_t size;        /* sizeof(struct rv_pcm_source) */
     uint8_t flags;        /* rv_pcm_flag bits */
     uint8_t reserved;     /* 0 */
     /* RV_PCM_FLAG_FOLLOW's level: from 512 frames to the ring's size less
@@ -79,10 +79,10 @@ struct rv_pcm_source {
     uint32_t rate;
 };
 
-/* The output as the core last played it. The caller sets struct_size, and
+/* The output as the core last played it. The caller sets size, and
  * rv_pcm_status writes at most that many bytes. */
 struct rv_pcm_status {
-    uint32_t struct_size; /* sizeof(struct rv_pcm_status) */
+    uint32_t size;        /* sizeof(struct rv_pcm_status) */
     uint32_t rate;        /* in Hz */
     uint16_t volume;      /* as rv_pcm_volume_set set it */
     uint8_t muted;

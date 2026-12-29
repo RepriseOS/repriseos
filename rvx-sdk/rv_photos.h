@@ -33,7 +33,7 @@ int (rv_photo_album_get)(uint32_t album, struct rv_photo_album *info);
 /* As `size`: the whole photo, 320 by 240 pixels with black beside or above it. */
 #define RV_PHOTO_FULL 0
 
-/* Photo `photo` of album `album` for rv_gfx_bmap: the square in its middle as `size` by
+/* Photo `photo` of album `album` for rv_gfx_bitmap: the square in its middle as `size` by
  * `size` pixels, 1 to RV_PHOTO_SIDE_MAX, or RV_PHOTO_FULL. It works like rv_cover_get:
  * call it in the draw callback for each photo on screen. It never waits for the disk, and
  * the picture stays until the draw callback returns. Photos and covers share 384 KB.

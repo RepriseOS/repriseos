@@ -289,10 +289,43 @@ enum rv_screen_kind {
     RV_SCREEN_KIND_STATUS,       /* icon, message and detail or value bar */
 };
 
-/* The stock screens an extension may show under a title of its own. */
+/* Apple's screens. RV_SCREEN_STOCK shows RV_STOCK_SCREEN_GAMES under a title of the
+ * extension. rv_stock_screen_replace (rv_interface.h) replaces any of the others. */
 enum rv_stock_screen {
     RV_STOCK_SCREEN_NONE,
-    RV_STOCK_SCREEN_GAMES = 1, /* the Games list, over the games service's list */
+    RV_STOCK_SCREEN_MAIN_MENU,
+    RV_STOCK_SCREEN_MUSIC,       /* the Music menu */
+    RV_STOCK_SCREEN_NOW_PLAYING, /* not for a video, which plays on Apple's screen */
+    RV_STOCK_SCREEN_PLAYLISTS,   /* the list of playlists */
+    RV_STOCK_SCREEN_ARTISTS,     /* all artists, or those of a genre */
+    RV_STOCK_SCREEN_ALBUMS,      /* all albums, those of an artist or a composer, and Compilations */
+    RV_STOCK_SCREEN_SONGS,       /* all songs, or those of an album or an artist */
+    RV_STOCK_SCREEN_GENRES,
+    RV_STOCK_SCREEN_COMPOSERS,
+    RV_STOCK_SCREEN_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists. A saved Genius
+                                        * playlist keeps Apple's */
+    RV_STOCK_SCREEN_PODCASTS,
+    RV_STOCK_SCREEN_PODCAST_EPISODES,
+    RV_STOCK_SCREEN_ITUNES_U, /* the collections of iTunes U */
+    RV_STOCK_SCREEN_ITUNES_U_EPISODES,
+    RV_STOCK_SCREEN_AUDIOBOOKS,
+    RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS, /* of an audiobook that has two or more. Any other plays
+                                         * when it is chosen */
+    RV_STOCK_SCREEN_MOVIES,
+    RV_STOCK_SCREEN_TV_SHOWS,
+    RV_STOCK_SCREEN_TV_SEASONS, /* of a show that has two or more. Any other opens its episodes */
+    RV_STOCK_SCREEN_TV_EPISODES,
+    RV_STOCK_SCREEN_MUSIC_VIDEOS, /* its artists, and the videos of an artist. `list` of
+                                   * rv_media_list_info tells them apart */
+    RV_STOCK_SCREEN_VIDEO_PLAYLISTS,
+    RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists */
+    RV_STOCK_SCREEN_CHARGING,   /* Charging or Charged, in place of sleep on external power. The
+                                 * button that closes it does not reach the screen */
+    RV_STOCK_SCREEN_IDLE_CLOCK, /* the clock a minute after the backlight went off, while music
+                                 * plays on battery. The button that closes it reaches the
+                                 * screen first */
+    RV_STOCK_SCREEN_GAMES, /* the Games list, over the games service's list */
+    RV_STOCK_SCREEN_COUNT, /* their number, not a screen */
 };
 
 /* How a list screen (list, choice, multi-choice, dynamic list) is laid out.
@@ -358,7 +391,7 @@ enum rv_color_role {
     RV_COLOR_ROLE_DIM,            /* secondary text, such as a row's detail */
     RV_COLOR_ROLE_PARAGRAPH,      /* the text of a text page */
     RV_COLOR_ROLE_ACCENT_TEXT,    /* the highlight's colour as text, such as the Search box's caret */
-    /* The selection bar rv_gfx_bar draws: its top line, the gradient from
+    /* The selection bar rv_gfx_selection_bar draws: its top line, the gradient from
      * `start` at the top to `end` at the bottom, and its bottom line. */
     RV_COLOR_ROLE_SELECTION_TOP_LINE,
     RV_COLOR_ROLE_SELECTION_START,
@@ -424,7 +457,7 @@ void (rv_gfx_fill)(const struct rv_rect *rect, rv_color color);
  * gradient and the bottom line; under three rows, the gradient alone. `radius`
  * rounds the corners: 0 for a square bar, the radius of rv_ui_selection_shape
  * on a page laid out by it. */
-void (rv_gfx_bar)(const struct rv_rect *rect, uint8_t radius);
+void (rv_gfx_selection_bar)(const struct rv_rect *rect, uint8_t radius);
 /* `y` is the top of the text line. */
 void (rv_gfx_text)(int x, int y, uint8_t font, rv_color color, const char *utf8);
 /* `utf8` on one line in `rect`: vertically centred, across it by `align`
@@ -440,16 +473,28 @@ int (rv_gfx_paragraph)(int x, int y, int width, uint8_t font, rv_color color, co
                        uint32_t lines);
 /* A bitmap asset with its top left at (x, y); nothing when it is missing.
  * The core decodes it on first use and keeps it until the canvas closes. */
-void (rv_gfx_bitmap)(int x, int y, const struct rv_bitmap *bitmap);
+void (rv_gfx_asset)(int x, int y, const struct rv_bitmap *bitmap);
 /* A BMap the extension made or holds itself. */
-void (rv_gfx_bmap)(int x, int y, const void *bmap);
-/* The top `rows` of a BMap at (x, y), nothing for 0; a coverage mask draws in `tint`. */
-void (rv_gfx_bmap_rows)(int x, int y, const void *bmap, int rows, rv_color tint);
-/* rv_gfx_bmap_rows for a picture that fades, at `alpha`/255 of its opacity;
+void (rv_gfx_bitmap)(int x, int y, const void *bmap);
+/* An asset is not a BMap: it stops the build here. */
+#define rv_gfx_bitmap(x, y, bmap)                                                                 \
+    ((void)sizeof(struct {                                                                        \
+         _Static_assert(_Generic((bmap), struct rv_bitmap *: 0, const struct rv_bitmap *: 0,      \
+                                 default: 1),                                                     \
+                        "rv_gfx_asset draws an asset");                                           \
+         int unused;                                                                              \
+     }),                                                                                          \
+     (rv_gfx_bitmap)(x, y, bmap))
+/* A BMap that is a coverage mask, such as an indicator's icon, in the colour `tint`. A
+ * picture draws in its own colours. */
+void (rv_gfx_mask)(int x, int y, const void *mask, rv_color tint);
+/* The top `rows` of a BMap at (x, y), nothing for 0. A coverage mask draws in black. */
+void (rv_gfx_bitmap_rows)(int x, int y, const void *bmap, int rows);
+/* rv_gfx_bitmap_rows for a picture that fades, at `alpha`/255 of its opacity;
  * a coverage mask draws nothing. */
-void (rv_gfx_bmap_rows_blend)(int x, int y, const void *bmap, int rows, uint8_t alpha);
+void (rv_gfx_bitmap_rows_blend)(int x, int y, const void *bmap, int rows, uint8_t alpha);
 /* A BMap repeated across `width` columns from (x, y), the last copy cut to fit. */
-void (rv_gfx_bmap_tile)(int x, int y, int width, const void *bmap);
+void (rv_gfx_bitmap_tile)(int x, int y, int width, const void *bmap);
 /* A list row RV_GFX_ROW_HEIGHT tall at `y` across `width`: the label left,
  * `value` (may be NULL) right, on the stock highlight when `highlighted`. */
 void (rv_gfx_row)(int y, int width, const char *label, const char *value, int highlighted);
@@ -494,7 +539,7 @@ const struct rv_rect *(rv_gfx_clip)(void);
 int (rv_gfx_read)(const struct rv_rect *rect, uint16_t *pixels)
     __attribute__((warn_unused_result));
 
-/* RV_INPUT_KIND_HOLD: the hold switch moved; `delta` is 1 when it locked, 0 when it
+/* RV_INPUT_KIND_HOLD_SWITCH: the hold switch moved; `delta` is 1 when it locked, 0 when it
  * unlocked. What the input callback returns for it is ignored. It also comes
  * while an Apple screen covers the canvas. A status screen does not get it.
  * RV_INPUT_KIND_LONG_PRESS: `button` has been held for half a second; it comes once,
@@ -514,7 +559,7 @@ enum rv_input_kind {
     RV_INPUT_KIND_WHEEL,
     RV_INPUT_KIND_PRESS,
     RV_INPUT_KIND_RELEASE,
-    RV_INPUT_KIND_HOLD,
+    RV_INPUT_KIND_HOLD_SWITCH,
     RV_INPUT_KIND_LONG_PRESS,
     RV_INPUT_KIND_DOUBLE_CLICK,
     RV_INPUT_KIND_TRIPLE_CLICK,
@@ -657,7 +702,7 @@ struct rv_screen {
             /* 1: a held Menu reaches input as RV_INPUT_KIND_LONG_PRESS after half
              * a second. Return 0 to go to the Main menu as elsewhere. No release
              * follows. Menu held for another second goes to the Main menu from
-             * every canvas. A drawn progress page (rv_page.h) keeps a held Menu. */
+             * every canvas. A drawn progress page (rv_interface.h) keeps a held Menu. */
             uint8_t menu_long_press;
             /* Rows at the top of a full-screen canvas that stay still while it
              * opens over another full-screen canvas or closes, 0 for none: a
@@ -792,7 +837,7 @@ struct rv_screen {
      * once per push. `below` is the id of the extension's own screen under it,
      * NULL when that is another screen or a page. The pop is the push in reverse.
      * RV_TRANSITION_REVEAL is an answer only for a screen whose `transition` it is.
-     * A canvas that draws pages (rv_page.h) answers for each page, with the page as
+     * A canvas that draws pages (rv_interface.h) answers for each page, with the page as
      * ctx->arg. The page has no rows yet. May be NULL. */
     enum rv_transition (*transition_over)(const struct rv_context *ctx,
                                           const char *below);
@@ -1294,7 +1339,7 @@ int (rv_ui_popup_should_wait)(void);
 void (rv_ui_refresh)(rv_extension_handle self, const char *screen);
 /* Highlight a dynamic-list row, clamped to its current count. If covered
  * by another screen, apply on return. An empty list has no selection. */
-void (rv_ui_select)(rv_extension_handle self, const char *screen, uint32_t row);
+void (rv_ui_highlight)(rv_extension_handle self, const char *screen, uint32_t row);
 /* Redraws the canvas on top when it is the extension's: `rect` of it, in
  * its coordinates, or the whole canvas for NULL. The draw callback runs
  * with rv_gfx_clip at the rectangle. A call from the draw callback asks for
@@ -1481,8 +1526,8 @@ void (rv_file_async_cancel)(rv_extension_handle self, const void *arg);
 uint32_t (rv_format_number)(char *out, uint32_t capacity, uint32_t value);
 uint32_t (rv_format_size)(char *out, uint32_t capacity, uint32_t bytes);
 /* The text of `id` in the iPod's language (rv_text.h, docs/translations.md):
- * a key of the extension's translations/en.toml, or a stock word of the
- * core's. "" for 0 and for an id the pool lacks. The pointer stays valid
+ * a key of the extension's translations/en.toml, or one of the core's
+ * words. "" for 0 and for an id the pool lacks. The pointer stays valid
  * while the extension is loaded, across language switches; a switch leaves it
  * on the old language and a new call gives the new one. Any task. */
 const char *(rv_text)(rv_extension_handle self, rv_text_id id);
@@ -1641,7 +1686,7 @@ int (rv_media_menu_open)(rv_extension_handle self, const struct rv_media_selecti
 int (rv_media_row_select)(rv_extension_handle self, const struct rv_media_selection *selection,
                           uint32_t index);
 
-/* A row of one of Apple's menus (rv_menu_row in rv_page.h) or of the context menu that
+/* A row of one of Apple's menus (rv_menu_row in rv_interface.h) or of the context menu that
  * rv_media_menu_prepare built. */
 struct rv_menu_row {
     uint32_t size;
@@ -1688,7 +1733,7 @@ int (rv_media_menu_prepare)(rv_extension_handle self,
 int (rv_media_menu_row)(rv_extension_handle self, uint32_t index, struct rv_menu_row *row);
 int (rv_media_menu_row_select)(rv_extension_handle self, uint32_t index);
 /* The cover `artwork` (the field of rv_media_row, or rv_media_item_artwork) as a picture of
- * `size` by `size` pixels, 1 to 240, for rv_gfx_bmap. Call it in the draw callback for each
+ * `size` by `size` pixels, 1 to 240, for rv_gfx_bitmap. Call it in the draw callback for each
  * cover on screen. It never waits for the disk: covers load in the background, those of
  * the latest draw first and in the order of the calls. A cover that a later draw of the
  * same part of the canvas does not ask for is not loaded any more. The picture stays until
@@ -1703,7 +1748,7 @@ int (rv_media_menu_row_select)(rv_extension_handle self, uint32_t index);
  * RV_BAD_CONTEXT: outside a draw callback of the extension. *bitmap is NULL.
  * RV_BAD_ARGUMENT: a wrong size. *bitmap is NULL.
  *
- * *bitmap can also be NULL when there is no memory for the empty cover. rv_gfx_bmap draws
+ * *bitmap can also be NULL when there is no memory for the empty cover. rv_gfx_bitmap draws
  * nothing then. The core keeps the last covers, 384 KB. Two seconds after the canvas was
  * covered it frees those that are not on it, and all when less than 1 MB of the heap is
  * free. Two seconds after the canvas closed it frees all. A canvas that is covered or

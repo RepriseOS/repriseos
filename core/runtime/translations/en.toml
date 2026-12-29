@@ -29,7 +29,7 @@ licence = "GPL-3.0-only. Licence, NOTICE and source:\nhttps://github.com/Reprise
 install = "Installing RepriseOS uses the BootROM exploit and DFU code of wInd3x by Serge \"q3k\" Bazanski. They are ported from Go to Rust. The RepriseOS installer's USB helper is built on Rockbox.\nhttps://github.com/freemyipod/wInd3x"
 installer_contributors_title = "RepriseOS installer contributors"
 
-# Words every extension may show from the core's pool, RV_TEXT_STOCK(key);
+# Words every extension may show from the core's pool, RV_TEXT_CORE(key);
 # rvx-sdk/rv_text.h is generated from this table. A new word goes at the end.
 # The comment after each word states its one meaning. Translate that meaning.
 # A text with the same English and another meaning needs a key of its own.

@@ -159,7 +159,7 @@
                                 "a range needs a step of 1 to 65535, a minimum below its "      \
                                 "maximum and less than 4194303 steps");                         \
              }) __VA_OPT__(, ) __VA_ARGS__}
-#define RV_SETTING_MULTI(key_, label_, fallback_, labels_, ...)                                 \
+#define RV_SETTING_MULTI_CHOICE(key_, label_, fallback_, labels_, ...)                          \
     {.key = (key_), .type = RV_SETTING_TYPE_INT, .screen = RV_SCREEN_KIND_MULTI_CHOICE,         \
      .fallback = (fallback_), .label = (label_), .labels = (labels_),                           \
      .maximum = (int32_t)(0xffffffffu >> (32 - RV_COUNT(labels_))),                             \

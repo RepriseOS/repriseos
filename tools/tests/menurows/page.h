@@ -2,7 +2,7 @@
 /* The part of the runtime that rows.c reads, for the host. */
 #pragma once
 #include "osos-2.0.5.h"
-#include "rv_page.h"
+#include "rv_interface.h"
 #include <stddef.h>
 #include <stdint.h>
 

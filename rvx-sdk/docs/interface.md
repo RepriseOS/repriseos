@@ -3,14 +3,14 @@
 An interface draws the screens of all other extensions and of RepriseOS. Lists, choices, sliders, text pages, dialogs, progress and status screens then have its look. [`examples/interface`](../examples/interface/main.c) is a complete one, with a Main menu of its own.
 
 ```c
-#include "rv_page.h"
+#include "rv_interface.h"
 
 static const struct rv_screen screens[] = {
     RV_SCREEN_CANVAS("page", RV_TEXT(title), draw, input, .canvas.full_screen = 1,
                      .opened = opened, .released = released),
 };
 
-rv_ui_renderer_set(self, "page", RV_PAGES_ALL); /* NULL gives the screens up */
+rv_interface_set(self, "page", RV_PAGES_ALL); /* NULL gives the screens up */
 ```
 
 The canvas is drawn once per open page. Its callbacks get the page in `ctx->arg`:
@@ -30,7 +30,7 @@ static void draw(const struct rv_context *ctx, int width, int height)
 
 | Call | |
 |---|---|
-| `rv_ui_renderer_set` | starts or stops drawing the kinds of screen named in `kinds` |
+| `rv_interface_set` | starts or stops drawing the kinds of screen named in `kinds` |
 | `rv_page_row` | a row, paragraph, button or slider position |
 | `rv_page_text` | the title, caption, message, detail or the text of an empty list |
 | `rv_page_bitmap` | the icon of a status page, the photo of a contact, or the picture of the highlighted row |
@@ -81,14 +81,14 @@ A status screen's own `input` runs before the interface's.
 - Apple's screens, except the [lists, questions, ringing alarm and pages of text](#apples-lists-questions-and-pages-of-text) with `RV_PAGES_STOCK`.
 - Every screen opened while the music library loads.
 - A page for which there is no memory.
-- The screens that were open before `rv_ui_renderer_set`.
+- The screens that were open before `rv_interface_set`.
 
 ## Apple's lists, questions and pages of text
 
 With `RV_PAGES_STOCK` your page canvas also draws the plain lists, the questions, the [ringing alarm](#the-ringing-alarm) and the pages of text of Apple. Examples are EQ, Date & Time, Contacts, Alarms, Reset Settings, About and Legal.
 
 ```c
-rv_ui_renderer_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
+rv_interface_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
 ```
 
 - A list is a page of kind `RV_SCREEN_KIND_DYNAMIC_LIST` with `screen` `"list"`. A question is one of kind `RV_SCREEN_KIND_DIALOG` with `screen` `"question"`. `extension` is `"apple"` for both.
@@ -218,7 +218,7 @@ for (uint32_t i = 0; rv_menu_row(self, RV_MENU_EXTRAS, i, &row) == RV_OK; i++)
 
 ## Indicators
 
-`rv_indicator_get` gives what extensions show beside the shuffle icon of Now Playing. Draw `icon` with `rv_gfx_bmap_rows` in the colour of your text.
+`rv_indicator_get` gives what extensions show beside the shuffle icon of Now Playing. Draw `icon` with `rv_gfx_mask` in the colour of your text.
 
 ```c
 struct rv_indicator_info info = {.size = sizeof info};
@@ -233,34 +233,34 @@ The canvas redraws when an extension refreshes its indicators.
 `rv_stock_screen_replace(self, which, screen)` opens your screen wherever one of Apple's would open: from a menu, after a song starts and from another extension.
 
 ```c
-rv_stock_screen_replace(self, RV_STOCK_MAIN_MENU, "home");
-rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, "player");
-rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
+rv_stock_screen_replace(self, RV_STOCK_SCREEN_MAIN_MENU, "home");
+rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, "player");
+rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's again */
 ```
 
 | Screen | |
 |---|---|
-| `RV_STOCK_MAIN_MENU` | the Main menu. It takes a canvas of the main module |
-| `RV_STOCK_MUSIC` | the Music menu |
-| `RV_STOCK_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
-| `RV_STOCK_PLAYLISTS` | the list of playlists |
-| `RV_STOCK_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it, and a saved Genius playlist Apple's list |
-| `RV_STOCK_ARTISTS` | all artists, or those of a genre |
-| `RV_STOCK_GENRES`, `RV_STOCK_COMPOSERS` | the list of that name |
-| `RV_STOCK_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
-| `RV_STOCK_SONGS` | all songs, or those of an album or an artist |
-| `RV_STOCK_PODCASTS`, `RV_STOCK_PODCAST_EPISODES` | the podcasts, the episodes of one |
-| `RV_STOCK_ITUNES_U`, `RV_STOCK_ITUNES_U_EPISODES` | the collections of iTunes U, the episodes of one |
-| `RV_STOCK_AUDIOBOOKS` | the audiobooks |
-| `RV_STOCK_AUDIOBOOK_CHAPTERS` | the chapters of an audiobook that has two or more. Any other plays when it is chosen |
-| `RV_STOCK_MOVIES` | the movies |
-| `RV_STOCK_TV_SHOWS`, `RV_STOCK_TV_EPISODES` | the TV shows, the episodes of a show or a season |
-| `RV_STOCK_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
-| `RV_STOCK_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |
-| `RV_STOCK_VIDEO_PLAYLISTS` | the video playlists |
-| `RV_STOCK_VIDEO_PLAYLIST_CONTENTS` | one video playlist, or a folder of them |
-| `RV_STOCK_CHARGING` | Charging or Charged. It takes a canvas of the main module |
-| `RV_STOCK_IDLE_CLOCK` | the clock while music plays and the backlight is off. It takes a canvas of the main module |
+| `RV_STOCK_SCREEN_MAIN_MENU` | the Main menu. It takes a canvas of the main module |
+| `RV_STOCK_SCREEN_MUSIC` | the Music menu |
+| `RV_STOCK_SCREEN_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
+| `RV_STOCK_SCREEN_PLAYLISTS` | the list of playlists |
+| `RV_STOCK_SCREEN_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it, and a saved Genius playlist Apple's list |
+| `RV_STOCK_SCREEN_ARTISTS` | all artists, or those of a genre |
+| `RV_STOCK_SCREEN_GENRES`, `RV_STOCK_SCREEN_COMPOSERS` | the list of that name |
+| `RV_STOCK_SCREEN_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
+| `RV_STOCK_SCREEN_SONGS` | all songs, or those of an album or an artist |
+| `RV_STOCK_SCREEN_PODCASTS`, `RV_STOCK_SCREEN_PODCAST_EPISODES` | the podcasts, the episodes of one |
+| `RV_STOCK_SCREEN_ITUNES_U`, `RV_STOCK_SCREEN_ITUNES_U_EPISODES` | the collections of iTunes U, the episodes of one |
+| `RV_STOCK_SCREEN_AUDIOBOOKS` | the audiobooks |
+| `RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS` | the chapters of an audiobook that has two or more. Any other plays when it is chosen |
+| `RV_STOCK_SCREEN_MOVIES` | the movies |
+| `RV_STOCK_SCREEN_TV_SHOWS`, `RV_STOCK_SCREEN_TV_EPISODES` | the TV shows, the episodes of a show or a season |
+| `RV_STOCK_SCREEN_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
+| `RV_STOCK_SCREEN_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |
+| `RV_STOCK_SCREEN_VIDEO_PLAYLISTS` | the video playlists |
+| `RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS` | one video playlist, or a folder of them |
+| `RV_STOCK_SCREEN_CHARGING` | Charging or Charged. It takes a canvas of the main module |
+| `RV_STOCK_SCREEN_IDLE_CLOCK` | the clock while music plays and the backlight is off. It takes a canvas of the main module |
 
 - Call it from `setting_changed`. The core calls that after the load, so your Main menu shows from the start.
 - Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
@@ -323,13 +323,13 @@ If the iPod starts again before that, the interface does not run. Apple's menus 
 
 The question also comes after a start with Previous held and after a crash in Apple's code while the interface shows.
 
-`rv_stock_screen_replace` for the Main menu and `rv_ui_renderer_set` return `RV_DISK_ERROR` when the trial cannot be saved.
+`rv_stock_screen_replace` for the Main menu and `rv_interface_set` return `RV_DISK_ERROR` when the trial cannot be saved.
 
 While you write an interface, each build that hangs costs one restart: reset the iPod with Menu and Select and copy the next build.
 
 ## Turning it off
 
-Give the user a row that turns the interface off, on a page the interface draws. `rv_ui_renderer_set(self, NULL, 0)` works in every callback. The open pages close, and the stock menu below them shows. It returns `RV_CONFLICT` while a dialog, progress or status page is open, because that page may wait for an answer. Try again when it has closed.
+Give the user a row that turns the interface off, on a page the interface draws. `rv_interface_set(self, NULL, 0)` works in every callback. The open pages close, and the stock menu below them shows. It returns `RV_CONFLICT` while a dialog, progress or status page is open, because that page may wait for an answer. Try again when it has closed.
 
 ## Colours
 
@@ -345,11 +345,11 @@ rv_ui_look_set(self, &look); /* NULL gives it up */
 - To follow light and dark, leave `colors` out and read `rv_gfx_color(RV_COLOR_ROLE_BACKGROUND)` when you draw.
 - Apple's own lists keep the look of the theme.
 - Give the look up when you give up the pages or the Main menu.
-- The manifest needs the capability `colors` beside `interface`.
+- The manifest needs the capability `look` beside `interface`.
 
 ## Drawing
 
 - A character the font has not drawn yet shows one redraw later. Draw arrows, dots and check marks as shapes.
-- The interface's pictures (`rv_gfx_bitmap`) are kept once for all pages, until the last page closes.
+- The interface's pictures (`rv_gfx_asset`) are kept once for all pages, until the last page closes.
 - Free large pictures in `covered` and load them again in `uncovered`.
 - Nothing in a draw callback may read the disk or wait.

@@ -60,7 +60,7 @@ static const uint16_t credits[] = {
 
 static const uint16_t kind_labels[KINDS] = {
     CORE_TEXT(packages, extensions), CORE_TEXT(packages, themes),
-    (uint16_t)RV_TEXT_STOCK(games), (uint16_t)RV_TEXT_STOCK(apps)};
+    (uint16_t)RV_TEXT_CORE(games), (uint16_t)RV_TEXT_CORE(apps)};
 /* The pane icon of a kind's lists: core/runtime/assets/<name>.png. */
 static const struct bitmap kind_icons[KINDS] = {
     {"extensions"}, {"themes"}, {"games"}, {"apps"}};
@@ -481,10 +481,10 @@ static const struct row info_rows[] = {
     {.label = CORE_TEXT(packages, themes),
      .kind = RV_ROW_KIND_ACTION,
      .action = open_themes},
-    {.label = (uint16_t)RV_TEXT_STOCK(games),
+    {.label = (uint16_t)RV_TEXT_CORE(games),
      .kind = RV_ROW_KIND_ACTION,
      .action = open_games},
-    {.label = (uint16_t)RV_TEXT_STOCK(apps),
+    {.label = (uint16_t)RV_TEXT_CORE(apps),
      .kind = RV_ROW_KIND_ACTION,
      .action = open_apps},
 };

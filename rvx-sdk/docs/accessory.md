@@ -119,7 +119,7 @@ Apple's iAP keeps the dock's 3.3 V accessory supply on. `rv_accessory_power_set`
 
 `event`, `received`, `sent` and `tick` run on the session's accessory task, with `arg` from `rv_accessory_open`. The USB and the serial session each have one. The tasks run below the UI task and apart from the USB, serial and audio tasks. A busy UI task holds them back. An extension with both sessions gets callbacks on both tasks at once. A disk that spins up holds the UI task and leaves the accessory tasks running.
 
-Set `struct_size` in the callbacks to `sizeof(struct rv_accessory_callbacks)`. A callback may be `NULL`.
+Set `size` in the callbacks to `sizeof(struct rv_accessory_callbacks)`. A callback may be `NULL`.
 
 An accessory task has a stack of 8 KiB. A callback and the calls it makes may use 4 KiB of it. `rv_log_write` holds a line of 512 bytes there while it runs. Keep a buffer the size of a message static, or take it from `rv_alloc`.
 
@@ -159,7 +159,7 @@ Set the flag when `rv_accessory_capabilities` has `RV_ACCESSORY_CAPABILITY_SWITC
 
 ## Status
 
-Set `struct_size` to `sizeof(struct rv_accessory_status)` before the call. The core writes at most that many bytes.
+Set `size` to `sizeof(struct rv_accessory_status)` before the call. The core writes at most that many bytes.
 
 | Field | Value |
 |---|---|

@@ -73,10 +73,10 @@ class SdkApiTests(unittest.TestCase):
                            offsetof(struct rv_accessory_config, vendor), "serial");
             _Static_assert(sizeof(struct rv_accessory_serial) <=
                            sizeof(((struct rv_accessory_config *)0)->vendor), "union");
-            _Static_assert(offsetof(struct rv_accessory_config, struct_size) == 0, "size");
-            _Static_assert(offsetof(struct rv_accessory_callbacks, struct_size) == 0,
+            _Static_assert(offsetof(struct rv_accessory_config, size) == 0, "size");
+            _Static_assert(offsetof(struct rv_accessory_callbacks, size) == 0,
                            "size");
-            _Static_assert(offsetof(struct rv_accessory_status, struct_size) == 0, "size");
+            _Static_assert(offsetof(struct rv_accessory_status, size) == 0, "size");
             _Static_assert(offsetof(struct rv_accessory_status, rate) == 40, "status");
             _Static_assert(sizeof(struct rv_accessory_status) == 48, "status");
         """
@@ -100,7 +100,7 @@ class SdkApiTests(unittest.TestCase):
         check = """
             #include <stddef.h>
             #include "rv_pcm.h"
-            _Static_assert(offsetof(struct rv_pcm_status, struct_size) == 0, "size");
+            _Static_assert(offsetof(struct rv_pcm_status, size) == 0, "size");
             _Static_assert(offsetof(struct rv_pcm_status, underruns) == 16, "status");
             _Static_assert(sizeof(struct rv_pcm_status) == 20, "status");
         """
@@ -124,7 +124,7 @@ class SdkApiTests(unittest.TestCase):
         check = """
             #include <stddef.h>
             #include "rv_contacts.h"
-            #include "rv_page.h"
+            #include "rv_interface.h"
             #include "rv_photos.h"
             _Static_assert(offsetof(struct rv_menu_row, size) == 0, "row");
             _Static_assert(offsetof(struct rv_menu_row, item) == 4, "row");

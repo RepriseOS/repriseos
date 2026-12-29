@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Drawn pages: one extension draws the screens of the others (rv_page.h). A
+/* Drawn pages: one extension draws the screens of the others (rv_interface.h). A
  * drawn page is a canvas frame. f->page keeps the page's declaration, f->screen
  * is the canvas below, whose callbacks end in the interface's.
  *
@@ -295,7 +295,7 @@ static int input(const struct context *ctx, const struct input *in)
     if (f->drawn->dead)
         return 1;
     if (f->page->kind == RV_SCREEN_KIND_STATUS && f->page->status.input &&
-        in->kind != RV_INPUT_KIND_HOLD && !interface_only(in)) {
+        in->kind != RV_INPUT_KIND_HOLD_SWITCH && !interface_only(in)) {
         /* The same event as on the stock screen. */
         struct input plain = {.kind = in->kind, .button = in->button, .delta = in->delta};
         if (f->page->status.input(&f->ctx, &plain))
@@ -317,7 +317,7 @@ static int input(const struct context *ctx, const struct input *in)
             return 1;
         }
     }
-    return in->kind == RV_INPUT_KIND_HOLD ? 0 : stock_input(f, in);
+    return in->kind == RV_INPUT_KIND_HOLD_SWITCH ? 0 : stock_input(f, in);
 }
 
 static void call(struct frame *f, void (*callback)(const struct context *))
@@ -563,7 +563,7 @@ static int give_up(void)
     return RV_OK;
 }
 
-int rv_ui_renderer_set(rv_extension_handle self, const char *screen, uint32_t kinds)
+int rv_interface_set(rv_extension_handle self, const char *screen, uint32_t kinds)
 {
     Pkg *p = (Pkg *)self;
     if (!screen)

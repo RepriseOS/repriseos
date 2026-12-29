@@ -198,6 +198,7 @@ int main(void)
     f.screen = &screen;
     last = (struct input){.motion = 9, .touched = 9};
     hold_change(0, 1, NULL);
-    assert(last.kind == RV_INPUT_KIND_HOLD && last.delta == 1 && !last.motion && !last.touched);
+    assert(last.kind == RV_INPUT_KIND_HOLD_SWITCH && last.delta == 1 && !last.motion &&
+           !last.touched);
     return 0;
 }

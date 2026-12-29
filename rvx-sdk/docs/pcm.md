@@ -34,7 +34,7 @@ The core closes the output when the module that holds the source, its ring, `pul
 
 While the iPod sends its audio to a USB accessory, such as a car, `rv_pcm_open` returns `RV_CONFLICT`. Before the extension's [`ready`](modules.md#the-start) it returns `RV_NOT_READY`. It returns `RV_NO_MEMORY` without the heap for the core's timer. `rv_pcm_rate_set`, `rv_pcm_volume_set` and `rv_pcm_status` return `RV_NOT_BOUND` without the output.
 
-Set `struct_size` of the status to `sizeof(struct rv_pcm_status)` before the call. The core writes at most that many bytes. `playing` of `rv_pcm_status` is 1 while a ring plays and 0 while it fills. For a `pull` it is 1 once the callback ran. Mute keeps it.
+Set `size` of the status to `sizeof(struct rv_pcm_status)` before the call. The core writes at most that many bytes. `playing` of `rv_pcm_status` is 1 while a ring plays and 0 while it fills. For a `pull` it is 1 once the callback ran. Mute keeps it.
 
 ## Example: a metronome
 
@@ -55,7 +55,7 @@ static RV_ARM void tick(void *arg, int16_t *pcm, uint32_t frames, uint32_t rate)
 }
 
 static const struct rv_pcm_source source = {
-    .struct_size = sizeof source, .flags = RV_PCM_FLAG_OVER_PLAYER, .pull = tick};
+    .size = sizeof source, .flags = RV_PCM_FLAG_OVER_PLAYER, .pull = tick};
 ```
 
 `rv_pcm_open(self, &source, NULL)` starts it, `rv_pcm_close(self)` stops it.

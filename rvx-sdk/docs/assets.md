@@ -24,9 +24,9 @@ The packer rejects a bitmap with a `kind` in any other size.
 | `rv_asset_load(self, name, &bytes)` | a decoded copy, freed with `rv_free` |
 | `rv_asset_read(self, name, offset, out, bytes, &got)` | part of an asset stored with `compress = false`; `got` is the count copied |
 | `rv_file_open(self, "asset:<name>", RV_FILE_READ, &file)` | such an asset, with `preload = "never"`, as a file. Offsets count from its start. The first read opens the package, so the call itself never waits for the disk. |
-| `RV_BITMAP("name")` | a bitmap for `rv_gfx_bitmap`, pane `.bitmap` fields and an indicator's `.icon` |
+| `RV_BITMAP("name")` | a bitmap for `rv_gfx_asset`, pane `.bitmap` fields and an indicator's `.icon` |
 
-Decoded bitmaps count against the extension's memory. Of its pane pictures, a menu holds only the one on screen decoded. A canvas holds its bitmaps decoded while it is open. `rv_gfx_bitmap` decodes a bitmap on its first draw only.
+Decoded bitmaps count against the extension's memory. Of its pane pictures, a menu holds only the one on screen decoded. A canvas holds its bitmaps decoded while it is open. `rv_gfx_asset` decodes a bitmap on its first draw only.
 
 ## Asset provider
 

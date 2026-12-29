@@ -268,28 +268,28 @@ static void *feeder(void *event)
 static void test_two_tasks(void)
 {
     reset();
-    struct module *a = add(E(SONG) | E(HOLD), 0), *b = add(E(HOLD), 0);
+    struct module *a = add(E(SONG) | E(HOLD_SWITCH), 0), *b = add(E(HOLD_SWITCH), 0);
     pthread_t one, two;
     /* Both tasks finish before the UI task runs: one delivery. */
     feeding = 2;
     pthread_create(&one, NULL, feeder, (void *)(uintptr_t)RV_EVENT_SONG);
-    pthread_create(&two, NULL, feeder, (void *)(uintptr_t)RV_EVENT_HOLD);
+    pthread_create(&two, NULL, feeder, (void *)(uintptr_t)RV_EVENT_HOLD_SWITCH);
     pthread_join(one, NULL);
     pthread_join(two, NULL);
     assert(posts == 1);
     settle();
-    assert(a->total == 2 && b->total == 1 && b->last[RV_EVENT_HOLD] == FEEDS);
+    assert(a->total == 2 && b->total == 1 && b->last[RV_EVENT_HOLD_SWITCH] == FEEDS);
     /* Deliveries between the feeds: the last change always arrives. */
     forget(a);
     feeding = 2;
     pthread_create(&one, NULL, feeder, (void *)(uintptr_t)RV_EVENT_SONG);
-    pthread_create(&two, NULL, feeder, (void *)(uintptr_t)RV_EVENT_HOLD);
+    pthread_create(&two, NULL, feeder, (void *)(uintptr_t)RV_EVENT_HOLD_SWITCH);
     while (feeding)
         pass();
     pthread_join(one, NULL);
     pthread_join(two, NULL);
     settle();
-    assert(a->last[RV_EVENT_SONG] == FEEDS && a->last[RV_EVENT_HOLD] == FEEDS);
+    assert(a->last[RV_EVENT_SONG] == FEEDS && a->last[RV_EVENT_HOLD_SWITCH] == FEEDS);
     assert(a->calls[RV_EVENT_SONG] <= (unsigned)posts);
     drop(a);
     drop(b);
@@ -602,19 +602,19 @@ static void test_minute(void)
 static void test_missing_feed(void)
 {
     reset();
-    feed_missing = E(HOLD);
-    struct module *a = add(E(SONG) | E(HOLD), 0);
+    feed_missing = E(HOLD_SWITCH);
+    struct module *a = add(E(SONG) | E(HOLD_SWITCH), 0);
     assert(feeds == E(SONG) && feed_changes == 1);
-    assert(events_module_listen(&a->node, E(HOLD), 1) == RV_CONFLICT);
-    assert(events_module_listen(&a->node, E(HOLD), 1) == RV_CONFLICT && feed_changes == 3);
+    assert(events_module_listen(&a->node, E(HOLD_SWITCH), 1) == RV_CONFLICT);
+    assert(events_module_listen(&a->node, E(HOLD_SWITCH), 1) == RV_CONFLICT && feed_changes == 3);
     assert(events_module_listen(&a->node, E(SONG), 1) == RV_OK);
     /* Another module's events have their hooks. */
     struct module *b = add(E(SONG) | E(VOLUME), 0);
     assert(events_module_listen(&b->node, E(VOLUME), 0) == RV_OK);
     assert(events_module_listen(&b->node, E(VOLUME), 1) == RV_OK);
     feed_missing = 0;
-    assert(events_module_listen(&a->node, E(HOLD), 1) == RV_OK);
-    assert(feeds == (E(SONG) | E(HOLD) | E(VOLUME)));
+    assert(events_module_listen(&a->node, E(HOLD_SWITCH), 1) == RV_OK);
+    assert(feeds == (E(SONG) | E(HOLD_SWITCH) | E(VOLUME)));
     drop(b);
     drop(a);
     assert(!feeds);

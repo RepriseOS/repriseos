@@ -95,8 +95,8 @@ const char *rvx_text_locale(void)
 
 const char *rvx_text(const Pkg *p, uint16_t id)
 {
-    const struct rvx_pool *pool = !p || (id & RV_TEXT_STOCK_BIT) ? core_pool : p->pool;
-    id &= ~RV_TEXT_STOCK_BIT;
+    const struct rvx_pool *pool = !p || (id & RV_TEXT_CORE_BIT) ? core_pool : p->pool;
+    id &= ~RV_TEXT_CORE_BIT;
     if (!pool || id >= texts_of(pool)->count)
         return "";
     return (const char *)texts_of(pool) + texts_of(pool)->offsets[id];

@@ -38,7 +38,7 @@ CAPABILITIES = {
     "usb": 4,
     "accessory": 5,
     "pcm": 6,
-    "colors": 7,
+    "look": 7,
     "manage-extensions": 8,
     "raw-sites": 9,
     "files-write": 10,
@@ -56,7 +56,7 @@ EVENTS = {
     "play-order": 7,
     "queue": 8,
     "volume": 9,
-    "hold": 10,
+    "hold-switch": 10,
     "disk-mode": 11,
     "library": 12,
     "backlight": 13,
@@ -118,7 +118,7 @@ PATH_UNSAFE = re.compile(r'[\\:*?"<>|]|~[0-9]')
 # The capability of each core export that starts with the text. `reprise_` names
 # are those of the library reprise.
 USES = {
-    "rv_ui_renderer_set": "interface",
+    "rv_interface_set": "interface",
     "rv_stock_screen_replace": "interface",
     "rv_menu_row": "interface",
     "rv_menu_row_select": "interface",
@@ -132,7 +132,7 @@ USES = {
     "rv_usb_": "usb",
     "rv_accessory_": "accessory",
     "rv_pcm_": "pcm",
-    "rv_ui_look_set": "colors",
+    "rv_ui_look_set": "look",
     "reprise_extension_logging_set": "manage-extensions",
     "reprise_extension_smooth_motion_set": "manage-extensions",
     "reprise_extension_startup_set": "manage-extensions",

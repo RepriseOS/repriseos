@@ -20,41 +20,47 @@ enum { WAIT_MS = 250, RETRY_MS = 2000 };
 
 static const struct {
     u32 screen, list; /* enum rv_media_list */
-} screens[RV_STOCK_REPLACEABLE] = {
-    [RV_STOCK_MAIN_MENU] = {RES_MainMenus_Main_Screen, 0},
-    [RV_STOCK_MUSIC] = {RES_MainMenus_Music_Screen, 0},
-    [RV_STOCK_NOW_PLAYING] = {RES_NowPlaying_Screen, 0},
-    [RV_STOCK_PLAYLISTS] = {RES_MediaLists_Playlists_Screen, RV_MEDIA_LIST_PLAYLISTS},
-    [RV_STOCK_ARTISTS] = {RES_MediaLists_Artists_Screen, RV_MEDIA_LIST_ARTISTS},
-    [RV_STOCK_ALBUMS] = {RES_MediaLists_Albums_Screen, RV_MEDIA_LIST_ALBUMS},
-    [RV_STOCK_SONGS] = {RES_MediaLists_Songs_Screen, RV_MEDIA_LIST_SONGS},
-    [RV_STOCK_GENRES] = {RES_MediaLists_Genres_Screen, RV_MEDIA_LIST_GENRES},
-    [RV_STOCK_COMPOSERS] = {RES_MediaLists_Composers_Screen, RV_MEDIA_LIST_COMPOSERS},
-    [RV_STOCK_PLAYLIST_CONTENTS] = {RES_MediaLists_NestedPlaylists_Screen,
-                                    RV_MEDIA_LIST_PLAYLIST_CONTENTS},
-    [RV_STOCK_PODCASTS] = {RES_MediaLists_Podcasts_Screen, RV_MEDIA_LIST_PODCASTS},
-    [RV_STOCK_PODCAST_EPISODES] = {RES_MediaLists_PodcastEpisodes_Screen,
-                                   RV_MEDIA_LIST_PODCAST_EPISODES},
-    [RV_STOCK_ITUNES_U] = {RES_MediaLists_iTunesU_Screen, RV_MEDIA_LIST_ITUNES_U},
-    [RV_STOCK_ITUNES_U_EPISODES] = {RES_MediaLists_iTunesUEpisodes_Screen,
-                                    RV_MEDIA_LIST_ITUNES_U_EPISODES},
-    [RV_STOCK_AUDIOBOOKS] = {RES_MediaLists_Audiobooks_Screen,
-                             RV_MEDIA_LIST_AUDIOBOOKS},
-    [RV_STOCK_AUDIOBOOK_CHAPTERS] = {RES_MediaLists_AudiobookChapters_Screen,
-                                     RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
-    [RV_STOCK_MOVIES] = {RES_MediaLists_Movies_Screen, RV_MEDIA_LIST_MOVIES},
-    [RV_STOCK_TV_SHOWS] = {RES_MediaLists_TVShows_Screen, RV_MEDIA_LIST_TV_SHOWS},
-    [RV_STOCK_TV_SEASONS] = {RES_MediaLists_TVSeasons_Screen, RV_MEDIA_LIST_TV_SEASONS},
-    [RV_STOCK_TV_EPISODES] = {RES_MediaLists_TVEpisodes_Screen,
-                              RV_MEDIA_LIST_TV_EPISODES},
+} screens[RV_STOCK_SCREEN_COUNT] = {
+    [RV_STOCK_SCREEN_MAIN_MENU] = {RES_MainMenus_Main_Screen, 0},
+    [RV_STOCK_SCREEN_MUSIC] = {RES_MainMenus_Music_Screen, 0},
+    [RV_STOCK_SCREEN_NOW_PLAYING] = {RES_NowPlaying_Screen, 0},
+    [RV_STOCK_SCREEN_PLAYLISTS] = {RES_MediaLists_Playlists_Screen,
+                                   RV_MEDIA_LIST_PLAYLISTS},
+    [RV_STOCK_SCREEN_ARTISTS] = {RES_MediaLists_Artists_Screen, RV_MEDIA_LIST_ARTISTS},
+    [RV_STOCK_SCREEN_ALBUMS] = {RES_MediaLists_Albums_Screen, RV_MEDIA_LIST_ALBUMS},
+    [RV_STOCK_SCREEN_SONGS] = {RES_MediaLists_Songs_Screen, RV_MEDIA_LIST_SONGS},
+    [RV_STOCK_SCREEN_GENRES] = {RES_MediaLists_Genres_Screen, RV_MEDIA_LIST_GENRES},
+    [RV_STOCK_SCREEN_COMPOSERS] = {RES_MediaLists_Composers_Screen,
+                                   RV_MEDIA_LIST_COMPOSERS},
+    [RV_STOCK_SCREEN_PLAYLIST_CONTENTS] = {RES_MediaLists_NestedPlaylists_Screen,
+                                           RV_MEDIA_LIST_PLAYLIST_CONTENTS},
+    [RV_STOCK_SCREEN_PODCASTS] = {RES_MediaLists_Podcasts_Screen,
+                                  RV_MEDIA_LIST_PODCASTS},
+    [RV_STOCK_SCREEN_PODCAST_EPISODES] = {RES_MediaLists_PodcastEpisodes_Screen,
+                                          RV_MEDIA_LIST_PODCAST_EPISODES},
+    [RV_STOCK_SCREEN_ITUNES_U] = {RES_MediaLists_iTunesU_Screen,
+                                  RV_MEDIA_LIST_ITUNES_U},
+    [RV_STOCK_SCREEN_ITUNES_U_EPISODES] = {RES_MediaLists_iTunesUEpisodes_Screen,
+                                           RV_MEDIA_LIST_ITUNES_U_EPISODES},
+    [RV_STOCK_SCREEN_AUDIOBOOKS] = {RES_MediaLists_Audiobooks_Screen,
+                                    RV_MEDIA_LIST_AUDIOBOOKS},
+    [RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS] = {RES_MediaLists_AudiobookChapters_Screen,
+                                            RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
+    [RV_STOCK_SCREEN_MOVIES] = {RES_MediaLists_Movies_Screen, RV_MEDIA_LIST_MOVIES},
+    [RV_STOCK_SCREEN_TV_SHOWS] = {RES_MediaLists_TVShows_Screen,
+                                  RV_MEDIA_LIST_TV_SHOWS},
+    [RV_STOCK_SCREEN_TV_SEASONS] = {RES_MediaLists_TVSeasons_Screen,
+                                    RV_MEDIA_LIST_TV_SEASONS},
+    [RV_STOCK_SCREEN_TV_EPISODES] = {RES_MediaLists_TVEpisodes_Screen,
+                                     RV_MEDIA_LIST_TV_EPISODES},
     /* On the screens of Artists and Songs (shown_by). */
-    [RV_STOCK_MUSIC_VIDEOS] = {0, RV_MEDIA_LIST_MUSIC_VIDEOS},
-    [RV_STOCK_VIDEO_PLAYLISTS] = {RES_MediaLists_VideoPlaylists_Screen,
-                                  RV_MEDIA_LIST_VIDEO_PLAYLISTS},
-    [RV_STOCK_VIDEO_PLAYLIST_CONTENTS] = {RES_MediaLists_MixedVideoTracks_Screen,
-                                          RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
-    [RV_STOCK_CHARGING] = {RES_ChargingMode_Screen, 0},
-    [RV_STOCK_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
+    [RV_STOCK_SCREEN_MUSIC_VIDEOS] = {0, RV_MEDIA_LIST_MUSIC_VIDEOS},
+    [RV_STOCK_SCREEN_VIDEO_PLAYLISTS] = {RES_MediaLists_VideoPlaylists_Screen,
+                                         RV_MEDIA_LIST_VIDEO_PLAYLISTS},
+    [RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS] = {RES_MediaLists_MixedVideoTracks_Screen,
+                                                 RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
+    [RV_STOCK_SCREEN_CHARGING] = {RES_ChargingMode_Screen, 0},
+    [RV_STOCK_SCREEN_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -62,19 +68,19 @@ static const struct {
 static struct {
     Pkg *owner;
     const char *id;
-} replaced[RV_STOCK_REPLACEABLE];
+} replaced[RV_STOCK_SCREEN_COUNT];
 
 static uint8_t bound;
 static int bind(void);
 
-/* The enum rv_stock_replaceable of one of Apple's screens, RV_STOCK_NONE for any
+/* The enum rv_stock_screen of one of Apple's screens, RV_STOCK_SCREEN_NONE for any
  * other and for a controller without a screen. */
 static u32 replaceable(u32 screen)
 {
-    for (u32 i = RV_STOCK_NONE + 1; i < RV_STOCK_REPLACEABLE; i++)
+    for (u32 i = RV_STOCK_SCREEN_NONE + 1; i < RV_STOCK_SCREEN_COUNT; i++)
         if (screen && screens[i].screen == screen)
             return i;
-    return RV_STOCK_NONE;
+    return RV_STOCK_SCREEN_NONE;
 }
 
 /* Music Videos opens the screens of Artists and Songs on a browser of its own. */
@@ -87,17 +93,17 @@ static int lists_music_videos(void *controller)
            RV_FIELD(browser, MediaBrowser_include_kinds, u32) == MediaKind_MusicVideo;
 }
 
-/* The enum rv_stock_replaceable of a screen Apple opens, and its enum rv_media_list. */
+/* The enum rv_stock_screen of a screen Apple opens, and its enum rv_media_list. */
 static u32 shown_by(void *controller, u32 *list)
 {
     u32 which = replaceable(rvx_screen_id(controller));
     *list = screens[which].list;
-    if ((which != RV_STOCK_ARTISTS && which != RV_STOCK_SONGS) ||
+    if ((which != RV_STOCK_SCREEN_ARTISTS && which != RV_STOCK_SCREEN_SONGS) ||
         !lists_music_videos(controller))
         return which;
-    *list = which == RV_STOCK_ARTISTS ? RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS
-                                      : RV_MEDIA_LIST_MUSIC_VIDEOS;
-    return RV_STOCK_MUSIC_VIDEOS;
+    *list = which == RV_STOCK_SCREEN_ARTISTS ? RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS
+                                             : RV_MEDIA_LIST_MUSIC_VIDEOS;
+    return RV_STOCK_SCREEN_MUSIC_VIDEOS;
 }
 
 static struct frame *main_frame(void)
@@ -138,7 +144,7 @@ static int open_own(u32 which, void *below, void *controller,
     rvx_stand_in = (struct rvx_stand_in){
         controller, controller ? rvx_screen_id(controller) : screens[which].screen, 1};
     /* Else Apple's jump to the playing song opens a second one over it. */
-    if (which == RV_STOCK_NOW_PLAYING)
+    if (which == RV_STOCK_SCREEN_NOW_PLAYING)
         NATIVE_CALL(NowPlayingModel_BlockIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
     u32 running = rvx_enter(p);
     int result = rvx_open(p, replaced[which].id, NULL, below);
@@ -197,7 +203,7 @@ static struct rvx_ui_timer main_timer = {.fired = wait_main};
  * lost under another screen. */
 static void open_main(void)
 {
-    if (!replaced[RV_STOCK_MAIN_MENU].owner || main_frame())
+    if (!replaced[RV_STOCK_SCREEN_MAIN_MENU].owner || main_frame())
         return;
     void *top = rvx_top_controller();
     if (!top || rvx_screen_id(top) != RES_MainMenus_Main_Screen || pages_busy() ||
@@ -210,7 +216,7 @@ static void open_main(void)
     int instant = *saved == Transition_Standard;
     if (instant)
         *saved = Transition_Instant;
-    int result = open_own(RV_STOCK_MAIN_MENU, top, NULL, NULL);
+    int result = open_own(RV_STOCK_SCREEN_MAIN_MENU, top, NULL, NULL);
     if (instant && *saved == Transition_Instant)
         *saved = Transition_Standard;
     if (result != RV_OK)
@@ -268,17 +274,18 @@ static int replaces(u32 which, void *navigator, void *controller)
         RV_FIELD(controller, ScreenController_pass_through, uint8_t))
         return 0;
     /* Music passes the request on. The list it is for takes it and opens the rest. */
-    if (which != RV_STOCK_NOW_PLAYING && which != RV_STOCK_SONGS && requested())
+    if (which != RV_STOCK_SCREEN_NOW_PLAYING && which != RV_STOCK_SCREEN_SONGS &&
+        requested())
         return 0;
-    return which != RV_STOCK_NOW_PLAYING || !plays_video();
+    return which != RV_STOCK_SCREEN_NOW_PLAYING || !plays_video();
 }
 
 /* Whether Apple opens its own `which` only to reach the screen of a request. */
 static int passes(u32 which)
 {
-    return replaced[which].owner && which != RV_STOCK_NOW_PLAYING &&
+    return replaced[which].owner && which != RV_STOCK_SCREEN_NOW_PLAYING &&
            (*rvx_saved_transition() == Transition_Hidden ||
-            (which != RV_STOCK_SONGS && requested()));
+            (which != RV_STOCK_SCREEN_SONGS && requested()));
 }
 
 /* Apple's hidden screen on top, until the next push. */
@@ -342,11 +349,11 @@ static int open_list(void *navigator, void *controller)
 static u32 push(void *navigator, void *controller, u32 flags, const void *next)
 {
     u32 list, which = shown_by(controller, &list);
-    if (which == RV_STOCK_NONE && open_list(navigator, controller))
+    if (which == RV_STOCK_SCREEN_NONE && open_list(navigator, controller))
         return 0;
-    if (which == RV_STOCK_NONE)
+    if (which == RV_STOCK_SCREEN_NONE)
         return rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
-    if (which == RV_STOCK_MAIN_MENU) {
+    if (which == RV_STOCK_SCREEN_MAIN_MENU) {
         u32 result = rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
         open_main();
         return result;
@@ -481,7 +488,7 @@ static void give_back(u32 which)
 {
     replaced[which].owner = NULL;
     replaced[which].id = NULL;
-    struct frame *f = which == RV_STOCK_MAIN_MENU ? main_frame() : NULL;
+    struct frame *f = which == RV_STOCK_SCREEN_MAIN_MENU ? main_frame() : NULL;
     if (f) {
         f->root = 0;
         f->stock_screen = 0;
@@ -489,11 +496,12 @@ static void give_back(u32 which)
     }
 }
 
-int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_replaceable which,
+int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_screen which,
                             const char *screen)
 {
     Pkg *p = (Pkg *)self;
-    if (!p || (u32)which <= RV_STOCK_NONE || (u32)which >= RV_STOCK_REPLACEABLE)
+    if (!p || (u32)which <= RV_STOCK_SCREEN_NONE ||
+        (u32)which >= RV_STOCK_SCREEN_COUNT || which == RV_STOCK_SCREEN_GAMES)
         return RV_BAD_ARGUMENT;
     if (!screen) {
         if (replaced[which].owner != p)
@@ -508,37 +516,38 @@ int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_replaceable 
     if (!id)
         return RV_NOT_FOUND;
     /* A module would load from the disk as the iPod goes to sleep. */
-    if ((which == RV_STOCK_MAIN_MENU || rvx_power_screen(screens[which].screen)) &&
+    if ((which == RV_STOCK_SCREEN_MAIN_MENU ||
+         rvx_power_screen(screens[which].screen)) &&
         (!found || found->kind != RV_SCREEN_KIND_CANVAS))
         return RV_BAD_ARGUMENT;
     if (screens[which].list && !rvx_media_list_need(p))
         return RV_NO_MEMORY;
-    int result = which == RV_STOCK_MAIN_MENU ? page_take_interface(p) : RV_OK;
+    int result = which == RV_STOCK_SCREEN_MAIN_MENU ? page_take_interface(p) : RV_OK;
     if (result == RV_OK)
         result = bind();
     if (result != RV_OK)
         return result;
-    if (which == RV_STOCK_MAIN_MENU && replaced[which].owner &&
+    if (which == RV_STOCK_SCREEN_MAIN_MENU && replaced[which].owner &&
         !reprise_string_equal(replaced[which].id, id))
         give_back(which);
     replaced[which].owner = p;
     replaced[which].id = id;
     /* A callback of a screen may run: the Main menu opens after it. */
-    if (which == RV_STOCK_MAIN_MENU && !main_frame())
+    if (which == RV_STOCK_SCREEN_MAIN_MENU && !main_frame())
         rvx_ui_timer_start(&main_timer, 1);
     return RV_OK;
 }
 
 void page_replace_forget(const Pkg *p)
 {
-    for (u32 i = 0; i < RV_STOCK_REPLACEABLE; i++)
+    for (u32 i = 0; i < RV_STOCK_SCREEN_COUNT; i++)
         if (replaced[i].owner == p)
             give_back(i);
 }
 
 int page_main_role(const Pkg *p)
 {
-    if (replaced[RV_STOCK_MAIN_MENU].owner != p)
+    if (replaced[RV_STOCK_SCREEN_MAIN_MENU].owner != p)
         return RVX_INTERFACE_NONE;
     const struct frame *f = main_frame();
     return f && f->settled ? RVX_INTERFACE_RUNS : RVX_INTERFACE_WAITS;

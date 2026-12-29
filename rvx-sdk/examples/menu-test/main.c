@@ -103,7 +103,7 @@ static void draw(const struct rv_context *ctx, int w, int h)
     rv_gfx_paragraph(
         8, 90, w - 16, RV_FONT_TEXT, fg,
         rv_text(ctx->self, RV_TEXT(canvas, help)), 3);
-    rv_gfx_bar(
+    rv_gfx_selection_bar(
         &(struct rv_rect){8, h - 52, (w - 16) * (level + 1) / RV_COUNT(levels), 8}, 0);
     rv_gfx_text_in(&(struct rv_rect){8, h - 36, w - 16, 30}, RV_FONT_TITLE, fg, status(ctx),
                RV_ALIGN_CENTER);
@@ -129,7 +129,7 @@ static const struct rv_setting settings[] = {
     RV_SETTING_CHOICE(MODE, RV_TEXT(choice), 1, labels),
     RV_SETTING_SLIDER(LEVEL, RV_TEXT(slider), 2, levels),
     RV_SETTING_RANGE(RANGE, RV_TEXT(range), 0, -12, 12, 1),
-    RV_SETTING_MULTI(FLAGS, RV_TEXT(multiple_choice), 5, labels),
+    RV_SETTING_MULTI_CHOICE(FLAGS, RV_TEXT(multiple_choice), 5, labels),
     RV_SETTING_BOOL(SWITCH, RV_TEXT(switch), 0),
     RV_SETTING_INT(PLAYING, RV_TEXT(current_track), 2, 0, RV_COUNT(tracks) - 1),
 };

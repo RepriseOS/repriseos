@@ -367,8 +367,8 @@ static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     if (!out)
         return BAD_ARGUMENT;
     *out = NULL;
-    if (!p || !config || !callbacks || config->struct_size < sizeof *config ||
-        callbacks->struct_size < sizeof *callbacks)
+    if (!p || !config || !callbacks || config->size < sizeof *config ||
+        callbacks->size < sizeof *callbacks)
         return BAD_ARGUMENT;
     const struct accessory_transport *t = transport_of(config->transport);
     if (!t)
@@ -406,7 +406,7 @@ static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     s->transport = t;
     s->pkg = p;
     accessory_copy(&s->config, config, sizeof s->config);
-    s->config.struct_size = sizeof s->config;
+    s->config.size = sizeof s->config;
     accessory_copy(&s->callbacks, callbacks, sizeof s->callbacks);
     s->arg = arg;
     s->link = NULL;
@@ -523,7 +523,7 @@ static int rvx_accessory_power(Pkg *p, struct rv_accessory *s, int on)
     return s->transport->power ? s->transport->power(s, on) : RV_UNSUPPORTED;
 }
 
-/* Writes the caller's struct_size bytes, at most the whole status. */
+/* Writes the caller's size bytes, at most the whole status. */
 static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
                           struct rv_accessory_status *out)
 {
@@ -531,7 +531,7 @@ static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
         return;
     struct rv_accessory_status status;
     accessory_zero(&status, sizeof status);
-    status.struct_size = out->struct_size;
+    status.size = out->size;
     if (owns(p, s)) {
         u32 irq = rvx_lock();
         status.active = s->active;
@@ -549,7 +549,7 @@ static void rvx_accessory_status(Pkg *p, const struct rv_accessory *s,
         rvx_unlock(irq);
     }
     accessory_copy(out, &status,
-                   status.struct_size < sizeof status ? status.struct_size : sizeof status);
+                   status.size < sizeof status ? status.size : sizeof status);
 }
 
 /* Closes `p`'s sessions whose extension stops, which is when `m` is its main

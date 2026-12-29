@@ -6,7 +6,7 @@
 #include "runtime/ui/menus.h"
 #include "runtime/ui/pages.h"
 #include "runtime/ui/screens.h"
-#include "rv_page.h"
+#include "rv_interface.h"
 
 enum { MENU_ROWS = 16 };
 
@@ -110,7 +110,7 @@ static inline int page_is_apple(const struct screen *s)
 static inline int page_keeps_button(const struct frame *f, const struct input *in)
 {
     return f->page == &page_apple_alarm && in->kind != RV_INPUT_KIND_WHEEL &&
-           in->kind != RV_INPUT_KIND_HOLD &&
+           in->kind != RV_INPUT_KIND_HOLD_SWITCH &&
            (in->button == RV_BUTTON_CENTER || in->button == RV_BUTTON_MENU);
 }
 

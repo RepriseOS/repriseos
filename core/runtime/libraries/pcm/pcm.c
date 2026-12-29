@@ -146,7 +146,7 @@ int rv_pcm_open(rv_extension_handle self, const struct rv_pcm_source *source, vo
     Pkg *p = (Pkg *)self;
     const struct rv_pcm_ring *ring = source ? source->ring : NULL;
     u32 latency = !ring ? 0 : source->latency_frames ? source->latency_frames : ring->size / 2;
-    if (!p || !source || source->struct_size < sizeof *source || source->reserved ||
+    if (!p || !source || source->size < sizeof *source || source->reserved ||
         !ring == !source->pull ||
         (source->rate &&
          (!rate_ok(source->rate) || (source->flags & RV_PCM_FLAG_OVER_PLAYER))) ||
@@ -244,7 +244,7 @@ int rv_pcm_volume_set(rv_extension_handle self, uint32_t level, int muted)
     return OK;
 }
 
-/* Writes the caller's struct_size bytes, at most the whole status. */
+/* Writes the caller's size bytes, at most the whole status. */
 int rv_pcm_status(rv_extension_handle self, struct rv_pcm_status *out)
 {
     if (!out)
@@ -252,14 +252,10 @@ int rv_pcm_status(rv_extension_handle self, struct rv_pcm_status *out)
     if (!owns(self))
         return NOT_BOUND;
     struct rv_pcm_ring *r = pcm.source->ring;
-    const struct rv_pcm_status status = {out->struct_size,
-                                         pcm.applied_rate,
-                                         pcm.level,
-                                         pcm.muted,
-                                         pcm.playing,
-                                         r ? r->head - r->tail : 0,
-                                         pcm.underruns};
-    u32 bytes = status.struct_size < sizeof status ? status.struct_size : sizeof status;
+    const struct rv_pcm_status status = {
+        out->size,   pcm.applied_rate,          pcm.level,    pcm.muted,
+        pcm.playing, r ? r->head - r->tail : 0, pcm.underruns};
+    u32 bytes = status.size < sizeof status ? status.size : sizeof status;
     for (u32 i = 0; i < bytes; i++)
         ((uint8_t *)out)[i] = ((const uint8_t *)&status)[i];
     return OK;

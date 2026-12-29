@@ -15,20 +15,11 @@
 #include "rv_api.h"
 #include "rv_libc.h"
 
-/* The colour roles a canvas draws with, read on every rv_canvas_begin since a
- * theme may change them, then the zero line halfway between the separator and
- * dim. */
-enum rv_canvas_color {
-    RV_CANVAS_COLOR_BACKGROUND,
-    RV_CANVAS_COLOR_ACCENT,      /* the accent as text: a curve, the selected label */
-    RV_CANVAS_COLOR_TEXT,
-    RV_CANVAS_COLOR_ON_BAR,      /* text on the selection bar */
-    RV_CANVAS_COLOR_PARAGRAPH,   /* titles, scales */
-    RV_CANVAS_COLOR_DIM,         /* what has no effect: an unselected curve, an inactive value */
-    RV_CANVAS_COLOR_SEPARATOR,   /* lines between cells, an off band */
-    RV_CANVAS_COLOR_FILL,        /* the plot grid, the groove a bar moves in */
-    RV_CANVAS_COLOR_ACCENT_WASH, /* the background tinted toward the accent: the selected cell or band */
-    RV_CANVAS_COLOR_ZERO,        /* the zero line of a plot */
+/* A canvas draws with the colour roles (enum rv_color_role), read on every
+ * rv_canvas_begin since a theme may change them, and with one colour of its own: the
+ * zero line of a plot, halfway between the separator and dim. */
+enum {
+    RV_CANVAS_COLOR_ZERO = RV_COLOR_ROLE_COUNT,
     RV_CANVAS_COLOR_COUNT,
 };
 
@@ -164,8 +155,8 @@ static inline int rv_canvas_step(int value, int delta, int last)
     return next;
 }
 
-/* A picture the extension computes itself, as a BMap for rv_gfx_bmap and
- * rv_gfx_bmap_rows: RGB565 rows padded to a word after the BMap header, in a
+/* A picture the extension computes itself, as a BMap for rv_gfx_bitmap and
+ * rv_gfx_bitmap_rows: RGB565 rows padded to a word after the BMap header, in a
  * word aligned block RV_CANVAS_BMAP_BYTES(width, height) long. The core copies the
  * pixels to the screen on every draw, converting to the screen's format, so
  * the block is read during the draw only. */

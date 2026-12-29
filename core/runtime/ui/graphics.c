@@ -570,7 +570,7 @@ void rv_gfx_fill(const struct rv_rect *rect, rv_color c)
         fill((const struct rect *)rect, c);
 }
 
-void rv_gfx_bar(const struct rv_rect *rect, uint8_t radius)
+void rv_gfx_selection_bar(const struct rv_rect *rect, uint8_t radius)
 {
     if (gc)
         bar((const struct rect *)rect, radius);
@@ -605,31 +605,37 @@ int rv_gfx_paragraph(int x, int y, int width, uint8_t font, rv_color c,
     return gc ? paragraph(x, y, width, font, c, utf8, lines) : y;
 }
 
-void rv_gfx_bitmap(int x, int y, const struct rv_bitmap *asset)
+void rv_gfx_asset(int x, int y, const struct rv_bitmap *asset)
 {
     if (gc)
         bitmap(x, y, (const struct bitmap *)asset);
 }
 
-void rv_gfx_bmap(int x, int y, const void *b)
+void(rv_gfx_bitmap)(int x, int y, const void *b)
 {
     if (gc)
         bmap(x, y, b);
 }
 
-void rv_gfx_bmap_rows(int x, int y, const void *b, int n, rv_color tint)
+void rv_gfx_mask(int x, int y, const void *b, rv_color tint)
 {
     if (gc)
-        rows(x, y, b, n, tint);
+        rows(x, y, b, INT32_MAX, tint); /* every row */
 }
 
-void rv_gfx_bmap_rows_blend(int x, int y, const void *b, int n, uint8_t alpha)
+void rv_gfx_bitmap_rows(int x, int y, const void *b, int n)
+{
+    if (gc)
+        rows(x, y, b, n, 0xff000000);
+}
+
+void rv_gfx_bitmap_rows_blend(int x, int y, const void *b, int n, uint8_t alpha)
 {
     if (gc)
         blend(x, y, b, n, alpha);
 }
 
-void rv_gfx_bmap_tile(int x, int y, int width, const void *b)
+void rv_gfx_bitmap_tile(int x, int y, int width, const void *b)
 {
     if (gc)
         tile(x, y, width, b);

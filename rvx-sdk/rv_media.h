@@ -134,7 +134,7 @@ static inline uint32_t rv_input_idle_ms(void)
 /* 1 while the iPod's own button is down, 0 for the buttons of a remote. For
  * what repeats while a button stays down: start at RV_INPUT_KIND_LONG_PRESS,
  * ask in every tick and stop at 0, since no release follows a long press.
- * Stop at RV_INPUT_KIND_HOLD too. */
+ * Stop at RV_INPUT_KIND_HOLD_SWITCH too. */
 static inline int rv_button_down(enum rv_button button)
 {
     static const uint8_t bits[] = {[RV_BUTTON_CENTER] = WheelButton_Center,

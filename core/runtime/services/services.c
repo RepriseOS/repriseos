@@ -189,7 +189,7 @@ int rv_ui_screen_is_top(rv_extension_handle self, const char *screen)
     return rvx_is_top(PKG, screen);
 }
 
-void rv_ui_select(rv_extension_handle self, const char *screen, uint32_t row)
+void rv_ui_highlight(rv_extension_handle self, const char *screen, uint32_t row)
 {
     rvx_ui_call(PKG, __func__);
     rvx_select(PKG, screen, row);

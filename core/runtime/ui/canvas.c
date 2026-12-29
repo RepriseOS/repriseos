@@ -313,7 +313,7 @@ static u32 hold_changed(u32 system, u32 locked, const void *next)
     struct frame *f = rvx_shown();
     if (f && !f->ctx.leaving && f->screen->kind == RV_SCREEN_KIND_CANVAS &&
         f->screen->canvas.input) {
-        struct input in = {.kind = RV_INPUT_KIND_HOLD, .delta = !!locked};
+        struct input in = {.kind = RV_INPUT_KIND_HOLD_SWITCH, .delta = !!locked};
         f->screen->canvas.input(&f->ctx, &in);
     }
     return result;

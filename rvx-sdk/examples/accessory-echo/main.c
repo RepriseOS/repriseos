@@ -44,14 +44,14 @@ static void on_sent(void *arg, uint32_t token, int result)
 }
 
 static const struct rv_accessory_callbacks callbacks = {
-    .struct_size = sizeof callbacks,
+    .size = sizeof callbacks,
     .event = on_event,
     .received = on_received,
     .sent = on_sent,
 };
 
 static const struct rv_accessory_config config = {
-    .struct_size = sizeof config,
+    .size = sizeof config,
     .transport = RV_ACCESSORY_TRANSPORT_USB_HID,
     .identity = RV_ACCESSORY_IDENTITY_IPOD,
     .flags = RV_ACCESSORY_FLAG_CLAIM_TX,

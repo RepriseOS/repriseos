@@ -100,7 +100,7 @@ static int part(int right, int y, const void *picture)
     if (!picture)
         return right;
     int x = right - picture_width(picture);
-    rv_gfx_bmap(x, y, picture);
+    rv_gfx_bitmap(x, y, picture);
     return x;
 }
 
@@ -228,8 +228,8 @@ void rv_gfx_title_bar(const struct rv_title_bar *bar)
                 &(struct rv_rect){0, (int16_t)y, (int16_t)width, 1},
                 rv_gfx_mix(start, end, (uint8_t)(255 * y / (RVX_TITLE_BAR - 1))));
     } else {
-        rv_gfx_bmap_tile(0, 0, width,
-                         (const void *)osos_ui_bitmap(styles[style].background));
+        rv_gfx_bitmap_tile(0, 0, width,
+                           (const void *)osos_ui_bitmap(styles[style].background));
     }
     int left = TITLE_LEFT, right = width - PART_GAP;
     if (bar->battery)

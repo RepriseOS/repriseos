@@ -536,16 +536,17 @@ int core_clone_progress(struct core_screen *s)
  * clone, as the controller's handlers are bound by layout id. */
 int core_clone_stock(struct core_screen *s)
 {
+    /* From RV_STOCK_SCREEN_GAMES on. */
     static const struct {
         uint32_t screen, layout, title_view;
     } stocks[] = {
-        [RV_STOCK_SCREEN_GAMES] = {RES_Games_Menu_Screen, RES_Games_Menu_Layout,
+        {RES_Games_Menu_Screen, RES_Games_Menu_Layout,
                                    RES_StatusBarWhite_Text},
     };
 
-    uint32_t which = s->declaration->stock.screen, next = s->id + 3, event_bytes,
+    uint32_t which = s->declaration->stock.screen - RV_STOCK_SCREEN_GAMES, next = s->id + 3, event_bytes,
              cevt_bytes;
-    if (which >= sizeof stocks / sizeof stocks[0] || !stocks[which].screen)
+    if (which >= sizeof stocks / sizeof stocks[0])
         return 0;
     const void *events = stock(Resource_SEVT, stocks[which].layout, &event_bytes);
     const void *cevt = stock(Resource_CEVT, stocks[which].screen, &cevt_bytes);
