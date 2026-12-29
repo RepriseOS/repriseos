@@ -167,7 +167,7 @@ static void test_resume(void)
     }
 }
 
-static struct MediaItem *made_from(struct MediaItem *out, uint32_t song)
+static struct rv_media_item *made_from(struct rv_media_item *out, uint32_t song)
 {
     RV_FIELD(out, MediaItem_record, void *) = model->records[song];
     return out;
@@ -181,7 +181,7 @@ static int count_items(const struct rv_media_selection *selection, uint32_t *cou
 }
 
 static int get_item(const struct rv_media_selection *selection, uint32_t index,
-                    struct MediaItem *out)
+                    struct rv_media_item *out)
 {
     if (index == 5)
         return RV_NOT_FOUND;

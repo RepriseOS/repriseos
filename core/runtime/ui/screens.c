@@ -504,7 +504,7 @@ struct frame *rvx_new_frame(Pkg *p, void *arg)
             for (unsigned i = 0; item && i < 6; i++)
                 f->media_item[i] = item[i];
             if (item)
-                f->selection.item = (const struct MediaItem *)f->media_item;
+                f->selection.item = (const struct rv_media_item *)f->media_item;
         }
         f->ctx.self = p;
         f->ctx.arg = arg;

@@ -78,7 +78,7 @@ struct rv_track_ended track = {.size = sizeof track};
 static char text[RV_TRACK_TEXTS_BYTES];
 uint32_t lost;
 while (rv_event_track_ended(self, &track, text, sizeof text, &lost) == RV_OK)
-    log_play(&track, text + track.text[RV_TRACK_TEXT_TITLE]);
+    log_play(&track, text + track.text[RV_MEDIA_TEXT_TITLE]);
 ```
 
 A record holds the times, the time listened, the play and skip counts, the place in the queue and the texts of the track. `ending` tells a finished track from a skipped one. A record has no album artist.

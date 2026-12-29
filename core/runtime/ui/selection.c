@@ -27,15 +27,15 @@ static int one_count(const struct rv_media_selection *s, uint32_t *count)
     return RV_OK;
 }
 
-static void set_record(struct MediaItem *out, const void *record)
+static void set_record(struct rv_media_item *out, const void *record)
 {
-    NATIVE_CALL(MediaItem_Destroy)(out);
-    NATIVE_CALL(MediaItem_InitFromRecord)(out, (void *)record, 0);
+    NATIVE_CALL(MediaItem_InitFromRecord)((struct MediaItem *)out, (void *)record, 0);
 }
 
 static int one_get(const struct rv_media_selection *s, uint32_t index,
-                   struct MediaItem *out)
+                   struct rv_media_item *out)
 {
+    set_record(out, NULL);
     if (index)
         return RV_NOT_FOUND;
     set_record(out, RV_FIELD(s->item, MediaItem_record, const void *));
@@ -133,8 +133,9 @@ static int group_count(const struct rv_media_selection *s, uint32_t *count)
 }
 
 static int group_get(const struct rv_media_selection *s, uint32_t index,
-                     struct MediaItem *out)
+                     struct rv_media_item *out)
 {
+    set_record(out, NULL);
     if (s->value != group.serial)
         return RV_CONFLICT;
     if (index >= group.count)

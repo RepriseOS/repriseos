@@ -419,8 +419,9 @@ int rv_player_get(struct rv_player_state *out)
     return unlock(player, RV_OK);
 }
 
-int rv_player_item(int32_t index, struct MediaItem *out)
+int rv_player_item(int32_t index, struct rv_media_item *item)
 {
+    struct MediaItem *out = (struct MediaItem *)item;
     if (!out)
         return RV_BAD_ARGUMENT;
     NATIVE_CALL(MediaItem_InitFromRecord)(out, NULL, 0);
@@ -683,8 +684,9 @@ int rv_media_records_get(struct rv_media_records *out)
     return RV_OK;
 }
 
-int rv_media_record_item(const void *record, struct MediaItem *out)
+int rv_media_record_item(const void *record, struct rv_media_item *item)
 {
+    struct MediaItem *out = (struct MediaItem *)item;
     if (!out)
         return RV_BAD_ARGUMENT;
     NATIVE_CALL(MediaItem_InitFromRecord)(out, NULL, 0);
@@ -695,7 +697,6 @@ int rv_media_record_item(const void *record, struct MediaItem *out)
         return RV_CONFLICT;
     if (RV_FIELD(record, MediaRecord_track_data, void *) != data)
         return RV_NOT_FOUND;
-    NATIVE_CALL(MediaItem_Destroy)(out);
     NATIVE_CALL(MediaItem_InitFromRecord)(out, (void *)record, 0);
     return RV_OK;
 }
@@ -707,13 +708,13 @@ static int records_count(const struct rv_media_selection *selection, uint32_t *c
 }
 
 static int records_get(const struct rv_media_selection *selection, uint32_t index,
-                       struct MediaItem *out)
+                       struct rv_media_item *out)
 {
     const void *const *records = selection->owner;
-    if (index >= selection->value)
-        return RV_NOT_FOUND;
-    NATIVE_CALL(MediaItem_Destroy)(out);
-    return rv_media_record_item(records[index], out);
+    /* A record of NULL leaves an item that is not valid. */
+    int result =
+        rv_media_record_item(index < selection->value ? records[index] : NULL, out);
+    return index < selection->value ? result : RV_NOT_FOUND;
 }
 
 int rv_media_selection_records(rv_extension_handle self, const void *const *records,

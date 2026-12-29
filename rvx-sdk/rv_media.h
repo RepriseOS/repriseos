@@ -1,23 +1,27 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* The Apple objects a UI callback hands out: media items as the context
- * menus hand them out, the player, song models and screen controllers. A
- * MediaItem is a non-owning view of a library record; one built here with
- * MediaItem_InitFromRecord is destroyed by the caller with MediaItem_Destroy.
- * The player's items and lists are read with the player locked. UI task. */
+/* Media items, and the Apple objects a UI callback hands out: the player, song
+ * models and screen controllers. A `const void *item` takes a struct
+ * rv_media_item or Apple's struct MediaItem, which are the same memory. The
+ * player's items and lists are read with the player locked. UI task. */
 
 #ifndef RV_MEDIA_H
 #define RV_MEDIA_H
 #include "osos-2.0.5.h"
 #include "rv_api.h"
+#include "rv_libc.h"
 #include <stddef.h>
 
+_Static_assert(sizeof(struct rv_media_item) >= MediaItem_bytes, "rv_media_item");
+
+/* The item for a call of Apple's. */
 static inline struct MediaItem *rv_media_item(const void *item)
 {
     return (struct MediaItem *)item;
 }
 
-/* The item views a record that is still in the library. */
+/* The call that filled the item found one. It does not tell whether the library
+ * has reloaded since: Apple's check passes every item of a list or the queue. */
 static inline int rv_media_item_valid(const void *item)
 {
     return item && RV_FIELD(item, MediaItem_record, void *) &&
@@ -51,17 +55,40 @@ static inline uint32_t rv_media_item_value(const void *item, uint32_t slot)
     return RV_METHOD(item, slot, getter)(item);
 }
 
-/* A getter that fills a NativeString, such as MediaItem_title_method: `string`
+/* The texts that have no rv_media_text. `slot` is a getter of the item's vtable
+ * that fills a NativeString, such as MediaItem_grouping_method. `string`
  * is initialised here and its UTF-8 returned, NULL when empty; the caller
  * destroys `string` once done with the text. */
-static inline const char *rv_media_item_text(const void *item, uint32_t slot,
-                                       struct NativeString *string)
+static inline const char *rv_media_item_native_text(const void *item, uint32_t slot,
+                                                    struct NativeString *string)
 {
     typedef void (*getter)(const void *, struct NativeString *);
     NativeString_InitEmpty(string);
     RV_METHOD(item, slot, getter)(item, string);
     const char *text = NativeString_GetUtf8(string);
     return text && *text ? text : NULL;
+}
+
+/* A text of the item in UTF-8, cut to fit `capacity` with its NUL. Returns its
+ * length, 0 for an empty text and for an item that is not valid. */
+static inline uint32_t rv_media_item_text(const void *item, enum rv_media_text text,
+                                          char *out, uint32_t capacity)
+{
+    static const uint8_t slots[] = {
+        [RV_MEDIA_TEXT_TITLE] = MediaItem_title_method,
+        [RV_MEDIA_TEXT_ARTIST] = MediaItem_artist_method,
+        [RV_MEDIA_TEXT_ALBUM] = MediaItem_album_method,
+        [RV_MEDIA_TEXT_GENRE] = MediaItem_genre_method,
+        [RV_MEDIA_TEXT_COMPOSER] = MediaItem_composer_method,
+    };
+    if ((uint32_t)text >= sizeof slots || !rv_media_item_valid(item))
+        return rv_copy_utf8(out, capacity, NULL);
+    uintptr_t string[NativeString_bytes / sizeof(uint32_t)];
+    uint32_t length = rv_copy_utf8(
+        out, capacity,
+        rv_media_item_native_text(item, slots[text], (struct NativeString *)string));
+    NativeString_Destroy((struct NativeString *)string);
+    return length;
 }
 
 /* The MediaPlayer with its mutex taken, so the playback task cannot change the
@@ -128,32 +155,32 @@ static inline void rv_backlight_off(void)
 }
 
 /* The playing item into `item`, invalid when nothing plays. */
-static inline void rv_player_current(void *player, struct MediaItem *item)
+static inline void rv_player_current(void *player, struct rv_media_item *item)
 {
-    MediaItem_InitFromRecord(item, NULL, 0);
-    MediaPlayer_GetCurrentItem(player, item);
+    MediaItem_InitFromRecord(rv_media_item(item), NULL, 0);
+    MediaPlayer_GetCurrentItem(player, rv_media_item(item));
 }
 
 /* With the player locked: 1 when `item` views the record that plays, with *ms
  * its position. */
 static inline int rv_player_position_of(void *player, const void *item, uint32_t *ms)
 {
-    uint32_t current[MediaItem_bytes / 4];
-    rv_player_current(player, rv_media_item(current));
-    int playing = MediaItem_IsValid(rv_media_item(current)) && rv_media_item_same(current, item);
+    struct rv_media_item current;
+    rv_player_current(player, &current);
+    int playing = rv_media_item_valid(&current) && rv_media_item_same(&current, item);
     if (playing)
         *ms = MediaPlayer_GetPosition(player);
-    MediaItem_Destroy(rv_media_item(current));
     return playing;
 }
 
 /* Row `row` of a song model into `item`. */
-static inline void rv_media_model_item(void *model, int32_t row, struct MediaItem *item)
+static inline void rv_media_model_item(void *model, int32_t row,
+                                       struct rv_media_item *item)
 {
     /* Native struct return places the output pointer before this. */
     typedef void (*get_item)(struct MediaItem *, void *, int32_t);
-    MediaItem_InitFromRecord(item, NULL, 0);
-    RV_METHOD(model, SongModel_get_item_method, get_item)(item, model, row);
+    MediaItem_InitFromRecord(rv_media_item(item), NULL, 0);
+    RV_METHOD(model, SongModel_get_item_method, get_item)(rv_media_item(item), model, row);
 }
 
 /* Pushes an Apple screen controller above `controller`, ctx->controller of a

@@ -240,8 +240,10 @@ static int chosen(struct frame *f, void *event)
 }
 
 static int model_get(const struct rv_media_selection *selection, uint32_t index,
-                     struct MediaItem *out)
+                     struct rv_media_item *out)
 {
+    struct osos_media_item *item = (struct osos_media_item *)out;
+    osos_media_item_init(item);
     if (!list_items(list_kind(selection)))
         return RV_UNSUPPORTED;
     int result = list_controller(selection) ? rows_ready(selection) : RV_OK;
@@ -255,8 +257,9 @@ static int model_get(const struct rv_media_selection *selection, uint32_t index,
             return RV_NOT_FOUND;
         index = (u32)browse_audiobook(list_controller(selection));
     }
-    osos_song_model_get_item(model, (int)index, (struct osos_media_item *)out);
-    return NATIVE_CALL(MediaItem_IsValid)(out) ? RV_OK : RV_NOT_FOUND;
+    osos_song_model_get_item(model, (int)index, item);
+    return NATIVE_CALL(MediaItem_IsValid)((struct MediaItem *)item) ? RV_OK
+                                                                    : RV_NOT_FOUND;
 }
 
 static int model_count(const struct rv_media_selection *selection, uint32_t *count)
@@ -308,7 +311,7 @@ static int replaced(u32 list, void *controller, struct rv_media_selection *out)
         }
         osos_media_item_init(&book);
         osos_song_model_get_item(NATIVE_CALL(LibraryModelRef_Get)(model), row, &book);
-        out->item = (const struct MediaItem *)&book;
+        out->item = (const struct rv_media_item *)&book;
     }
     return 1;
 }

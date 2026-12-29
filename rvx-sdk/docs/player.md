@@ -24,7 +24,7 @@ if (rv_player_get(&state) == RV_OK && state.status == RV_PLAYER_PLAYING)
 
 After a skip `position_ms` gives the old song's position until the new song sounds, less than a second.
 
-`rv_player_item(index, item)` fills a [MediaItem](media.md), with -1 for the current one. Destroy it with `MediaItem_Destroy` whatever the call returned.
+`rv_player_item(index, item)` fills a [`struct rv_media_item`](media.md), with -1 for the current one.
 
 The cover of the current item is `rv_media_item_artwork(item)` drawn with [`rv_cover_get`](media.md#covers). Read the id when the screen opens and on the events `song` and `artwork`:
 
@@ -33,9 +33,8 @@ static uint32_t artwork;
 
 static void read_song(void)
 {
-    uint32_t item[MediaItem_bytes / 4];
-    artwork = rv_player_item(-1, rv_media_item(item)) == RV_OK ? rv_media_item_artwork(item) : 0;
-    MediaItem_Destroy(rv_media_item(item));
+    struct rv_media_item item;
+    artwork = rv_player_item(-1, &item) == RV_OK ? rv_media_item_artwork(&item) : 0;
     rv_ui_invalidate(self, NULL);
 }
 ```

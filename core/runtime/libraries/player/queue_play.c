@@ -114,11 +114,11 @@ static struct MediaEntry *selection_entry(const struct player_source *source,
                                           uint32_t index, int queued)
 {
     const struct rv_media_selection *selection = source->owner;
-    void *storage[(MediaItem_bytes + sizeof(void *) - 1) / sizeof(void *)];
-    struct MediaItem *item = (struct MediaItem *)storage;
+    struct rv_media_item storage;
+    struct MediaItem *item = (struct MediaItem *)&storage;
     struct MediaEntry *entry = NULL;
     NATIVE_CALL(MediaItem_InitFromRecord)(item, NULL, 0);
-    if (selection->get(selection, index, item) == RV_OK) {
+    if (selection->get(selection, index, &storage) == RV_OK) {
         void *record = RV_FIELD(item, MediaItem_record, void *);
         if (record)
             entry = RV_FIELD(record, MediaRecord_entries, struct MediaEntry *);

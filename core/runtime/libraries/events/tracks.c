@@ -124,11 +124,11 @@ static void report(struct MediaItem *item, uint8_t state, uint32_t position_ms,
                    uint8_t ending, struct counts before)
 {
     static const uint16_t methods[RV_TRACK_TEXT_COUNT] = {
-        [RV_TRACK_TEXT_TITLE] = MediaItem_title_method,
-        [RV_TRACK_TEXT_ARTIST] = MediaItem_artist_method,
-        [RV_TRACK_TEXT_ALBUM] = MediaItem_album_method,
-        [RV_TRACK_TEXT_GENRE] = MediaItem_genre_method,
-        [RV_TRACK_TEXT_COMPOSER] = MediaItem_composer_method,
+        [RV_MEDIA_TEXT_TITLE] = MediaItem_title_method,
+        [RV_MEDIA_TEXT_ARTIST] = MediaItem_artist_method,
+        [RV_MEDIA_TEXT_ALBUM] = MediaItem_album_method,
+        [RV_MEDIA_TEXT_GENRE] = MediaItem_genre_method,
+        [RV_MEDIA_TEXT_COMPOSER] = MediaItem_composer_method,
     };
     const uint8_t *record = RV_FIELD(item, MediaItem_record, const uint8_t *);
     if (!heard.listened_ms || !record)

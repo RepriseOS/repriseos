@@ -1449,27 +1449,42 @@ const char *(rv_text_locale)(void);
  * task. */
 int (rv_language_set)(rv_extension_handle self, const char *tag);
 
+/* A song, video, podcast episode or audiobook of the library. Declare one and let a
+ * call fill it: rv_player_item, rv_media_record_item, `get` of a selection. It holds
+ * nothing to free and can be copied. The rv_media_item_ calls of rv_media.h read it. Use
+ * it in the callback that got it: a library reload frees the record behind it. */
+struct rv_media_item {
+    uintptr_t opaque[6];
+};
+
+/* The texts of an item, for rv_media_item_text. */
+enum rv_media_text {
+    RV_MEDIA_TEXT_TITLE,
+    RV_MEDIA_TEXT_ARTIST,
+    RV_MEDIA_TEXT_ALBUM,
+    RV_MEDIA_TEXT_GENRE,
+    RV_MEDIA_TEXT_COMPOSER,
+};
+
 /* What a list or a row stands for: one item, or the songs of an album, an artist or
  * a list. `item` is set for one song, episode, audiobook or video. `count` and `get`
- * return an rv_result. `get` receives an item the caller has initialised with
- * MediaItem_InitFromRecord(item, NULL, 0) and leaves its destruction to the caller. An
- * item whose `get` fails is left out. The core runs both with the player locked. `owner`
- * and `value` belong to who made the selection.
+ * return an rv_result. `get` fills `out`, whatever it held. After a failure `out` is an
+ * item that is not valid, and the core leaves that item out. The core runs both with the
+ * player locked. `owner` and `value` belong to who made the selection.
  *
  * In ctx->selection the first `count` of an album or artist walks the library, so it
  * belongs in the row's action and not in its `available`. The songs of an album or
  * artist end when the action returns. A screen the action opens keeps them in its
  * own ctx->selection until the next menu. `count` and `get` return RV_CONFLICT
  * after that. */
-struct MediaItem;
 struct rv_media_selection {
     uint32_t size;
-    const struct MediaItem *item; /* NULL for more than one item */
+    const struct rv_media_item *item; /* NULL for more than one item */
     const void *owner;
     uint32_t value;
     int (*count)(const struct rv_media_selection *selection, uint32_t *count);
     int (*get)(const struct rv_media_selection *selection, uint32_t index,
-               struct MediaItem *out);
+               struct rv_media_item *out);
 };
 
 /* Apple's media lists. */

@@ -458,9 +458,9 @@ static void test_audiobook_row(void)
         has(1, RV_MEDIA_ROW_KIND_CHAPTER, 0, 0, 0, 0);
         assert(CURRENT_ROW == chosen[i]);
         item_asked = -1;
-        assert(opened[0].get(&opened[0], 0, (struct MediaItem *)&item) == RV_OK);
+        assert(opened[0].get(&opened[0], 0, (struct rv_media_item *)&item) == RV_OK);
         assert(item_asked == chosen[i]);
-        assert(opened[0].get(&opened[0], 1, (struct MediaItem *)&item) == RV_NOT_FOUND);
+        assert(opened[0].get(&opened[0], 1, (struct rv_media_item *)&item) == RV_NOT_FOUND);
         assert(opened[0].count(&opened[0], &count) == RV_OK && count == 1);
     }
     CURRENT_ROW = -1;
@@ -652,7 +652,7 @@ static void test_items_again(void)
         if (i % 2) {
             info_is(0, 2);
         } else {
-            assert(opened[0].get(&opened[0], 0, (struct MediaItem *)&item) == RV_OK);
+            assert(opened[0].get(&opened[0], 0, (struct rv_media_item *)&item) == RV_OK);
             int row = list == RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS;
             assert(RECORD(&item) == items_shown[row]);
         }

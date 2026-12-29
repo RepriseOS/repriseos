@@ -48,16 +48,9 @@ enum rv_track_ending {
     RV_TRACK_ENDING_CHANGE, /* another selection, or stop */
 };
 
-enum rv_track_text {
-    RV_TRACK_TEXT_TITLE,
-    RV_TRACK_TEXT_ARTIST,
-    RV_TRACK_TEXT_ALBUM,
-    RV_TRACK_TEXT_GENRE,
-    RV_TRACK_TEXT_COMPOSER,
-    RV_TRACK_TEXT_COUNT,
-};
-
 enum {
+    /* A track brings the texts RV_MEDIA_TEXT_TITLE to RV_MEDIA_TEXT_COMPOSER. */
+    RV_TRACK_TEXT_COUNT = RV_MEDIA_TEXT_COMPOSER + 1,
     RV_TRACK_TEXT_MAX = 256, /* one text with its NUL */
     RV_TRACK_TEXTS_BYTES = RV_TRACK_TEXT_COUNT * RV_TRACK_TEXT_MAX,
 };

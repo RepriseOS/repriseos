@@ -77,10 +77,9 @@ struct rv_player_options {
 
 int(rv_player_get)(struct rv_player_state *out) RV_PLAYER_CHECK;
 
-/* The item at a place of the play order, -1 for the current one. The call
- * initialises `out`, and the caller destroys it with MediaItem_Destroy whatever
- * the result. RV_NOT_FOUND without such an item. */
-int(rv_player_item)(int32_t index, struct MediaItem *out) RV_PLAYER_CHECK;
+/* The item at a place of the play order, -1 for the current one. RV_NOT_FOUND
+ * without such an item. After a failure `out` is an item that is not valid. */
+int(rv_player_item)(int32_t index, struct rv_media_item *out) RV_PLAYER_CHECK;
 
 /* 0 pauses. 1 plays on, or starts the first entry of a queue that waits.
  * RV_NOT_FOUND with nothing to play. */
@@ -182,7 +181,8 @@ static inline const void *rv_media_record_next(const void *record)
 }
 
 /* As rv_player_item, for a record. */
-int(rv_media_record_item)(const void *record, struct MediaItem *out) RV_PLAYER_CHECK;
+int(rv_media_record_item)(const void *record,
+                          struct rv_media_item *out) RV_PLAYER_CHECK;
 
 /* A selection of `count` records. It borrows `records` and is used before the
  * caller returns. RV_CONFLICT for a library generation that has passed. */

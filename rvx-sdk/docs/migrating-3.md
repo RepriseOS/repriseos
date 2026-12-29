@@ -172,7 +172,7 @@ These calls take the extension's handle first.
 | `rv_item_valid` | `rv_media_item_valid` |
 | `rv_item_same` | `rv_media_item_same` |
 | `rv_item_value` | `rv_media_item_value` |
-| `rv_item_text` | `rv_media_item_text` |
+| `rv_item_text` | `rv_media_item_text` copies a text, see [Media items](#media-items). `rv_media_item_native_text` is the old call |
 | `rv_model_item` | `rv_media_model_item` |
 | `rv_media_list_menu` | `rv_media_menu_open`, see [Rows of Apple's lists](#rows-of-apples-lists) |
 | `rv_media_list_select` | `rv_media_row_select` |
@@ -430,12 +430,34 @@ An event can tell the extension that the song, the queue, the clock or the power
 const void *item = ctx->item;
 
 /* 3.0 */
-const struct MediaItem *item = ctx->selection ? ctx->selection->item : NULL;
+const struct rv_media_item *item = ctx->selection ? ctx->selection->item : NULL;
 ```
 
 On an album or artist `ctx->selection` is set and its `item` is NULL. Test `item` in a row that works on one song. `count` and `get` of the selection read the songs. See [Selections](media.md#selections).
 
 `rv_player_play` and `rv_queue_insert` take the selection. See [Player and queue](player.md).
+
+### Media items
+
+`struct rv_media_item` holds an item. It needs no `MediaItem_InitFromRecord` before a call fills it and no `MediaItem_Destroy` after.
+
+```c
+/* 2.x */
+uint32_t item[MediaItem_bytes / 4], text[NativeString_bytes / 4];
+rv_player_current(player, rv_item(item));
+const char *title = rv_item_text(item, MediaItem_title_method, (struct NativeString *)text);
+/* ... */
+NativeString_Destroy((struct NativeString *)text);
+MediaItem_Destroy(rv_item(item));
+
+/* 3.0 */
+struct rv_media_item item;
+char title[64];
+rv_player_current(player, &item);
+rv_media_item_text(&item, RV_MEDIA_TEXT_TITLE, title, sizeof title);
+```
+
+`rv_player_current` and `rv_media_model_item` take a `struct rv_media_item *`.
 
 ### Rows of Apple's lists
 

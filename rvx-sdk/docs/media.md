@@ -2,15 +2,28 @@
 
 `rv_media.h` reads a media item, the player's current one and the rows of a song model. The helpers are inline and run on the UI task. To play a list or change the queue see [Player and queue](player.md).
 
-A MediaItem is a non-owning view of a library record. `rv_player_current` and `rv_media_model_item` fill an item the caller provides. Give it `MediaItem_bytes` of the extension's own storage. Destroy it with `MediaItem_Destroy` when done.
+A `struct rv_media_item` stands for a song, a video, a podcast episode or an audiobook. Declare one and let a call fill it:
+
+```c
+struct rv_media_item song;
+char title[64];
+if (rv_player_item(-1, &song) == RV_OK)
+    rv_media_item_text(&song, RV_MEDIA_TEXT_TITLE, title, sizeof title);
+```
+
+`rv_player_item` is a call of [`rv_player.h`](player.md). There is nothing to prepare and nothing to free. An item can be copied.
+
+Use an item in the callback that got it. A library reload frees the record behind it. `rv_media_item_valid` cannot tell that for an item of the queue or of a list, so do not keep one in a static.
 
 | Call | |
 |---|---|
-| `rv_media_item_valid(item)` | the item views a record that is still in the library |
+| `rv_media_item_valid(item)` | the call that filled the item found one |
 | `rv_media_item_same(a, b)` | the two view the same record; a record slot reused after a library reload does not match |
 | `rv_media_item_artwork(item)` | the id of the item's cover for [`rv_cover_get`](#covers), 0 for none |
 | `rv_media_item_value(item, slot)` | calls the getter at `slot`, a `MediaItem_*_method` offset such as `MediaItem_duration_method`, and returns its word |
-| `rv_media_item_text(item, slot, string)` | calls a getter that fills a NativeString, such as `MediaItem_title_method`, and returns its UTF-8, NULL when empty. Free `string` with `NativeString_Destroy` once done with the text |
+| `rv_media_item_text(item, text, out, capacity)` | copies a text into `out` and returns its length, 0 when empty. `text` is `RV_MEDIA_TEXT_TITLE`, `_ARTIST`, `_ALBUM`, `_GENRE` or `_COMPOSER` |
+| `rv_media_item_native_text(item, slot, string)` | the other texts. Calls a getter that fills a NativeString, such as `MediaItem_grouping_method`, and returns its UTF-8, NULL when empty. Free `string` with `NativeString_Destroy` once done with the text |
+| `rv_media_item(item)` | the item as the `struct MediaItem *` that Apple's functions take |
 | `rv_player_lock()`, `rv_player_unlock(player)` | `lock` takes the MediaPlayer's mutex, which stops the playback task changing the track or list during a read, and returns the player; `unlock` releases it. `lock` returns NULL before the extension's [`ready`](modules.md#the-start). Call `unlock` only with a player |
 | `rv_player_playing()` | 1 while the player plays, 0 when it is stopped or paused and before `ready` |
 | `rv_input_idle_ms()` | milliseconds since the backlight timer last restarted. Every button or wheel input restarts it, on battery and on external power. Playback does not restart it. It counts up to about 71 minutes and then starts again from 0 |
@@ -21,8 +34,6 @@ A MediaItem is a non-owning view of a library record. `rv_player_current` and `r
 | `rv_player_position_of(player, item, &ms)` | with the player locked: 1 when `item` views the record that plays, with `ms` its position |
 | `rv_controller_push(ctx->controller, screen)` | pushes an Apple screen controller above the one a callback runs in |
 | `RV_METHOD(object, offset, type)` (`rv_api.h`) | the method at a vtable offset of the symbols header as a function pointer of `type` |
-
-Copy a title into a buffer with `rv_copy_utf8`; see [Value formatting](README.md#value-formatting).
 
 `rv_input_idle_ms()` with `rv_player_playing()` tells whether the iPod is in use, for work that should wait until it is not.
 
@@ -36,7 +47,7 @@ A `struct rv_media_selection` stands for one item, or for the songs of an album,
 | `rv_media_selection_model(self, list, model, &selection)` | the rows of an Apple list |
 | `rv_media_selection_records` | records you collected, see [the library](player.md#the-library) |
 
-`selection->item` is the item when there is one, and NULL for an album or artist. `selection->count(selection, &count)` and `selection->get(selection, index, item)` read all of them. Prepare the item once with `MediaItem_InitFromRecord(item, NULL, 0)` and end with `MediaItem_Destroy(item)`. A callback on the UI task needs no lock for them.
+`selection->item` is the item when there is one, and NULL for an album or artist. `selection->count(selection, &count)` and `selection->get(selection, index, item)` read all of them. A callback on the UI task needs no lock for them.
 
 ```c
 static void play_next(const struct rv_context *ctx)

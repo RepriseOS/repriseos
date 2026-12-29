@@ -431,8 +431,8 @@ static void track_end(uint32_t number, const char *title)
     struct rv_track_ended r = {.persistent_id = {number, ~number},
                                .listened_ms = number * 1000,
                                .ending = RV_TRACK_ENDING_END};
-    const char *text[RV_TRACK_TEXT_COUNT] = {[RV_TRACK_TEXT_TITLE] = title,
-                                             [RV_TRACK_TEXT_COMPOSER] = "C\xc3\xa9sar"};
+    const char *text[RV_TRACK_TEXT_COUNT] = {[RV_MEDIA_TEXT_TITLE] = title,
+                                             [RV_MEDIA_TEXT_COMPOSER] = "C\xc3\xa9sar"};
     events_feed_track(&r, text);
 }
 
@@ -451,8 +451,8 @@ static void read_tracks(struct module *m, uint32_t event)
         tracks_lost += lost;
         assert(r.persistent_id[1] == ~r.persistent_id[0]);
         assert(r.listened_ms == r.persistent_id[0] * 1000);
-        assert(!text[r.text[RV_TRACK_TEXT_ALBUM]]);
-        assert(!strcmp(text + r.text[RV_TRACK_TEXT_COMPOSER], "C\xc3\xa9sar"));
+        assert(!text[r.text[RV_MEDIA_TEXT_ALBUM]]);
+        assert(!strcmp(text + r.text[RV_MEDIA_TEXT_COMPOSER], "C\xc3\xa9sar"));
         tracks_read[track_count++] = r.persistent_id[0];
     }
     assert(result == RV_NOT_FOUND);
@@ -515,7 +515,7 @@ static void test_ring_overflow(void)
     assert(!lost && r.persistent_id[0] == first);
     if (!(first & 1))
         assert(events_track_read(&b->node, &r, text, sizeof text, &lost) == RV_OK);
-    assert(strlen(text + r.text[RV_TRACK_TEXT_TITLE]) == 254);
+    assert(strlen(text + r.text[RV_MEDIA_TEXT_TITLE]) == 254);
 
     /* A module built with SDK 3.0 passes that release's size. */
     struct {
