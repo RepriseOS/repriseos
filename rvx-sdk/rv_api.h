@@ -27,7 +27,7 @@
 #include <stdint.h>
 
 #define RV_API_MAJOR 2
-#define RV_API_MINOR 72
+#define RV_API_MINOR 73
 #define RV_API_VERSION ((RV_API_MAJOR << 16) | RV_API_MINOR)
 
 /* A field of an Apple struct at an offset of the symbols header:
@@ -465,6 +465,10 @@ enum rv_detail {
     RV_DETAIL_BESIDE,        /* on the right of the label, as a setting's value */
     RV_DETAIL_BELOW,         /* a second line under the label */
     RV_DETAIL_BELOW_SUBMENU, /* a second line, and the row shows it opens a screen */
+    RV_DETAIL_BELOW_COVER,   /* a second line, and a cover on the left as in Apple's Albums
+                                list (API 2.73): MediaListSelection's RowArtwork for the
+                                row's index, answered by an extension at
+                                IndexedProperty_slot. The row shows no status */
 };
 
 /* A stock status symbol at the trailing edge of a dynamic-list row. */

@@ -67,7 +67,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.opened` | runs after the screen was pushed |
 | `.closed` | runs after the screen closed for good; on a canvas, after the last call of its draw callback, so free drawing resources there. A screen of any other kind may get callbacks after `.closed`, while it slides out; they get a NULL controller, arg, item and list, and row -1. |
 | `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms |
-| `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |
+| `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW`, `RV_DETAIL_BELOW_SUBMENU` or `RV_DETAIL_BELOW_COVER` for a dynamic list's detail text. The core reads it at the first opening of the screen |
 
 | `.transition` | Opens |
 |---|---|
