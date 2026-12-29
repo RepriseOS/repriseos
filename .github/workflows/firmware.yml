@@ -72,6 +72,9 @@ jobs:
         with:
           path: toolchains/rockbox-arm
           key: ${{ steps.toolchain.outputs.cache-primary-key }}
+      - name: Keep CI dependencies out of the release checkout status
+        run: |
+          printf '%s\n' '/.extensions/' '/.eapp-sdk/' '/.x17/' '/.zig-cache/' >> .git/info/exclude
       - name: Check out first-party extensions
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
