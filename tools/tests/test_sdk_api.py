@@ -119,6 +119,39 @@ class SdkApiTests(unittest.TestCase):
                 check=True,
             )
 
+    def test_item_and_system_helpers(self):
+        """The helpers over Apple's calls check their item, cut texts, free the
+        string and read 16-bit numbers without the bits above them."""
+        with tempfile.TemporaryDirectory() as directory:
+            program = Path(directory) / "helpers"
+            # The host's pointers are twice as wide as the iPod's.
+            for name in ("rv_api.h", "rv_libc.h", "rv_media.h", "rv_system.h"):
+                (Path(directory) / name).write_text(text(f"rvx-sdk/{name}"))
+            (Path(directory) / "osos-2.0.5.h").write_text(
+                re.sub(
+                    r"#define ((?:MediaItem|NativeString)_\w+) (0x[0-9a-f]+)",
+                    lambda match: f"#define {match[1]} {int(match[2], 16) * 2:#x}",
+                    text("rvx-sdk/osos-2.0.5.h"),
+                )
+            )
+            subprocess.run(
+                [
+                    "cc",
+                    "-std=c11",
+                    "-Wall",
+                    "-Werror",
+                    "-I",
+                    directory,
+                    "-I",
+                    str(ROOT / "rvx-sdk"),
+                    str(ROOT / "tools/tests/test_sdk_helpers.c"),
+                    "-o",
+                    str(program),
+                ],
+                check=True,
+            )
+            subprocess.run([str(program)], check=True)
+
     def test_menu_structs_start_with_their_size(self):
         """The caller owns them, so the core tells an older caller by the size."""
         check = """

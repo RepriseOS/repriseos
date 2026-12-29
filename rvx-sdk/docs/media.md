@@ -22,10 +22,12 @@ Use an item in the callback that got it. A library reload frees the record behin
 | `rv_media_item_artwork(item)` | the id of the item's cover for [`rv_cover_get`](#covers), 0 for none |
 | `rv_media_item_value(item, slot)` | calls the getter at `slot`, a `MediaItem_*_method` offset such as `MediaItem_duration_method`, and returns its word |
 | `rv_media_item_text(item, text, out, capacity)` | copies a text into `out` and returns its length, 0 when empty. `text` is `RV_MEDIA_TEXT_TITLE`, `_ARTIST`, `_ALBUM`, `_GENRE` or `_COMPOSER` |
+| `rv_media_item_number(item, number)` | returns a number, 0 when the item has none. See [Numbers](#numbers) |
 | `rv_media_item_native_text(item, slot, string)` | the other texts. Calls a getter that fills a NativeString, such as `MediaItem_grouping_method`, and returns its UTF-8, NULL when empty. Free `string` with `NativeString_Destroy` once done with the text |
 | `rv_media_item(item)` | the item as the `struct MediaItem *` that Apple's functions take |
 | `rv_player_lock()`, `rv_player_unlock(player)` | `lock` takes the MediaPlayer's mutex, which stops the playback task changing the track or list during a read, and returns the player; `unlock` releases it. `lock` returns NULL before the extension's [`ready`](modules.md#the-start). Call `unlock` only with a player |
 | `rv_player_playing()` | 1 while the player plays, 0 when it is stopped or paused and before `ready` |
+| `rv_player_stop()` | ends playback. Now Playing leaves the menu. Does nothing before `ready` |
 | `rv_input_idle_ms()` | milliseconds since the backlight timer last restarted. Every button or wheel input restarts it, on battery and on external power. Playback does not restart it. It counts up to about 71 minutes and then starts again from 0 |
 | `rv_button_down(button)` | 1 while a button of the iPod is down. Remotes do not count. Ask in `tick` after a long press, for what repeats while the button stays down |
 | `rv_backlight_off()` | turns the backlight off. The next button or touch turns it on. Call it for a release or a long press: the release after a press turns the light on again |
@@ -58,6 +60,37 @@ static void play_next(const struct rv_context *ctx)
 
 - The first `count` of an album or artist walks the library. Call it from the row's action. `available` runs each time a menu opens.
 - The songs of an album or artist end with the next menu. `count` and `get` then return `RV_CONFLICT`.
+
+## Numbers
+
+```c
+uint32_t seconds = rv_media_item_number(&song, RV_MEDIA_NUMBER_DURATION_MS) / 1000;
+```
+
+An item that is not valid gives 0.
+
+| `RV_MEDIA_NUMBER_` | Value |
+|---|---|
+| `DURATION_MS` | length in milliseconds |
+| `YEAR` | year |
+| `TRACK`, `DISC` | track and disc number |
+| `RATING` | 20 for each star, up to 100 |
+| `PLAY_COUNT`, `SKIP_COUNT` | plays and skips |
+| `BITRATE` | kbps |
+| `FILE_SIZE` | bytes |
+| `CHAPTER_COUNT` | chapters |
+
+## Apple's strings
+
+Some of Apple's calls write a text into a `NativeString`. `rv_native_string_open` prepares one. `rv_native_string_take` copies its text into a buffer, frees it and returns the length.
+
+```c
+char artist[128];
+struct rv_native_string storage;
+struct NativeString *string = rv_native_string_open(&storage);
+LibraryBrowser_CopyAlbumArtistSubtitle(model, album, string);
+rv_native_string_take(string, artist, sizeof artist);
+```
 
 ## Rows of a media list on a canvas
 

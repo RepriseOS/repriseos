@@ -34,6 +34,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | [Alarms](alarms.md) | Apple's alarms and Sleep Timer |
 | [Calendars](calendar.md) | The events and To Do's of Apple's calendars |
 | [Contacts](contacts.md) | The names, numbers and addresses of Extras > Contacts |
+| [System](system.md) | A clock, a wait for background tasks, disk mode and Apple's pictures |
 | [Logging](logging.md) | The extension's log files and the Logging switch |
 
 ## Sound and connections
@@ -87,6 +88,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | `rv_calendar.h` | [Calendars](calendar.md): the events between two times, the To Do's and their texts |
 | `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
 | `rv_contacts.h` | [Contacts](contacts.md): the number of contacts and the fields of one |
+| `rv_system.h` | [System](system.md): the clock, the wait, disk mode and Apple's pictures |
 | `rv_accessory.h` | The [accessory](accessory.md) session: config, callbacks, send, digital audio, reconnect, accessory supply |
 | `rv_usb.h` | [USB connections](usb.md): the connection picker, the disk holder and the USB function |
 | `rv_pcm.h` | [PCM output](pcm.md): the PCM source, the ring and the output's rate and volume |
