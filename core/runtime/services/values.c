@@ -207,32 +207,32 @@ int rvx_write_setting(Pkg *p, uint16_t key, uint8_t type, const void *data, u32 
                : store(p, key, type, data, n);
 }
 
-static int set_switch(Pkg *p, uint16_t key, int on)
-{
-    int32_t n = on != 0;
-    int result = store(p, key, RV_SETTING_TYPE_BOOL, &n, sizeof n);
-    if (result == OK)
-        rvx_settings_flush();
-    return result;
-}
+/* The switches of an extension that Settings > Extensions keeps as settings. */
+static const uint16_t switch_keys[] = {RV_SETTING_KEY_LOGGING, RV_SETTING_KEY_SMOOTH_MOTION};
+enum { SWITCH_LOGGING, SWITCH_SMOOTH_MOTION, SWITCHES };
 
-int rvx_set_logging(Pkg *p, int on)
+static int set_switch(Pkg *p, unsigned i, int on)
 {
-    if (!rvx_declaration(p, RV_SETTING_KEY_LOGGING))
-        return NOT_FOUND;
     int32_t n = on != 0;
-    int result = store(p, RV_SETTING_KEY_LOGGING, RV_SETTING_TYPE_BOOL, &n, sizeof n);
+    int result = store(p, switch_keys[i], RV_SETTING_TYPE_BOOL, &n, sizeof n);
     if (result == OK) {
-        p->logging_unsaved = 1;
+        u32 s = rvx_lock();
+        p->switches_unsaved |= 1u << i;
+        rvx_unlock(s);
         rvx_save_soon();
     }
     return result;
 }
 
+int rvx_set_logging(Pkg *p, int on)
+{
+    return rvx_declaration(p, RV_SETTING_KEY_LOGGING) ? set_switch(p, SWITCH_LOGGING, on)
+                                                      : NOT_FOUND;
+}
+
 int rvx_set_smooth_motion(Pkg *p, int on)
 {
-    return p->smooth_motion ? set_switch(p, RV_SETTING_KEY_SMOOTH_MOTION, on)
-                            : NOT_FOUND;
+    return p->smooth_motion ? set_switch(p, SWITCH_SMOOTH_MOTION, on) : NOT_FOUND;
 }
 
 void rvx_smooth_motion_refresh(Pkg *p)
@@ -248,42 +248,46 @@ void rvx_smooth_motion_refresh(Pkg *p)
         v && v->bytes && v->data[0] ? REPRISE_SWITCH_ON : REPRISE_SWITCH_OFF;
 }
 
-/* Writes the Logging switches that changed, on the reader task. The UI task may
+/* Writes switch `i` of `p` when it changed, on the file task. The UI task may
  * add or change records meanwhile, so the record is copied under the lock. */
-void rvx_logging_save(void)
+static void save_switch(Pkg *p, unsigned i)
 {
-    for (Pkg *p = rvx_packages; p; p = p->next) {
-        uint8_t record[2 + sizeof(int32_t)];
-        char name[15];
-        File *f;
-        u32 s = rvx_lock();
-        struct rvx_value *v =
-            p->logging_unsaved ? find(p, RV_SETTING_KEY_LOGGING) : NULL;
-        int unsaved = v && v->dirty && v->bytes == sizeof(int32_t);
-        p->logging_unsaved = 0;
-        if (unsaved) {
-            for (unsigned i = 0; i < sizeof record; i++)
-                record[i] = ((uint8_t *)v)[offsetof(struct rvx_value, type) + i];
-            v->dirty = 0;
-        }
-        rvx_unlock(s);
-        if (!unsaved)
-            continue;
-        filename(RV_SETTING_KEY_LOGGING, name);
-        int saved = 0;
-        if (rvx_file_open(p, name, 2, &f) == OK) {
-            saved = rvx_file_write(p, f, record, sizeof record) == OK;
-            rvx_file_close(p, f);
-        }
-        if (saved)
-            continue;
-        /* The next flush tries again. */
-        s = rvx_lock();
-        v = find(p, RV_SETTING_KEY_LOGGING);
-        if (v)
-            v->dirty = 1;
-        rvx_unlock(s);
+    uint8_t record[2 + sizeof(int32_t)];
+    char name[15];
+    File *f;
+    u32 s = rvx_lock();
+    struct rvx_value *v = p->switches_unsaved & 1u << i ? find(p, switch_keys[i]) : NULL;
+    int unsaved = v && v->dirty && v->bytes == sizeof(int32_t);
+    p->switches_unsaved &= ~(1u << i);
+    if (unsaved) {
+        for (unsigned k = 0; k < sizeof record; k++)
+            record[k] = ((uint8_t *)v)[offsetof(struct rvx_value, type) + k];
+        v->dirty = 0;
     }
+    rvx_unlock(s);
+    if (!unsaved)
+        return;
+    filename(switch_keys[i], name);
+    int saved = 0;
+    if (rvx_file_open(p, name, RV_FILE_WRITE, &f) == OK) {
+        saved = rvx_file_write(p, f, record, sizeof record) == OK;
+        rvx_file_close(p, f);
+    }
+    if (saved)
+        return;
+    /* The next flush tries again. */
+    s = rvx_lock();
+    v = find(p, switch_keys[i]);
+    if (v)
+        v->dirty = 1;
+    rvx_unlock(s);
+}
+
+void rvx_switches_save(void)
+{
+    for (Pkg *p = rvx_packages; p; p = p->next)
+        for (unsigned i = 0; i < SWITCHES; i++)
+            save_switch(p, i);
 }
 
 /* A stored int or bool of four bytes, else the declared fallback. */

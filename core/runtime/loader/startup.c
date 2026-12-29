@@ -70,23 +70,35 @@ static u32 locate(const struct startup *s, const char *id)
     return s->size;
 }
 
-static void publish(const struct startup *s)
+/* With `waiting`, a switch whose save has yet to run keeps its state. */
+static void publish(const struct startup *s, int waiting)
 {
-    for (Pkg *p = rvx_packages; p; p = p->next)
-        p->disabled = p->saved_disabled = ordinary(p) && locate(s, p->id) < s->size;
+    for (Pkg *p = rvx_packages; p; p = p->next) {
+        uint8_t disabled = ordinary(p) && locate(s, p->id) < s->size;
+        if (!waiting || p->disabled == p->saved_disabled)
+            p->disabled = disabled;
+        p->saved_disabled = disabled;
+    }
 }
 
+/* After disk mode the volumes are back and the file task is still held. */
 void rvx_refresh_startup(void)
 {
     if (!rvx_packages)
         return;
-    rvx_finish_saves();
+    int waiting = !rvx_finish_saves();
+    /* No computer had the disk, and the file task may write the file now. */
+    if (waiting && !rvx_files_held())
+        return;
     struct startup *s = osos_import_alloc(sizeof *s);
     if (s) {
         if (read_startup(s) > 0)
-            publish(s);
+            publish(s, waiting);
         osos_import_free(s);
     }
+    /* A restart may follow before the file task runs again. */
+    if (waiting)
+        rvx_startup_save();
 }
 
 /* Puts `p` on the list or takes it off. 1 for a change, 0 for none, -1 when
@@ -249,7 +261,8 @@ int reprise_restart_pending(void)
 int reprise_restart(void)
 {
     const struct rvx_trial_calls *trial = rvx_trial_library(0);
-    rvx_finish_saves();
+    if (!rvx_finish_saves())
+        return CONFLICT;
     if (save_failed) {
         save_failed = 0;
     } else if (reprise_restart_pending()) {

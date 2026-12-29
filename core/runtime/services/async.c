@@ -234,7 +234,7 @@ static int save_switches(void *arg)
     u32 asked = saves_asked;
     if (asked != saves_done) {
         rvx_startup_save();
-        rvx_logging_save();
+        rvx_switches_save();
         saves_done = asked;
     }
     return OK;
@@ -248,13 +248,16 @@ void rvx_save_soon(void)
         save_switches(NULL);
 }
 
-/* In disk mode and during a sleep the job waits for the end of those. */
-void rvx_finish_saves(void)
+/* In disk mode and during a sleep the job waits for the end of those. After a
+ * save that ran out of time the file task is busy: no second wait. */
+int rvx_finish_saves(void)
 {
     u32 began = NATIVE_CALL(Clock_GetMicroseconds)();
-    while (saves_done != saves_asked && !hold && !resting && !rvx_on_file_task() &&
+    while (saves_done != saves_asked && !hold && !resting && !save_late &&
+           !rvx_on_file_task() &&
            NATIVE_CALL(Clock_GetMicroseconds)() - began < SAVE_US)
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);
+    return saves_done == saves_asked;
 }
 
 /* Drops the jobs of `p` with `arg`, or those of `p` that refer to `m`, without
@@ -412,6 +415,11 @@ void rvx_files_hand_over(void)
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);
     for (Pkg *p = rvx_packages; p; p = p->next)
         rvx_files_detach(p);
+}
+
+int rvx_files_held(void)
+{
+    return hold != 0;
 }
 
 /* Whether disk mode has been and gone, or never came. */

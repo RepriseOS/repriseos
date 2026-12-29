@@ -252,11 +252,12 @@ void rvx_save_soon(void)
     saves_wanted = 1;
 }
 
-void rvx_finish_saves(void)
+int rvx_finish_saves(void)
 {
     if (saves_wanted)
-        rvx_logging_save();
+        rvx_switches_save();
     saves_wanted = 0;
+    return 1;
 }
 
 static void changed(uint16_t key)
@@ -347,6 +348,15 @@ int main(void)
     assert(rvx_set_int(p, 4, 6) == OK);
     rvx_flush();
     lookup(log_name)->exists = 0;
+    /* So does the Smooth Motion switch. */
+    char motion_name[15];
+    filename(RV_SETTING_KEY_SMOOTH_MOTION, motion_name);
+    p->smooth_motion = REPRISE_SWITCH_OFF;
+    opens = 0;
+    assert(rvx_set_smooth_motion(p, 1) == OK && !opens);
+    rvx_finish_saves();
+    assert(opens == 1 && lookup(motion_name) && lookup(motion_name)->data[2] == 1);
+    lookup(motion_name)->exists = 0;
     p = boot();
     lists = 1;
 

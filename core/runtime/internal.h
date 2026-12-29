@@ -175,7 +175,7 @@ struct rvx_package {
      * (startup.c). */
     uint8_t disabled, saved_disabled, boot_disabled;
     uint8_t startup_tried; /* a write of its switch runs or failed */
-    uint8_t logging_unsaved; /* its record waits for rvx_logging_save */
+    uint8_t switches_unsaved; /* a bit for each that waits for rvx_switches_save */
     uint8_t memory_told; /* its log has the warning about `memory` */
     uint8_t used; /* a button opened a screen from it (rvx_input_covered) */
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
@@ -310,13 +310,16 @@ int rvx_file_async(Pkg *, int when, int (*work)(void *), void (*done)(void *, in
 void rvx_file_async_cancel(Pkg *, const void *arg);
 /* The same for the core, at once. */
 int rvx_core_async(int (*work)(void *), void (*done)(void *, int), void *arg);
-/* Writes the changed Startup and Logging switches on the file task (async.c).
- * rvx_finish_saves waits until they are on the disk or have failed. */
+/* Writes the changed switches of Settings > Extensions on the file task
+ * (async.c). rvx_finish_saves waits for that: 1 once they are on the disk or
+ * have failed, 0 when they still wait. */
 void rvx_save_soon(void);
-void rvx_finish_saves(void);
+int rvx_finish_saves(void);
+/* 1 from the start of disk mode until its end: no work of the file task starts. */
+int rvx_files_held(void);
 /* The two saves, for the file task. */
 void rvx_startup_save(void);
-void rvx_logging_save(void);
+void rvx_switches_save(void);
 void rvx_files_save(Pkg *, const struct rvx_module *);
 void rvx_files_sleep(void);
 void rvx_files_wake(void);

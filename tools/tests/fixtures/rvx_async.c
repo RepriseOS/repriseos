@@ -221,18 +221,18 @@ void rvx_startup_save(void)
     }
 }
 
-void rvx_logging_save(void)
+void rvx_switches_save(void)
 {
     logging_saves++;
 }
 
-/* The Startup and Logging switches of Settings > Extensions. */
+/* The switches of Settings > Extensions. */
 static void test_switches(void)
 {
     rvx_save_soon();
     rvx_save_soon(); /* one pass serves both */
     assert(!startup_saves);
-    rvx_finish_saves();
+    assert(rvx_finish_saves());
     assert(startup_saves == 1 && logging_saves == 1 && saves_done == saves_asked);
     rvx_finish_saves();
     assert(startup_saves == 1);
@@ -249,8 +249,7 @@ static void test_switches(void)
     /* A sleep holds the job and nobody waits for it. */
     resting = 1;
     rvx_save_soon();
-    rvx_finish_saves();
-    assert(startup_saves == 3);
+    assert(!rvx_finish_saves() && startup_saves == 3);
     rvx_files_wake();
     rvx_finish_saves();
     assert(startup_saves == 4);
@@ -259,8 +258,11 @@ static void test_switches(void)
     stuck = 1;
     rvx_save_soon();
     u32 began = clock_us;
-    rvx_finish_saves();
-    assert(clock_us - began == SAVE_US && saves_done != saves_asked);
+    assert(!rvx_finish_saves() && clock_us - began == SAVE_US);
+    /* One flush waits once for a disk that hangs. */
+    began = clock_us;
+    rvx_files_save(NULL, NULL);
+    assert(!rvx_finish_saves() && clock_us - began == SAVE_US);
     stuck = 0;
     rvx_files_save(NULL, NULL); /* the next save runs it */
     assert(startup_saves == 5 && saves_done == saves_asked);

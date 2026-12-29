@@ -288,14 +288,23 @@ const struct rvx_trial_calls *rvx_trial_library(int load)
     return &calls;
 }
 
-/* The reader task: a request waits while `reader_busy`. */
-static int reader_busy, asked;
+/* The file task: a request waits while `reader_busy`, and with `stuck` the wait
+ * for it gives up. */
+static int reader_busy, asked, stuck, held;
 
-void rvx_finish_saves(void)
+int rvx_files_held(void)
 {
+    return held;
+}
+
+int rvx_finish_saves(void)
+{
+    if (stuck)
+        return !asked;
     if (asked)
         rvx_startup_save();
     asked = 0;
+    return 1;
 }
 
 void rvx_save_soon(void)
@@ -392,6 +401,27 @@ static void check_startup(void)
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK);
     rvx_refresh_startup();
     assert(!first.disabled && second.disabled);
+    /* Neither drops a choice whose save has yet to run. */
+    stuck = 1;
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
+    rvx_refresh_startup();
+    assert(first.disabled && !first.saved_disabled && second.disabled);
+    assert(reprise_restart() == CONFLICT && restarts == 1 && answers == 1);
+    /* After disk mode the reread saves it: the computer may ask for a restart. */
+    held = 1;
+    rvx_refresh_startup();
+    assert(first.disabled && first.saved_disabled && second.disabled);
+    held = 0;
+    first.disabled = first.saved_disabled = 0;
+    rvx_refresh_startup();
+    assert(!first.disabled);
+    held = 1;
+    rvx_refresh_startup();
+    assert(first.disabled);
+    held = stuck = 0;
+    assert(reprise_extension_startup_set(0, REPRISE_SWITCH_ON) == OK);
+    rvx_finish_saves();
+    assert(!first.saved_disabled);
     /* A failed save keeps an older pending change from restarting. */
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
     fake_fail_write = 1;

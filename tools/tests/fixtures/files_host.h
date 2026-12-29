@@ -222,6 +222,6 @@ void rvx_startup_save(void)
 {
 }
 
-void rvx_logging_save(void)
+void rvx_switches_save(void)
 {
 }

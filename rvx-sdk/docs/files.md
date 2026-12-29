@@ -13,6 +13,8 @@ One set of calls reads and writes every file. The start of the name says where t
 
 Names are UTF-8. `/` and `\` both separate folders. A part cannot be empty and cannot end in a dot or a space. A name has at most 257 bytes with its folder. A disk name cannot reach `/Reprise`.
 
+The cache folder is for files the extension can make again. The user may delete `/Reprise/Cache` at any time. Settings, saves and anything the user made belong in the data folder.
+
 eApp games and apps keep their data in `/Reprise/Data/Games/gamedata_RW/<id>/` and `/Reprise/Data/Apps/appdata_RW/<id>/`. The calls on this page do not reach those folders.
 
 | Call | |
@@ -86,7 +88,7 @@ static int read_header(void *arg)
 rv_file_async(self, RV_FILE_WHEN_NOW, read_header, header_ready, header);
 ```
 
-`work` uses file calls and its own memory. It calls nothing of the screen, the player or the settings. All extensions share the task.
+`work` uses file calls and its own memory. It calls nothing of the screen, the player or the settings. All extensions share the task. The task starts with the first work and keeps 20 KiB of the heap from then on.
 
 A handle takes one call at a time. A call of another task on it returns `RV_CONFLICT` meanwhile.
 
