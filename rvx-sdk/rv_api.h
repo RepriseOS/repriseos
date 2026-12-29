@@ -976,6 +976,26 @@ struct rv_descriptor {
         .background_size = sizeof(struct rv_background),                                       \
         .bitmap_size = sizeof(struct rv_bitmap) __VA_OPT__(, ) __VA_ARGS__}
 
+/* The extension itself, as the calls that change or own something take it. Defined
+ * by RV_EXTENSION, for every file of the module. */
+extern rv_extension_handle rv_self;
+
+/* Everything a module needs besides its tables and functions: the descriptor, the
+ * entry that returns it and rv_self.
+ * RV_EXTENSION(RV_SCREENS(screens), RV_ENTRIES(entries), .ready = ready);
+ * A module whose entry has work of its own defines rv_module_entry and uses
+ * RV_DESCRIPTOR. */
+#define RV_EXTENSION(...)                                                                      \
+    RV_DESCRIPTOR(rv_extension_descriptor __VA_OPT__(, ) __VA_ARGS__);                         \
+    rv_extension_handle rv_self;                                                               \
+    const struct rv_descriptor *rv_module_entry(rv_extension_handle self);                     \
+    const struct rv_descriptor *rv_module_entry(rv_extension_handle self)                      \
+    {                                                                                          \
+        rv_self = self;                                                                        \
+        return &rv_extension_descriptor;                                                       \
+    }                                                                                          \
+    extern rv_extension_handle rv_self
+
 /* Core services. Each is an export of the library `core`, which rv.mk hands
  * every build: a call becomes an import the loader fills in by name when the
  * module loads. The name stands in parentheses so the guard rv.mk generates

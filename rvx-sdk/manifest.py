@@ -34,8 +34,8 @@ manifest.toml:
     required = ["dsp"]           # the extension stays off without one of these
     optional = ["codec"]         # absent, or without a function, its imports stay NULL
 
-    [[module]]                   # the first module is main, trigger always
-    name = "main"
+    [[module]]                   # optional without a key of its own: main is always
+    name = "main"                # the first module, with trigger always
     trigger = "always"
 
     [[module]]
@@ -280,8 +280,18 @@ def compile_site(site, strings):
     return SITE.pack(address, expected, SITE_KINDS[kind], argc, strings.add(name))
 
 
+def add_main(document):
+    """Puts the module `main` first when no [[module]] table names it."""
+    modules = document.setdefault("module", [])
+    if isinstance(modules, list) and all(isinstance(m, dict) for m in modules):
+        if not any(module.get("name") == "main" for module in modules):
+            modules.insert(0, {"name": "main", "trigger": "always"})
+
+
 def compile_manifest(document):
-    """The compiled manifest for a parsed manifest.toml dictionary."""
+    """The compiled manifest for a parsed manifest.toml dictionary, which gets
+    the module `main` when it lists none (add_main)."""
+    add_main(document)
     unknown = set(document) - MANIFEST_KEYS
     if unknown:
         raise ValueError(f"unknown keys {sorted(unknown)}")

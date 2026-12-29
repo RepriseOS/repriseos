@@ -7,7 +7,3 @@ license = "GPL-3.0-only"
 repository = "https://github.com/RepriseOS/repriseos"
 api = "3.0"                 # the oldest core API major.minor the extension runs on
 category = "other"           # where Settings > Extensions lists it
-
-[[module]]
-name = "main"
-trigger = "always"
