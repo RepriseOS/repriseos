@@ -170,7 +170,7 @@ interface ran.
 | `radio` | `rv_radio_*` | 1,884 |
 | `settings` | `rv_stock_*` | 2,932 |
 | `titlebar` | `rv_gfx_title_bar` | 1,476 |
-| `transitions` | `rv_move_*` | 15,400 |
+| `transitions` | `rv_move_*` | 14,744 |
 | `trial` | none: the trial start of an interface | 1,640 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
