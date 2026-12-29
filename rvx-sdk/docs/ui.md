@@ -90,7 +90,7 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.closed` | runs as the screen leaves, and only after `.opened`. Stop sound, timers and loading there. The screen slides out after it. The callbacks that draw it or give its texts, rows and values go on, with `ctx->leaving` 1. |
 | `.released` | the last callback, up to 2 s after `.closed`. Free what the screen shows and `arg` there. It runs once for every push that returned `RV_OK`. |
 | `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms |
-| `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW` or `RV_DETAIL_BELOW_SUBMENU` for a dynamic list's detail text |
+| `.dynamic.detail` | `RV_DETAIL_BESIDE` (the default), `RV_DETAIL_BELOW`, `RV_DETAIL_BELOW_SUBMENU` or `RV_DETAIL_BELOW_COVER` for a dynamic list's detail text. The core reads it at the first opening of the screen |
 
 | `.transition` | Opens |
 |---|---|

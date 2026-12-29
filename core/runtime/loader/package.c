@@ -6,6 +6,7 @@
 #include "runtime/services/text.h"
 #include "resident/string_equal.h"
 #include "resident/settings/store.h"
+#include "resident/panic/recovery.h"
 #include "osos.h"
 #include "rv_debug.h"
 
@@ -372,7 +373,11 @@ RVX_BOOT static void boot(const void *preferences)
     const struct rvx_trial_calls *trial;
     rvx_note_ui_task();
     rvx_text_boot(preferences);
-    rvx_boot_progress_bind();
+    /* The interrupt can first report a held key after extensions start. */
+    u32 polled = reprise_wheel_poll();
+    u32 held = *(volatile u32 *)(ADDR_WheelState + WheelState_buttons);
+    int safe = ((polled | held) & WheelButton_Previous) != 0;
+    rvx_boot_progress_bind(safe);
     rvx_font_lock_bind();
     rvx_memory_bind();
     rvx_artwork_bind();
@@ -382,14 +387,13 @@ RVX_BOOT static void boot(const void *preferences)
     rvx_alarms_bind();
     rvx_posts_bind();
     rvx_ready_bind();
-    /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
-     * held at start boots without extensions. */
-    if (!(*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) &
-          WheelButton_Previous))
+    if (safe) {
+        rvx_safe_mode_start();
+        if (reprise_store_get(REPRISE_STORE_INTERFACES, &stored, sizeof stored) &&
+            (trial = rvx_trial_library(1)))
+            trial->ask_again();
+    } else
         load_extensions();
-    else if (reprise_store_get(REPRISE_STORE_INTERFACES, &stored, sizeof stored) &&
-             (trial = rvx_trial_library(1)))
-        trial->ask_again();
     rvx_fat_names_bind();
     rvx_install_menus();
     rvx_indicators_bind();
@@ -418,6 +422,7 @@ void rvx_boot_end(void)
         return;
     boot_code = 0;
     rvx_boot_progress_end();
+    rvx_safe_mode_menu();
     /* gate.c rounds the image up to 8 bytes, as Apple's heap already does. */
     osos_import_shrink((void *)&rvx_exports, rvx_kept_bytes());
 }

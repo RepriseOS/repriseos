@@ -506,7 +506,8 @@ static int write_rows(struct core_screen *s, uint8_t *scratch)
                              : action ? MenuRowStyle_Text
                              : detail == RV_DETAIL_BELOW_SUBMENU
                                  ? MenuRowStyle_ModelLayout
-                                 : MenuRowStyle_TwoLine};
+                             : detail == RV_DETAIL_BELOW_COVER ? MenuRowStyle_Artwork
+                                                               : MenuRowStyle_TwoLine};
         uint32_t begin = core_write_block_begin(&w, 0);
         uint32_t at = w.at;
         /* A stock row keeps Apple's words and the visibility Apple last set
@@ -524,7 +525,27 @@ static int write_rows(struct core_screen *s, uint8_t *scratch)
         core_write_block_end(&w, begin);
         if (stock_row)
             continue; /* its sources are Apple's */
-        if (d->kind == RV_SCREEN_KIND_DYNAMIC_LIST && d->dynamic.status) {
+        if (detail == RV_DETAIL_BELOW_COVER) {
+            uint32_t bindings[] = {
+                3,
+                12,
+                Resource_SORC,
+                Service_Settings,
+                item,
+                SourceDestination_Title,
+                12,
+                Resource_SORC,
+                Service_Settings,
+                source,
+                SourceDestination_InlineValue,
+                12,
+                Resource_SORC,
+                Service_MediaListSelection,
+                Property_RowArtwork,
+                SourceDestination_RowBitmap,
+            };
+            native_set(Resource_SORC, source, bindings, sizeof bindings);
+        } else if (d->kind == RV_SCREEN_KIND_DYNAMIC_LIST && d->dynamic.status) {
             uint32_t bindings[] = {
                 4,
                 12,

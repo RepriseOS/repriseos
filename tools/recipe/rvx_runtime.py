@@ -193,6 +193,7 @@ def build_trailer(source, directory, resident, prefix, jobs, defines=()):
         "reprise_records_load",
         "reprise_records_save",
         "reprise_restart_device",
+        "reprise_wheel_poll",
         "reprise_recovery_release",
         "reprise_recovery_interface",
         "reprise_recovery_valid",

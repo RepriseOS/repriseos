@@ -742,11 +742,19 @@ void rvx_selection_reset(void); /* ui/selection.c */
 /* The lock around the glyph work of Apple's fonts (font_lock.c). */
 void rvx_font_lock_bind(void);
 /* boot_progress.c */
-void rvx_boot_progress_bind(void);
+void rvx_boot_progress_bind(int safe);
 void rvx_boot_progress_extensions(u32 done, u32 total);
 void rvx_boot_progress_layout(void);
 void rvx_boot_progress_disk(void);
 void rvx_boot_progress_end(void);
+/* The panel before the UI's first frame, for start-up code. */
+enum { RVX_PANEL_UI, RVX_PANEL_OFF, RVX_PANEL_WRITTEN };
+int rvx_boot_panel_write(u32 x, u32 y, u32 width, u32 height, u32 (*pixel)(u32, u32));
+u32 rvx_boot_blend(u32 below, u32 above);
+/* The start without extensions (safe_mode.c). */
+void rvx_safe_mode_start(void);
+void rvx_safe_mode_note(void);
+void rvx_safe_mode_menu(void);
 /* The core pool's and every extension's characters in every font. UI task. */
 void rvx_text_build(void);
 int rvx_decode(const uint8_t *, u32, uint8_t *, u32);

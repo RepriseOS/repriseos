@@ -34,6 +34,7 @@ struct reprise_crash_record {
 #define REPRISE_CRASH_RECORD                                                           \
     ((volatile struct reprise_crash_record *)REPRISE_RECOVERY_ADDRESS)
 
+uint32_t reprise_wheel_poll(void);
 void reprise_recovery_prepare(void);
 void reprise_recovery_capture(const struct panic_frame *frame,
                               const struct panic_trace *trace,
