@@ -143,7 +143,7 @@ struct rv_usb_function {
      * it to wLength. For an OUT request `data` holds the data stage, NULL
      * without one, and it returns 0. A negative return stalls, and so does 0
      * for an IN request. A negative return for a vendor read from the device
-     * (type 0xc0) hands it to Apple and USB Debug. IN requests and requests
+     * (type 0xc0) hands it to Apple and Developer Tools. IN requests and requests
      * without a data stage stall before SET_CONFIGURATION. Vendor request 0x40
      * to the device (type 0x40) stays Apple's. Other OUT data stages, and
      * stages longer than RV_USB_CONTROL_OUT_BYTES, stall. The core answers

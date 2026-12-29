@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Host side of the USB Debug extension: memory, input, screenshots, heap,
+//! Host side of the Developer Tools extension: memory, input, screenshots, heap,
 //! PC samples and screen descriptions over vendor control requests on EP0.
 //!
 //! Only device-recipient control transfers are used and no interface is
@@ -520,7 +520,7 @@ impl Debugger {
         self.out(HOLD, hold as u16, 0)
     }
 
-    /// Set Disk Mode as Settings > USB Debug does, then wait until INFO
+    /// Set Disk Mode as Settings > Developer > USB Debug does, then wait until INFO
     /// reports it.
     pub fn set_disk_mode(&mut self, on: bool) -> Result<()> {
         match self.out(DISK_MODE, on as u16, 0) {
@@ -529,7 +529,7 @@ impl Debugger {
                 ..
             }) => {
                 return Err(invalid(
-                    "No Disk Mode reply. Turn on Debugging in Settings > USB Debug, or install a newer USB Debug.",
+                    "No Disk Mode reply. Turn on Debugging in Settings > Developer > USB Debug, or install Developer Tools.",
                 ))
             }
             result => result?,
@@ -554,7 +554,7 @@ impl Debugger {
                 source: rusb::Error::Pipe,
                 ..
             }) => Err(invalid(
-                "The iPod refused a one-time mount. Install USB Debug 0.3.0 or newer, or use disk-mode on.",
+                "The iPod refused a one-time mount. Install Developer Tools, or use disk-mode on.",
             )),
             result => result,
         }
@@ -568,8 +568,8 @@ impl Debugger {
             .count())
     }
 
-    /// Whether the iPod has its disk and its library after an eject. An older
-    /// USB Debug does not report it, and nothing waits for it.
+    /// Whether the iPod has its disk and its library after an eject. USB Debug
+    /// before 0.3.0 does not report it, and nothing waits for it.
     fn disk_back(&self) -> bool {
         self.info.disk_busy != Some(true)
     }

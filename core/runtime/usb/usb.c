@@ -7,7 +7,7 @@
 #include "rv_sites.h"
 #include "osos-2.0.5.h"
 
-/* Two gates. USB Debug's holder refuses the disk client's yield, so the
+/* Two gates. Developer Tools' holder refuses the disk client's yield, so the
  * storage arbiter keeps the disk local and Apple posts no request. The
  * picker lets the yield post Apple's request and holds
  * App_HandleDiskModeRequest until the choice; the host waits for the disk
