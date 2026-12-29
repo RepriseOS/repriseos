@@ -415,3 +415,7 @@
 /* The backlight goes on or off: (state), a BacklightState_* value, on the task that
  * asks for it. */
 #define RV_SITE_Backlight_SetState_entry 0x6442d099 /* API 2.69 */
+/* Text that Apple shortens with an ellipsis when it is too wide: (context, text, ellipsis,
+ * width, align, mode), mode a TextTruncation_* value. Text that fits, or with mode
+ * TextTruncation_None, goes on to Text_DrawLine. */
+#define RV_SITE_GraphicsContext_DrawUtf8Truncated_entry 0xc3f0f156 /* API 2.71 */

@@ -778,3 +778,5 @@
      ADDR_IAPIncoming_HandleMessage, VTABLE, 1, 2, 0x0},
     {RV_SITE_PreferencesService_SyncFromFile_call, SITE_PreferencesService_SyncFromFile_call,
      0xeb017122, CALL, 1, 1, 0x0},
+    {RV_SITE_GraphicsContext_DrawUtf8Truncated_entry, SITE_GraphicsContext_DrawUtf8Truncated_entry,
+     0xe92d4fff, ENTRY, 1, 36, 0x0},
