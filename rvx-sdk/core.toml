@@ -95,7 +95,7 @@ exports = [
     # Text
     { name = "rv_format_number", since = "2.0" },
     { name = "rv_format_size", since = "2.0" },
-    { name = "rv_format_args", since = "2.71" },
+    { name = "rv_format_args", since = "2.72" },
     { name = "rv_text", since = "2.12" },
     { name = "rv_text_locale", since = "2.12" },
     { name = "rv_language_set", since = "2.16" },
