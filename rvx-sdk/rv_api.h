@@ -1759,7 +1759,8 @@ int (rv_cover_get)(rv_extension_handle self, uint32_t artwork, int size, const v
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;
  * RV_NOT_READY while a sync, disk mode or a load is in progress, while the iPod is
- * locked, during a slideshow of rv_photo_slideshow_open and before the first screen is open;
+ * locked, during a slideshow of rv_photo_slideshow_open or a Voice Memos recording and
+ * before the first screen is open;
  * RV_NO_MEMORY when the loading screen cannot open. */
 int (rv_media_library_reload)(rv_extension_handle self);
 /* Opens the core's dialog "Reload the music library?" with `title` and
@@ -1771,9 +1772,9 @@ int (rv_media_library_reload)(rv_extension_handle self);
  * stay the caller's and must live until the dialog closes; when the module
  * or heap block holding them goes the dialog forgets them, and closes when
  * it is on top. RV_OK; RV_CONFLICT while the dialog is open; RV_NOT_READY while the
- * library is busy, during a slideshow of rv_photo_slideshow_open, while the iPod is locked
- * or before the first screen is open; RV_NO_MEMORY when it cannot open; RV_BAD_ARGUMENT
- * without `title`. */
+ * library is busy, during a slideshow of rv_photo_slideshow_open or a Voice Memos
+ * recording, while the iPod is locked or before the first screen is open; RV_NO_MEMORY
+ * when it cannot open; RV_BAD_ARGUMENT without `title`. */
 int (rv_media_library_reload_offer)(rv_extension_handle self, const char *title,
                                     const char *detail, void (*later)(void *arg), void *arg);
 

@@ -152,13 +152,17 @@ static int idle(void)
  * step in progress would ignore the state steps after the library was
  * dropped, and App_StartMusicLoading returns early unless the arbiter's owner
  * is DiskClient. The slideshow of a canvas reads the photo database, which a reload
- * frees. */
+ * frees. A voice memo that records would lose the screen with its buttons. */
 static int ready(void)
 {
     for (const struct frame *f = rvx_top; f; f = f->parent)
         if (f->stock_above == STOCK_SLIDESHOW)
             return 0;
-    return rvx_ready() && rvx_top_controller() && idle() && !rvx_locked() &&
+    if (!rvx_ready())
+        return 0;
+    const void *memos = NATIVE_CALL(VoiceMemos_Get)();
+    return !(memos && RV_FIELD(memos, VoiceMemos_recording, uint8_t)) &&
+           rvx_top_controller() && idle() && !rvx_locked() &&
            RV_FIELD((void *)ADDR_StorageArbiter, StorageArbiter_owner, void *) ==
                (void *)ADDR_DiskClient;
 }
