@@ -7,6 +7,7 @@
  * toggle does; the clock and the time zone go through Apple's setters. */
 
 #include "runtime/ui/screen.h"
+#include "runtime/services/dark.h"
 #include "resident/patch.h"
 #include "osos-2.0.5.h"
 #include "rv_api.h"
@@ -304,6 +305,7 @@ static int rvx_stock_setting_set(u32 id, int32_t value)
         for (unsigned i = 0; i < sizeof backlight / sizeof *backlight; i++)
             if (backlight[i].seconds == value && backlight[i].id != BacklightTimer_15s) {
                 NATIVE_CALL(SettingsModel_SetBacklightTimer)(model, backlight[i].id);
+                rvx_backlight_moved(); /* Always Off is not dark */
                 return OK;
             }
         return BAD_ARGUMENT;

@@ -150,6 +150,7 @@ RVX_BOOT static int inspect_lists(Pkg *p, struct draft *d)
     struct rvx_lists lists;
     int result = rvx_lists_read(&source, &lists);
     p->memory = lists.memory;
+    p->background = (uint8_t)rvx_lists_can(&lists, RVX_CAPABILITY_BACKGROUND);
     d->lists = lists.bytes;
     return result == RVX_LISTS_OK        ? RVX_RUNNING
            : result == RVX_LISTS_TOO_NEW ? RVX_FAIL_TOO_NEW

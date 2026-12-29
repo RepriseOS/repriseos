@@ -59,6 +59,8 @@ The screen counts as dark after the backlight was off for 10 seconds. The Backli
 
 While the screen is dark, `position` waits. `minute` waits too, unless the manifest lists the capability `background`. Both come once when the backlight turns on. All other events come in the dark as well.
 
+Repeating timers wait in the dark too, unless the manifest lists `background`. See [Timers](ui.md#timers).
+
 ## Switching events off
 
 `rv_event_listen(self, events, on)` switches events of the extension off and on again. Use it for a feature the user can turn off. Without a listener the core does no work for an event.

@@ -1319,7 +1319,9 @@ const void *(rv_module_service)(rv_extension_handle self, uint32_t module);
 const void *(rv_extension_service)(const char *id);
 
 /* rv_timer_start calls `callback(arg)` once on the UI task, after `ms`.
- * rv_timer_repeat calls it every `ms`. NULL when the heap is full.
+ * rv_timer_repeat calls it every `ms`, and waits while the screen is dark
+ * unless the manifest lists the capability `background` (docs/events.md).
+ * NULL when the heap is full.
  * rv_timer_stop stops `*timer` when it runs and sets it to NULL. A timer of
  * rv_timer_start ends by itself once it fired. Its handle is stale then, and
  * stopping it may stop a newer timer of the extension: its callback sets the

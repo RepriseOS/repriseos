@@ -46,6 +46,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_async",
                 "rvx_memory",
                 "rvx_ui_timer",
+                "rvx_dark_timers",
                 "rvx_lock_draw",
                 "rvx_recording_draw",
                 "rvx_radio",

@@ -449,6 +449,8 @@ rv_gfx_title_bar(&(struct rv_title_bar){
 
 `rv_timer_start(self, ms, callback, arg)`, called on the UI task, calls `callback(arg)` once on the UI task after `ms`. `rv_timer_repeat(self, ms, callback, arg)` calls it every `ms`. Both return NULL when the heap is full.
 
+- A timer of `rv_timer_repeat` waits [while the screen is dark](events.md#in-the-dark). It starts again with a full period when the backlight turns on. With the capability `background` it runs in the dark too.
+- A timer of `rv_timer_start` runs in the dark.
 - `rv_timer_stop(self, &timer)` stops a timer the extension keeps and sets the variable to NULL.
 - A timer of `rv_timer_start` ends by itself once it fired. Its handle is stale after that, and stopping it may stop a newer timer of the extension. Its callback clears the stored handle first.
 - The core stops a module's timers before the module unloads.

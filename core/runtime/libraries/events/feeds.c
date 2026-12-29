@@ -12,12 +12,11 @@
 #include "rv_media.h"
 #include "rv_sites.h"
 #include "runtime/hooks/core_sites.h"
+#include "runtime/services/dark.h"
 #include "runtime/services/ui_timer.h"
 
 enum {
     TRACK_BYTES = 4096,
-    /* The screen counts as dark once the backlight was off for as long. */
-    DARK_MS = 10000,
     PLAYER_EVENTS = 1 << RV_EVENT_SONG | 1 << RV_EVENT_CHAPTER | 1 << RV_EVENT_ARTWORK |
         1 << RV_EVENT_POSITION | 1 << RV_EVENT_PLAY_STATE | 1 << RV_EVENT_PLAY_ORDER,
     /* What waits while dark: MINUTE comes with WAKE (events.c). */
@@ -33,8 +32,7 @@ struct listener {
 
 static struct listener *listeners;
 static uint8_t *track_memory;
-static uint8_t started, disk_mode, library_stale, observing, dark_bound;
-static volatile uint8_t backlight_moved;
+static uint8_t started, disk_mode, library_stale, observing, dark_wanted;
 
 /* The song the player had at its last event. */
 static struct {
@@ -105,37 +103,9 @@ static u32 on_disk_mode(void *app, u32 state, const void *next)
     return result;
 }
 
-static int backlight_always_off(void)
-{
-    typedef u32 (*Get)(void *, u32, u32);
-    void *service = NATIVE_CALL(PreferencesService_Get)();
-    return service && RV_METHOD(service, Preferences_get_method,
-                                Get)(service, Preference_BacklightTimer,
-                                     Service_Preferences) == BacklightTimer_AlwaysOff;
-}
-
 static uint8_t backlight(void)
 {
     return *(const volatile uint8_t *)ADDR_Backlight_state;
-}
-
-static void dark_settle(struct rvx_ui_timer *timer)
-{
-    (void)timer;
-    events_dark_set(backlight() == BacklightState_Off && !backlight_always_off());
-}
-
-static struct rvx_ui_timer dark_timer = {.fired = dark_settle};
-
-static void deliver(void)
-{
-    if (backlight_moved) {
-        backlight_moved = 0;
-        if (dark_bound)
-            rvx_ui_timer_start(&dark_timer,
-                               backlight() == BacklightState_Off ? DARK_MS : 1);
-    }
-    events_deliver();
 }
 
 static u32 on_backlight(u32 state, const void *next)
@@ -143,11 +113,8 @@ static u32 on_backlight(u32 state, const void *next)
     uint8_t before = backlight();
     u32 result = rvx_next(next, state, 0, 0, 0, 0, 0);
     uint8_t now = backlight();
-    if (now != before) {
-        backlight_moved = 1; /* the timer belongs to the UI task */
+    if (now != before)
         events_feed(RV_EVENT_BACKLIGHT, now);
-        rvx_post_core(RVX_CORE_POST_EVENTS, deliver);
-    }
     return result;
 }
 
@@ -218,8 +185,7 @@ static const struct feed {
     {BIT(HOLD_SWITCH), FILTER(RV_SITE_SystemUI_HandleHoldChange_call, on_hold)},
     {BIT(DISK_MODE) | BIT(LIBRARY),
      FILTER(RV_CORE_SITE_App_SetDiskModeState_entry, on_disk_mode)},
-    {BIT(BACKLIGHT) | DARK_EVENTS,
-     FILTER(RV_CORE_SITE_Backlight_SetState_entry, on_backlight)},
+    {BIT(BACKLIGHT), FILTER(RV_CORE_SITE_Backlight_SetState_entry, on_backlight)},
     {BIT(CLOCK_SET), FILTER(RV_CORE_SITE_RTC_WriteClock_entry, on_clock)},
     {BIT(CLOCK_SET), FILTER(RV_CORE_SITE_RTC_SetZoneOffsets_entry, on_zone)},
     {BIT(POWER), FILTER(RV_CORE_SITE_HardwareEvent_Dispatch_entry, on_hardware)},
@@ -267,8 +233,7 @@ static uint32_t bind(uint32_t wanted)
             } else if (feeds[i].events & wanted & BIT(TRACK_ENDED)) {
                 return bind(wanted & ~BIT(TRACK_ENDED));
             } else {
-                /* Without the backlight's hook these run on in the dark. */
-                missing |= feeds[i].events & wanted & ~DARK_EVENTS;
+                missing |= feeds[i].events & wanted;
             }
         } else if (!want && (bound & bit)) {
             rvx_unbind_core(&feeds[i].hook);
@@ -280,13 +245,10 @@ static uint32_t bind(uint32_t wanted)
         rvx_free(NULL, track_memory);
         track_memory = NULL;
     }
-    dark_bound = (wanted & DARK_EVENTS) != 0;
-    if (!dark_bound) {
-        rvx_ui_timer_stop(&dark_timer);
-        events_dark_set(0);
-    } else if (backlight() == BacklightState_Off) {
-        rvx_ui_timer_arm(&dark_timer, DARK_MS);
-    }
+    dark_wanted = (wanted & DARK_EVENTS) != 0;
+    if (dark_wanted)
+        rvx_dark_watch();
+    events_dark_set(dark_wanted && rvx_is_dark());
     return wanted & ~missing;
 }
 
@@ -302,7 +264,7 @@ static void unlock(uint32_t state)
 
 static void post(void)
 {
-    rvx_post_core(RVX_CORE_POST_EVENTS, deliver);
+    rvx_post_core(RVX_CORE_POST_EVENTS, events_deliver);
 }
 
 static void call(struct events_module *module, uint32_t event, uint32_t value)
@@ -349,7 +311,13 @@ static void feed(uint32_t event, uint32_t value)
 static void deliver_now(void)
 {
     if (started)
-        deliver();
+        events_deliver();
+}
+
+static void dark(int now)
+{
+    if (started && dark_wanted)
+        events_dark_set(now);
 }
 
 static int add(Pkg *p, const struct rvx_module *m, uint32_t declared, int background)
@@ -359,7 +327,6 @@ static int add(Pkg *p, const struct rvx_module *m, uint32_t declared, int backgr
         return 0;
     if (!started) {
         started = 1;
-        rvx_ui_timer_init(&dark_timer);
         rvx_ui_timer_init(&minute_clock);
         events_start(&platform);
     }
@@ -424,7 +391,7 @@ int rv_event_track_ended(rv_extension_handle self, struct rv_track_ended *out,
 }
 
 static const struct rvx_events_calls calls = {
-    .add = add, .feed = feed, .deliver = deliver_now};
+    .add = add, .feed = feed, .deliver = deliver_now, .dark = dark};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
     RVX_LIBRARY_MAGIC, rvx_library_exports, forget, idle, &calls};

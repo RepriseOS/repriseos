@@ -190,7 +190,7 @@ static PATCH_ARM u32 disk_request(void *app, const void *next)
         return rvx_next(next, (u32)app, 0, 0, 0, 0, 0);
     if (picker && state == READY) {
         if (!poll)
-            poll = rv_timer_repeat((rv_extension_handle)picker, 100, update, NULL);
+            poll = rvx_timer_repeat_in_dark(picker, 100, update, NULL);
         if (!poll) /* no memory: Apple's disk mode */
             return rvx_next(next, (u32)app, 0, 0, 0, 0, 0);
         state = REQUESTED;

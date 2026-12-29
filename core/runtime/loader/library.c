@@ -14,6 +14,7 @@
 
 #include "runtime/internal.h"
 #include "runtime/ui/pages.h"
+#include "runtime/services/dark.h"
 #include "runtime/services/ui_timer.h"
 #include "osos.h"
 #include "rv_events.h"
@@ -151,6 +152,13 @@ void rvx_events_deliver(void)
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_EVENTS);
     if (l)
         ((const struct rvx_events_calls *)l->calls)->deliver();
+}
+
+void rvx_events_dark(int dark)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_EVENTS);
+    if (l)
+        ((const struct rvx_events_calls *)l->calls)->dark(dark);
 }
 
 void rvx_covers_rest(void)

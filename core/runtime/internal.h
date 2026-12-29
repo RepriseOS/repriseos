@@ -179,6 +179,7 @@ struct rvx_package {
     uint8_t disabled, saved_disabled, boot_disabled;
     uint8_t startup_tried; /* a write of its switch runs or failed */
     uint8_t switches_unsaved; /* a bit for each that waits for rvx_switches_save */
+    uint8_t background; /* its manifest has the capability background */
     uint8_t memory_told; /* its log has the warning about `memory` */
     uint8_t used; /* a button opened a screen from it (rvx_input_covered) */
     uint8_t settings_loaded; /* `settings` holds every stored one (values.c) */
@@ -465,6 +466,7 @@ struct rvx_events_calls {
     int (*add)(Pkg *, const struct rvx_module *, uint32_t events, int background);
     void (*feed)(uint32_t event, uint32_t value);
     void (*deliver)(void);
+    void (*dark)(int dark); /* services/dark.h */
 };
 
 /* 0 without memory or without the library. */
@@ -493,6 +495,7 @@ enum rvx_core_post {
     RVX_CORE_POST_BATTERY,
     RVX_CORE_POST_RADIO,
     RVX_CORE_POST_RADIO_PLUG,
+    RVX_CORE_POST_DARK,
     RVX_CORE_POSTS
 };
 void rvx_post_core(enum rvx_core_post place, void (*call)(void));
@@ -597,6 +600,10 @@ int rvx_startup_set(Pkg *p, int on);
 void rvx_smooth_motion_refresh(Pkg *);
 int rvx_set_smooth_motion(Pkg *, int on);
 void rvx_stop_timers(Pkg *, const struct rvx_module *);
+/* rv_timer_repeat for the core's own work for a package. It runs while the
+ * screen is dark. */
+struct rv_timer *rvx_timer_repeat_in_dark(Pkg *, uint32_t ms, void (*callback)(void *arg),
+                                          void *arg);
 /* The calls rv_ui_post queued for the UI task (posts.c). */
 void rvx_posts_bind(void);
 /* 1 once Apple's start has ended: the App, the player, the volume and the

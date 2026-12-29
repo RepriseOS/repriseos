@@ -165,7 +165,7 @@ int rv_pcm_open(rv_extension_handle self, const struct rv_pcm_source *source, vo
     void *output = NATIVE_CALL(AudioOutputDevice_Get)();
     if (!headphones(output))
         return CONFLICT;
-    pcm.timer = rv_timer_repeat(self, TICK_MS, tick, NULL);
+    pcm.timer = rvx_timer_repeat_in_dark(p, TICK_MS, tick, NULL);
     if (!pcm.timer)
         return NO_MEMORY;
     pcm.owner = p;

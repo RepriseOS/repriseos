@@ -75,6 +75,12 @@ STUB(SettingsModel_SetLanguage, void *a, uint32_t b)
 #pragma GCC diagnostic pop
 
 static uint32_t backlight_set;
+static int backlight_looks;
+void rvx_backlight_moved(void)
+{
+    backlight_looks++;
+}
+
 static void fake_SettingsModel_SetBacklightTimer(void *m, uint32_t id)
 {
     (void)m;
@@ -515,7 +521,7 @@ static void test_backlight(void)
     assert(rvx_stock_setting_set(RV_STOCK_SETTING_BACKLIGHT, 3) == BAD_ARGUMENT);
     assert(!backlight_set);
     assert(rvx_stock_setting_set(RV_STOCK_SETTING_BACKLIGHT, 20) == OK);
-    assert(backlight_set == BacklightTimer_20s);
+    assert(backlight_set == BacklightTimer_20s && backlight_looks == 1);
 }
 
 int main(void)

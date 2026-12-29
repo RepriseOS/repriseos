@@ -117,7 +117,7 @@ static int listen(Pkg *p, u32 i)
                      (unsigned)i);
         return 0;
     }
-    if (rvx_events_add(p, m, events, rvx_lists_can(&lists, RVX_CAPABILITY_BACKGROUND)))
+    if (rvx_events_add(p, m, events, p->background))
         return 1;
     p->failure = RVX_FAIL_NO_MEMORY;
     return 0;

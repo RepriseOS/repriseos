@@ -26,7 +26,7 @@ capabilities = ["player", "background"]
 
 The packer compares the list with the calls in the code. It stops when they differ and prints the right list. Leave the key out when the extension uses none.
 
-[Capabilities](manifest.md#capabilities) lists them all. The packer cannot see `background` and `smooth-motion` in the code. Add those yourself. Add `background` for a timer that repeats too: it runs while the screen is dark.
+[Capabilities](manifest.md#capabilities) lists them all. The packer cannot see `background` and `smooth-motion` in the code. Add those yourself. Add `background` when a timer that repeats has to run while the screen is dark.
 
 ### The descriptor
 
@@ -441,7 +441,7 @@ if (page && rv_ui_push(self, "page", page) != RV_OK)
 
 ### Timers
 
-`rv_timer_start` runs its callback once. `rv_timer_repeat` runs it again and again. `rv_timer_stop` takes the address of your variable and sets it to NULL. A variable that is NULL is fine.
+`rv_timer_start` runs its callback once. `rv_timer_repeat` runs it again and again. It waits [while the screen is dark](events.md#in-the-dark) unless the manifest lists `background`. `rv_timer_stop` takes the address of your variable and sets it to NULL. A variable that is NULL is fine.
 
 ```c
 /* 2.x */
