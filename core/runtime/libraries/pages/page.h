@@ -97,10 +97,10 @@ int page_run_as(void *controller, int stand_in, int (*job)(void *, const void *)
 /* Whether Apple's controller itself does something on the event `name`. */
 int page_event_bound(void *controller, const char *name);
 
-/* Apple's lists, questions and pages of text (apple.c, lists.c, questions.c, text.c,
- * notes.c, alarm.c) */
+/* Apple's lists, questions, sliders and pages of text (apple.c, lists.c, questions.c,
+ * slider.c, text.c, notes.c, alarm.c) */
 extern const struct screen page_apple_list, page_apple_question, page_apple_text,
-    page_apple_alarm;
+    page_apple_alarm, page_apple_brightness, page_apple_limit;
 /* The page that shows Apple's `controller`, NULL for none. */
 const struct screen *page_apple_screen(void *controller);
 
@@ -110,9 +110,15 @@ static inline int page_is_question(const struct screen *s)
     return s == &page_apple_question || s == &page_apple_alarm;
 }
 
+static inline int page_is_slider(const struct screen *s)
+{
+    return s == &page_apple_brightness || s == &page_apple_limit;
+}
+
 static inline int page_is_apple(const struct screen *s)
 {
-    return s == &page_apple_list || s == &page_apple_text || page_is_question(s);
+    return s == &page_apple_list || s == &page_apple_text || page_is_slider(s) ||
+           page_is_question(s);
 }
 
 /* The buttons that answer an alarm do not reach the interface, which could keep them. */
@@ -148,6 +154,16 @@ const char *page_apple_empty(struct frame *f, u32 index);
 void page_apple_select(struct frame *f);
 /* Whether Apple's controller runs for a page now. */
 int page_apple_runs(void);
+
+/* slider.c */
+u32 page_slider_count(const struct frame *f);
+u32 page_slider_position(const struct frame *f);
+/* Moves the value. 0 when it stays. */
+int page_slider_move(const struct frame *f, int steps);
+const char *page_slider_label(const struct frame *f, u32 position);
+void page_slider_select(struct frame *f);
+/* Menu and Play of Volume Limit. 1 when the page takes the button. */
+int page_slider_button(struct frame *f, const struct input *in);
 
 /* text.c */
 /* The page's id of an Apple screen of text. */
@@ -185,9 +201,11 @@ const Pkg *page_interface(void);
 const struct screen *page_canvas_of(const Pkg *p, const char *id);
 /* The open page `f` shows `s` from now on. */
 void page_turn_into(struct frame *f, const struct screen *s);
-/* Whether the interface draws Apple's lists and questions, and its pages of text. */
+/* Whether the interface draws Apple's lists and questions, its pages of text and its
+ * sliders. */
 int page_draws_lists(void);
 int page_draws_text(void);
+int page_draws_sliders(void);
 int page_bind_hooks(void);
 
 /* rows.c */

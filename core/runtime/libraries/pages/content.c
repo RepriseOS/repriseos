@@ -45,7 +45,9 @@ u32 page_count(struct frame *f)
     case RV_SCREEN_KIND_DIALOG:
         return page_is_question(d) ? page_question_count(f) : d->dialog.count;
     case RV_SCREEN_KIND_SLIDER:
-        return rvx_positions(rvx_declaration(f->ctx.self, d->choice.key));
+        return page_is_slider(d)
+                   ? page_slider_count(f)
+                   : rvx_positions(rvx_declaration(f->ctx.self, d->choice.key));
     default:
         return f->drawn->rows;
     }
@@ -56,8 +58,11 @@ void page_sync(struct frame *f)
     struct rvx_page *p = f->drawn;
     u32 rows = page_count(f);
     if (f->page->kind == RV_SCREEN_KIND_SLIDER) {
-        f->selected = rvx_shown_position(
-            f->ctx.self, rvx_declaration(f->ctx.self, f->page->choice.key));
+        f->selected =
+            page_is_slider(f->page)
+                ? page_slider_position(f)
+                : rvx_shown_position(f->ctx.self,
+                                     rvx_declaration(f->ctx.self, f->page->choice.key));
         p->page.value = (int32_t)f->selected;
         p->page.maximum = rows ? (int32_t)rows - 1 : 0;
     } else if (f->selected >= rows) {
@@ -283,7 +288,8 @@ static void read_row(struct frame *f, const struct page_row *e, u32 index,
         if (d->dynamic.status)
             out->status = (uint8_t)d->dynamic.status(&f->ctx, index);
     } else if (d->kind == RV_SCREEN_KIND_SLIDER) {
-        out->label = rvx_choice_text(f, index, 0);
+        out->label = page_is_slider(d) ? page_slider_label(f, index)
+                                       : rvx_choice_text(f, index, 0);
     } else if (d == &page_apple_text) {
         page_text_row(f, index, out);
     } else if (d->kind == RV_SCREEN_KIND_TEXT) {

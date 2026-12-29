@@ -19,10 +19,10 @@ enum {
     RV_PAGES_ALL = RV_PAGES_LISTS | 1 << RV_SCREEN_KIND_SLIDER | 1 << RV_SCREEN_KIND_TEXT |
                    1 << RV_SCREEN_KIND_DIALOG | 1 << RV_SCREEN_KIND_PROGRESS |
                    1 << RV_SCREEN_KIND_STATUS,
-    /* Apple's lists, questions, ringing alarm and pages of text too, as pages of kind
-     * RV_SCREEN_KIND_DYNAMIC_LIST, RV_SCREEN_KIND_DIALOG and RV_SCREEN_KIND_TEXT with the
-     * extension id "apple". Together with the first two. Without RV_SCREEN_KIND_TEXT the
-     * pages of text open in Apple's look. */
+    /* Apple's lists, questions, ringing alarm, sliders and pages of text too, as pages of
+     * kind RV_SCREEN_KIND_DYNAMIC_LIST, RV_SCREEN_KIND_DIALOG, RV_SCREEN_KIND_SLIDER and
+     * RV_SCREEN_KIND_TEXT with the extension id "apple". Together with the first two.
+     * Without one of the others its screens open in Apple's look. */
     RV_PAGES_STOCK = 1 << 30,
 };
 
@@ -38,8 +38,8 @@ struct rv_page {
                               for one of RepriseOS, "apple" for one of Apple's */
     const char *screen;    /* the screen's id, NULL for one made from a setting. "list",
                               "question", "alarm", "about", "legal", "help",
-                              "note", "empty", "contact", "event" or "todo"
-                              for one of Apple's */
+                              "note", "empty", "contact", "event", "todo",
+                              "brightness" or "volume-limit" for one of Apple's */
     uint16_t setting;      /* the setting's key on a choice, multi-choice or slider
                               page, else 0 */
     uint8_t kind;          /* rv_screen_kind */

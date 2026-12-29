@@ -65,6 +65,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_contact_page",
                 "rvx_note_pages",
                 "rvx_alarm_page",
+                "rvx_apple_slider",
                 "stock_replace",
                 "rvx_locked",
                 "media_lists",

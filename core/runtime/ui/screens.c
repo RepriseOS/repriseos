@@ -322,7 +322,7 @@ static void choose_move(struct frame *f, void *parent)
     f->transition = (uint8_t)chosen;
 }
 
-/* Apple's lists, questions and texts are read by the pages library and show only
+/* Apple's lists, questions, sliders and texts are read by the pages library and show only
  * as pages. */
 static int apple_page(const struct frame *f)
 {
@@ -367,7 +367,7 @@ static int present(struct frame *f, void *parent)
         int32_t row =
             rvx_row_of_choice(f, rvx_shown_value(f->ctx.self, f->screen->choice.key));
         f->selected = row >= 0 && (u32)row < rvx_row_count(f) ? (u32)row : 0;
-    } else if (f->screen->kind == RV_SCREEN_KIND_SLIDER) {
+    } else if (f->screen->kind == RV_SCREEN_KIND_SLIDER && !apple) {
         f->selected = rvx_shown_position(
             f->ctx.self, rvx_declaration(f->ctx.self, f->screen->choice.key));
     }

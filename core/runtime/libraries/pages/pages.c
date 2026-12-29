@@ -150,6 +150,8 @@ static void act(struct frame *f)
         if ((!d->dialog.chosen || d->dialog.chosen(&f->ctx, f->selected)) &&
             alive(f, controller))
             rvx_pop_frame(f);
+    } else if (page_is_slider(d)) {
+        page_slider_select(f);
     } else if (d->kind == RV_SCREEN_KIND_SLIDER) {
         rvx_pop_frame(f);
     } else if (e && e->guest) {
@@ -178,6 +180,11 @@ static int32_t clamped(int32_t value, int32_t last)
     return value < 0 || last < 0 ? 0 : value > last ? last : value;
 }
 
+static int slide(struct frame *f, int steps)
+{
+    return page_is_slider(f->page) ? page_slider_move(f, steps) : rvx_slide(f, steps);
+}
+
 static void turn(struct frame *f, int steps)
 {
     struct rvx_page *p = f->drawn;
@@ -193,7 +200,7 @@ static void turn(struct frame *f, int steps)
         moved = to != p->menu_selected;
         p->menu_selected = to;
     } else if (f->page->kind == RV_SCREEN_KIND_SLIDER) {
-        moved = rvx_slide(f, steps);
+        moved = slide(f, steps);
     } else {
         u32 to = (u32)clamped((int32_t)f->selected + steps, (int32_t)page_count(f) - 1);
         moved = to != f->selected;
@@ -227,7 +234,7 @@ static int stock_input(struct frame *f, const struct input *in)
         return 1;
     }
     if (page_is_apple(d) && (!p->menu_count || in->kind == RV_INPUT_KIND_LONG_PRESS) &&
-        page_apple_button(f, in))
+        (page_is_slider(d) ? page_slider_button : page_apple_button)(f, in))
         return 1;
     if (in->button == RV_BUTTON_MENU && in->kind == RV_INPUT_KIND_LONG_PRESS)
         return 0;
@@ -249,7 +256,7 @@ static int stock_input(struct frame *f, const struct input *in)
         (in->button == RV_BUTTON_PREVIOUS || in->button == RV_BUTTON_NEXT) &&
         in->kind != RV_INPUT_KIND_LONG_PRESS) {
         if (in->kind == RV_INPUT_KIND_PRESS &&
-            rvx_slide(f, in->button == RV_BUTTON_NEXT ? 1 : -1))
+            slide(f, in->button == RV_BUTTON_NEXT ? 1 : -1))
             page_redraw(f);
         return 1;
     }
@@ -615,6 +622,11 @@ int page_draws_lists(void)
 int page_draws_text(void)
 {
     return page_draws_lists() && drawn_kinds >> RV_SCREEN_KIND_TEXT & 1;
+}
+
+int page_draws_sliders(void)
+{
+    return page_draws_lists() && drawn_kinds >> RV_SCREEN_KIND_SLIDER & 1;
 }
 
 static void forget(Pkg *p, const struct rvx_module *m)

@@ -785,6 +785,17 @@ int rvx_build_wanted_glyphs(void)
     return 0;
 }
 
+/* The two slider pages have a test of their own. */
+const struct screen page_apple_brightness = {.id = "brightness"},
+                    page_apple_limit = {.id = "volume-limit"};
+static int sliders_drawn;
+
+int page_draws_sliders(void)
+{
+    return sliders_drawn;
+}
+
+
 static void *host_SettingsModel_GetInstance(void)
 {
     return &services[0];
@@ -961,6 +972,24 @@ static void test_text(void)
     page_apple_text.closed(&page.ctx);
     page_text_free(&page);
     assert(!drawn.texts && !page_text_count(&page));
+
+    /* The two sliders, whose controllers stay inactive. */
+    static const struct screen *const sliders[] = {&page_apple_brightness,
+                                                   &page_apple_limit};
+    static const u32 bars[] = {RES_Settings_Brightness_Screen,
+                               RES_Settings_VolumeLimit_Screen};
+    for (unsigned i = 0; i < 2; i++) {
+        RV_FIELD(&apple, 0xb4 + ScreenDefinition_screen, u32) = bars[i];
+        sliders_drawn = 0;
+        assert(!page_apple_screen(&apple));
+        sliders_drawn = 1;
+        assert(page_apple_screen(&apple) == sliders[i]);
+        page.page = sliders[i];
+        *events = 0;
+        page_apple_covered(&page);
+        page_apple_uncovered(&page);
+        assert(!*events);
+    }
 
     /* A note. The service gets a text view without a text and no row. */
     static int some_note;

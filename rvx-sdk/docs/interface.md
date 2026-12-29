@@ -78,21 +78,21 @@ A status screen's own `input` runs before the interface's.
 ## Which screens stay stock
 
 - Canvases.
-- Apple's screens, except the [lists, questions, ringing alarm and pages of text](#apples-lists-questions-and-pages-of-text) with `RV_PAGES_STOCK`.
+- Apple's screens, except the [lists, questions, sliders, ringing alarm and pages of text](#apples-lists-questions-and-pages-of-text) with `RV_PAGES_STOCK`.
 - Every screen opened while the music library loads.
 - A page for which there is no memory.
 - The screens that were open before `rv_interface_set`.
 
 ## Apple's lists, questions and pages of text
 
-With `RV_PAGES_STOCK` your page canvas also draws the plain lists, the questions, the [ringing alarm](#the-ringing-alarm) and the pages of text of Apple. Examples are EQ, Date & Time, Contacts, Alarms, Reset Settings, About and Legal.
+With `RV_PAGES_STOCK` your page canvas also draws the plain lists, the questions, [Brightness and Volume Limit](#brightness-and-volume-limit), the [ringing alarm](#the-ringing-alarm) and the pages of text of Apple. Examples are EQ, Date & Time, Contacts, Alarms, Reset Settings, About and Legal.
 
 ```c
 rv_interface_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
 ```
 
 - A list is a page of kind `RV_SCREEN_KIND_DYNAMIC_LIST` with `screen` `"list"`. A question is one of kind `RV_SCREEN_KIND_DIALOG` with `screen` `"question"`. `extension` is `"apple"` for both.
-- `RV_PAGES_STOCK` needs the bits of these two kinds. Without the bit of `RV_SCREEN_KIND_TEXT` the pages of text stay Apple's.
+- `RV_PAGES_STOCK` needs the bits of these two kinds. Without the bit of `RV_SCREEN_KIND_TEXT` the pages of text stay Apple's. Without the bit of `RV_SCREEN_KIND_SLIDER` Brightness and Volume Limit do.
 - `selected` starts on the current choice, as on Apple's screen.
 - Select does what it does on Apple's screen. The page follows when Apple's screen changes to another list or question.
 - `input` sees the buttons first. Those it leaves do what they do on Apple's screen: Next and Previous change the day in a calendar's list of events, Play plays an alarm tone.
@@ -107,8 +107,20 @@ These stay Apple's screens:
 - a Voice Memos recording. [`rv_interface_recording_set`](#a-recording) draws it
 - the language list of the first start
 - the lock screens and the combination of the volume limit. [`rv_interface_lock_set`](#the-lock-screens) draws them
-- sliders and clocks
+- clocks
 - the pictures notes link to
+
+### Brightness and Volume Limit
+
+These two are pages of kind `RV_SCREEN_KIND_SLIDER` with `extension` `"apple"`. `screen` is `"brightness"` or `"volume-limit"`.
+
+- `label` of the row is a percentage. The last position of Volume Limit is Off.
+- The wheel, Next and Previous change the value at once.
+- Select and Menu both keep the brightness.
+- Select keeps the volume limit. Menu gives back the one from before.
+- Play on Volume Limit keeps the limit and asks for a new combination, which locks it. Menu on the combination leaves the limit without a lock. At Off there is nothing to lock.
+- The lowest limit is a tenth of the range. `value` stays above 0.
+- A locked limit asks for its combination first. Your page opens after it.
 
 ### The ringing alarm
 

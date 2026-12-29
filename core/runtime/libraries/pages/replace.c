@@ -330,10 +330,18 @@ static void keep_properties(void)
     osos_string_destroy(&all);
 }
 
-/* A list, a question or a text of Apple's as a page. */
+/* Volume Limit opens over its combination once that is right. */
+static int locked_for(void *controller)
+{
+    return rvx_combination_needed() ||
+           (rvx_locked() &&
+            rvx_screen_id(controller) != RES_Settings_VolumeLimit_Screen);
+}
+
+/* A list, a question, a slider or a text of Apple's as a page. */
 static int open_list(void *navigator, void *controller)
 {
-    if (!page_draws_lists() || pages_busy() || rvx_locked() ||
+    if (!page_draws_lists() || pages_busy() || locked_for(controller) ||
         RV_FIELD(navigator, Navigator_popping, uint8_t) ||
         *rvx_saved_transition() == Transition_Hidden ||
         RV_FIELD(controller, ScreenController_pass_through, uint8_t))

@@ -473,7 +473,7 @@ void apple_closed(const struct context *ctx)
 void page_apple_covered(struct frame *f)
 {
     f->drawn->covered_row = f->selected;
-    if (f->stock_controller)
+    if (f->stock_controller && !page_is_slider(f->page))
         activate(f->stock_controller, ScreenController_deactivate_method, 0);
 }
 
@@ -482,6 +482,10 @@ void page_apple_covered(struct frame *f)
 void page_apple_uncovered(struct frame *f)
 {
     const struct screen *before = f->page;
+    if (page_is_slider(before)) {
+        page_redraw(f);
+        return;
+    }
     u32 marked = show(f, 0);
     if (before == &page_apple_text && f->page == before)
         page_text_read(f);
@@ -635,6 +639,11 @@ const struct screen *page_apple_screen(void *controller)
     u32 screen = rvx_screen_id(controller);
     if (screen == RES_Alarms_Alarm_Clock_Triggered_Screen)
         return page_alarm_opens(controller) ? &page_apple_alarm : NULL;
+    if (screen == RES_Settings_Brightness_Screen ||
+        screen == RES_Settings_VolumeLimit_Screen)
+        return !page_draws_sliders()                      ? NULL
+               : screen == RES_Settings_Brightness_Screen ? &page_apple_brightness
+                                                          : &page_apple_limit;
     if (page_text_fits(controller))
         return page_draws_text() && page_note_ready(controller) ? &page_apple_text
                                                                 : NULL;

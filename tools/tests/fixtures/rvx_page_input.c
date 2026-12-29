@@ -45,7 +45,11 @@ struct frame *rvx_frame_of(void *c)
     return rvx_top && rvx_top->ctx.controller == c ? rvx_top : NULL;
 }
 void rvx_pop_frame(struct frame *f) { (void)f, pops++; }
-u32 page_count(struct frame *f) { return f->page->kind == RV_SCREEN_KIND_LIST ? 3 : 0; }
+u32 page_count(struct frame *f)
+{
+    unsigned kind = f->page->kind;
+    return kind == RV_SCREEN_KIND_LIST || kind == RV_SCREEN_KIND_SLIDER ? 3 : 0;
+}
 
 /* What the rest of pages.c calls. */
 struct frame *page_drawn_frame(void) { return NULL; }
@@ -59,7 +63,17 @@ void page_read_rows(struct frame *f) { (void)f; }
 int page_read_bar(struct frame *f) { (void)f; return 0; }
 void page_sync(struct frame *f) { (void)f; }
 const struct screen page_apple_list, page_apple_question, page_apple_text,
-    page_apple_alarm = {.id = "alarm", .kind = RV_SCREEN_KIND_DIALOG};
+    page_apple_alarm = {.id = "alarm", .kind = RV_SCREEN_KIND_DIALOG},
+    page_apple_brightness = {.id = "brightness", .kind = RV_SCREEN_KIND_SLIDER},
+    page_apple_limit = {.id = "volume-limit", .kind = RV_SCREEN_KIND_SLIDER};
+static int slid, slider_selects, slider_buttons;
+int page_slider_move(const struct frame *f, int steps) { (void)f; slid += steps; return 1; }
+void page_slider_select(struct frame *f) { (void)f, slider_selects++; }
+int page_slider_button(struct frame *f, const struct input *in)
+{
+    (void)f, slider_buttons++;
+    return in->button == RV_BUTTON_MENU;
+}
 int page_apple_button(struct frame *f, const struct input *in) { (void)f, (void)in; return 0; }
 void page_apple_covered(struct frame *f) { (void)f; }
 void page_apple_uncovered(struct frame *f) { (void)f; }
@@ -267,6 +281,21 @@ int main(void)
     assert(send(&f, (struct input){.kind = RV_INPUT_KIND_PRESS, .button = RV_BUTTON_NEXT}) &&
            seen == 1);
     answer = 0;
+    free_page(&f);
+
+    /* Apple's sliders move and close by code of their own. */
+    f = (struct frame){0};
+    open_page(&f, &page_apple_limit);
+    clicks = 0;
+    send(&f, (struct input){.kind = RV_INPUT_KIND_WHEEL, .delta = 3});
+    assert(slid == 3 && clicks == 1);
+    send(&f, (struct input){.kind = RV_INPUT_KIND_PRESS, .button = RV_BUTTON_PREVIOUS});
+    assert(slid == 2 && slider_buttons == 1);
+    const struct input leaves = {.kind = RV_INPUT_KIND_RELEASE, .button = RV_BUTTON_MENU};
+    assert(send(&f, leaves) && slider_buttons == 2);
+    send(&f, press);
+    send(&f, release);
+    assert(slider_selects == 1);
     free_page(&f);
 
     /* Any other transition of the page canvas slides. */
