@@ -60,6 +60,10 @@ static const struct {
                                          RV_MEDIA_LIST_VIDEO_PLAYLISTS},
     [RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS] = {RES_MediaLists_MixedVideoTracks_Screen,
                                                  RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
+    [RV_STOCK_SCREEN_GENIUS] = {RES_MediaLists_Genius_Screen, RV_MEDIA_LIST_GENIUS},
+    [RV_STOCK_SCREEN_GENIUS_MIXES] = {RES_MediaLists_GeniusMixes_Screen,
+                                      RV_MEDIA_LIST_GENIUS_MIXES},
+    [RV_STOCK_SCREEN_RENTALS] = {RES_MediaLists_Rentals_Screen, RV_MEDIA_LIST_RENTALS},
     [RV_STOCK_SCREEN_CHARGING] = {RES_ChargingMode_Screen, 0},
     [RV_STOCK_SCREEN_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
     [RV_STOCK_SCREEN_PHOTOS] = {RES_PhotosMenu_Screen, 0},
@@ -91,6 +95,8 @@ static int bind(void);
  * other and for a controller without a screen. */
 static u32 replaceable(u32 screen)
 {
+    if (screen == RES_MediaLists_GeniusPlaylist_Screen) /* a saved one */
+        screen = RES_MediaLists_NestedPlaylists_Screen;
     for (u32 i = RV_STOCK_SCREEN_NONE + 1; i < RV_STOCK_SCREEN_COUNT; i++)
         if (screen && screens[i].screen == screen)
             return i;
@@ -259,6 +265,13 @@ static void wait_main(struct rvx_ui_timer *timer)
         follow_request();
 }
 
+/* The screens at the end of a request. They take what it is for from the opener. */
+static int ends_request(u32 which)
+{
+    return which == RV_STOCK_SCREEN_NOW_PLAYING || which == RV_STOCK_SCREEN_SONGS ||
+           which == RV_STOCK_SCREEN_GENIUS;
+}
+
 static int replaces(u32 which, void *navigator, void *controller)
 {
     if (!replaced[which].owner || pages_busy() || rvx_locked())
@@ -271,8 +284,7 @@ static int replaces(u32 which, void *navigator, void *controller)
         RV_FIELD(controller, ScreenController_pass_through, uint8_t))
         return 0;
     /* Music passes the request on. The list it is for takes it and opens the rest. */
-    if (which != RV_STOCK_SCREEN_NOW_PLAYING && which != RV_STOCK_SCREEN_SONGS &&
-        requested())
+    if (!ends_request(which) && requested())
         return 0;
     return which != RV_STOCK_SCREEN_NOW_PLAYING || !plays_video();
 }
@@ -282,7 +294,7 @@ static int passes(u32 which)
 {
     return replaced[which].owner && which != RV_STOCK_SCREEN_NOW_PLAYING &&
            (*rvx_saved_transition() == Transition_Hidden ||
-            (which != RV_STOCK_SCREEN_SONGS && requested()));
+            (!ends_request(which) && requested()));
 }
 
 /* Apple's hidden screen on top, until the next push. */

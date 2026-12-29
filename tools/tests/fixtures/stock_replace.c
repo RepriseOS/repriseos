@@ -418,6 +418,10 @@ static const struct {
      RV_MEDIA_LIST_VIDEO_PLAYLISTS},
     {RES_MediaLists_MixedVideoTracks_Screen, RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS,
      RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
+    {RES_MediaLists_Genius_Screen, RV_STOCK_SCREEN_GENIUS, RV_MEDIA_LIST_GENIUS},
+    {RES_MediaLists_GeniusMixes_Screen, RV_STOCK_SCREEN_GENIUS_MIXES,
+     RV_MEDIA_LIST_GENIUS_MIXES},
+    {RES_MediaLists_Rentals_Screen, RV_STOCK_SCREEN_RENTALS, RV_MEDIA_LIST_RENTALS},
     {RES_ChargingMode_Screen, RV_STOCK_SCREEN_CHARGING, 0},
     {RES_NowPlaying_Idle_Screen, RV_STOCK_SCREEN_IDLE_CLOCK, 0},
     {RES_PhotosMenu_Screen, RV_STOCK_SCREEN_PHOTOS, 0},
@@ -467,7 +471,9 @@ static void test_screens(void)
     for (unsigned i = 0; i < sizeof table / sizeof *table; i++)
         is(table[i].screen, table[i].which, table[i].list);
     is(0, RV_STOCK_SCREEN_NONE, 0);
-    is(RES_MediaLists_Rentals_Screen, RV_STOCK_SCREEN_NONE, 0);
+    is(RES_RentalInfo_Screen, RV_STOCK_SCREEN_NONE, 0);
+    is(RES_MediaLists_GeniusPlaylist_Screen, RV_STOCK_SCREEN_PLAYLIST_CONTENTS,
+       RV_MEDIA_LIST_PLAYLIST_CONTENTS); /* a saved one */
     library_of(MediaKind_Music | MediaKind_MusicVideo);
     is(RES_MediaLists_Artists_Screen, RV_STOCK_SCREEN_ARTISTS, RV_MEDIA_LIST_ARTISTS);
     is(RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_SONGS, RV_MEDIA_LIST_SONGS);
@@ -558,17 +564,17 @@ static void test_replace(void)
     assert(replace(&another, RV_STOCK_SCREEN_PODCASTS, "own") == RV_ALREADY_BOUND);
     assert(replace(&another, RV_STOCK_SCREEN_PODCASTS, NULL) == RV_NOT_FOUND);
 
-    struct apple below = {.screen = RES_MediaLists_Rentals_Screen};
+    struct apple below = {.screen = RES_RentalInfo_Screen};
     for (unsigned i = 1; i < sizeof table / sizeof *table; i++) {
         struct apple c = controller_of(table[i].screen);
         assert(own_shows(&c, &below) && opened_for == table[i].screen);
         assert(listed == table[i].list);
         assert(opened_rows == (table[i].list ? &c : NULL));
     }
-    struct apple c = controller_of(RES_MediaLists_Rentals_Screen);
+    struct apple c = controller_of(RES_RentalInfo_Screen);
     assert(!own_shows(&c, &below));
     top = &below;
-    assert(page_on_stack(RES_MediaLists_Rentals_Screen));
+    assert(page_on_stack(RES_RentalInfo_Screen));
     assert(!page_on_stack(RES_VoiceMemos_Main_Menu_Screen));
 
     /* A list without its rows stays Apple's. */
@@ -601,6 +607,7 @@ static void test_refused(void)
     struct apple below = {.screen = RES_MainMenus_Music_Screen};
     struct apple c = controller_of(RES_MediaLists_Artists_Screen);
     uint16_t *transition = rvx_saved_transition();
+    assert(replace(&extension, RV_STOCK_SCREEN_GENIUS, "own") == RV_OK);
     assert(own_shows(&c, &below));
     navigator[Navigator_popping] = 1;
     assert(!own_shows(&c, &below) && !listed);
@@ -622,7 +629,7 @@ static void test_refused(void)
     assert(!own_shows(&c, &below) && !listed);
     *transition = Transition_Standard;
     assert(!c.bytes[ScreenController_pass_through]);
-    struct apple songs = controller_of(RES_MediaLists_Rentals_Screen);
+    struct apple songs = controller_of(RES_RentalInfo_Screen);
     assert(!own_shows(&songs, &c) && c.bytes[ScreenController_pass_through]);
     c.bytes[ScreenController_pass_through] = 0;
 
@@ -631,6 +638,10 @@ static void test_refused(void)
     assert(!own_shows(&c, &below));
     songs = controller_of(RES_MediaLists_Songs_Screen);
     assert(own_shows(&songs, &below));
+    /* So does Start Genius, through Playlists. */
+    request = "StartGenius";
+    songs = controller_of(RES_MediaLists_Genius_Screen);
+    assert(!own_shows(&c, &below) && own_shows(&songs, &below));
     request = NULL;
     assert(own_shows(&c, &below));
 }
@@ -689,7 +700,7 @@ static void test_closed(void)
         close_own(&c, &other);
         assert(held_screen() == &other);
     }
-    struct apple plain = controller_of(RES_MediaLists_Rentals_Screen);
+    struct apple plain = controller_of(RES_RentalInfo_Screen);
     uint32_t closed = lists_closed;
     close_own(&plain, NULL);
     assert(lists_closed == closed);

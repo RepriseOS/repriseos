@@ -372,7 +372,9 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 | `RV_STOCK_SCREEN_MUSIC` | the Music menu |
 | `RV_STOCK_SCREEN_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
 | `RV_STOCK_SCREEN_PLAYLISTS` | the list of playlists |
-| `RV_STOCK_SCREEN_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it, and a saved Genius playlist Apple's list |
+| `RV_STOCK_SCREEN_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it |
+| `RV_STOCK_SCREEN_GENIUS` | the songs Start Genius found |
+| `RV_STOCK_SCREEN_GENIUS_MIXES` | the Genius Mixes, up to 12. `rv_media_row_select` plays one |
 | `RV_STOCK_SCREEN_ARTISTS` | all artists, or those of a genre |
 | `RV_STOCK_SCREEN_GENRES`, `RV_STOCK_SCREEN_COMPOSERS` | the list of that name |
 | `RV_STOCK_SCREEN_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
@@ -382,6 +384,7 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 | `RV_STOCK_SCREEN_AUDIOBOOKS` | the audiobooks |
 | `RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS` | the chapters of an audiobook that has two or more. Any other plays when it is chosen |
 | `RV_STOCK_SCREEN_MOVIES` | the movies |
+| `RV_STOCK_SCREEN_RENTALS` | the rented movies. The second line of a row is the time left. `rv_media_row_select` opens Apple's page about one |
 | `RV_STOCK_SCREEN_PHOTOS` | the albums of [Photos](photos.md). An iPod without photos shows the page `"empty"` |
 | `RV_STOCK_SCREEN_RADIO` | the [radio](radio.md#a-radio-screen) |
 | `RV_STOCK_SCREEN_COVER_FLOW` | Cover Flow with its list of songs. A library without albums does not open it |
@@ -401,7 +404,7 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 - Call it from `setting_changed`. The core calls that after the load, so your Main menu shows from the start.
 - Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
 - `ctx->selection` of a screen in place of a list is the rows of that list. [`rv_media_list_get` and `rv_media_row`](media.md#rows-of-a-media-list-on-a-canvas) give their texts, and `rv_media_row_select` does what Select does.
-- `count` and `get` of that selection answer for songs, episodes, audiobooks, movies, videos and the items of a playlist. Their index leaves out Save Playlist and Clear Playlist. For the chapters they give the audiobook, as `selection->item` does. Other lists return `RV_UNSUPPORTED`.
+- `count` and `get` of that selection answer for songs, episodes, audiobooks, movies, videos and the items of a playlist. Their index leaves out Refresh, Save Playlist and Clear Playlist. For the chapters they give the audiobook, as `selection->item` does. Other lists return `RV_UNSUPPORTED`.
 - One canvas can stand in for several lists. `info.list` says which one it shows.
 - Apple's screen opens when yours cannot: without memory, while the music library loads, for a list without a library and over a lock screen.
 - Browse Album, Browse Artist, Browse Compilation and Start Genius go back to the Main menu and open their screen from there. Menu returns to your Main menu. It leaves out the Music menu and the lists you replace.

@@ -163,7 +163,7 @@ interface ran.
 | `events` | `rv_event_*`, and the events a manifest lists | 5,680 |
 | `indicators` | none: the indicators an extension declares | 2,452 |
 | `log` | none: the extension log | 2,728 |
-| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 9,172 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 10,060 |
 | `pager` | none: the library pager | 7,508 |
 | `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_recording_*`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace`, `rv_search_*`, `rv_calendar_day_open`, `rv_photo_slideshow_open` | 40,428 |
 | `pcm` | `rv_pcm_*` | 1,712 |

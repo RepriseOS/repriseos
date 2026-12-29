@@ -103,7 +103,7 @@ A canvas that draws one of Apple's lists gets the texts of its rows and can give
 | `rv_media_row(selection, index, &row)` | the two lines of a row, its songs, its cover's id and its kind |
 | `rv_media_menu_open(self, selection, index, title)` | opens the context menu Apple's list shows while Select is held, with the rows other extensions add. `title` shows in the title bar |
 | `rv_media_menu_prepare`, `rv_media_menu_row`, `rv_media_menu_row_select` | the same context menu [in your own look](#a-context-menu-in-your-own-look) |
-| `rv_media_row_select(self, selection, index)` | does what Select does: a song or an episode plays and Now Playing opens, any other row opens its list. Save Playlist and Clear Playlist return to Playlists |
+| `rv_media_row_select(self, selection, index)` | does what Select does: a song or an episode plays and Now Playing opens, any other row opens its list. Save Playlist and Clear Playlist return to Playlists. After Start Genius the list stays open, without its Save Playlist row. Refresh finds other songs for a Genius playlist |
 
 `selection` is the `ctx->selection` of a screen [in place of one of Apple's lists](interface.md#replacing-apples-screens). `index` counts every row Apple shows from 0, with All Songs, Genius and Save Playlist.
 
@@ -138,10 +138,10 @@ static void draw(const struct rv_context *ctx, int width, int height)
 |---|---|
 | `RV_MEDIA_ROW_KIND_ITEM` | a song, episode, audiobook, movie or video |
 | `RV_MEDIA_ROW_KIND_GROUP` | an album, artist, genre, composer, podcast, iTunes U collection, TV show or season |
-| `RV_MEDIA_ROW_KIND_PLAYLIST`, `_FOLDER` | a playlist, a folder of playlists |
+| `RV_MEDIA_ROW_KIND_PLAYLIST`, `_FOLDER` | a playlist or a Genius Mix, a folder of playlists |
 | `RV_MEDIA_ROW_KIND_ALL` | All Songs, All Albums, All Artists |
 | `RV_MEDIA_ROW_KIND_GENIUS` | Genius at the top of Playlists |
-| `RV_MEDIA_ROW_KIND_ACTION` | Save Playlist and Clear Playlist in On-The-Go, Resume above the chapters of an audiobook |
+| `RV_MEDIA_ROW_KIND_ACTION` | Save Playlist and Clear Playlist in On-The-Go, Refresh and Save Playlist in a Genius playlist, Resume above the chapters of an audiobook |
 | `RV_MEDIA_ROW_KIND_CHAPTER` | a chapter of an audiobook |
 
 - `row.items` is the number of songs, episodes or videos in a row that opens a list. It is 0 where Apple keeps no number.

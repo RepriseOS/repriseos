@@ -49,14 +49,14 @@ struct host_list {
     struct host_list *children;
     u32 child_count, music, videos;
     struct host_record *first;
-    uint8_t on_the_go;
+    uint8_t on_the_go, genius;
 };
 enum { BROWSER_BYTES = 0x2000 };
 static _Alignas(8) uint8_t browser[BROWSER_BYTES], browser_owner[BROWSER_BYTES];
 static _Alignas(8) uint8_t model[LibraryBrowser_bytes], selection_model[0x900];
 static uintptr_t model_methods[LibraryBrowser_list_method / 4 + 1];
 static struct host_record cover = {.artwork = 12};
-static struct host_list all, mix, on_the_go = {.on_the_go = 1}, collections, *left_list,
+static struct host_list all, mix, on_the_go = {.on_the_go = 1}, saved_genius = {.genius = 1}, collections, *left_list,
     children[2] = {{0}, {.music = 14, .videos = 15, .first = &cover}},
     folder = {.children = children, .child_count = 2, .music = 16, .videos = 17};
 static struct host_list playlists[2] = {{.music = 9, .videos = 2, .first = &cover},
@@ -82,6 +82,13 @@ static u32 marked, lists_set, order_at_set, albums_order;
 #define osos_string_init_text(string, text) ((string)->data = (char *)(text))
 #define osos_string_destroy(string) ((string)->data = NULL)
 #define osos_player_get() NULL
+/* Genius holds its songs itself, below Refresh and, until it is saved, Save Playlist. */
+static int genius_saved;
+static void *genius = &genius_saved;
+#define osos_genius_get() genius
+#define osos_genius_map_row(genius, row) ((row) - (genius_saved ? 1 : 2))
+#define osos_genius_get_item(genius, row, item)                                        \
+    ((item)->record = (void *)((row) < 4 ? items_shown[row] : NULL))
 #define osos_player_current_item(player, item)                                         \
     ((item)->record = (struct osos_media_record *)playing)
 
@@ -103,6 +110,8 @@ FAKE(void *, MediaListView_Init, void *v, struct MediaList *list, uint8_t f) { G
 FAKE(void *, MediaListView_InitFromValue, void *v, const void *value, uint8_t f) { GIVE(v, &playlists[RV_FIELD(value, BrowserValue_index, u32)]); return v; }
 FAKE(void, MediaListView_GetChild, void *out, void *v, uint32_t i) { GIVE(out, &VIEWED(v)->children[i]); }
 FAKE(int, MediaListView_IsValid, void *v) { return VIEWED(v) != NULL; }
+FAKE(int, MediaListView_IsGenius, void *v) { return VIEWED(v)->genius; }
+FAKE(void, MediaListView_GetName, struct NativeString *out, void *v) { *(char **)out = (char *)(VIEWED(v) == &mix ? "Rock Mix" : ""); }
 FAKE(int, MediaListView_IsOnTheGo, void *v) { return VIEWED(v)->on_the_go; }
 FAKE(struct MediaEntry *, PlaybackList_GetEntryByIndex, void *v, uint32_t i) { return (void *)VIEWED(v)->first; }
 FAKE(void *, MediaEntry_GetRecord, struct MediaEntry *entry) { return entry; }
@@ -133,6 +142,9 @@ FAKE(uint32_t, MediaBrowser_GetRecordArtworkId, void *owner, void *r) { assert(o
 static void current_list_method(void *m, void *v) { GIVE(v, RV_FIELD(browser, MediaBrowser_list, void *)); }
 static void select_list_method(void *m, void *v) { open_on(browser, VIEWED(v)); drop_choices(); playlists_opened++; }
 static void video_playlist_method(void *value, void *m, u32 i) { SET(value, BrowserValue_index, u32, i); }
+static u32 mixes = 2;
+static u32 mix_count_method(void *m) { return mixes; }
+static void mix_method(void *v, void *m, u32 i) { GIVE(v, i ? &folder : &mix); }
 static void select_album_method(void *m, void *none)
 {
     SET(browser, MediaBrowser_selected_album, int32_t, -1);
@@ -210,6 +222,8 @@ static uintptr_t *player = player_methods;
 FAKE(void *, MediaPlayer_GetItemInterface, void) { return &player; }
 static int stopped_method(void *p) { return stopped; }
 UNUSED(App_RemoveOnTheGoEntry)
+UNUSED(GeniusMix_GetInstance) UNUSED(GeniusMix_Load) UNUSED(GeniusMix_Unload)
+UNUSED(GeniusMix_SelectNext) UNUSED(GeniusMix_SelectPrevious)
 UNUSED(ContextMenuModel_Get) UNUSED(Controller_AssignEventMap) UNUSED(Controller_DispatchResourceEvent)
 UNUSED(LibraryModelRef_Assign) UNUSED(MediaItem_GetDbid)
 UNUSED(MediaListController_InvalidateOnTheGoCounts) UNUSED(MediaListSelection_NotifyPlaylists)
@@ -248,11 +262,12 @@ char *core_put_text(char *out, const char *end, const char *value) { abort(); }
 
 static void test_tables(void)
 {
-    enum { LISTS = RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS + 1 };
+    enum { LISTS = RV_MEDIA_LIST_GENIUS_MIXES + 1 };
     assert(sizeof list_kinds / sizeof *list_kinds == LISTS);
     assert(sizeof rows / sizeof *rows == LISTS);
     for (u32 i = RV_MEDIA_LIST_NONE + 1; i < LISTS; i++) {
-        assert(list_kinds[i].screen && list_kinds[i].definition && rows[i].title);
+        assert(list_kinds[i].screen && list_kinds[i].definition);
+        assert(!rows[i].title == (i == RV_MEDIA_LIST_GENIUS_MIXES));
         int event = i == RV_MEDIA_LIST_GENRES || i == RV_MEDIA_LIST_PODCASTS ||
                     i == RV_MEDIA_LIST_ITUNES_U || i == RV_MEDIA_LIST_TV_SEASONS;
         assert(!(list_kinds[i].flags & LIST_EVENT) == !event);
@@ -398,6 +413,53 @@ static void test_rows(void)
     }
     assert(IS_STRING(row_at(0).title, RES_MediaLists_SavePlaylist_String));
     assert(IS_STRING(row_at(1).title, RES_MediaLists_ClearPlaylist_String));
+}
+
+/* A Genius playlist has Refresh above its songs, and Save Playlist until it is saved. */
+static void test_genius(void)
+{
+    static struct host_record song = {.artwork = 5}, second = {.artwork = 8};
+    items_shown[0] = &song, items_shown[1] = &second;
+    any_item = NULL;
+    shown_rows = 2;
+    struct osos_media_item item;
+    struct rv_media_list_info info = {.size = sizeof info};
+    u32 count;
+    for (genius_saved = 0; genius_saved < 2; genius_saved++) {
+        u32 songs = genius_saved ? 1 : 2;
+        items_built = 0;
+        assert(open_as(0, RV_MEDIA_LIST_GENIUS));
+        assert(rv_media_list_get(&opened[0], &info) == RV_OK && info.count == 2 + songs);
+        assert(IS_STRING(info.title, RES_MediaLists_Genius_String));
+        has(0, RV_MEDIA_ROW_KIND_ACTION, 0, 0, 0, 0);
+        assert(IS_STRING(row_at(0).title, RES_MediaLists_Refresh_String));
+        if (!genius_saved)
+            assert(IS_STRING(row_at(1).title, RES_MediaLists_SavePlaylist_String));
+        assert(rows_action(&opened[0], 0) == ROWS_REFRESH);
+        assert(rows_action(&opened[0], 1) == (genius_saved ? 0 : ROWS_SAVE_GENIUS));
+        has(songs + 1, RV_MEDIA_ROW_KIND_ITEM, 0, 8, 0, 0);
+        assert(asked[0] == Property_GeniusSongTitle && asked_row == 1);
+        assert(!items_built); /* the library is not asked for its songs */
+        assert(opened[0].count(&opened[0], &count) == RV_OK && count == 2);
+        assert(opened[0].get(&opened[0], 1, (struct rv_media_item *)&item) == RV_OK);
+        assert(RECORD(&item) == &second);
+    }
+    left_list = &saved_genius;
+    assert(open_as(0, RV_MEDIA_LIST_PLAYLIST_CONTENTS));
+    assert(IS_STRING(row_at(0).title, RES_MediaLists_Refresh_String));
+    assert(rows_action(&opened[0], 0) == ROWS_REFRESH && !rows_action(&opened[0], 1));
+    has(1, RV_MEDIA_ROW_KIND_ITEM, 0, 5, 0, 0);
+
+    /* The mixes are playlists. Apple's screen has room for twelve. */
+    assert(open_as(0, RV_MEDIA_LIST_GENIUS_MIXES));
+    u32 set = lists_set;
+    assert(rv_media_list_get(&opened[0], &info) == RV_OK && info.count == 2);
+    assert(!strcmp(row_at(0).title, "Rock Mix") && !*row_at(0).subtitle);
+    has(1, RV_MEDIA_ROW_KIND_FOLDER, 16, 0, 0, 0);
+    assert(opened[0].count(&opened[0], &count) == RV_UNSUPPORTED && lists_set == set);
+    mixes = 30;
+    assert(rv_media_list_get(&opened[0], &info) == RV_OK && info.count == 12);
+    items_alive = 0;
 }
 
 static void test_calls(void)
@@ -741,6 +803,8 @@ int main(void)
     METHOD(model_methods, LibraryBrowser_album_artwork_id_method, album_artwork_method);
     METHOD(model_methods, LibraryBrowser_get_order_flag_method, order_flag_method);
     METHOD(model_methods, LibraryBrowser_video_playlist_value_method, video_playlist_method);
+    METHOD(model_methods, LibraryBrowser_genius_mix_count_method, mix_count_method);
+    METHOD(model_methods, LibraryBrowser_genius_mix_method, mix_method);
     METHOD(model_methods, SongModel_get_item_method, item_method);
     METHOD(player_methods, MediaPlayerItemInterface_is_stopped_method, stopped_method);
     METHOD(playlists_methods, ScreenController_activate_method, enter_method);
@@ -749,7 +813,7 @@ int main(void)
     SET(browser_owner, MediaBrowser_library, void *, library);
     SET(browser_owner, MediaBrowser_library_count, u32, sizeof library / sizeof *library);
     drop_choices();
-    test_tables(), test_items(), test_rows(), test_calls();
+    test_tables(), test_items(), test_rows(), test_genius(), test_calls();
     test_audiobook_row(), test_resume(), test_browse();
     test_items_again(), test_marks(), test_category(), test_order();
     close_list(0);

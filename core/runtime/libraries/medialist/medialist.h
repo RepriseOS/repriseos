@@ -41,6 +41,8 @@ enum {
     /* The list's own method chooses the row on the browser and opens nothing. The row's
      * event opens the next list. */
     LIST_EVENT = 4,
+    /* The list's methods take the row as it shows, with the rows above the songs. */
+    LIST_VISIBLE_ROWS = 8,
 };
 extern const struct list_kind list_kinds[]; /* by enum rv_media_list */
 
@@ -104,7 +106,23 @@ int rows_on_the_go(void *model);
 /* The number of songs of the playlist that is open on the model. */
 u32 rows_songs(void *model);
 
-/* The rows above the songs of On-The-Go and above the chapters of an audiobook. */
-enum rows_action { ROWS_ACTION_NONE, ROWS_SAVE, ROWS_CLEAR, ROWS_RESUME };
+/* The item of row `row` of the model, 0 for the first song of a list. */
+void rows_item(u32 list, void *model, int32_t row, struct osos_media_item *item);
+/* What was read of the lists counts no more. */
+void rows_changed(void);
+/* Apple's Playlists `controller` does what it does as it opens. That saves On-The-Go or
+ * the Genius playlist after Save Playlist. */
+void rows_enter_playlists(uint8_t *controller);
+
+/* The rows above the songs of On-The-Go, of a Genius playlist and above the chapters of
+ * an audiobook. */
+enum rows_action {
+    ROWS_ACTION_NONE,
+    ROWS_SAVE,
+    ROWS_CLEAR,
+    ROWS_RESUME,
+    ROWS_REFRESH,
+    ROWS_SAVE_GENIUS,
+};
 enum rows_action rows_action(const struct rv_media_selection *selection, u32 index);
 const char *rows_action_title(enum rows_action);

@@ -330,6 +330,18 @@ enum rv_stock_screen {
     RV_STOCK_SCREEN_COVER_FLOW, /* with its list of songs */
     RV_STOCK_SCREEN_SEARCH,
     RV_STOCK_SCREEN_CALENDAR, /* the month of the calendar rv_calendar_chosen tells */
+    RV_STOCK_SCREEN_CLOCKS,
+    RV_STOCK_SCREEN_STOPWATCH,
+    RV_STOCK_SCREEN_STOPWATCH_SESSION, /* the one rv_stopwatch_chosen tells */
+    RV_STOCK_SCREEN_DATE,              /* the date, the time and the time zone of the iPod */
+    RV_STOCK_SCREEN_TIME,
+    RV_STOCK_SCREEN_TIME_ZONE,
+    RV_STOCK_SCREEN_ALARM_DATE, /* of the alarm rv_alarm_chosen tells */
+    RV_STOCK_SCREEN_ALARM_TIME,
+    RV_STOCK_SCREEN_GENIUS, /* the songs of the last Start Genius. A saved Genius playlist is
+                             * a playlist */
+    RV_STOCK_SCREEN_GENIUS_MIXES,
+    RV_STOCK_SCREEN_RENTALS,
     RV_STOCK_SCREEN_GAMES, /* the Games list, over the games service's list */
     RV_STOCK_SCREEN_COUNT, /* their number, not a screen */
 };
@@ -1731,6 +1743,9 @@ enum rv_media_list {
     RV_MEDIA_LIST_VIDEO_PLAYLISTS,
     RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS, /* the items of a playlist, or the lists in a
                                             * folder */
+    RV_MEDIA_LIST_GENIUS,                  /* the songs of the last Start Genius */
+    RV_MEDIA_LIST_RENTALS,                 /* the rented movies and the time left */
+    RV_MEDIA_LIST_GENIUS_MIXES,
 };
 /* The rows of an Apple list as a selection. `model` is the LibraryModelRef of the
  * rows, as an Apple list holds it at MediaListController_model. The selection
@@ -1755,7 +1770,7 @@ enum rv_media_row_kind {
     RV_MEDIA_ROW_KIND_ITEM,  /* a song, episode, audiobook, movie or video */
     RV_MEDIA_ROW_KIND_GROUP, /* an album, artist, genre, composer, podcast, iTunes U
                               * collection, TV show or season */
-    RV_MEDIA_ROW_KIND_PLAYLIST,
+    RV_MEDIA_ROW_KIND_PLAYLIST, /* or a Genius Mix */
     RV_MEDIA_ROW_KIND_FOLDER, /* a folder of playlists */
     RV_MEDIA_ROW_KIND_ALL,    /* All Songs, All Albums, All Artists */
     RV_MEDIA_ROW_KIND_GENIUS, /* Genius at the top of Playlists */

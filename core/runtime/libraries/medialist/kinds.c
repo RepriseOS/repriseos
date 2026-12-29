@@ -62,4 +62,11 @@ const struct list_kind list_kinds[] = {
     [RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS] =
         {RES_MediaLists_MixedVideoTracks_Screen, 0,
          NestedVideoPlaylistsScreenController_screen_definition, LIST_COUNTS_SHOWN},
+    [RV_MEDIA_LIST_GENIUS] = {RES_MediaLists_Genius_Screen, 0,
+                              GeniusScreenController_screen_definition,
+                              LIST_ITEMS | LIST_COUNTS_SHOWN | LIST_VISIBLE_ROWS},
+    [RV_MEDIA_LIST_RENTALS] = {RES_MediaLists_Rentals_Screen, 0,
+                               RentalsScreenController_screen_definition, LIST_ITEMS},
+    [RV_MEDIA_LIST_GENIUS_MIXES] = {RES_MediaLists_GeniusMixes_Screen, 0,
+                                    GeniusMixesScreenController_screen_definition, 0},
 };

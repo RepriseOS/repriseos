@@ -61,6 +61,10 @@ static const struct {
     [RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS] = {Property_NestedVideoPlaylistRow,
                                                Property_NestedVideoPlaylistDetail, 0,
                                                0},
+    [RV_MEDIA_LIST_GENIUS] = {Property_GeniusSongTitle, Property_GeniusSongArtist, 0,
+                              0},
+    [RV_MEDIA_LIST_RENTALS] = {Property_RentalTitle, Property_RentalTimeLeft, 0, 0},
+    [RV_MEDIA_LIST_GENIUS_MIXES] = {0}, /* no list of the shared selection */
 };
 
 /* A MediaListView, which Apple's code fills. */
@@ -94,6 +98,24 @@ static struct view current_list(void *model)
     return v;
 }
 
+/* Apple's screen shows one mix at a time and has room for the covers of these. */
+enum { MIXES = 12 };
+
+static u32 mix_count(void *model)
+{
+    u32 count = RV_METHOD(model, LibraryBrowser_genius_mix_count_method,
+                          u32 (*)(void *))(model);
+    return count < MIXES ? count : MIXES;
+}
+
+static struct view mix_at(void *model, u32 index)
+{
+    struct view v;
+    RV_METHOD(model, LibraryBrowser_genius_mix_method, void (*)(void *, void *, u32))
+    (&v, model, index);
+    return v;
+}
+
 static struct view child(struct view *list, u32 index)
 {
     struct view v;
@@ -115,6 +137,10 @@ static u32 own_title(u32 list)
            : list == RV_MEDIA_LIST_ITUNES_U ? RES_MediaLists_iTunesU_String
            : list == RV_MEDIA_LIST_VIDEO_PLAYLISTS
                ? RES_MediaLists_VideoPlaylists_String
+           : list == RV_MEDIA_LIST_GENIUS  ? RES_MediaLists_Genius_String
+           : list == RV_MEDIA_LIST_RENTALS ? RES_MediaLists_Rentals_String
+           : list == RV_MEDIA_LIST_GENIUS_MIXES
+               ? RES_MediaLists_GeniusMixes_String
                : 0;
 }
 
@@ -151,7 +177,7 @@ static void *opened_with(u32 name, int pointer)
 /* What Apple's Playlists does as the navigator enters it, without its screen: its
  * title, its Genius row and its kinds. It also saves On-The-Go or a Genius playlist
  * there, which Save Playlist only asks for. */
-static void enter_playlists(uint8_t *controller)
+void rows_enter_playlists(uint8_t *controller)
 {
     typedef void (*Activate)(void *, u32);
     ((const Activate *)
@@ -162,6 +188,20 @@ static void enter_playlists(uint8_t *controller)
 /* The owner of the selection rows_prepare had last. */
 static const void *prepared;
 static uint8_t prepared_category; /* Apple gives music videos another than asked */
+
+void rows_changed(void)
+{
+    prepared = NULL;
+}
+
+/* The Genius playlist is no list of the browser. */
+void rows_item(u32 list, void *model, int32_t row, struct osos_media_item *item)
+{
+    if (list == RV_MEDIA_LIST_GENIUS)
+        osos_genius_get_item(osos_genius_get(), row, item);
+    else
+        osos_song_model_get_item(model, row, item);
+}
 
 /* Whether the shared selection still holds that list. All lists share one model, and
  * Apple's own ones set the category of theirs. */
@@ -230,7 +270,7 @@ void rows_opened(u32 list, uint8_t *controller)
     RV_FIELD(controller, MediaListController_in_videos, uint8_t) =
         opened_with(ADDR_NavigatorKey_InVideoHierarchy, 0) != NULL;
     if (list == RV_MEDIA_LIST_PLAYLISTS) {
-        enter_playlists(controller);
+        rows_enter_playlists(controller);
     } else if (list_contents(list)) {
         NATIVE_CALL(MediaListView_Init)
         (controller + NestedPlaylistsController_list_view,
@@ -263,6 +303,8 @@ int rows_prepare(const struct rv_media_selection *selection)
     void *model = model_of(selection);
     if (!model || !browser_of(model))
         return RV_NOT_FOUND;
+    if (list == RV_MEDIA_LIST_GENIUS_MIXES)
+        return RV_OK;
     uint8_t *controller = list_controller(selection);
     int changed = 0;
     u32 option = 0, category = 0;
@@ -274,7 +316,7 @@ int rows_prepare(const struct rv_media_selection *selection)
                                       ? controller + NestedPlaylistsController_list_view
                                       : NULL);
         if (list == RV_MEDIA_LIST_PLAYLISTS && !held(selection, model))
-            enter_playlists(controller);
+            rows_enter_playlists(controller);
         if (changed && !browse_order(controller, browser_of(model)))
             RV_METHOD(model, LibraryBrowser_order_flag_method, void (*)(void *, u32))
         (model, RV_FIELD(controller, MediaListController_order_flag, uint8_t));
@@ -295,7 +337,8 @@ int rows_prepare(const struct rv_media_selection *selection)
          RV_FIELD(s, MediaListSelection_playlist_order_built, uint8_t)))
         return RV_OK;
     /* Apple's code reads an item and the chapters without building the items. */
-    if (controller && browser_of(model) && list_items(list))
+    if (controller && browser_of(model) && list_items(list) &&
+        list != RV_MEDIA_LIST_GENIUS)
         NATIVE_CALL(MediaBrowser_CountSongs)(browser_of(model));
     NATIVE_CALL(MediaListSelection_SetList)
     (s, (void *)selection->owner, category, option, genius);
@@ -361,9 +404,15 @@ static u32 actions(const struct rv_media_selection *selection)
 {
     if (list_kind(selection) == RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS)
         return (u32)resumes(selection);
+    if (list_kind(selection) == RV_MEDIA_LIST_GENIUS)
+        /* Refresh, and Save Playlist until it is saved. */
+        return (u32)-osos_genius_map_row(osos_genius_get(), 0);
     if (list_kind(selection) != RV_MEDIA_LIST_PLAYLIST_CONTENTS)
         return 0;
-    return rows_on_the_go(model_of(selection)) ? 2 : 0;
+    struct view v = current_list(model_of(selection));
+    return NATIVE_CALL(MediaListView_IsOnTheGo)(&v)  ? 2
+           : NATIVE_CALL(MediaListView_IsGenius)(&v) ? 1
+                                                     : 0;
 }
 
 enum rows_action rows_action(const struct rv_media_selection *selection, u32 index)
@@ -372,6 +421,10 @@ enum rows_action rows_action(const struct rv_media_selection *selection, u32 ind
         return ROWS_ACTION_NONE;
     if (list_kind(selection) == RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS)
         return ROWS_RESUME;
+    if (list_kind(selection) == RV_MEDIA_LIST_GENIUS)
+        return index ? ROWS_SAVE_GENIUS : ROWS_REFRESH;
+    if (!rows_on_the_go(model_of(selection)))
+        return ROWS_REFRESH;
     return index ? ROWS_CLEAR : ROWS_SAVE;
 }
 
@@ -381,6 +434,8 @@ const char *rows_action_title(enum rows_action action)
         [ROWS_SAVE] = RES_MediaLists_SavePlaylist_String,
         [ROWS_CLEAR] = RES_MediaLists_ClearPlaylist_String,
         [ROWS_RESUME] = RES_MediaLists_Resume_String,
+        [ROWS_REFRESH] = RES_MediaLists_Refresh_String,
+        [ROWS_SAVE_GENIUS] = RES_MediaLists_SavePlaylist_String,
     };
     return NATIVE_CALL(ResourceService_GetString)(NATIVE_CALL(UI_GetResourceService)(),
                                                   titles[action]);
@@ -388,6 +443,8 @@ const char *rows_action_title(enum rows_action action)
 
 int32_t rows_leading(const struct rv_media_selection *selection)
 {
+    if (list_kind(selection) == RV_MEDIA_LIST_GENIUS_MIXES)
+        return 0;
     const uint8_t *s = shared();
     return (int32_t)actions(selection) +
            (RV_FIELD(s, MediaListSelection_all_row, uint8_t) ||
@@ -398,6 +455,8 @@ u32 rows_count(const struct rv_media_selection *selection)
 {
     typedef int (*Get)(void *, u32, u32, uintptr_t *);
     uintptr_t count = 0;
+    if (list_kind(selection) == RV_MEDIA_LIST_GENIUS_MIXES)
+        return mix_count(model_of(selection));
     (*(Get *)SITE_MediaListSelection_Property_slot)(
         shared(), Property_Count, rows[list_kind(selection)].title, &count);
     return count + actions(selection);
@@ -477,7 +536,7 @@ static void describe_item(struct rv_media_row *row, u32 list, void *model, u32 i
     struct MediaItem *native = (struct MediaItem *)&item;
     row->kind = RV_MEDIA_ROW_KIND_ITEM;
     osos_media_item_init(&item);
-    osos_song_model_get_item(model, (int)index, &item);
+    rows_item(list, model, (int32_t)index, &item);
     if (osos_media_item_valid(&item)) {
         row->artwork = record_artwork(browser_of(model), item.record);
         row->unplayed = (list == RV_MEDIA_LIST_PODCAST_EPISODES ||
@@ -569,7 +628,10 @@ int rows_ready(const struct rv_media_selection *selection)
     if (top)
         return rows_prepare(selection);
     void *model = model_of(selection);
-    return model && held(selection, model) ? RV_OK : RV_CONFLICT;
+    return model && (list_kind(selection) == RV_MEDIA_LIST_GENIUS_MIXES ||
+                     held(selection, model))
+               ? RV_OK
+               : RV_CONFLICT;
 }
 
 int rv_media_list_get(const struct rv_media_selection *selection,
@@ -608,6 +670,19 @@ int rv_media_row(const struct rv_media_selection *selection, uint32_t index,
         row->kind = RV_MEDIA_ROW_KIND_ACTION;
         row->title = kept(0, rows_action_title(rows_action(selection, index)));
         row->subtitle = kept(1, NULL);
+        return RV_OK;
+    }
+    if (list == RV_MEDIA_LIST_GENIUS_MIXES) {
+        void *model = model_of(selection);
+        struct view v = mix_at(model, index);
+        u32 name[NativeString_bytes / 4];
+        struct NativeString *string = (struct NativeString *)name;
+        row->kind = RV_MEDIA_ROW_KIND_PLAYLIST;
+        describe_list(row, &v, browser_of(model), 0);
+        NATIVE_CALL(MediaListView_GetName)(string, &v);
+        row->title = kept(0, NATIVE_CALL(NativeString_GetUtf8)(string));
+        row->subtitle = kept(1, NULL);
+        NATIVE_CALL(NativeString_Destroy)(string);
         return RV_OK;
     }
     u32 shown = index - leading;

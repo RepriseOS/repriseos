@@ -137,21 +137,28 @@ static int tick(void)
 }
 
 /* Returns to Apple's Playlists or the screen in its place, as after Save and Clear
- * there. 0 when none is below. */
+ * there. 0 when none is below. Start Genius leaves Apple's own below, hidden: it saves
+ * without coming back. */
 static int back_to_playlists(void)
 {
     typedef void (*PopUntil)(void *, u32, u32);
+    void *hidden = NULL;
     for (void *c = rvx_top_controller(); c;
          c = RV_FIELD(c, ScreenController_below, void *)) {
         const struct frame *f = rvx_frame_of(c);
         if ((f ? f->stock_screen : rvx_screen_id(c)) !=
-                RES_MediaLists_Playlists_Screen ||
-            RV_FIELD(c, ScreenController_pass_through, uint8_t))
+                RES_MediaLists_Playlists_Screen)
             continue;
+        if (RV_FIELD(c, ScreenController_pass_through, uint8_t)) {
+            hidden = f ? hidden : c;
+            continue;
+        }
         (*(PopUntil *)SITE_Navigator_PopUntilScreen_slot)(
             NATIVE_CALL(Navigator_Get)(), RES_MediaLists_Playlists_Screen, 0);
         return 1;
     }
+    if (hidden)
+        rows_enter_playlists(hidden);
     return 0;
 }
 
@@ -218,6 +225,13 @@ static void choose(struct list *l, const struct osos_string *event, const char *
         run(l, event);
 }
 
+static void refreshed(struct list *l)
+{
+    rows_changed();
+    if (l->frame && l->frame->ctx.controller)
+        rvx_canvas_redraw(l->frame);
+}
+
 /* A context menu row chosen over the canvas `f`. */
 static int chosen(struct frame *f, void *event)
 {
@@ -235,6 +249,9 @@ static int chosen(struct frame *f, void *event)
     /* The canvas counts the notification; its layout binds nothing to it. */
     osos_controller_handle_event(f->ctx.controller, event);
     choose(l, &copy, row);
+    /* A new Genius playlist took the place of the songs. */
+    if (reprise_string_equal(row, "GeniusPlaylistReady"))
+        refreshed(l);
     osos_string_destroy(&copy);
     return 1;
 }
@@ -257,7 +274,7 @@ static int model_get(const struct rv_media_selection *selection, uint32_t index,
             return RV_NOT_FOUND;
         index = (u32)browse_audiobook(list_controller(selection));
     }
-    osos_song_model_get_item(model, (int)index, item);
+    rows_item(list_kind(selection), model, (int32_t)index, item);
     return NATIVE_CALL(MediaItem_IsValid)((struct MediaItem *)item) ? RV_OK
                                                                     : RV_NOT_FOUND;
 }
@@ -273,6 +290,10 @@ static int model_count(const struct rv_media_selection *selection, uint32_t *cou
     void *browser = model ? RV_FIELD(model, LibraryBrowser_browser, void *) : NULL;
     if (list_kind(selection) == RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS) {
         *count = 1;
+        return RV_OK;
+    }
+    if (list_kind(selection) == RV_MEDIA_LIST_GENIUS) {
+        *count = rows_count(selection) - (u32)rows_leading(selection);
         return RV_OK;
     }
     *count = browser ? NATIVE_CALL(MediaBrowser_CountSongs)(browser) : 0;
@@ -360,7 +381,8 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     if (own) {
         if (rows_prepare(selection) != RV_OK || index >= rows_count(selection))
             return RV_BAD_ARGUMENT;
-        row -= rows_leading(selection);
+        if (!(list_kinds[kind].flags & LIST_VISIBLE_ROWS))
+            row -= rows_leading(selection);
         layout = RV_FIELD(own, list_kinds[kind].definition + LIST_LAYOUT, u32);
     } else if (list_kinds[kind].flags & LIST_ITEMS) {
         struct osos_media_item item;
@@ -371,7 +393,9 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     }
     struct list *l = osos_import_alloc(sizeof *l);
     void *c = l ? osos_create_screen_controller(osos_controller_registry(),
-                                                list_kinds[kind].screen, layout,
+                                                own ? rvx_screen_id((void *)own)
+                                                    : list_kinds[kind].screen,
+                                                layout,
                                                 Transition_ForegroundPush)
                 : NULL;
     if (!c) {
@@ -684,9 +708,39 @@ static int act(struct list *l, enum rows_action action)
         dispatch(l, "HandleAudiobookChapter_ResumeSelected");
         return RV_OK;
     }
-    dispatch(l, "HandleSaveOTGPlaylist");
-    back_to_playlists();
+    if (action == ROWS_REFRESH) {
+        u32 slides = rvx_slide_begin(1);
+        dispatch(l, "HandleRefreshPlaylist");
+        rvx_slide_end(slides);
+        refreshed(l);
+        return RV_OK;
+    }
+    dispatch(l, action == ROWS_SAVE_GENIUS ? "HandleSaveGeniusPlaylist"
+                                           : "HandleSaveOTGPlaylist");
+    if (!back_to_playlists())
+        refreshed(l);
     return RV_OK;
+}
+
+/* Plays the mix `row`, or opens Now Playing when it plays. Apple's screen has the mixes
+ * loaded with their covers while it is open. */
+static void start_mix(struct list *l, int32_t row)
+{
+    void *mixes = NATIVE_CALL(GeniusMix_GetInstance)();
+    NATIVE_CALL(GeniusMix_Load)
+    (mixes, (uint8_t *)l->controller + MediaListController_model);
+    while (RV_FIELD(mixes, GeniusMix_selected_index, int32_t) < row &&
+           NATIVE_CALL(GeniusMix_SelectNext)(mixes)) {
+    }
+    while (RV_FIELD(mixes, GeniusMix_selected_index, int32_t) > row &&
+           NATIVE_CALL(GeniusMix_SelectPrevious)(mixes)) {
+    }
+    if (RV_FIELD(mixes, GeniusMix_selected_index, int32_t) == row) {
+        u32 slides = rvx_slide_begin(1);
+        dispatch(l, "HandleSelectMix");
+        rvx_slide_end(slides);
+    }
+    NATIVE_CALL(GeniusMix_Unload)(mixes);
 }
 
 int rv_media_row_select(rv_extension_handle self,
@@ -700,11 +754,16 @@ int rv_media_row_select(rv_extension_handle self,
         list_controller(selection) ? rows_action(selection, index) : ROWS_ACTION_NONE;
     if (action)
         return act(l, action);
+    if (list_kind(selection) == RV_MEDIA_LIST_GENIUS_MIXES) {
+        start_mix(l, rvx_media_list.row);
+        return RV_OK;
+    }
     /* What a group opens starts at its first row, not at the row that list saved. */
     static const u32 next[] = {RES_MediaLists_Songs_Screen,
                                RES_MediaLists_Albums_Screen,
                                RES_MediaLists_Artists_Screen,
                                RES_MediaLists_NestedPlaylists_Screen,
+                               RES_MediaLists_GeniusPlaylist_Screen,
                                RES_MediaLists_PodcastEpisodes_Screen,
                                RES_MediaLists_iTunesUEpisodes_Screen,
                                RES_MediaLists_AudiobookChapters_Screen,
@@ -727,6 +786,10 @@ int rv_media_row_select(rv_extension_handle self,
         osos_string_destroy(&chosen_row);
         return RV_OK;
     }
+    /* Apple's page about a rental shows the one on the current row. */
+    if (kind == RV_MEDIA_LIST_RENTALS)
+        ((RowMethod)l->stock[MediaListController_hilite_row_method / 4])(
+            l->controller, rvx_media_list.row, 0);
     ((RowMethod)l->stock[MediaListController_select_row_method / 4])(
         l->controller, rvx_media_list.row, 1);
     return RV_OK;
