@@ -24,6 +24,18 @@ static const struct rv_setting settings[] = {
 - Each line starts with `D`, `I`, `W` or `E` for its level.
 - A line holds at most 512 bytes. The core writes text as valid UTF-8 and turns control characters into spaces.
 
+## A failed start
+
+An extension can show "Could not be loaded" on its page in Settings > Extensions. The core has then written the check that failed to the extension's log. It does so with Logging off too, and for an extension without the switch:
+
+```
+E module 0 did not load: no labels in screen 2
+```
+
+- Screens and hooks count from 0, in the order of the descriptor.
+- Other failures, such as too little memory or a missing library, have a text of their own on the page.
+- A module that loads after the start writes the line only with Logging on.
+
 ## Buffer
 
 - Lines wait in a 4 KiB buffer the core allocates on the first line. It counts against the extension's heap.

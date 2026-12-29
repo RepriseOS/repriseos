@@ -113,8 +113,8 @@ static int listen(Pkg *p, u32 i)
     if (!events)
         return 1;
     if (!m->desc || !m->desc->event) {
-        rv_log_error((rv_extension_handle)p, "module %u has events and no event callback",
-                     (unsigned)i);
+        p->refused = "it has events and no event callback";
+        p->refused_at = 0;
         return 0;
     }
     if (rvx_events_add(p, m, events, p->background))
@@ -131,6 +131,8 @@ int rvx_load_module(Pkg *p, u32 i)
     if (m->image)
         return OK;
     m->loading = RVX_READING;
+    p->refused = NULL;
+    p->refused_at = 0;
     rvx_trace(RV_TRACE_KIND_LOAD_BEGIN, p->owner);
     File *file;
     int ok = 0;
@@ -138,12 +140,18 @@ int rvx_load_module(Pkg *p, u32 i)
     rvx_trim_bitmaps(p->catalog[i].size);
     if (rvx_open_module(p, i, &file)) {
         struct module_header header;
-        ok = rvx_read_exact(p, file, &header, sizeof header) &&
-             rvx_link_module(p, i, &header, &file);
+        if (rvx_read_exact(p, file, &header, sizeof header))
+            ok = rvx_link_module(p, i, &header, &file);
+        else
+            p->refused = "the file could not be read";
         rvx_file_close(p, file);
+    } else {
+        p->refused = "the file changed or could not be read";
     }
     if (ok)
         ok = listen(p, i);
+    if (!ok)
+        rvx_log_refused(p, i, p->state != 2);
     /* A module that never ran has no timers, hooks or posts. Any task may load one,
      * and only the UI task may walk the timers. */
     if (!ok && m->loading == RVX_READING)

@@ -16,6 +16,10 @@ class PayloadTests(unittest.TestCase):
             directory = Path(temporary)
             # The build generates it; the fixtures use none of its texts.
             (directory / "translations.h").touch()
+            # The build generates these too: the core exports nothing here.
+            (directory / "rvx_libraries.inc").write_text("#define RVX_LIBRARIES 1\n")
+            (directory / "rvx_core_exports.inc").touch()
+            (directory / "rvx_reprise_exports.inc").touch()
             for name in (
                 "media_menus",
                 "ui_visibility",
@@ -47,6 +51,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_memory",
                 "rvx_ui_timer",
                 "rvx_dark_timers",
+                "rvx_link",
                 "rvx_lock_draw",
                 "rvx_recording_draw",
                 "rvx_radio",

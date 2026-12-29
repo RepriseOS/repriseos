@@ -63,6 +63,22 @@ int rvx_optional(const Pkg *p, unsigned index)
            (unsigned)(p->manifest->library_count - p->manifest->optional_count);
 }
 
+/* A check of module loading failed. The package's log names it. */
+static int refuse(Pkg *p, const char *reason)
+{
+    p->refused = reason;
+    p->refused_at = 0;
+    return 0;
+}
+
+/* The same for the screen or hook at `index`. */
+static int refuse_at(Pkg *p, const char *reason, u32 index)
+{
+    p->refused = reason;
+    p->refused_at = (uint16_t)(index + 1);
+    return 0;
+}
+
 /* An import from the manifest's library at `index` found nothing: a weak one
  * stays 0, another fails the package for that library. */
 static int unresolved(Pkg *p, unsigned index, int weak)
@@ -88,7 +104,7 @@ static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
             u32 index = *value - 1;
             *value = rvx_library_export(index, imp->symbol);
             if (!*value)
-                return 0;
+                return refuse(p, "a core library did not load");
             p->core_libraries |= 1u << index;
         }
         if (!*value && !weak) {
@@ -124,7 +140,7 @@ static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
         while (*s++) {
         }
     }
-    return 0;
+    return refuse(p, "it imports from a library the manifest does not list");
 }
 
 static int within(const struct rvx_module *m, const void *ptr, u32 count, u32 stride)
@@ -148,6 +164,57 @@ static int valid_background(const struct rvx_module *m, const struct background 
            b->kind == RV_BACKGROUND_KIND_ABOUT;
 }
 
+static const char bad_header[] = "its header is damaged";
+static const char bad_relocation[] = "its relocations are damaged";
+static const char unreadable[] = "the file could not be read";
+
+static int screen_valid(Pkg *p, const struct rvx_module *m, const struct screen *s, u32 i)
+{
+    if (s->kind == RV_SCREEN_KIND_NONE || s->kind > RV_SCREEN_KIND_STATUS)
+        return refuse_at(p, "unknown kind of screen", i);
+    if (s->kind == RV_SCREEN_KIND_LIST &&
+        !within(m, s->list.rows, s->list.count, sizeof(struct row)))
+        return refuse_at(p, "rows outside the module in screen", i);
+    if (s->kind == RV_SCREEN_KIND_CANVAS && !valid_background(m, s->canvas.background))
+        return refuse_at(p, "bad canvas.background in screen", i);
+    if ((s->kind == RV_SCREEN_KIND_CHOICE || s->kind == RV_SCREEN_KIND_SLIDER ||
+         s->kind == RV_SCREEN_KIND_MULTI_CHOICE) &&
+        !s->choice.labels && s->choice.count)
+        return refuse_at(p, "no labels in screen", i);
+    if (s->kind == RV_SCREEN_KIND_TEXT && !s->text.lines && s->text.count)
+        return refuse_at(p, "no lines in screen", i);
+    return 1;
+}
+
+static int descriptor_valid(Pkg *p, u32 index, const struct rvx_module *m,
+                            const struct rvx_descriptor *d)
+{
+    if (!within(m, d, 1, sizeof *d))
+        return refuse(p, "the descriptor lies outside the module");
+    if (d->size != sizeof *d)
+        return refuse(p, "the descriptor has the size of another API");
+    if (!within(m, d->hooks, d->count, sizeof *d->hooks))
+        return refuse(p, "the hooks lie outside the module");
+    if (!within(m, d->settings, d->setting_count, sizeof *d->settings))
+        return refuse(p, "the settings lie outside the module");
+    if (!within(m, d->screens, d->screen_count, sizeof(struct screen)))
+        return refuse(p, "the screens lie outside the module");
+    if (!within(m, d->entries, d->entry_count, sizeof(struct menu_entry)))
+        return refuse(p, "the menu entries lie outside the module");
+    if (index == 0 && !rvx_entries_valid(p, d->entries, d->entry_count))
+        return refuse(p, "a menu entry has a bad place");
+    if (index && (d->indicator_count || d->ready))
+        return refuse(p, "only the main module may have indicators and ready");
+    if (!within(m, d->indicators, d->indicator_count, sizeof(struct rv_indicator)))
+        return refuse(p, "the indicators lie outside the module");
+    const struct screen *screens = d->screens;
+    for (u32 i = 0; i < d->screen_count; i++)
+        if (!screen_valid(p, m, screens + i, i))
+            return 0;
+    return rvx_stock_rows_valid(p, screens, d->screen_count, index == 0) ||
+           refuse(p, "a stock row is unknown, listed twice or taken");
+}
+
 int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **source)
 {
     File *file = *source;
@@ -156,16 +223,16 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
     if ((h->text | h->data | h->bss) & 3 || h->text < 4 || h->text > MAX_IMAGE ||
         h->data > MAX_IMAGE - h->text || h->bss > MAX_IMAGE - h->text - h->data ||
         h->entry >= h->text || (h->entry & 3) == 2)
-        return 0;
+        return refuse(p, bad_header);
     u32 code = h->text + h->data;
     if (code > bytes || h->relocs > (bytes - code) / 4)
-        return 0;
+        return refuse(p, bad_header);
     bytes -= code + 4 * h->relocs;
     if (h->imports > bytes / sizeof(struct symbol_import))
-        return 0;
+        return refuse(p, bad_header);
     bytes -= h->imports * sizeof(struct symbol_import);
     if (bytes % 8 || h->exports != bytes / 8 || h->exports > UINT16_MAX)
-        return 0;
+        return refuse(p, bad_header);
     m->size = code + h->bss;
     m->text = h->text;
     rvx_trim_bitmaps(m->size + bytes);
@@ -177,21 +244,21 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
     m->export_count = (uint16_t)h->exports;
     rvx_count_alloc(p, m->size + bytes);
     if (!rvx_read_exact(p, file, m->image, code))
-        return 0;
+        return refuse(p, unreadable);
     u32 offsets[32], previous = 0;
     for (u32 done = 0; done < h->relocs;) {
         u32 count = h->relocs - done;
         if (count > sizeof offsets / sizeof *offsets)
             count = sizeof offsets / sizeof *offsets;
         if (!rvx_read_exact(p, file, offsets, count * sizeof *offsets))
-            return 0;
+            return refuse(p, unreadable);
         for (u32 i = 0; i < count; i++) {
             u32 off = offsets[i];
             if ((off & 3) || off > code - 4 || ((done || i) && off <= previous))
-                return 0;
+                return refuse(p, bad_relocation);
             u32 *word = (void *)(m->image + off);
             if (*word > m->size)
-                return 0;
+                return refuse(p, bad_relocation);
             *word += (uintptr_t)m->image;
             previous = off;
         }
@@ -199,17 +266,19 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
     }
     for (u32 i = 0; i < h->imports; i++) {
         struct symbol_import imp;
-        if (!rvx_read_exact(p, file, &imp, sizeof imp) || (imp.offset & 2) ||
-            (imp.offset & ~3u) > code - 4 ||
-            !resolve(p, &imp, (u32 *)(m->image + (imp.offset & ~3u))))
+        if (!rvx_read_exact(p, file, &imp, sizeof imp))
+            return refuse(p, unreadable);
+        if ((imp.offset & 2) || (imp.offset & ~3u) > code - 4)
+            return refuse(p, "an import lies outside the module");
+        if (!resolve(p, &imp, (u32 *)(m->image + (imp.offset & ~3u))))
             return 0;
     }
     m->exports = (void *)(m->image + m->size);
     if (bytes && !rvx_read_exact(p, file, m->exports, bytes))
-        return 0;
+        return refuse(p, unreadable);
     for (u32 i = 0; i < h->exports; i++)
         if (m->exports[i].offset >= m->size)
-            return 0;
+            return refuse(p, "an export lies outside the module");
     rvx_file_close(p, file);
     *source = NULL;
     rvx_sync(m->image, m->image + code);
@@ -220,37 +289,13 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
     rvx_leave(outer);
     p->failure = RVX_RUNNING; /* what the entry tried and carried on without */
     if (!d)
-        return index != 0 || rvx_is_library(p->manifest);
-    if (!within(m, d, 1, sizeof *d) || d->size != sizeof *d ||
-        !within(m, d->hooks, d->count, sizeof *d->hooks) ||
-        !within(m, d->settings, d->setting_count, sizeof *d->settings) ||
-        !within(m, d->screens, d->screen_count, sizeof(struct screen)) ||
-        !within(m, d->entries, d->entry_count, sizeof(struct menu_entry)) ||
-        (index == 0 && !rvx_entries_valid(p, d->entries, d->entry_count)) ||
-        (index && (d->indicator_count || d->ready)) ||
-        !within(m, d->indicators, d->indicator_count, sizeof(struct rv_indicator)))
-        return 0;
-    const struct screen *screens = d->screens;
-    for (u32 i = 0; i < d->screen_count; i++)
-        if (screens[i].kind == RV_SCREEN_KIND_NONE ||
-            screens[i].kind > RV_SCREEN_KIND_STATUS ||
-            (screens[i].kind == RV_SCREEN_KIND_LIST &&
-             !within(m, screens[i].list.rows, screens[i].list.count,
-                     sizeof(struct row))) ||
-            (screens[i].kind == RV_SCREEN_KIND_CANVAS &&
-             !valid_background(m, screens[i].canvas.background)) ||
-            ((screens[i].kind == RV_SCREEN_KIND_CHOICE ||
-              screens[i].kind == RV_SCREEN_KIND_SLIDER ||
-              screens[i].kind == RV_SCREEN_KIND_MULTI_CHOICE) &&
-             !screens[i].choice.labels && screens[i].choice.count) ||
-            (screens[i].kind == RV_SCREEN_KIND_TEXT && !screens[i].text.lines &&
-             screens[i].text.count))
-            return 0;
-    if (!rvx_stock_rows_valid(p, screens, d->screen_count, index == 0))
+        return index != 0 || rvx_is_library(p->manifest) ||
+               refuse(p, "rv_module_entry returned NULL");
+    if (!descriptor_valid(p, index, m, d))
         return 0;
     m->desc = d;
     for (u32 i = 0; i < d->count; i++)
         if (rvx_bind_reason(p, d->hooks + i) != OK)
-            return 0;
+            return refuse_at(p, "could not bind hook", i);
     return 1;
 }

@@ -170,6 +170,8 @@ struct rvx_package {
      * from boot. NULL for a refused file or without a readable pool. */
     struct rvx_pool *pool;
     uint8_t failure, library; /* enum rvx_failure; the manifest's library it names */
+    const char *refused; /* the check that stopped a module */
+    uint16_t refused_at; /* the screen or hook it found from 1, 0 for none */
     /* Its Logging switch as reprise_extension_logging reports it, kept here so
      * a log write on any task needs no settings read (log.c). */
     uint8_t logging;
@@ -557,6 +559,8 @@ static inline u32 rvx_copy_text(char *out, u32 capacity, const char *text)
  * writes the buffer to the file and returns OK when nothing is left, on a
  * task that may use the disk. */
 void rvx_log_refresh(Pkg *);
+/* Writes why module `index` did not load. `at_start` writes with Logging off too. */
+void rvx_log_refused(Pkg *, u32 index, int at_start);
 int rvx_log_drain(Pkg *);
 /* The calls of the core library log, which no extension imports from.
  * rvx_log_library (library.c) gives them, NULL while it is unloaded; with
