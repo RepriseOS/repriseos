@@ -90,9 +90,9 @@ After such a crash the next start loads the library without the pager, once.
 
 ## Boot code
 
-Functions marked `RVX_BOOT` (`core/runtime/internal.h`) run only while the
-extensions start. The linker places them behind the rest of the runtime.
-`rvx_boot` gives their memory back to the heap at its end. The build fails
+Functions marked `RVX_BOOT` (`core/runtime/internal.h`) run only until the menu
+starts. The linker places them behind the rest of the runtime. `rvx_boot_end`
+gives their memory back to the heap at the UI's first message. The build fails
 when any other function refers to them, or an overlay or a library does.
 
 ## What an extension keeps

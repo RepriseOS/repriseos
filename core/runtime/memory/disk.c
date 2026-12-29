@@ -140,6 +140,7 @@ static u32 transfer(u32 drive, u32 lba, u32 count, u32 buffer, const void *next)
     unmanaged = !began && !ended;
     if (!ended)
         idle_ticks = 2;
+    rvx_boot_progress_disk();
     return result;
 }
 
@@ -203,6 +204,7 @@ static u32 set_backlight(u32 state, const void *next)
  * message from inside the storage lock. */
 static u32 process_message(u32 wait, u32 quit, const void *next)
 {
+    rvx_boot_end();
     u32 result = rvx_next(next, wait, quit, 0, 0, 0, 0);
     rvx_trim_bitmaps(0);
     rvx_cache_tick();
