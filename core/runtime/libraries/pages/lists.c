@@ -55,6 +55,18 @@ static int next_shown(const void *items, u32 *at, const uint8_t **row)
     return 0;
 }
 
+const uint8_t *page_list_item(void *controller, u32 index)
+{
+    const void *items = apple_resource(Resource_ITEM, table_of(controller));
+    const uint8_t *row = NULL;
+    u32 at = 0;
+    do {
+        if (!items || !next_shown(items, &at, &row))
+            return NULL;
+    } while (index--);
+    return row;
+}
+
 /* The rows the last shown row stands for: its service counts them. */
 static u32 expanded(const uint8_t *row)
 {

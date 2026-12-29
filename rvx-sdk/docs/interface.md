@@ -103,7 +103,7 @@ These stay Apple's screens:
 
 - lists of songs, albums, podcasts, videos and other media. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces most of them. Rentals stays Apple's
 - the cities of Clocks, Search and the menu of a held Select
-- the menu of a paused Voice Memos recording
+- the radio and a Voice Memos recording. [`rv_interface_radio_set`](#the-radio) and [`rv_interface_recording_set`](#a-recording) draw them
 - the language list of the first start
 - the lock screens and the combination of the volume limit. [`rv_interface_lock_set`](#the-lock-screens) draws them
 - sliders, the month of a calendar and clocks
@@ -175,6 +175,66 @@ rv_interface_lock_set(self, "lock", RV_LOCKS_ALL);
 - The first call reaches the lock screens that open after it. Call it from `ready`, so that an iPod that starts locked shows yours.
 - A drawn lock screen opens and closes without a move, and so does a screen above it.
 - Apple's lock screen shows while the interface is on [trial](#trial-start). It also shows after a crash of the interface.
+
+### The radio
+
+`rv_interface_radio_set` draws the screen of Apple's Radio Remote with a canvas of yours. Call it after `rv_interface_set`, from `ready` on.
+
+```c
+static void radio_draw(const struct rv_context *ctx, int width, int height)
+{
+    const struct rv_radio_screen *radio = ctx->arg;
+    /* radio->khz, radio->title and radio->text */
+}
+
+rv_interface_radio_set(self, "radio");
+```
+
+| `view` | Shows | Buttons |
+|---|---|---|
+| `RV_RADIO_VIEW_STATION` | the station | The wheel opens the volume, Select the dial |
+| `RV_RADIO_VIEW_TUNING` | the dial | The wheel tunes. A held Select adds or removes a preset |
+| `RV_RADIO_VIEW_VOLUME` | the volume | The wheel changes it |
+
+- Next and Previous go to the next preset. Held, they scan, and `scanning` tells the direction.
+- Play pauses the radio.
+- The dial closes after about 4 seconds, the volume after about 3.
+- The screen closes when the radio is unplugged.
+- `text` has up to 64 characters. Break it into lines or let it scroll.
+- `rv_radio_preset_get` gives the presets of the region for the marks on a dial.
+
+```c
+struct rv_radio_preset preset = {.size = sizeof preset};
+for (uint32_t i = 0; rv_radio_preset_get(i, &preset) == RV_OK; i++)
+    mark(preset.khz);
+```
+
+### A recording
+
+`rv_interface_recording_set` draws the two screens of a Voice Memos recording with a canvas of yours.
+
+```c
+rv_interface_recording_set(self, "recording", RV_RECORDINGS_ALL);
+```
+
+| `step` | Shows | Buttons |
+|---|---|---|
+| `RV_RECORDING_STEP_RECORDING` | the recording | Menu pauses it. A held Menu saves it and opens the Main menu |
+| `RV_RECORDING_STEP_PAUSED` | the menu of a paused recording | `rows` has the texts and `selected` the highlighted one |
+
+- `seconds` changes once a second while the display is lit.
+- `paused` is 1 while nothing is recorded. This can also happen in the first step, when the disk is full. Show it.
+- The recording continues after Resume with a delay of about 2 seconds.
+- The list of Voice Memos and its questions are [pages](#apples-lists-questions-and-pages-of-text).
+- A crash in this canvas ends the recording. Test it on a recording you do not need. The [trial](#trial-start) of an interface can end before its first recording.
+
+These rules hold for the canvases of the radio and of a recording:
+
+- Apple's code takes every button. Only `draw` of the canvas runs.
+- The canvas gets the whole screen. It draws its own clock and battery.
+- It draws again when the struct changes. Call `rv_ui_invalidate` for the clock and the battery.
+- The screens open and close without a move.
+- Apple's screen shows while the interface is on [trial](#trial-start).
 
 ### Pages of text
 

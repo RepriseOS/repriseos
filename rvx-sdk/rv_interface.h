@@ -153,8 +153,9 @@ int (rv_disk_usage_get)(struct rv_disk_usage *usage);
  *
  * RV_NOT_FOUND for any other item, such as the number of an extension's row
  * (rv_menu_row_select opens that), for RV_MAIN_NOW_PLAYING while nothing plays, and
- * for Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks,
- * Podcasts, Movies, TV Shows, Rentals and Music Videos without such items.
+ * for Cover Flow, Artists, Albums, Songs, Genres, Composers,
+ * Compilations, Audiobooks, Podcasts, Movies, TV Shows, Rentals and Music Videos
+ * without such items.
  * RV_BAD_CONTEXT in a draw callback and in `covered` while another of these screens
  * opens. RV_NOT_READY while the music library loads, while the iPod is locked, over a
  * lock screen and before the first screen is open. */
@@ -284,5 +285,106 @@ struct rv_lock_screen {
  * RV_BAD_CONTEXT in a draw, RV_NOT_READY before the extension's `ready`,
  * RV_CONFLICT when RepriseOS cannot follow Apple's screens. UI task. */
 int (rv_interface_lock_set)(rv_extension_handle self, const char *screen, uint32_t kinds);
+
+/* Apple's radio screen (rv_interface_radio_set). */
+enum rv_radio_view {
+    RV_RADIO_VIEW_STATION, /* the frequency and the radio text */
+    RV_RADIO_VIEW_TUNING,  /* the dial, after Select. Closes after about 4 seconds */
+    RV_RADIO_VIEW_VOLUME,  /* the volume, after the wheel. Closes after about 3 seconds */
+};
+
+enum rv_radio_state {
+    RV_RADIO_PLAYING,
+    RV_RADIO_PAUSED,
+    RV_RADIO_STOPPED, /* music or a recording started, or no radio is connected */
+};
+
+/* What the radio screen shows now, `ctx->arg` of the canvas's `draw`. The texts stay
+ * valid until `draw` returns. */
+struct rv_radio_screen {
+    uint8_t view;    /* rv_radio_view */
+    uint8_t state;   /* rv_radio_state */
+    int8_t scanning; /* 1 up, -1 down, 0 when it does not scan */
+    uint8_t preset;  /* 1 when this frequency is a preset */
+    uint32_t khz;    /* 98500 for 98.5 MHz */
+    uint32_t minimum, maximum, step; /* of the region, in kHz */
+    uint16_t volume, volume_max;     /* the volume limit sets `volume_max` */
+    const char *title; /* the name of the preset, else "Radio" in the iPod's language */
+    const char *text;  /* the radio text of the station, "" for none */
+};
+
+/* Draws Apple's radio screen with the canvas screen `screen` of the caller's main module.
+ * The caller draws the pages already (rv_interface_set). Another call replaces the
+ * canvas.
+ *
+ * Apple's code takes every button and runs the radio. Of the canvas only `draw` runs. It
+ * gets the whole screen, a struct rv_radio_screen as `ctx->arg` and no controller. It
+ * runs again when the struct changes and after rv_ui_invalidate. rv_cover_get loads no
+ * cover in it.
+ *
+ * Apple's picture shows while the interface is on trial and while a computer or the
+ * loading of the music library has the iPod. It also stays on a radio screen that was open
+ * before the first call.
+ *
+ * NULL for `screen` gives the radio screen back, as rv_interface_set with NULL does.
+ * RV_NOT_FOUND for a caller that does not draw the pages or without such a canvas,
+ * RV_NO_MEMORY without memory for the layouts, RV_BAD_CONTEXT in a draw, RV_NOT_READY
+ * before the extension's `ready`, RV_CONFLICT when RepriseOS cannot follow Apple's
+ * screens. UI task. */
+int (rv_interface_radio_set)(rv_extension_handle self, const char *screen);
+
+struct rv_radio_preset {
+    uint32_t size; /* sizeof(struct rv_radio_preset), set it before the call */
+    uint32_t khz;
+    const char *name; /* what the station sent, "" for none. Valid until the callback
+                       * returns */
+};
+
+/* The preset `index` of the region, sorted by frequency. Read from 0 up to RV_NOT_FOUND.
+ * Works in a draw callback, for the marks on a dial. RV_BAD_ARGUMENT when `preset` is NULL
+ * or its `size` is wrong, RV_NOT_READY before the extension's `ready`. UI task. */
+int (rv_radio_preset_get)(uint32_t index, struct rv_radio_preset *preset);
+
+/* Apple's screens of a Voice Memos recording (rv_interface_recording_set). */
+enum rv_recording_step {
+    RV_RECORDING_STEP_RECORDING, /* the recording */
+    RV_RECORDING_STEP_PAUSED,    /* the menu of a paused recording */
+};
+/* A step in the `steps` of rv_interface_recording_set. */
+#define RV_RECORDING_BIT(step) (1u << (step))
+enum { RV_RECORDINGS_ALL = (1 << (RV_RECORDING_STEP_PAUSED + 1)) - 1 };
+
+#define RV_RECORDING_ROWS 3
+
+/* What the screen shows now, `ctx->arg` of the canvas's `draw`. The texts stay valid until
+ * `draw` returns. */
+struct rv_recording_screen {
+    uint8_t step;         /* rv_recording_step */
+    uint8_t paused;       /* 1 while nothing is recorded. A full disk also pauses
+                             RV_RECORDING_STEP_RECORDING */
+    uint8_t high_quality; /* 1 for High, 0 for Low */
+    int8_t selected;      /* the highlighted row of RV_RECORDING_STEP_PAUSED, else -1 */
+    uint32_t seconds;     /* recorded so far */
+    const char *name;     /* such as "Memo 3", in the iPod's language */
+    const char *rows[RV_RECORDING_ROWS]; /* Resume, Stop and Save, Delete in the iPod's
+                                          * language, of RV_RECORDING_STEP_PAUSED only */
+};
+
+/* Draws Apple's screens of a recording, those of `steps` (RV_RECORDING_BIT, or
+ * RV_RECORDINGS_ALL), with the canvas screen `screen` of the caller's main module. The
+ * caller draws the pages already (rv_interface_set). Another call replaces the canvas and
+ * the steps.
+ *
+ * Apple's code takes every button, records, saves and deletes. Of the canvas only `draw`
+ * runs, as for rv_interface_radio_set, with a struct rv_recording_screen as `ctx->arg`.
+ * A crash in it loses the recording. Test it on one you do not need: the trial of an
+ * interface can end before its first recording.
+ *
+ * Apple's picture shows in the cases of rv_interface_radio_set. The recording goes on.
+ *
+ * NULL for `screen` gives the screens back. RV_BAD_ARGUMENT for no or unknown steps, the
+ * other results as for rv_interface_radio_set. UI task. */
+int (rv_interface_recording_set)(rv_extension_handle self, const char *screen,
+                                 uint32_t steps);
 
 #endif

@@ -627,7 +627,7 @@ static const struct {
     [CORE_TEMPLATE_CANVAS] = {RES_FullScreenImage_Template, 2, write_canvas, 1},
     [CORE_TEMPLATE_CANVAS_SECOND] = {RES_FullScreenImage_Template, 2, write_canvas, 1},
     [CORE_TEMPLATE_CANVAS_FIXED] = {RES_FullScreenImage_Template, 2, write_canvas, 0},
-    [CORE_TEMPLATE_LOCK] = {RES_FullScreenImage_Template, 2, write_canvas, 0},
+    [CORE_TEMPLATE_DRAWN] = {RES_FullScreenImage_Template, 2, write_canvas, 0},
 };
 
 static uint32_t built[CORE_TEMPLATES]; /* 0 until built */
@@ -642,7 +642,7 @@ uint32_t core_template(enum core_template which)
         slide_like_brightness(id);
     if (id && which >= CORE_TEMPLATE_CANVAS_FIXED)
         stay_in_place(id);
-    if (id && construct(id, which >= CORE_TEMPLATE_CANVAS && which != CORE_TEMPLATE_LOCK))
+    if (id && construct(id, which >= CORE_TEMPLATE_CANVAS && which != CORE_TEMPLATE_DRAWN))
         built[which] = id;
     return built[which];
 }

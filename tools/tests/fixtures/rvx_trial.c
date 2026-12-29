@@ -81,7 +81,7 @@ int rvx_open_core(const struct screen *s, void *arg, void *c, int stock)
 
 static const Pkg *lock_drawn;
 static const Pkg *lock_drawer(void) { return lock_drawn; }
-static const struct rvx_pages_calls pages = {.lock_drawer = lock_drawer};
+static const struct rvx_pages_calls pages = {.drawn_drawer = lock_drawer};
 const struct rvx_pages_calls *rvx_pages_library(void) { return &pages; }
 
 static Pkg packages[10];

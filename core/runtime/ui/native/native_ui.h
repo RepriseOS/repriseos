@@ -289,7 +289,7 @@ enum core_template {
     CORE_TEMPLATE_CANVAS,
     CORE_TEMPLATE_CANVAS_SECOND, /* the same for the second layout */
     CORE_TEMPLATE_CANVAS_FIXED,  /* the rows that stay still over both */
-    CORE_TEMPLATE_LOCK,          /* over all of Apple's lock screens */
+    CORE_TEMPLATE_DRAWN,         /* over each of Apple's screens an interface draws */
     CORE_TEMPLATES
 };
 

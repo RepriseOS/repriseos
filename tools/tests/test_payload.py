@@ -47,6 +47,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_memory",
                 "rvx_ui_timer",
                 "rvx_lock_draw",
+                "rvx_recording_draw",
                 "rvx_slideshow",
                 "rvx_pop_to",
                 "rvx_screen_input",

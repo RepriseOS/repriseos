@@ -48,6 +48,8 @@ int apple_answer(struct frame *f, int (*events)(struct frame *f, void *argument)
 
 /* lists.c */
 int page_list_fits(void *controller);
+/* The shown row `index` in the ITEM table of Apple's list, NULL past the last one. */
+const uint8_t *page_list_item(void *controller, u32 index);
 u32 page_list_initial(const struct context *ctx);
 /* The highlighted row from the first one its service counts, as Apple's list tells it:
  * negative above, -1 without any. 0 for a question. */

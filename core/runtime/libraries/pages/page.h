@@ -195,15 +195,17 @@ int page_bind_hooks(void);
 void rows_changed(void);
 int rows_idle(void);
 
-/* lock.c */
-struct frame *page_lock_frame(void);
-void page_lock_pass(void);
-const Pkg *page_lock_drawer(void);
-void page_lock_forget_bitmaps(void);
-/* The lock screens are Apple's again. */
-void page_lock_give_up(void);
-/* `controller` is about to open: a lock screen the interface draws comes without a slide. */
-void page_lock_opens(void *controller);
+/* drawn.c */
+struct frame *page_drawn_frame(void);
+void page_drawn_pass(void);
+const Pkg *page_drawn_drawer(void);
+void page_drawn_forget_bitmaps(void);
+/* All these screens are Apple's again. */
+void page_drawn_give_up(void);
+/* `controller` is about to open: a screen the interface draws comes without a slide. */
+void page_drawn_opens(void *controller);
+/* recording.c: `controller` just opened. */
+void page_recording_opened(void *controller);
 
 /* content.c */
 void page_read_rows(struct frame *f);

@@ -103,7 +103,18 @@ static int host_index(void *model) { return (int)picked; }
     (((struct __attribute__((packed)) { FIELD_##type at; } *)                          \
       ((uint8_t *)(base) + (offset)))->at)
 #pragma GCC diagnostic ignored "-Waddress-of-packed-member"
+/* rvx_recording_draw.c tests the other screens. */
+#include "../../../core/runtime/libraries/pages/drawn.h"
+struct drawn_group page_radio_group, page_recording_group;
+void page_list_pass(void) {}
+static uint8_t backlight = BacklightState_On;
+#undef ADDR_Backlight_state
+#define ADDR_Backlight_state (&backlight)
+#include "../../../core/runtime/libraries/pages/drawn.c"
 #include "../../../core/runtime/libraries/pages/lock.c"
+
+#define layouts lock_layouts
+enum { LAYOUTS = sizeof lock_layouts / sizeof *lock_layouts };
 
 void *rvx_bank;
 struct frame *rvx_drawing;
@@ -141,7 +152,7 @@ const void *apple_resource(u32 type, u32 id)
 static int template_fails;
 uint32_t core_template(enum core_template which)
 {
-    assert(which == CORE_TEMPLATE_LOCK);
+    assert(which == CORE_TEMPLATE_DRAWN);
     return template_fails ? 0 : TEMPLATE;
 }
 static unsigned styles;
@@ -247,7 +258,7 @@ static void test_results(void)
     allocations_left = 4; /* the memory ends at the fifth layout */
     assert(set("lock", RV_LOCKS_ALL) == RV_NO_MEMORY && styles == 4);
     show(RES_LockediPod_Screen, 0, RES_LockediPod_Default_Layout);
-    assert(!page_lock_frame());
+    assert(!page_drawn_frame());
     allocations_left = 1000;
     assert(set("lock", RV_LOCKS_ALL) == RV_OK);
     assert(set("lock", RV_LOCKS_ALL) == RV_OK);
@@ -279,7 +290,7 @@ static void test_layouts(void)
 
 static int drawn_now(void)
 {
-    struct frame *f = page_lock_frame();
+    struct frame *f = page_drawn_frame();
     if (!f)
         return 0;
     assert(!f->page && f->ctx.self == &interface && f->screen->canvas.full_screen);
@@ -323,9 +334,9 @@ static void test_state(void)
 static void test_refuses(void)
 {
     show(RES_LockediPod_Screen, 0, RES_LockediPod_Locked_Layout);
-    assert(drawn_now() && page_lock_drawer() == &interface);
+    assert(drawn_now() && page_drawn_drawer() == &interface);
     app[App_disk_mode_state] = DiskModeState_Idle + 1;
-    assert(!drawn_now() && !page_lock_drawer());
+    assert(!drawn_now() && !page_drawn_drawer());
     app[App_disk_mode_state] = DiskModeState_Idle;
     assert(set("lock", RV_LOCK_BIT(RV_LOCK_KIND_CODE)) == RV_OK && !drawn_now());
     assert(set("lock", RV_LOCKS_ALL) == RV_OK);
@@ -346,23 +357,47 @@ static void test_pass(void)
     uint16_t *saved = rvx_saved_transition();
     show(RES_LockediPod_Screen, 0, RES_LockediPod_Unlock_Layout);
     *saved = Transition_Standard;
+    page_drawn_pass();
     assert(drawn_now());
     redraws = 0;
-    page_lock_pass();
+    page_drawn_pass();
     assert(!redraws && *saved == Transition_Instant); /* for a screen that comes over it */
+
+    /* The first draw of an opened screen is a whole one. A later one can be a part. */
+    seen.group = NULL;
+    assert(drawn_now());
+    page_drawn_pass();
+    assert(!redraws);
+    typed[2] = "8";
+    assert(drawn_now());
+    page_drawn_pass();
+    assert(redraws == 1 && drawn_now());
+    page_drawn_pass();
+    assert(redraws == 1);
+
+    /* The dark display does not change. */
+    typed[2] = "3";
+    backlight = BacklightState_Off;
+    page_drawn_pass();
+    assert(redraws == 1);
+    backlight = BacklightState_On;
+    page_drawn_pass();
+    assert(redraws == 2 && drawn_now());
+    redraws = 0;
+
     typed[3] = "9";
-    page_lock_pass();
+    page_drawn_pass();
     assert(redraws == 1 && drawn_now() && got.digits[3] == 9);
-    page_lock_pass();
+    page_drawn_pass();
     focused = 3;
-    page_lock_pass();
+    page_drawn_pass();
     assert(redraws == 2 && drawn_now() && got.selected == 3);
 
     /* One call for a draw, also when none comes. */
     focused = 1;
     for (int i = 0; i < 9; i++)
-        page_lock_pass();
-    assert(redraws == 3 && !page_lock_drawer() && drawn_now());
+        page_drawn_pass();
+    assert(redraws == 3 && !page_drawn_drawer() && drawn_now());
     redraws = 2;
 
     /* Below the charging screen it is not drawn, and comes back without a move. */
@@ -370,25 +405,30 @@ static void test_pass(void)
     *saved = Transition_Standard;
     frame.bitmaps = &picture;
     retries = 0;
-    page_lock_pass();
-    assert(!page_lock_drawer() && *saved == Transition_Instant && frame.bitmaps);
+    page_drawn_pass();
+    assert(!page_drawn_drawer() && *saved == Transition_Instant && frame.bitmaps);
     redraws = 2;
     show(RES_MainMenus_Main_Screen, 0, 0x1234);
     *saved = Transition_Standard;
-    page_lock_pass();
+    page_drawn_pass();
     assert(*saved == Transition_Standard && !frame.bitmaps && !retries);
     *saved = Transition_Hidden;
     show(RES_LockediPod_Screen, 0, RES_LockediPod_Locked_Layout);
-    page_lock_pass();
+    page_drawn_pass();
     assert(*saved == Transition_Hidden && redraws == 3 && retries == 1);
     on_top = 0;
-    page_lock_pass();
+    page_drawn_pass();
     on_top = 1;
 
     uint8_t *d = definitions[0];
-    page_lock_opens(controllers[0]);
+    page_drawn_opens(controllers[0]);
     assert(RV_FIELD(d, ScreenDefinition_transition, uint16_t) == Transition_Instant);
-    page_lock_opens(controllers[2]);
+    assert(*saved == Transition_Hidden);
+    *saved = Transition_ScreenPush;
+    page_drawn_opens(controllers[2]);
+    assert(*saved == Transition_ScreenPush);
+    page_drawn_opens(controllers[0]);
+    assert(*saved == Transition_Instant);
     assert(!RV_FIELD(definitions[2], ScreenDefinition_transition, uint16_t));
 }
 
@@ -397,13 +437,36 @@ static void test_gives_back(void)
     assert(drawn_now());
     redraws = 0;
     assert(set(NULL, 0) == RV_OK);
-    assert(redraws == 1 && !page_lock_drawer() && !drawn_now());
-    page_lock_pass();
+    assert(redraws == 1 && !page_drawn_drawer() && !drawn_now());
+    page_drawn_pass();
     assert(redraws == 1);
     assert(set("lock", RV_LOCKS_ALL) == RV_OK && styles == LAYOUTS && drawn_now());
     holds = NULL;
-    page_lock_give_up();
+    page_drawn_give_up();
     assert(redraws == 2 && !drawn_now());
+
+    /* Its pictures go below another screen too. */
+    holds = &interface;
+    assert(set("lock", RV_LOCKS_ALL) == RV_OK && drawn_now());
+    frame.bitmaps = &picture;
+    show(RES_ChargingMode_Screen, RES_LockediPod_Screen, 0x1234);
+    page_drawn_pass();
+    assert(frame.bitmaps);
+    page_drawn_give_up();
+    assert(!frame.bitmaps);
+}
+
+static void test_text(void)
+{
+    char kept[6] = "";
+    assert(!page_drawn_text(kept, sizeof kept, NULL) && !*kept);
+    assert(page_drawn_text(kept, sizeof kept, "KEXP") && !strcmp(kept, "KEXP"));
+    assert(!page_drawn_text(kept, sizeof kept, "KEXP"));
+    assert(page_drawn_text(kept, sizeof kept, "KEX") && !strcmp(kept, "KEX"));
+    assert(page_drawn_text(kept, sizeof kept, "12345") && !strcmp(kept, "12345"));
+    assert(page_drawn_text(kept, sizeof kept, "1234\xc3\xa4") && !strcmp(kept, "1234"));
+    assert(!page_drawn_text(kept, sizeof kept, "1234\xc3\xa4"));
+    assert(page_drawn_text(kept, sizeof kept, NULL) && !*kept);
 }
 
 int main(void)
@@ -416,6 +479,7 @@ int main(void)
     test_refuses();
     test_pass();
     test_gives_back();
+    test_text();
     assert(draws_seen);
     puts("PASS: lock screens of an interface");
     return 0;

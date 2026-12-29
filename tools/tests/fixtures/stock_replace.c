@@ -263,6 +263,11 @@ void *page_stand_in_aside(void)
     return NULL;
 }
 
+void page_recording_opened(void *controller)
+{
+    (void)controller;
+}
+
 void page_stand_in_back(void *kept)
 {
 }
@@ -323,7 +328,7 @@ void page_slideshow_makes_way(void *controller)
 {
 }
 
-void page_lock_opens(void *controller)
+void page_drawn_opens(void *controller)
 {
 }
 

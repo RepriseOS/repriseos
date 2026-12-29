@@ -545,7 +545,7 @@ static void free_page(struct frame *f)
 
 static void forget_bitmaps(void)
 {
-    page_lock_forget_bitmaps();
+    page_drawn_forget_bitmaps();
     rvx_clear_cached_bitmaps(&rvx_interface_bitmaps);
 }
 
@@ -556,7 +556,7 @@ static int give_up(void)
             message(f->page))
             return RV_CONFLICT;
     holder = NULL;
-    page_lock_give_up();
+    page_drawn_give_up();
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->page && !f->drawn->dead) {
             f->drawn->dead = 1;
@@ -621,7 +621,7 @@ static void forget(Pkg *p, const struct rvx_module *m)
         return;
     if (holder == p) {
         holder = NULL;
-        page_lock_give_up();
+        page_drawn_give_up();
     }
     page_replace_forget(p);
 }
@@ -641,7 +641,7 @@ static int role(const Pkg *p)
 static const struct rvx_pages_calls calls = {
     wrap,        start, event,     refresh,        page_count,   progress,
     take_layout, dead,  free_page, forget_bitmaps, rows_changed, page_stand_in_closed,
-    role,        page_lock_frame, page_lock_pass, page_lock_drawer,
+    role,        page_drawn_frame, page_drawn_pass, page_drawn_drawer,
     page_slideshow_ended,
 };
 
