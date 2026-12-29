@@ -389,14 +389,28 @@ next_report:
     report_id = unused_id(((clock_fn)ADDR_Clock_GetMicroseconds)());
 }
 
+static int wheel_decode(uint32_t packet, uint32_t *buttons)
+{
+    if ((packet & WHEEL_PACKET_MASK) == WHEEL_PACKET_VALUE)
+        *buttons = packet >> 8 & 31;
+    else if ((packet & WHEEL_BUTTONS_MASK) == WHEEL_BUTTONS_VALUE)
+        *buttons = packet >> 16 & 31;
+    else
+        return 0;
+    return 1;
+}
+
+static uint32_t wheel_receive(void)
+{
+    uint32_t packet = WHEEL_PACKET;
+    WHEEL_ACKNOWLEDGE = WHEEL_ACK;
+    return packet;
+}
+
 static int center_pressed(unsigned *released, uint32_t packet)
 {
     uint32_t buttons;
-    if ((packet & WHEEL_PACKET_MASK) == WHEEL_PACKET_VALUE)
-        buttons = packet >> 8 & 31;
-    else if ((packet & WHEEL_BUTTONS_MASK) == WHEEL_BUTTONS_VALUE)
-        buttons = packet >> 16 & 31;
-    else
+    if (!wheel_decode(packet, &buttons))
         return 0;
     if (!buttons)
         *released = 1;
@@ -418,6 +432,27 @@ static void query_buttons(void)
     WHEEL_GO |= 1;
 }
 
+/* Unlike panic, startup returns to the wheel driver. Mask only its
+ * interrupt while polling and always restore the original setting. */
+uint32_t reprise_wheel_poll(void)
+{
+    volatile uint32_t *enable =
+        (volatile uint32_t *)(ADDR_WheelController + WheelController_interrupt_enable);
+    uint32_t saved = *enable;
+    *enable = 0;
+    query_buttons();
+    clock_fn microseconds = (clock_fn)ADDR_Clock_GetMicroseconds;
+    uint32_t start = microseconds(), buttons = 0;
+    for (unsigned n = 0; n < 100000; n++) {
+        if ((WHEEL_STATUS & WHEEL_READY) && wheel_decode(wheel_receive(), &buttons))
+            break;
+        if (microseconds() - start >= 2000)
+            break;
+    }
+    *enable = saved;
+    return buttons;
+}
+
 static unsigned prepare_wheel(void)
 {
     /* Hold parks E4 then E2. With interrupts masked the normal unlock handler
@@ -437,8 +472,7 @@ static unsigned prepare_wheel(void)
     unsigned released = !*(volatile uint32_t *)(ADDR_WheelState + WheelState_buttons);
     /* A packet already waiting at the crash is dropped and counts as held. */
     if (WHEEL_STATUS & WHEEL_READY) {
-        uint32_t pending = WHEEL_PACKET;
-        WHEEL_ACKNOWLEDGE = WHEEL_ACK;
+        uint32_t pending = wheel_receive();
         released = 0;
         center_pressed(&released, pending);
     }
@@ -459,8 +493,7 @@ void reprise_recovery_wait(void)
     for (;;) {
         if (!(WHEEL_STATUS & WHEEL_READY))
             continue;
-        uint32_t value = WHEEL_PACKET;
-        WHEEL_ACKNOWLEDGE = WHEEL_ACK;
+        uint32_t value = wheel_receive();
         if (restart_requested(&released, value)) {
             ((char *(*)(uint32_t))ADDR_SetWarmBootModeTag)(WARM_BOOT_NONE);
             ((void (*)(void))ADDR_ResetSocAndWait)();

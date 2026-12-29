@@ -97,7 +97,7 @@ RVX_BOOT_STATE static struct {
     uint8_t first, end[PARTS]; /* where the parts begin and each ends, in pixels */
     uint16_t fill, templates, layouts;
     uint16_t from; /* the first column of the current write */
-    uint8_t running, drawn, planned, part;
+    uint8_t running, drawn, planned, part, waiting_for_font;
 } bar;
 
 RVX_BOOT static u32 piece_width(u32 piece)
@@ -222,6 +222,8 @@ RVX_BOOT static void move(u32 from, u32 to, u32 done, u32 total)
     /* The old right cap becomes fill. */
     u32 x = bar.drawn ? (bar.fill - piece_width(FULL_RIGHT)) & ~1u : 0;
     bar.fill = (uint16_t)fill;
+    if (bar.waiting_for_font)
+        return;
     u32 end = bar.drawn ? fill : BAR_WIDTH;
     bar.from = (uint16_t)x;
     int written =
@@ -343,6 +345,16 @@ RVX_BOOT static u32 report(u32 progress, u32 stage, u32 value, const void *next)
     if (!active())
         return result;
     rvx_safe_mode_note();
+    /* The resource partition is mounted now. Show the accumulated progress
+     * alongside the first line of text, even when the fill has not changed. */
+    if (bar.waiting_for_font) {
+        NATIVE_CALL(Lock_Acquire)(lock);
+        bar.waiting_for_font = 0;
+        u32 fill = bar.fill;
+        bar.fill = 0;
+        move(fill, fill, 0, 0);
+        NATIVE_CALL(Lock_Release)(lock);
+    }
     const u32 *weights = (const u32 *)(progress + LoadProgress_weights);
     NATIVE_CALL(Lock_Acquire)(lock);
     if (!bar.planned)
@@ -379,7 +391,7 @@ RVX_BOOT static void finish(void)
 }
 
 /* UI task, before the extensions load. */
-RVX_BOOT void rvx_boot_progress_bind(void)
+RVX_BOOT void rvx_boot_progress_bind(int safe)
 {
     for (u32 i = 0; i < PIECES; i++) {
         u32 bytes = 0;
@@ -396,6 +408,7 @@ RVX_BOOT void rvx_boot_progress_bind(void)
     }
     bar.task = NATIVE_CALL(Kernel_GetCurrentTask_thunk)();
     NATIVE_CALL(Lock_Init)(lock);
+    bar.waiting_for_font = safe;
     bar.running = 1;
     on_disk = disk_read;
     on_layout = layout_added;

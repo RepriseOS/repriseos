@@ -25,7 +25,7 @@
 enum { SCREEN_WIDTH = 320, SCREEN_HEIGHT = 240 };
 
 /* The first row of the boot text, below the bar. */
-enum { NOTE_Y = 202 };
+enum { NOTE_Y = 204 };
 
 enum {
     FONT_SIZE = 0x3a, /* RES_Font_BoldSmall */

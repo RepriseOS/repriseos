@@ -605,7 +605,7 @@ void rvx_library_reloading(Pkg *);
 /* The lock around the glyph work of Apple's fonts (font_lock.c). */
 void rvx_font_lock_bind(void);
 /* boot_progress.c */
-void rvx_boot_progress_bind(void);
+void rvx_boot_progress_bind(int safe);
 void rvx_boot_progress_extensions(u32 done, u32 total);
 void rvx_boot_progress_layout(void);
 void rvx_boot_progress_disk(void);

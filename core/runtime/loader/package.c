@@ -7,6 +7,7 @@
 #include "resident/string_equal.h"
 #include "osos.h"
 #include "resident/settings/store.h"
+#include "resident/panic/recovery.h"
 #include "runtime/services/directory.h"
 #include "rvx_libraries.inc"
 #include "rv_api.h"
@@ -666,7 +667,11 @@ RVX_BOOT static void load_extensions(void)
 RVX_BOOT static void boot(const void *preferences)
 {
     rvx_text_boot(preferences);
-    rvx_boot_progress_bind();
+    /* The interrupt can first report a held key after extensions start. */
+    u32 polled = reprise_wheel_poll();
+    u32 held = *(volatile u32 *)(ADDR_WheelState + WheelState_buttons);
+    int safe = ((polled | held) & WheelButton_Previous) != 0;
+    rvx_boot_progress_bind(safe);
     rvx_font_lock_bind();
     rvx_memory_bind();
     rvx_artwork_bind();
@@ -675,9 +680,7 @@ RVX_BOOT static void boot(const void *preferences)
     rvx_library_step_bind();
     rvx_alarms_bind();
     rvx_posts_bind();
-    /* The wheel interrupt keeps the pressed buttons in WheelState; Previous
-     * held at start is Safe Mode, without extensions. */
-    if (*(volatile u32 *)(ADDR_WheelState + WheelState_buttons) & WheelButton_Previous)
+    if (safe)
         rvx_safe_mode_start();
     else
         load_extensions();
