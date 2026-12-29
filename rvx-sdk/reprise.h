@@ -17,7 +17,7 @@
 enum reprise_extension_state {
     REPRISE_EXTENSION_STATE_RUNNING,
     REPRISE_EXTENSION_STATE_CONFLICT,       /* `holder` (NULL: the core) holds a content
-                                         folder or hook site it needs */
+                                         folder, hook site or stock row it needs */
     REPRISE_EXTENSION_STATE_NO_LIBRARY,     /* `library` is missing or failed */
     REPRISE_EXTENSION_STATE_LIBRARY_SYMBOL, /* `library` lacks a function it imports */
     REPRISE_EXTENSION_STATE_NO_MEMORY,

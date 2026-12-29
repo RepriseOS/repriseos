@@ -76,11 +76,11 @@ RVX_BOOT u32 rvx_stock_rows_claim(const Pkg *p, const struct rvx_descriptor *d)
     return n;
 }
 
-/* 1 when `item` is a stock row of a list screen of a started extension's
- * main module. */
-static int declared_elsewhere(const Pkg *p, u32 item)
+/* The started extension whose main module has the stock row `item` on a list
+ * screen, NULL for none. */
+static Pkg *declared_elsewhere(const Pkg *p, u32 item)
 {
-    for (const Pkg *o = rvx_packages; o; o = o->next) {
+    for (Pkg *o = rvx_packages; o; o = o->next) {
         const struct rvx_descriptor *d =
             o->state == 2 && o != p ? o->modules[0].desc : NULL;
         for (u32 j = 0; d && j < d->screen_count; j++) {
@@ -88,13 +88,13 @@ static int declared_elsewhere(const Pkg *p, u32 item)
             for (u32 k = 0; s->kind == RV_SCREEN_KIND_LIST && k < s->list.count; k++)
                 if (s->list.rows[k].kind == RV_ROW_KIND_STOCK &&
                     s->list.rows[k].stock == item)
-                    return 1;
+                    return o;
         }
     }
-    return 0;
+    return NULL;
 }
 
-int rvx_stock_rows_valid(const Pkg *p, const struct screen *screens, u32 count,
+int rvx_stock_rows_valid(Pkg *p, const struct screen *screens, u32 count,
                          int main_module)
 {
     for (u32 n = 0; n < count; n++) {
@@ -106,9 +106,14 @@ int rvx_stock_rows_valid(const Pkg *p, const struct screen *screens, u32 count,
             /* The list's id finds its record when Apple changes the row. */
             if (!main_module || !s->id ||
                 item - RES_SettingsMenu_About_Item >= CORE_SETTINGS_ROWS ||
-                (rvx_bank && !core_lists_settings_row(item)) ||
-                declared_elsewhere(p, item))
+                (rvx_bank && !core_lists_settings_row(item)))
                 return 0;
+            Pkg *holder = declared_elsewhere(p, item);
+            if (holder) {
+                p->failure = RVX_FAIL_CONFLICT;
+                p->holder = holder;
+                return 0;
+            }
             /* Each row once per extension. */
             for (u32 j = 0; j <= n; j++) {
                 const struct screen *o = screens + j;

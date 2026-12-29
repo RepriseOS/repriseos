@@ -190,7 +190,8 @@ struct rvx_package {
  * it. A package rejected at inspection keeps its record with no manifest. */
 enum rvx_failure {
     RVX_RUNNING,
-    RVX_FAIL_CONFLICT,       /* a content folder or hook site another one holds */
+    RVX_FAIL_CONFLICT,       /* a content folder, hook site or stock row another
+                              * one holds */
     RVX_FAIL_NO_LIBRARY,     /* a required library missing or not running */
     RVX_FAIL_LIBRARY_SYMBOL, /* a required library without a function it imports */
     RVX_FAIL_NO_MEMORY,
@@ -651,7 +652,7 @@ int rvx_entries_valid(const Pkg *, const struct menu_entry *, u32);
  * valid: in the main module, in a list with an id, rows of the Settings
  * table, each once in the extension and in no started extension. */
 struct screen;
-int rvx_stock_rows_valid(const Pkg *, const struct screen *, u32, int main_module);
+int rvx_stock_rows_valid(Pkg *, const struct screen *, u32, int main_module);
 void rvx_release_screen(Pkg *p, u32 index);
 void *rvx_bitmap_load(Pkg *, const char *, u32 *);
 /* 1 for a BMap whose bounds, rows and palette fit its payload. */
