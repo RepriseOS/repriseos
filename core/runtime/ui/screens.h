@@ -9,9 +9,10 @@
 /* screens.c */
 /* The open screen of `controller`, NULL for one of Apple's. */
 struct frame *rvx_frame_of(void *controller);
-/* The controller on top of the navigation stack. */
-void *rvx_top_controller(void);
+/* Whether no screen may open now, because the iPod is locked or a lock screen is on top. */
 int rvx_locked(void);
+/* Whether the iPod waits for its combination, also while no lock screen is on top. */
+int rvx_combination_needed(void);
 
 /* Whether the power controller opens Apple's `screen` and closes it again. */
 static inline int rvx_power_screen(u32 screen)
@@ -30,8 +31,6 @@ PATCH_ARM u32 rvx_screen_deactivate(void *controller, u32 leaving);
  * `parent`, the top controller for NULL. A failed push frees the frame. */
 struct frame *rvx_new_frame(Pkg *p, void *arg);
 int rvx_present(struct frame *f, void *parent);
-/* Opens screen `id` of `p`, a core overlay's for NULL. */
-int rvx_open(Pkg *p, const char *id, void *arg, void *controller);
 
 /* How the next screen moves, for one push or pop. */
 static inline uint16_t *rvx_saved_transition(void)

@@ -204,7 +204,7 @@ rv_gfx_bmap(6, y, cover);
 | Returns | When |
 |---|---|
 | `RV_OK` | the reload started |
-| `RV_CONFLICT` | a sync, disk mode or a load is in progress, or the first screen has yet to open |
+| `RV_CONFLICT` | a sync, disk mode or a load is in progress, the iPod is locked, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the loading screen fails to open |
 
 Call it when the extension's import hooks missed a library that loaded before the extension started. Its hooks then see every record.
@@ -219,7 +219,7 @@ Call it when the extension's import hooks missed a library that loaded before th
 | Returns | When |
 |---|---|
 | `RV_OK` | the dialog opened |
-| `RV_CONFLICT` | the dialog is open, the library is busy, or the first screen has yet to open |
+| `RV_CONFLICT` | the dialog is open, the library is busy, the iPod is locked, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the dialog fails to open |
 | `RV_BAD_ARGUMENT` | `title` is NULL |
 

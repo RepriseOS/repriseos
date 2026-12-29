@@ -156,8 +156,8 @@ int (rv_disk_usage_get)(struct rv_disk_usage *usage);
  * for Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks,
  * Podcasts, Movies, TV Shows, Rentals and Music Videos without such items.
  * RV_CONFLICT in a draw callback, in `covered` while another of these screens opens,
- * while the music library loads, over a lock screen and before the first screen is
- * open. */
+ * while the music library loads, while the iPod is locked, over a lock screen and before
+ * the first screen is open. */
 int (rv_stock_screen_open)(rv_extension_handle self, uint32_t item);
 
 /* The rows of one of Apple's menus, in the order of Apple's list: those shown now of

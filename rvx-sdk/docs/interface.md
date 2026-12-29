@@ -131,7 +131,7 @@ Apple's own alarm shows in these cases:
 
 - The interface is on [trial](#trial-start).
 - `kinds` lacks `RV_PAGES_STOCK`, `RV_SCREEN_KIND_DYNAMIC_LIST` or `RV_SCREEN_KIND_DIALOG`.
-- A game, a video or a lock screen is in front.
+- A game, a video or a lock screen is in front, or the iPod is locked.
 - The memory for the page is missing.
 - Your draw did not read both buttons within about two seconds. Your page then closes, and Apple's alarm opens after a few seconds. Later alarms are Apple's until the iPod restarts.
 

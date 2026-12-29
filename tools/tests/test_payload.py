@@ -50,6 +50,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_note_pages",
                 "rvx_alarm_page",
                 "stock_replace",
+                "rvx_locked",
                 "media_lists",
                 "rvx_calendar",
                 "rvx_canvas_tick",

@@ -1194,8 +1194,8 @@ int (rv_ui_post)(rv_extension_handle self, void (*callback)(void *arg), void *ar
 /* Screens by id, from code on the UI task: rows, timers, hooks there.
  * rv_ui_push opens one above the top screen, loading the screen's module
  * first; `arg` reaches the screen's callbacks as ctx->arg. RV_NOT_FOUND
- * for an unknown id, RV_CONFLICT inside a draw callback, over a
- * lock screen and before the first screen is open. rv_ui_pop closes the extension's top screen;
+ * for an unknown id, RV_CONFLICT inside a draw callback, while the iPod is locked,
+ * over a lock screen and before the first screen is open. rv_ui_pop closes the extension's top screen;
  * a screen another one covers closes when it is on top again. When rv_ui_push asks for it before that, its `closed` and `released`
  * run and a new one opens. rv_ui_pop takes no screen id: code that closes one
  * screen from a timer or an event calls rv_ui_close.
@@ -1230,9 +1230,9 @@ int (rv_ui_smooth_motion_active)(void);
  * stop it when the animation ends: a stopped tick costs no battery. UI task. */
 int (rv_ui_tick_set)(rv_extension_handle self, uint32_t ms);
 /* 1 while a screen that can wait should not open by itself: a game or an app, a
- * video, a question before a video or a lock screen is on top. Ask before
- * opening a tip or a message from a timer or an event. The answer is advice:
- * rv_ui_push still opens a screen, except over a lock screen. A screen over a
+ * video, a question before a video or a lock screen is on top, or the iPod is
+ * locked. Ask before opening a tip or a message from a timer or an event. The answer is advice:
+ * rv_ui_push still opens a screen, except while the iPod is locked. A screen over a
  * game ends the game. Under a screen over a video the video plays on, and its
  * picture comes back only when the listener opens the video again. UI task. */
 int (rv_ui_popup_should_wait)(void);
@@ -1648,8 +1648,8 @@ int (rv_cover_get)(rv_extension_handle self, uint32_t artwork, int size, const v
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;
- * RV_CONFLICT while a sync, disk mode or a load is in progress and before the
- * first screen is open;
+ * RV_CONFLICT while a sync, disk mode or a load is in progress, while the iPod is
+ * locked and before the first screen is open;
  * RV_NO_MEMORY when the loading screen cannot open. */
 int (rv_media_library_reload)(rv_extension_handle self);
 /* Opens the core's dialog "Reload the music library?" with `title` and
@@ -1661,7 +1661,7 @@ int (rv_media_library_reload)(rv_extension_handle self);
  * stay the caller's and must live until the dialog closes; when the module
  * or heap block holding them goes the dialog forgets them, and closes when
  * it is on top. RV_OK; RV_CONFLICT while the dialog is open, while the
- * library is busy or before the first screen is open; RV_NO_MEMORY when it cannot open; RV_BAD_ARGUMENT
+ * library is busy, while the iPod is locked or before the first screen is open; RV_NO_MEMORY when it cannot open; RV_BAD_ARGUMENT
  * without `title`. */
 int (rv_media_library_reload_offer)(rv_extension_handle self, const char *title,
                                     const char *detail, void (*later)(void *arg), void *arg);

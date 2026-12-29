@@ -51,6 +51,13 @@ static void *power_pointer = power;
 #undef ADDR_PowerController_Instance
 #define ADDR_PowerController_Instance (&power_pointer)
 
+static int needs_combination;
+
+int rvx_combination_needed(void)
+{
+    return needs_combination;
+}
+
 #define osos_string_init_text(string, text) ((string)->data = (char *)(text))
 #define osos_string_destroy(string) ((string)->data = NULL)
 #define osos_media_item_init(item) (*(item) = (struct osos_media_item){0}, items_alive++)
@@ -104,11 +111,21 @@ static void fake_NowPlayingModel_AllowIdleJump(void *m)
 
 /* What the way back and Apple's plain lists call, which this test does not reach. */
 #define UNUSED(name) static __typeof__(name) *const fake_##name;
-UNUSED(Navigator_PopControllers)
 UNUSED(NavigatorProperties_Keep)
 UNUSED(ScreenDefinition_GetOrInsertLayout)
 UNUSED(Controller_AssignEventMap)
 UNUSED(UI_ClearLayoutEventTables)
+
+/* Apple's pop of the top controller. */
+static uint32_t controllers_popped;
+
+static void fake_Navigator_PopControllers(void *n, uint32_t after_first, uint32_t b,
+                                          uint32_t screen)
+{
+    assert(n == navigator && after_first == (controllers_popped != 0));
+    memcpy(&top, ((struct apple *)top)->bytes + ScreenController_below, sizeof top);
+    controllers_popped++;
+}
 
 #include "../../../core/runtime/hooks/core_sites.h"
 #include "../../../core/runtime/libraries/pages/page.h"
@@ -170,10 +187,13 @@ u32 rvx_screen_id(void *controller)
 }
 
 static void *framed; /* a frame's controller */
+static struct frame *frame_of_framed;
 
 struct frame *rvx_frame_of(void *controller)
 {
-    return controller && controller == framed ? (struct frame *)framed : NULL;
+    if (!controller || controller != framed)
+        return NULL;
+    return frame_of_framed ? frame_of_framed : (struct frame *)framed;
 }
 
 int rvx_locked(void)
@@ -290,9 +310,11 @@ void rvx_pop_later(struct frame *f)
     abort();
 }
 
+static int waits;
+
 void rvx_ui_timer_arm(struct rvx_ui_timer *timer, uint32_t ms)
 {
-    abort();
+    waits++;
 }
 
 void rvx_ui_timer_start(struct rvx_ui_timer *timer, uint32_t ms)
@@ -609,6 +631,61 @@ static void test_pop(void)
     assert(!page_asked.close && pops_passed == 3);
 }
 
+/* The extension's Main menu ends a pop, except on a locked iPod: Apple's opens the
+ * lock screen, and the extension's opens after the combination. */
+static void test_locked_pop(void)
+{
+    uintptr_t (*pop)(void *, uintptr_t, uintptr_t, const void *) =
+        (uintptr_t(*)(void *, uintptr_t, uintptr_t, const void *))pop_hook->value;
+    struct apple stock = {.screen = RES_MainMenus_Main_Screen};
+    struct apple own = {.screen = RES_MainMenus_Music_Screen};
+    struct apple above = {.screen = RES_ExtrasMenu_Screen};
+    void *below = &stock;
+    memcpy(own.bytes + ScreenController_below, &below, sizeof below);
+    below = &own;
+    memcpy(above.bytes + ScreenController_below, &below, sizeof below);
+    struct frame f = {
+        .root = 1, .ctx.controller = &own, .stock_screen = RES_MainMenus_Main_Screen};
+    framed = &own;
+    frame_of_framed = &f;
+    replaced[RV_STOCK_MAIN_MENU].owner = &extension;
+    replaced[RV_STOCK_MAIN_MENU].id = "own";
+    request = NULL;
+
+    top = &above;
+    pops_passed = controllers_popped = 0;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    assert(top == &own && controllers_popped == 1 && !pops_passed);
+
+    needs_combination = 1;
+    for (apple_runs = 0; apple_runs < 2; apple_runs++) {
+        top = &above;
+        page_asked.close = 0;
+        pops_passed = controllers_popped = 0;
+        pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+        assert(pops_passed == 1 && !controllers_popped && !page_asked.close);
+    }
+    apple_runs = 0;
+    /* Another screen's place still ends its pop. */
+    f.stock_screen = RES_MainMenus_Music_Screen;
+    top = &above;
+    pops_passed = controllers_popped = 0;
+    pop(navigator, RES_MainMenus_Music_Screen, 0, NULL);
+    assert(top == &own && !pops_passed);
+
+    /* The extension's waits on Apple's until the combination is typed. */
+    framed = NULL;
+    frame_of_framed = NULL;
+    top = &stock;
+    waits = 0;
+    uint32_t opens = own_opens;
+    pop(navigator, RES_MainMenus_Main_Screen, 0, NULL);
+    assert(waits == 1 && own_opens == opens);
+    needs_combination = 0;
+    wait_main(&main_timer);
+    assert(waits == 1 && own_opens == opens + 1);
+}
+
 int main(void)
 {
     app[App_disk_mode_state] = DiskModeState_Idle;
@@ -618,5 +695,6 @@ int main(void)
     test_video();
     test_closed();
     test_pop();
+    test_locked_pop();
     return 0;
 }

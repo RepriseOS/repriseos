@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* What selecting a row does, and where a screen may open. */
+/* What selecting a row does. */
 
 #include "screens.h"
 #include "osos.h"
@@ -116,35 +116,4 @@ int rvx_leave_game(void)
     if (*saved == Transition_Instant)
         *saved = Transition_Standard;
     return 1;
-}
-
-/* A screen over a lock screen is a way around the lock. */
-int rvx_locked(void)
-{
-    void *top = rvx_top_controller();
-    switch (top ? rvx_screen_id(top) : 0) {
-    case RES_Lock_Screen:
-    case RES_LockConfirmation_Screen:
-    case RES_LockediPod_Screen:
-    case RES_VolumeLimitLock_Screen:
-        return 1;
-    default:
-        return 0;
-    }
-}
-
-int rv_ui_popup_should_wait(void)
-{
-    void *top = rvx_top_controller();
-    switch (top ? rvx_screen_id(top) : 0) {
-    case RES_Game_Screen:
-    case RES_NowPlaying_Screen_TVOutAsk:
-    case RES_NowPlaying_Screen_TVOut_ConnectCable:
-    case RES_NowPlaying_Screen_Video_TVOut:
-        return 1;
-    case RES_NowPlaying_Screen:
-        return RV_FIELD(top, MusicNowPlayingScreenController_item_is_video, uint8_t);
-    default:
-        return rvx_locked();
-    }
 }

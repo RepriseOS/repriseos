@@ -201,7 +201,8 @@ static void open_main(void)
         return;
     void *top = rvx_top_controller();
     if (!top || rvx_screen_id(top) != RES_MainMenus_Main_Screen || pages_busy() ||
-        requested() || RV_FIELD(top, MainMenuController_opens_other_screen, uint8_t)) {
+        rvx_combination_needed() || requested() ||
+        RV_FIELD(top, MainMenuController_opens_other_screen, uint8_t)) {
         rvx_ui_timer_arm(&main_timer, WAIT_MS);
         return;
     }
@@ -395,10 +396,13 @@ static int on_stack(u32 screen)
  * its stack Apple's code removes everything and the iPod panics, so a frame in
  * its place ends the pop. Copies of an extension's screen share one id: the
  * frame's controller counts. A page of Apple's that asks for a screen that is not open
- * closes: No Contacts goes back to Extras, also when the Main menu opened it. */
+ * closes: No Contacts goes back to Extras, also when the Main menu opened it.
+ * After a computer lets go, a locked iPod goes to the Main menu, and only Apple's
+ * opens the lock screen again. */
 static u32 on_pop_until(void *navigator, u32 screen, u32 count, const void *next)
 {
-    struct frame *f = count ? NULL : stand_in(screen);
+    int locks = screen == RES_MainMenus_Main_Screen && rvx_combination_needed();
+    struct frame *f = count || locks ? NULL : stand_in(screen);
     if (!f && !count && page_apple_runs() && !on_stack(screen)) {
         page_asked.close = 1;
         return 0;

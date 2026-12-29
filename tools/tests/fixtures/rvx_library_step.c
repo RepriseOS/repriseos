@@ -76,9 +76,10 @@ int rv_ui_post(rv_extension_handle self, void (*callback)(void *), void *arg)
 }
 void rvx_text_build(void) { assert(mounted); }
 static int no_screen;
-int rvx_push(Pkg *p, const char *id, void *arg)
+void *rvx_top_controller(void) { return &no_screen; }
+int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
 {
-    assert(p && !arg);
+    assert(p && !arg && !controller);
     strcpy(pushed, id);
     return no_screen ? NOT_FOUND : OK;
 }

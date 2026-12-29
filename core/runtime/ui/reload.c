@@ -154,7 +154,7 @@ static int idle(void)
  * is DiskClient. */
 static int ready(void)
 {
-    return rvx_ready() && rvx_top_controller() && idle() &&
+    return rvx_ready() && rvx_top_controller() && idle() && !rvx_locked() &&
            RV_FIELD((void *)ADDR_StorageArbiter, StorageArbiter_owner, void *) ==
                (void *)ADDR_DiskClient;
 }

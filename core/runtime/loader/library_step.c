@@ -131,7 +131,10 @@ static void prepare(void *arg)
                          (unsigned)s->step.module);
         } else if (s->step.screen) {
             rvx_text_build();
-            if (rvx_push(s->pkg, s->step.screen, NULL) != OK)
+            /* Also on a locked iPod: the end of the load closes the screen and opens the
+             * lock screen. */
+            if (!rvx_top_controller() ||
+                rvx_open(s->pkg, s->step.screen, NULL, NULL) != OK)
                 rv_log_error(self, "library step: screen %s did not open", s->step.screen);
         }
     }

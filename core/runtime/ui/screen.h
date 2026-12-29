@@ -394,6 +394,10 @@ const char *rvx_choice_text(const struct frame *, u32 index, int caption);
 const char *rvx_paragraph_text(struct frame *, u32 index);
 /* Moves slider `f` by `steps`; 1 when the value changed. */
 int rvx_slide(struct frame *f, int steps);
+/* The controller on top of the navigation stack. */
+void *rvx_top_controller(void);
+/* Opens screen `id` of `p`, a core overlay's for NULL. */
+int rvx_open(Pkg *p, const char *id, void *arg, void *controller);
 int rvx_push(Pkg *, const char *, void *);
 /* The runtime's own rows (info.c), owned by no package; their screens are
  * core overlays (overlay.c). */
