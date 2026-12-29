@@ -3,7 +3,9 @@
 /* The drawn moves of rv_transitions.h that keep a picture flat. */
 
 #pragma GCC optimize("O2")
+#ifdef __arm__
 #pragma GCC target("arm")
+#endif
 #include "pixels.h"
 
 union scratch scratch;

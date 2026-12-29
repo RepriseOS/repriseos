@@ -13,6 +13,9 @@
 #define _Static_assert(...)
 #include "../../../core/apple/osos.h"
 #include "../../../core/runtime/internal.h"
+#include "../../../core/resident/patch.h"
+#undef PATCH_ARM
+#define PATCH_ARM
 #include "../../../core/runtime/ui/screens.h"
 #undef _Static_assert
 #undef NATIVE_CALL
@@ -154,18 +157,18 @@ static void to_layer(void *m, void *view, u32 layer, int in, int zero)
     (&RV_FIELD(w, Window_surfaces, uint8_t *))[0] = surfaces;
 }
 
-static void nothing(void)
-{
-}
 
 #undef ADDR_UI_MoveViewToLayer
 #define ADDR_UI_MoveViewToLayer to_layer
+static void add_moves(void *scheduler, void *moves) {}
+static void set_end(void *scheduler, u32 id, u32 function) {}
+static void append_id(void *ids, const u32 *id) {}
 #undef ADDR_AnimationScheduler_Add
-#define ADDR_AnimationScheduler_Add nothing
+#define ADDR_AnimationScheduler_Add add_moves
 #undef ADDR_AnimationScheduler_SetEndFunction
-#define ADDR_AnimationScheduler_SetEndFunction nothing
+#define ADDR_AnimationScheduler_SetEndFunction set_end
 #undef ADDR_U32Vector_Append
-#define ADDR_U32Vector_Append nothing
+#define ADDR_U32Vector_Append append_id
 static Pkg owner;
 
 u32 rvx_enter(const Pkg *p)

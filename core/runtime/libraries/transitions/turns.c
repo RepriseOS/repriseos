@@ -6,7 +6,9 @@
  * nearer or farther, so one division per line is enough. */
 
 #pragma GCC optimize("O2")
+#ifdef __arm__
 #pragma GCC target("arm")
+#endif
 #include "pixels.h"
 
 enum {
