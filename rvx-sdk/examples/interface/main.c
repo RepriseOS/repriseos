@@ -188,11 +188,12 @@ static void draw_text(struct rv_page *page)
         view->count = page->count;
         memset(view->high, 0, sizeof view->high); /* the text can be another one */
     }
-    const uint8_t *photo = rv_page_bitmap(page); /* of a contact */
+    const void *photo = rv_page_bitmap(page); /* of a contact */
     if (photo) {
-        const int32_t *bounds = (const int32_t *)(photo + BMap_bounds);
+        int width, height;
+        rv_bitmap_size(photo, &width, &height);
         rv_gfx_bmap(EDGE, y, photo);
-        y += bounds[2] - bounds[0] + GAP; /* bottom, top */
+        y += height + GAP;
     }
     for (uint32_t i = 0; i < page->count; i++) {
         struct rv_page_row row = {.size = sizeof row};

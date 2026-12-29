@@ -178,4 +178,15 @@ static inline int rv_canvas_step(int value, int delta, int last)
  * y - 1. */
 RV_MODULE_CALL uint16_t *rv_canvas_bmap(void *block, int width, int height);
 
+/* The size in pixels of a picture: a cover of rv_cover_get, rv_page_bitmap,
+ * rv_asset_load or one of the extension's own. 0 by 0 for NULL. */
+static inline void rv_bitmap_size(const void *bitmap, int *width, int *height)
+{
+    const uint8_t *bounds = bitmap ? (const uint8_t *)bitmap + BMap_bounds : NULL;
+    *width = bounds ? RV_FIELD(bounds, Rect_right, int32_t) - RV_FIELD(bounds, Rect_left, int32_t)
+                    : 0;
+    *height = bounds ? RV_FIELD(bounds, Rect_bottom, int32_t) - RV_FIELD(bounds, Rect_top, int32_t)
+                     : 0;
+}
+
 #endif

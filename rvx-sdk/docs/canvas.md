@@ -89,7 +89,7 @@ static int input(const struct rv_context *ctx, const struct rv_input *input)
 
 ## Pictures
 
-A canvas that computes its own pixels, such as a scaled cover, keeps them as a BMap, the format every `rv_gfx_` bitmap call takes. `rv_canvas_bmap(block, width, height)` writes an RGB565 header into a word-aligned block of `RV_CANVAS_BMAP_BYTES(width, height)` and returns the first pixel. Rows are `RV_CANVAS_BMAP_PITCH(width)` pixels apart, padded to a word. The block is read only during the draw, so a stack block works for a strip drawn with `rv_gfx_bmap_rows`; use `rv_alloc` for a picture kept while the canvas is open.
+A canvas that computes its own pixels, such as a scaled cover, keeps them as a BMap, the format every `rv_gfx_` bitmap call takes. `rv_canvas_bmap(block, width, height)` writes an RGB565 header into a word-aligned block of `RV_CANVAS_BMAP_BYTES(width, height)` and returns the first pixel. Rows are `RV_CANVAS_BMAP_PITCH(width)` pixels apart, padded to a word. The block is read only during the draw, so a stack block works for a strip drawn with `rv_gfx_bmap_rows`; use `rv_alloc` for a picture kept while the canvas is open. `rv_bitmap_size(bitmap, &width, &height)` gives the size of any picture.
 
 ```c
 static uint32_t cover[RV_CANVAS_BMAP_BYTES(77, 77) / 4];
