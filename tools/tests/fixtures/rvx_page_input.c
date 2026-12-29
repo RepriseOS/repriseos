@@ -48,6 +48,11 @@ void rvx_pop_frame(struct frame *f) { (void)f, pops++; }
 u32 page_count(struct frame *f) { return f->page->kind == RV_SCREEN_KIND_LIST ? 3 : 0; }
 
 /* What the rest of pages.c calls. */
+struct frame *page_lock_frame(void) { return NULL; }
+void page_lock_pass(void) {}
+const Pkg *page_lock_drawer(void) { return NULL; }
+void page_lock_forget_bitmaps(void) {}
+void page_lock_give_up(void) {}
 int page_choose_stock(u32 item) { (void)item; return 0; }
 void page_read_rows(struct frame *f) { (void)f; }
 int page_read_bar(struct frame *f) { (void)f; return 0; }

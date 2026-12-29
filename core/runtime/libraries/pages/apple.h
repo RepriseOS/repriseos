@@ -18,6 +18,8 @@ u32 apple_in_layout(u32 layout,
                     u32 (*use)(const void *views, const uint8_t *instance,
                                void *argument),
                     void *argument);
+/* The ScreenDefinition of a controller, NULL for none. */
+uint8_t *apple_definition(void *controller);
 u32 apple_layout(void *controller);
 /* Loads the events of `layout`, which Apple does as the layout shows. */
 void apple_load_layout(void *controller, u32 layout);

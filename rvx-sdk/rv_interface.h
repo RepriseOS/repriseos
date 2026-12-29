@@ -235,4 +235,54 @@ int (rv_indicator_get)(rv_extension_handle self, uint32_t index,
 int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_screen which,
                               const char *screen);
 
+/* Apple's lock screens (rv_interface_lock_set). */
+enum rv_lock_kind {
+    RV_LOCK_KIND_IPOD,     /* the iPod is locked */
+    RV_LOCK_KIND_CODE,     /* Extras > Screen Lock: sets a combination */
+    RV_LOCK_KIND_QUESTION, /* Extras > Screen Lock: Lock or Reset */
+    RV_LOCK_KIND_VOLUME,   /* the combination of the volume limit */
+};
+/* A kind in the `kinds` of rv_interface_lock_set. */
+#define RV_LOCK_BIT(kind) (1u << (kind))
+enum { RV_LOCKS_ALL = (1 << (RV_LOCK_KIND_VOLUME + 1)) - 1 };
+
+enum rv_lock_step {
+    RV_LOCK_STEP_LOCKED,  /* the padlock, before Select */
+    RV_LOCK_STEP_ENTER,
+    RV_LOCK_STEP_NEW,
+    RV_LOCK_STEP_CONFIRM,
+    RV_LOCK_STEP_WRONG,   /* for about a second */
+    RV_LOCK_STEP_CHOOSE,  /* the question */
+};
+
+/* What a lock screen shows now, `ctx->arg` of the canvas's `draw`. */
+struct rv_lock_screen {
+    uint8_t kind;      /* rv_lock_kind */
+    uint8_t step;      /* rv_lock_step */
+    int8_t selected;   /* the digit 0 to 3, on the question 0 for Lock and 1 for Reset,
+                          else -1 */
+    uint8_t reserved;
+    uint8_t digits[4]; /* 0 to 9 as chosen so far, 0 on a step without digits */
+};
+
+/* Draws Apple's lock screens of `kinds` (RV_LOCK_BIT, or RV_LOCKS_ALL) with the canvas
+ * screen `screen` of the caller's main module. The caller draws the pages already
+ * (rv_interface_set). Another call replaces the canvas and the kinds.
+ *
+ * Apple's code takes every button, checks the combination and unlocks the iPod. Of the
+ * canvas only `draw` runs. It gets the whole screen, a struct rv_lock_screen as
+ * `ctx->arg` and no controller. It runs again when the struct changes and after
+ * rv_ui_invalidate. rv_cover_get loads no cover in it.
+ *
+ * Apple's picture shows while the interface is on trial and while a computer or the
+ * loading of the music library has the iPod. It also stays on a lock screen that was open
+ * before the first call.
+ *
+ * NULL for `screen` gives the lock screens back, as rv_interface_set with NULL does.
+ * RV_NOT_FOUND for a caller that does not draw the pages or without such a canvas,
+ * RV_BAD_ARGUMENT for no or unknown kinds, RV_NO_MEMORY without memory for the layouts,
+ * RV_BAD_CONTEXT in a draw, RV_NOT_READY before the extension's `ready`,
+ * RV_CONFLICT when RepriseOS cannot follow Apple's screens. UI task. */
+int (rv_interface_lock_set)(rv_extension_handle self, const char *screen, uint32_t kinds);
+
 #endif

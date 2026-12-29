@@ -119,6 +119,7 @@ PATH_UNSAFE = re.compile(r'[\\:*?"<>|]|~[0-9]')
 # are those of the library reprise.
 USES = {
     "rv_interface_set": "interface",
+    "rv_interface_lock_set": "interface",
     "rv_stock_screen_replace": "interface",
     "rv_menu_row": "interface",
     "rv_menu_row_select": "interface",

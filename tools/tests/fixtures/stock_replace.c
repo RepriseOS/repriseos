@@ -312,6 +312,10 @@ void rvx_pop_later(struct frame *f)
 
 static int waits;
 
+void page_lock_opens(void *controller)
+{
+}
+
 void rvx_ui_timer_arm(struct rvx_ui_timer *timer, uint32_t ms)
 {
     waits++;

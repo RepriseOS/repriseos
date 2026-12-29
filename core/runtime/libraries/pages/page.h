@@ -172,6 +172,8 @@ void page_redraw(struct frame *f);
 void page_build_glyphs(struct frame *f);
 /* The extension that draws the pages, NULL for none. */
 const Pkg *page_interface(void);
+/* The canvas `id` of the package's main module, NULL without one that draws. */
+const struct screen *page_canvas_of(const Pkg *p, const char *id);
 /* The open page `f` shows `s` from now on. */
 void page_turn_into(struct frame *f, const struct screen *s);
 /* Whether the interface draws Apple's lists and questions, and its pages of text. */
@@ -183,6 +185,16 @@ int page_bind_hooks(void);
 /* A row of a menu or an indicator changed: the canvas that shows them redraws. */
 void rows_changed(void);
 int rows_idle(void);
+
+/* lock.c */
+struct frame *page_lock_frame(void);
+void page_lock_pass(void);
+const Pkg *page_lock_drawer(void);
+void page_lock_forget_bitmaps(void);
+/* The lock screens are Apple's again. */
+void page_lock_give_up(void);
+/* `controller` is about to open: a lock screen the interface draws comes without a slide. */
+void page_lock_opens(void *controller);
 
 /* content.c */
 void page_read_rows(struct frame *f);

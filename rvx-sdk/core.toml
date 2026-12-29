@@ -89,6 +89,7 @@ exports = [
     { name = "rv_indicator_get", since = "3.0" },
     { name = "rv_stock_screen_open", since = "3.0" },
     { name = "rv_stock_screen_replace", since = "3.0" },
+    { name = "rv_interface_lock_set", since = "3.0" },
     # Resource ids
     { name = "rv_resource_text", since = "3.0" },
     { name = "rv_resource_bmap", since = "3.0" },

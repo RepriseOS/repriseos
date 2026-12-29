@@ -545,6 +545,7 @@ static void free_page(struct frame *f)
 
 static void forget_bitmaps(void)
 {
+    page_lock_forget_bitmaps();
     rvx_clear_cached_bitmaps(&rvx_interface_bitmaps);
 }
 
@@ -555,12 +556,25 @@ static int give_up(void)
             message(f->page))
             return RV_CONFLICT;
     holder = NULL;
+    page_lock_give_up();
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->page && !f->drawn->dead) {
             f->drawn->dead = 1;
             rvx_pop_later(f);
         }
     return RV_OK;
+}
+
+const struct screen *page_canvas_of(const Pkg *p, const char *id)
+{
+    const struct rvx_descriptor *d = p->modules[0].desc;
+    for (u32 i = 0; d && i < d->screen_count; i++) {
+        const struct screen *s = (const struct screen *)d->screens + i;
+        if (s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.draw &&
+            reprise_string_equal(s->id, id))
+            return s;
+    }
+    return NULL;
 }
 
 int rv_interface_set(rv_extension_handle self, const char *screen, uint32_t kinds)
@@ -572,23 +586,18 @@ int rv_interface_set(rv_extension_handle self, const char *screen, uint32_t kind
         return RV_BAD_ARGUMENT;
     if (holder && holder != p)
         return RV_ALREADY_BOUND;
-    const struct rvx_descriptor *d = p->modules[0].desc;
-    for (u32 i = 0; d && i < d->screen_count; i++) {
-        const struct screen *s = (const struct screen *)d->screens + i;
-        if (s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.draw &&
-            reprise_string_equal(s->id, screen)) {
-            int result = kinds & RV_PAGES_STOCK ? page_bind_hooks() : RV_OK;
-            if (result == RV_OK)
-                result = page_take_interface(p);
-            if (result != RV_OK)
-                return result;
-            holder = p;
-            skin = s;
-            drawn_kinds = kinds;
-            return RV_OK;
-        }
-    }
-    return RV_NOT_FOUND;
+    const struct screen *s = page_canvas_of(p, screen);
+    if (!s)
+        return RV_NOT_FOUND;
+    int result = kinds & RV_PAGES_STOCK ? page_bind_hooks() : RV_OK;
+    if (result == RV_OK)
+        result = page_take_interface(p);
+    if (result != RV_OK)
+        return result;
+    holder = p;
+    skin = s;
+    drawn_kinds = kinds;
+    return RV_OK;
 }
 
 int page_draws_lists(void)
@@ -610,8 +619,10 @@ static void forget(Pkg *p, const struct rvx_module *m)
 {
     if (m != p->modules)
         return;
-    if (holder == p)
+    if (holder == p) {
         holder = NULL;
+        page_lock_give_up();
+    }
     page_replace_forget(p);
 }
 
@@ -630,7 +641,7 @@ static int role(const Pkg *p)
 static const struct rvx_pages_calls calls = {
     wrap,        start, event,     refresh,        page_count,   progress,
     take_layout, dead,  free_page, forget_bitmaps, rows_changed, page_stand_in_closed,
-    role,
+    role,        page_lock_frame, page_lock_pass, page_lock_drawer,
 };
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {

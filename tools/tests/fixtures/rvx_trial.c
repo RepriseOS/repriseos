@@ -79,6 +79,11 @@ int rvx_open_core(const struct screen *s, void *arg, void *c, int stock)
 #define CORE_TEXT(...) 1
 #include "../../../core/runtime/libraries/trial/trial.c"
 
+static const Pkg *lock_drawn;
+static const Pkg *lock_drawer(void) { return lock_drawn; }
+static const struct rvx_pages_calls pages = {.lock_drawer = lock_drawer};
+const struct rvx_pages_calls *rvx_pages_library(void) { return &pages; }
+
 static Pkg packages[10];
 static void fresh_boot(u32 count)
 {
@@ -171,6 +176,13 @@ int main(void)
     f.ctx.self = a;
     f.screen = &canvas;
     f.covered = 1;
+    assert(!on_screen());
+    /* Its drawing of a lock screen, which is no frame, also after a start while locked. */
+    lock_drawn = a;
+    assert(on_screen() == a->hash);
+    rvx_top = NULL;
+    assert(on_screen() == a->hash);
+    lock_drawn = NULL;
     assert(!on_screen());
     reprise_store_flush();
     fresh_boot(2);

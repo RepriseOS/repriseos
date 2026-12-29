@@ -262,10 +262,14 @@ static u32 on_screen(void)
 {
     const struct frame *f = rvx_top;
     const Pkg *drawer = f && !f->covered && !f->leaving ? rvx_drawer(f) : NULL;
+    const struct rvx_pages_calls *pages = rvx_pages_library();
+    const Pkg *lock = pages ? pages->lock_drawer() : NULL;
+    if (lock)
+        drawer = lock;
     unsigned walked = 0;
     for (const Pkg *p = rvx_packages; p && walked < 64; p = p->next, walked++)
         if (p == drawer)
-            return f->screen->kind == RV_SCREEN_KIND_CANVAS &&
+            return (lock || f->screen->kind == RV_SCREEN_KIND_CANVAS) &&
                            state_of(p) >= REPRISE_INTERFACE_TRIAL
                        ? p->hash
                        : 0;

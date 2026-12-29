@@ -40,6 +40,13 @@ struct rvx_pages_calls {
     /* `f`, which stood in for one of Apple's screens, is off the stack. */
     void (*stand_in_closed)(const struct frame *f);
     int (*role)(const Pkg *p); /* enum rvx_interface_role */
+    /* The frame that draws Apple's lock screen on top, NULL for Apple's picture. */
+    struct frame *(*lock)(void);
+    /* After every UI pass: the lock screen redraws when it changed. */
+    void (*lock_pass)(void);
+    /* The interface that drew the lock screen in front, NULL for none. Reads memory
+     * only. */
+    const Pkg *(*lock_drawer)(void);
 };
 /* The calls of the library, NULL while it is not loaded (library.c). A frame
  * with a `page` keeps the library loaded. */

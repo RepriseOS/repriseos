@@ -143,7 +143,14 @@ static void draw_rows(void *view, struct frame *f, int from, int to)
 static PATCH_ARM void draw(void *view, void *arg, const int32_t *clip)
 {
     /* A popped canvas draws again, into the copy that moves out. */
-    u32 id = RV_FIELD(view, View_id, u32);
+    u32 id = RV_FIELD(view, View_id, u32), lock = core_template_built(CORE_TEMPLATE_LOCK);
+    if (lock && id == lock + 1) {
+        const struct rvx_pages_calls *pages = rvx_pages_library();
+        struct frame *drawn = pages ? pages->lock() : NULL;
+        if (drawn)
+            draw_rows(view, drawn, 0, RVX_SCREEN_HEIGHT);
+        return;
+    }
     int slot = id == core_canvas_built(0) + 1 ? 0 : id == core_canvas_built(1) + 1 ? 1 : -1;
     struct frame *f = rvx_canvases.in[slot < 0 ? rvx_canvases.shown : slot];
     if (!f || f->released || !f->screen->canvas.draw) {
@@ -185,6 +192,9 @@ u32 rvx_ui_pass;
 void rvx_canvas_drawn(void)
 {
     rvx_ui_pass++;
+    const struct rvx_pages_calls *pages = rvx_pages_library();
+    if (pages)
+        pages->lock_pass();
     if (rvx_build_wanted_glyphs())
         osos_ui_invalidate_rect(
             (const int32_t[]){0, 0, RVX_SCREEN_HEIGHT, RVX_SCREEN_WIDTH});

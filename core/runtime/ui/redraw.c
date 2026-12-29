@@ -68,9 +68,15 @@ void rv_ui_invalidate(rv_extension_handle self, const struct rv_rect *r)
 {
     int32_t view[4];
     const struct frame *f = rvx_shown();
-    if (!f || rvx_drawer(f) != (Pkg *)self ||
-        f->screen->kind != RV_SCREEN_KIND_CANVAS || !canvas_rect(f, view))
+    const struct rvx_pages_calls *pages = rvx_pages_library();
+    if (pages && self && pages->lock_drawer() == (Pkg *)self) {
+        view[0] = view[1] = 0;
+        view[2] = RVX_SCREEN_HEIGHT;
+        view[3] = RVX_SCREEN_WIDTH;
+    } else if (!f || rvx_drawer(f) != (Pkg *)self ||
+               f->screen->kind != RV_SCREEN_KIND_CANVAS || !canvas_rect(f, view)) {
         return;
+    }
     if (!r) {
         rvx_invalidate(view);
         return;

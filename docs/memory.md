@@ -164,12 +164,12 @@ interface ran.
 | `log` | none: the extension log | 2,724 |
 | `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 9,156 |
 | `pager` | none: the library pager | 7,508 |
-| `pages` | `rv_interface_set`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 26,908 |
+| `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace` | 29,252 |
 | `pcm` | `rv_pcm_*` | 1,708 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,868 |
 | `settings` | `rv_stock_*` | 2,932 |
 | `titlebar` | `rv_gfx_title_bar` | 1,476 |
-| `trial` | none: the trial start of an interface | 1,612 |
+| `trial` | none: the trial start of an interface | 1,640 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |
 
 `covers` holds up to 384 KB of covers and photos while a canvas shows them, one empty cover

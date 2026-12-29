@@ -48,6 +48,8 @@ void rvx_ui_timer_start(struct rvx_ui_timer *t, uint32_t ms)
 }
 
 /* What the rest of canvas.c calls. */
+uint32_t core_template_built(enum core_template which) { (void)which; return 0; }
+const struct rvx_pages_calls *rvx_pages_library(void) { return NULL; }
 void *UI_GetLayoutManager(void) { return NULL; }
 void GLAlbumArtView_LeaveOwnLayer(void *view, uint32_t kind) { (void)view, (void)kind; }
 void core_clone_set_style(uint32_t l, uint32_t t, int16_t e, int16_t x)

@@ -121,7 +121,7 @@ static u32 title_in(const void *views, const uint8_t *instance, void *argument)
 }
 
 /* The definition inside a controller, whose place depends on the class. */
-static uint8_t *definition(void *controller)
+uint8_t *apple_definition(void *controller)
 {
     u32 screen = rvx_screen_id(controller);
     for (u32 at = 0xb0; at < 0x100; at += 4)
@@ -132,7 +132,7 @@ static uint8_t *definition(void *controller)
 
 u32 apple_layout(void *controller)
 {
-    const uint8_t *d = definition(controller);
+    const uint8_t *d = apple_definition(controller);
     return d ? RV_FIELD(d, ScreenDefinition_layout, u32) : 0;
 }
 
@@ -348,7 +348,7 @@ static u32 stand_in_ends(struct stand_in *s)
 
 void apple_load_layout(void *controller, u32 layout)
 {
-    const uint8_t *d = definition(controller);
+    const uint8_t *d = apple_definition(controller);
     if (d && layout)
         rvx_load_events(controller, (u32)(d - (const uint8_t *)controller), layout);
 }
@@ -362,7 +362,7 @@ static PATCH_ARM void no_name(void *event, void *name)
 /* What the controller hears once its layout is on screen. */
 static void layout_shown(void *controller, u32 reason)
 {
-    uint8_t *d = definition(controller);
+    uint8_t *d = apple_definition(controller);
     if (!d)
         return;
     RV_FIELD(d, ScreenDefinition_show_reason, uint8_t) = (uint8_t)reason;
@@ -407,7 +407,7 @@ static void activate(void *c, unsigned method, u32 for_good)
 /* The controller moved to another of its layouts, which the page shows next. */
 static void follow(struct frame *f, void *controller, u32 layout)
 {
-    uint8_t *d = definition(controller);
+    uint8_t *d = apple_definition(controller);
     if (!d)
         return;
     RV_FIELD(d, ScreenDefinition_layout, u32) = layout;

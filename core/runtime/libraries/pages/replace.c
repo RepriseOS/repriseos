@@ -380,6 +380,7 @@ static u32 on_push(void *navigator, void *controller, u32 flags, const void *nex
 {
     const void *top = rvx_top_controller(), *hidden = top == hidden_top ? top : NULL;
     hidden_top = NULL;
+    page_lock_opens(controller);
     void *stand_in = page_stand_in_aside();
     u32 result = push(navigator, controller, flags, next);
     page_stand_in_back(stand_in);

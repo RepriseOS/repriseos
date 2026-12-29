@@ -105,7 +105,7 @@ These stay Apple's screens:
 - the cities of Clocks, Search and the menu of a held Select
 - the menu of a paused Voice Memos recording
 - the language list of the first start
-- the lock screens and the combination of the volume limit
+- the lock screens and the combination of the volume limit. [`rv_interface_lock_set`](#the-lock-screens) draws them
 - sliders, the month of a calendar and clocks
 - the pictures notes link to
 
@@ -134,6 +134,47 @@ Apple's own alarm shows in these cases:
 - A game, a video or a lock screen is in front, or the iPod is locked.
 - The memory for the page is missing.
 - Your draw did not read both buttons within about two seconds. Your page then closes, and Apple's alarm opens after a few seconds. Later alarms are Apple's until the iPod restarts.
+
+### The lock screens
+
+`rv_interface_lock_set` draws Apple's lock screens with a canvas of yours. Call it after `rv_interface_set`, from `ready` on.
+
+```c
+static void lock_draw(const struct rv_context *ctx, int width, int height)
+{
+    const struct rv_lock_screen *lock = ctx->arg;
+    /* lock->step, lock->digits and lock->selected */
+}
+
+static const struct rv_screen screens[] = {
+    RV_SCREEN_CANVAS("lock", RV_TEXT(lock), lock_draw, 0, .canvas.full_screen = 1),
+};
+
+rv_interface_lock_set(self, "lock", RV_LOCKS_ALL);
+```
+
+| `kind` | Screen |
+|---|---|
+| `RV_LOCK_KIND_IPOD` | the locked iPod |
+| `RV_LOCK_KIND_CODE` | Extras > Screen Lock, which sets a combination |
+| `RV_LOCK_KIND_QUESTION` | Extras > Screen Lock with a combination: Lock or Reset |
+| `RV_LOCK_KIND_VOLUME` | the combination of the volume limit |
+
+| `step` | Shows |
+|---|---|
+| `RV_LOCK_STEP_LOCKED` | the padlock. Select goes on to the digits |
+| `RV_LOCK_STEP_ENTER` | the digits of the combination |
+| `RV_LOCK_STEP_NEW`, `RV_LOCK_STEP_CONFIRM` | the digits of a new combination, then the same again |
+| `RV_LOCK_STEP_WRONG` | the combination was wrong, for about a second |
+| `RV_LOCK_STEP_CHOOSE` | the question. `selected` is 0 for Lock and 1 for Reset |
+
+- Apple's code takes every button, checks the combination and unlocks the iPod.
+- Only `draw` of the canvas runs. It gets the whole screen. It draws its own clock and battery.
+- The canvas draws again when the struct changes. Call `rv_ui_invalidate` from your events for the clock, the battery and the hold switch.
+- `rv_cover_get` loads no cover.
+- The first call reaches the lock screens that open after it. Call it from `ready`, so that an iPod that starts locked shows yours.
+- A drawn lock screen opens and closes without a move, and so does a screen above it.
+- Apple's lock screen shows while the interface is on [trial](#trial-start). It also shows after a crash of the interface.
 
 ### Pages of text
 

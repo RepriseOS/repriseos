@@ -289,6 +289,7 @@ enum core_template {
     CORE_TEMPLATE_CANVAS,
     CORE_TEMPLATE_CANVAS_SECOND, /* the same for the second layout */
     CORE_TEMPLATE_CANVAS_FIXED,  /* the rows that stay still over both */
+    CORE_TEMPLATE_LOCK,          /* over all of Apple's lock screens */
     CORE_TEMPLATES
 };
 
@@ -301,6 +302,8 @@ enum core_template {
 #define CORE_CANVAS_FACTORY "RVXScreen"
 
 uint32_t core_template(enum core_template kind);
+/* The same without building it: 0 before. */
+uint32_t core_template_built(enum core_template kind);
 uint32_t core_pane_template(void);
 /* A copy of a stock template's views, then of `second`'s when set, under new
  * ids and built as a template; view `replaced` (-1 for none) becomes the Games
