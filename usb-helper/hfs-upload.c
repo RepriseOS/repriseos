@@ -533,7 +533,6 @@ int hfs_upload_exists(const char *path)
 struct list_context {
     uint32_t parent;
     hfs_list_file visit;
-    void *arg;
 };
 
 static int list_file(const uint8_t *rec, unsigned bytes, void *arg)
@@ -577,16 +576,16 @@ static int list_file(const uint8_t *rec, unsigned bytes, void *arg)
         used += n;
     }
     name[used] = 0;
-    return ctx->visit(name, rec + key + 88, ctx->arg);
+    return ctx->visit(name, rec + key + 88);
 }
 
-int hfs_upload_list(const char *folder, hfs_list_file visit, void *arg)
+int hfs_upload_list(const char *folder, hfs_list_file visit)
 {
     const uint8_t *value;
     int rc = walk_path(folder, false, true, &value);
     if (rc != 1)
         return rc;
-    struct list_context ctx = {u32(value + 8), visit, arg};
+    struct list_context ctx = {u32(value + 8), visit};
     return visit_leaves(list_file, &ctx);
 }
 

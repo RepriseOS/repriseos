@@ -48,7 +48,8 @@ impl Bulk {
                     return Ok(inventory);
                 }
                 1 => "/Reprise/Extensions",
-                2 => "/Revola/Extensions",
+                // Helpers through 0.5.5 also list /Revola/Extensions as folder 2.
+                2 => continue,
                 _ => return Err(invalid("Invalid extension inventory folder")),
             };
             let string = |field: &[u8]| -> Result<String> {

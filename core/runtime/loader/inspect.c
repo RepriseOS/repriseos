@@ -364,7 +364,6 @@ RVX_BOOT void rvx_find_packages(void)
 {
     rvx_boot_files_begin();
     scan(&rvx_packages, "/Reprise/Extensions");
-    scan(&rvx_packages, "/Revola/Extensions");
     Pkg **rejected = &rvx_rejected;
     for (Pkg **link = &rvx_packages; *link;) {
         Pkg *p = *link;

@@ -594,10 +594,7 @@ fn removal_result_reports_deleted_and_remaining_entries() {
     assert!(report.companion && report.firmware && report.staged_uploads);
     assert!(!report.extensions && report.extensions_left);
     assert!(!report.companion_left && !report.firmware_left && !report.staged_uploads_left);
-    assert_eq!(
-        report.leftovers(),
-        ["/Reprise, /Revola/Extensions, /Revola/Data or /themes"]
-    );
+    assert_eq!(report.leftovers(), ["/Reprise or /themes"]);
     put(&mut raw, 28, 15);
     assert!(super::removal_report(&raw).unwrap().leftovers().is_empty());
     put(&mut raw, 28, 0);

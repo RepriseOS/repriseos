@@ -14,13 +14,12 @@
 uint32_t (reprise_legacy_preference)(uint32_t key, void *data, uint32_t capacity);
 
 /* Whether an installed extension runs, or why it stopped. The core reads
- * every .rvx file in /Reprise/Extensions and /Revola/Extensions at boot. It
- * starts extensions in path order, loading their libraries first. RUNNING
- * includes packages yet to start and unused libraries. Check
- * reprise_extension_loaded for the actual load state. A file
- * it refuses has no manifest. Its category is NONE, its kind is EXTENSION, it
- * has a path and at most an id, and its state is NO_MEMORY or one from
- * INCOMPATIBLE to DUPLICATE. */
+ * every .rvx file in /Reprise/Extensions at boot. It starts extensions in path
+ * order, loading their libraries first. RUNNING includes packages yet to start
+ * and unused libraries. Check reprise_extension_loaded for the actual load
+ * state. A file it refuses has no manifest. Its category is NONE, its kind is
+ * EXTENSION, it has a path and at most an id, and its state is NO_MEMORY or one
+ * from INCOMPATIBLE to DUPLICATE. */
 enum reprise_extension_state {
     REPRISE_EXTENSION_RUNNING,
     REPRISE_EXTENSION_CONFLICT,       /* `holder` (NULL: the core) holds a content

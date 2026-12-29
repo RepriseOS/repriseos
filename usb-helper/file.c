@@ -269,18 +269,16 @@ static void remove_tree(size_t length, unsigned depth)
     }
 }
 
-/* The folders the installer created: /Reprise, and the extension folders releases
-   through 0.4.0 kept under /Revola. Each goes with everything below it. */
-static const char *const folders[] = {"/Reprise", "/Revola/Extensions", "/Revola/Data"};
-/* The theme packs releases through 0.4.0 read. Their folders go once they are empty;
-   /Revola and /themes likewise, so anything else there stays. */
+/* The folder the installer created. It goes with everything below it. */
+#define INSTALLATION "/Reprise"
+/* The theme packs releases through 0.4.0 read. Their folders go once they are empty,
+   so anything else there stays. */
 static const char *const theme_packs[] = {"/themes/default/theme.bin",
                                           "/themes/dark/theme.bin"};
 static const char *const parents[] = {
-    "/Reprise/Firmware", "/Reprise",        "/Revola/Extensions", "/Revola/Data",
-    "/Revola",           "/themes/default", "/themes/dark",       "/themes"};
+    "/Reprise/Firmware", INSTALLATION, "/themes/default", "/themes/dark", "/themes"};
 
-/* existing_files bits 0-3 report what was deleted: companion, firmware, the folders and
+/* existing_files bits 0-3 report what was deleted: companion, firmware, /Reprise and the
    theme packs, staged uploads; bits 4-7 report the same four when something of them
    remains. Missing entries are neither. The firmware files go last: as long as they
    exist the RepriseOS bootloader still boots, and the host restores Apple's bootloader
@@ -290,12 +288,10 @@ static void remove_installation(void)
     uint32_t *bits = &STORAGE_RESULT->existing_files;
     writes_enabled = true;
     bool had = false, left = false;
-    for (unsigned i = 0; i < 3; ++i) {
-        strcpy(tree, folders[i]);
-        if (dir_exists(tree)) {
-            had = true;
-            remove_tree(strlen(tree), 0);
-        }
+    strcpy(tree, INSTALLATION);
+    if (dir_exists(tree)) {
+        had = true;
+        remove_tree(strlen(tree), 0);
     }
     for (unsigned i = 0; i < 2; ++i)
         if (file_exists(theme_packs[i])) {
@@ -306,8 +302,8 @@ static void remove_installation(void)
     for (unsigned i = 0; i < 4; ++i)
         if (file_exists(firmware_files[i]))
             *bits |= remove(firmware_files[i]) ? 16u << (i & 1) : 1u << (i & 1);
-    for (unsigned i = 0; i < 8; ++i)
-        if (dir_exists(parents[i]) && rmdir(parents[i]) && i < 4)
+    for (unsigned i = 0; i < 5; ++i)
+        if (dir_exists(parents[i]) && rmdir(parents[i]) && i < 2)
             left = true;
     if (had)
         *bits |= left ? 64 : 4;
@@ -331,6 +327,7 @@ static void remove_extension(void)
 /* A number and a line break follow. */
 #define OFFERED_RECEIPT "/Reprise/Firmware/default-extensions.done"
 #define OFFERED_DATA "RepriseOS default extensions "
+#define EXTENSION_FOLDER "/Reprise/Extensions"
 #define MAX_EXTENSIONS 200
 _Static_assert((MAX_EXTENSIONS + 1) * sizeof(struct extension_entry) <= UPLOAD_CHUNK,
                "inventory must fit the shared upload buffer");
@@ -350,11 +347,6 @@ static uint32_t little(const uint8_t *p)
     return p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) |
            ((uint32_t)p[3] << 24);
 }
-
-struct inventory_folder {
-    const char *path;
-    unsigned number;
-};
 
 static void inventory_identity(struct extension_entry *entry, uint64_t bytes,
                                uint32_t hash)
@@ -401,9 +393,8 @@ static void inventory_identity(struct extension_entry *entry, uint64_t bytes,
     }
 }
 
-static int inventory_file(const char *name, const uint8_t *fork, void *context)
+static int inventory_file(const char *name, const uint8_t *fork)
 {
-    struct inventory_folder *folder = context;
     size_t len = strlen(name);
     if (len < 5 || strcasecmp(name + len - 4, ".rvx") || !strncmp(name, "._", 2))
         return 0;
@@ -412,7 +403,7 @@ static int inventory_file(const char *name, const uint8_t *fork, void *context)
     struct extension_entry *entry = &EXTENSIONS[extension_count++];
     memset(entry, 0, sizeof *entry);
     memcpy(entry->name, name, len + 1);
-    entry->folder = folder->number;
+    entry->folder = 1;
     int input = -1, rc = 0;
     uint64_t bytes;
     if (fork) {
@@ -420,11 +411,8 @@ static int inventory_file(const char *name, const uint8_t *fork, void *context)
         for (unsigned i = 0; i < 8; i++)
             bytes = (bytes << 8) | fork[i];
     } else {
-        char path[256];
-        size_t parent = strlen(folder->path);
-        memcpy(path, folder->path, parent);
-        path[parent] = '/';
-        memcpy(path + parent + 1, name, len + 1);
+        char path[256] = EXTENSION_FOLDER "/";
+        memcpy(path + sizeof EXTENSION_FOLDER, name, len + 1);
         input = open(path, O_RDONLY);
         if (input < 0)
             return -358;
@@ -510,28 +498,23 @@ static int inventory_extensions(bool mac)
     int offered = offered_defaults(mac);
     if (offered < 0)
         return offered;
-    struct inventory_folder folders[] = {{"/Reprise/Extensions", 1},
-                                         {"/Revola/Extensions", 2}};
-    for (unsigned i = 0; i < 2; ++i) {
-        struct inventory_folder *folder = &folders[i];
-        int rc = 0;
-        if (mac)
-            rc = hfs_upload_list(folder->path, inventory_file, folder);
-        else if (dir_exists(folder->path)) {
-            DIR *dir = opendir(folder->path);
-            if (!dir)
-                return -358;
-            struct DIRENT *ent;
-            while ((ent = readdir(dir)) && !rc) {
-                if (!(dir_get_info(dir, ent).attribute & ATTR_DIRECTORY))
-                    rc = inventory_file(ent->d_name, NULL, folder);
-            }
-            if (closedir(dir))
-                rc = -358;
+    int rc = 0;
+    if (mac)
+        rc = hfs_upload_list(EXTENSION_FOLDER, inventory_file);
+    else if (dir_exists(EXTENSION_FOLDER)) {
+        DIR *dir = opendir(EXTENSION_FOLDER);
+        if (!dir)
+            return -358;
+        struct DIRENT *ent;
+        while ((ent = readdir(dir)) && !rc) {
+            if (!(dir_get_info(dir, ent).attribute & ATTR_DIRECTORY))
+                rc = inventory_file(ent->d_name, NULL);
         }
-        if (rc)
-            return rc;
+        if (closedir(dir))
+            rc = -358;
     }
+    if (rc)
+        return rc;
     memset(EXTENSIONS + extension_count, 0, sizeof EXTENSIONS[0]);
     EXTENSIONS[extension_count].folder = offered ? 3 : 0;
     EXTENSIONS[extension_count].sdk = (uint32_t)offered;
@@ -544,28 +527,26 @@ static int inventory_extensions(bool mac)
 static int remove_hfs_installation(void)
 {
     uint32_t *bits = &STORAGE_RESULT->existing_files;
-    struct hfs_removal set[9];
-    for (unsigned i = 0; i < 3; ++i)
-        set[i] = (struct hfs_removal){folders[i], true, 0};
+    struct hfs_removal set[7] = {{INSTALLATION, true, 0}};
     for (unsigned i = 0; i < 2; ++i)
-        set[3 + i] = (struct hfs_removal){theme_packs[i], false, 0};
+        set[1 + i] = (struct hfs_removal){theme_packs[i], false, 0};
     for (unsigned i = 0; i < 4; ++i)
-        set[5 + i] = (struct hfs_removal){firmware_files[i], false, 0};
+        set[3 + i] = (struct hfs_removal){firmware_files[i], false, 0};
     writes_enabled = true;
-    int rc = hfs_upload_remove(set, 9);
+    int rc = hfs_upload_remove(set, 7);
     writes_enabled = false;
     if (rc)
         return rc;
     bool had = false, left = false;
-    for (unsigned i = 0; i < 5; ++i) {
+    for (unsigned i = 0; i < 3; ++i) {
         had |= set[i].outcome != 0;
         left |= set[i].outcome == 1;
     }
     if (had)
         *bits |= left ? 64 : 4;
     for (unsigned i = 0; i < 4; ++i)
-        if (set[5 + i].outcome)
-            *bits |= set[5 + i].outcome == 2 ? 1u << (i & 1) : 16u << (i & 1);
+        if (set[3 + i].outcome)
+            *bits |= set[3 + i].outcome == 2 ? 1u << (i & 1) : 16u << (i & 1);
     return 0;
 }
 
