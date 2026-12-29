@@ -26,7 +26,7 @@ for (uint32_t i = 0; rv_photo_album_get(i, &info) == RV_OK; i++)
 - Albums and photos have positions from 0. The positions can change with the event [`library`](events.md). Count again then.
 - The two calls read no disk.
 
-`RV_CONFLICT` means that the library loads or a computer uses the disk. The event `library` does not come for the load at the start. A canvas that gets `RV_CONFLICT` in its draw callback draws again when the photos are there.
+`RV_NOT_READY` means that the library loads or a computer uses the disk. The event `library` does not come for the load at the start. A canvas that gets `RV_NOT_READY` in its draw callback draws again when the photos are there.
 
 ## Pictures
 
@@ -57,10 +57,11 @@ else
 | Returns | When |
 |---|---|
 | `RV_OK` | `bitmap` is the photo |
-| `RV_CONFLICT` | it loads, or the library is not there. The canvas draws again |
+| `RV_NOT_READY` | it loads, or the library is not there. The canvas draws again |
 | `RV_NOT_FOUND` | there is no such photo, or its picture cannot be read |
 | `RV_NO_MEMORY` | no room beside the other pictures of this draw, or on the heap. The canvas does not draw again for it |
-| `RV_BAD_ARGUMENT` | outside a draw callback of the extension, or a wrong size |
+| `RV_BAD_CONTEXT` | outside a draw callback of the extension |
+| `RV_BAD_ARGUMENT` | a wrong size |
 
 `bitmap` is NULL with every result other than `RV_OK`.
 

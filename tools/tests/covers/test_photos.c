@@ -73,8 +73,8 @@ int main(void)
     RV_FIELD(browser, MediaBrowser_photo_databases, void *) = database;
     RV_FIELD(database, ArtworkDatabase_album_count, u32) = 3;
     open_gate = 0;
-    assert(rv_photo_album_count(&count) == RV_CONFLICT && !count && awaits == 1);
-    assert(rv_photo_album_get(0, &info) == RV_CONFLICT && awaits == 2);
+    assert(rv_photo_album_count(&count) == RV_NOT_READY && !count && awaits == 1);
+    assert(rv_photo_album_get(0, &info) == RV_NOT_READY && awaits == 2);
     open_gate = 1;
 
     /* No photos: no database, or one without an album. */

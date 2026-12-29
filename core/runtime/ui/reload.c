@@ -163,7 +163,7 @@ static int ready(void)
 static int reload(Pkg *p, const char *title)
 {
     if (!ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     copy_title(title ? title : "");
     if (rvx_open_core(&loading, NULL, NULL, 1) != OK)
         return NO_MEMORY;
@@ -217,8 +217,10 @@ int rvx_library_reload_offer(Pkg *p, const char *title, const char *detail,
 {
     if (!p || !title)
         return BAD_ARGUMENT;
-    if (dialog_open() || !ready())
+    if (dialog_open())
         return CONFLICT;
+    if (!ready())
+        return RV_NOT_READY;
     caller = p;
     later = later_;
     later_arg = arg;

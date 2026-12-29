@@ -383,7 +383,7 @@ static int rvx_accessory_open(Pkg *p, const struct rv_accessory_config *config,
     if (s && s->open)
         return s->pkg == p ? CONFLICT : ALREADY_BOUND;
     if (s && (s->sending || s->busy || s->calling))
-        return CONFLICT;
+        return RV_NOT_READY;
     if (!s) {
         u32 bytes = sizeof *s + RX_SLOTS * t->message_bytes + t->state_bytes;
         s = osos_import_alloc(bytes);
@@ -488,7 +488,7 @@ static int rvx_accessory_send(Pkg *p, struct rv_accessory *s, const void *data, 
     }
     rvx_unlock(irq);
     if (!t)
-        return CONFLICT;
+        return RV_NOT_READY;
     accessory_wake(s);
     return OK;
 }
@@ -509,8 +509,10 @@ static void rvx_accessory_claim_tx(Pkg *p, struct rv_accessory *s, int on)
 static int rvx_accessory_reconnect(Pkg *p, struct rv_accessory *s)
 {
     /* UI task only: a transport's restart may start a UI event timer. */
-    if (!owns(p, s) || on_accessory_task())
+    if (!owns(p, s))
         return BAD_ARGUMENT;
+    if (on_accessory_task())
+        return RV_BAD_CONTEXT;
     return s->transport->reconnect ? s->transport->reconnect(s) : RV_UNSUPPORTED;
 }
 

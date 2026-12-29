@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "runtime/internal.h"
+#include "rv_api.h"
 #include "runtime/runtime.h"
 #include "resident/string_equal.h"
 #include "osos.h"
@@ -262,13 +263,15 @@ int reprise_restart(void)
 {
     const struct rvx_trial_calls *trial = rvx_trial_library(0);
     if (!rvx_finish_saves())
-        return CONFLICT;
+        return RV_NOT_READY;
     if (save_failed) {
         save_failed = 0;
-    } else if (reprise_restart_pending()) {
+        return RV_DISK_ERROR;
+    }
+    if (reprise_restart_pending()) {
         if (trial)
             trial->restart();
         reprise_restart_device();
     }
-    return CONFLICT;
+    return NOT_FOUND;
 }

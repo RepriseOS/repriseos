@@ -6,7 +6,7 @@
  * Every time is in local wall-clock seconds since 1970, as in struct rv_alarm. The calls
  * run on the UI task, also in a draw callback. They change nothing and read no disk.
  *
- * RV_CONFLICT while the iPod reads the calendars: after the start, and again after a
+ * RV_NOT_READY while the iPod reads the calendars: after the start, and again after a
  * computer used the disk. Try again in a tick. */
 
 #ifndef RV_CALENDAR_H

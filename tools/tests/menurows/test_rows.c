@@ -209,9 +209,10 @@ int pages_busy(void)
     return busy;
 }
 
+static int lock_screen;
 int rvx_locked(void)
 {
-    return 0;
+    return lock_screen;
 }
 
 int rvx_leave_game(void)
@@ -355,11 +356,14 @@ int main(void)
     rvx_drawing = &f;
     rows_changed();
     assert(redraws == 1);
-    assert(rv_menu_row_select(self, 100) == RV_CONFLICT);
+    assert(rv_menu_row_select(self, 100) == RV_BAD_CONTEXT);
     rvx_drawing = NULL;
     busy = 1;
-    assert(rv_menu_row_select(self, 100) == RV_CONFLICT);
+    assert(rv_menu_row_select(self, 100) == RV_NOT_READY);
     busy = 0;
+    lock_screen = 1;
+    assert(rv_menu_row_select(self, 100) == RV_NOT_READY);
+    lock_screen = 0;
 
     assert(rv_menu_row_select(self, 100) == RV_OK && acted_on == &main_menu &&
            origin == &canvas);

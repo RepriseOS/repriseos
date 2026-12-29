@@ -8,7 +8,7 @@
 | `rv_contact_field(contact, index, &field)` | one field of a contact |
 
 - The contacts come in the order of Extras > Contacts. The setting Sort By decides it. An index holds within one callback.
-- The iPod reads the contacts in the background after the start and after a computer was connected. Until it is done, both calls return `RV_CONFLICT`. Try again in a tick.
+- The iPod reads the contacts in the background after the start and after a computer was connected. Until it is done, both calls return `RV_NOT_READY`. Try again in a tick.
 - The first call after that sorts the contacts.
 - No call reads the disk.
 - The contact that is open on Apple's page stays open.

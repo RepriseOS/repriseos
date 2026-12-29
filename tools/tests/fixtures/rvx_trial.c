@@ -208,7 +208,7 @@ int main(void)
     assert(a->state == 3 && held == a);
     disk_bytes = 0;
     fresh_boot(1);
-    assert(take(a) == CONFLICT && state_of(a) == REPRISE_INTERFACE_NEW);
+    assert(take(a) == RV_DISK_ERROR && state_of(a) == REPRISE_INTERFACE_NEW);
     broken = 0;
 
     /* Another build is new; the old one's state goes. */

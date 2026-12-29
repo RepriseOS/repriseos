@@ -7,7 +7,7 @@
  * the order of Apple's list. The positions change with the event `library`. The calls run
  * on the UI task.
  *
- * RV_CONFLICT while the library loads and while a computer uses the disk. A canvas that
+ * RV_NOT_READY while the library loads and while a computer uses the disk. A canvas that
  * gets it in its draw callback draws again when the photos are there. */
 
 #ifndef RV_PHOTOS_H
@@ -39,11 +39,12 @@ int (rv_photo_album_get)(uint32_t album, struct rv_photo_album *info);
  * the picture stays until the draw callback returns. Photos and covers share 384 KB.
  *
  * RV_OK: *bitmap is the photo. It is NULL with every other result.
- * RV_CONFLICT: it loads. The canvas draws again when that changes.
+ * RV_NOT_READY: it loads. The canvas draws again when that changes.
  * RV_NOT_FOUND: there is no such photo, or its picture cannot be read.
  * RV_NO_MEMORY: no room beside the other pictures of this draw, or on the heap. The canvas
  * does not draw again for it.
- * RV_BAD_ARGUMENT: outside a draw callback of the extension, or a wrong size. */
+ * RV_BAD_CONTEXT: outside a draw callback of the extension.
+ * RV_BAD_ARGUMENT: a wrong size. */
 int (rv_photo_picture_get)(rv_extension_handle self, uint32_t album, uint32_t photo,
                            int size, const void **bitmap);
 

@@ -406,7 +406,7 @@ static void check_startup(void)
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
     rvx_refresh_startup();
     assert(first.disabled && !first.saved_disabled && second.disabled);
-    assert(reprise_restart() == CONFLICT && restarts == 1 && answers == 1);
+    assert(reprise_restart() == RV_NOT_READY && restarts == 1 && answers == 1);
     /* After disk mode the reread saves it: the computer may ask for a restart. */
     held = 1;
     rvx_refresh_startup();
@@ -425,7 +425,7 @@ static void check_startup(void)
     /* A failed save keeps an older pending change from restarting. */
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);
     fake_fail_write = 1;
-    assert(reprise_restart_pending() && reprise_restart() == CONFLICT);
+    assert(reprise_restart_pending() && reprise_restart() == RV_DISK_ERROR);
     assert(restarts == 1 && !first.disabled && second.disabled);
     fake_fail_write = 0;
     assert(reprise_extension_startup_set(0, REPRISE_SWITCH_OFF) == OK);

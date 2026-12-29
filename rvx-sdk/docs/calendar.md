@@ -18,7 +18,7 @@ A text is cut at a character boundary to fit `capacity` with its NUL. The call r
 
 The iPod reads the calendars after the start, and again after a computer used the disk. That runs beside the screen and goes on after your [`ready`](modules.md#the-start). Until it ends:
 
-- `rv_calendar_count`, `rv_calendar_events` and `rv_calendar_todo` return `RV_CONFLICT`. Try again in a tick.
+- `rv_calendar_count`, `rv_calendar_events` and `rv_calendar_todo` return `RV_NOT_READY`. Try again in a tick.
 - `rv_calendar_name` and `rv_calendar_text` give "".
 
 Every read gives new ids. `rv_calendar_text` gives "" for an id from before. After a computer was connected the old calendars answer until the new read starts. Ask for the events again when your screen opens and at the event [`minute`](events.md).

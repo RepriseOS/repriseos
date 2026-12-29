@@ -21,18 +21,18 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 
 The core loads your extension while the iPod reads its preferences. Hooks, settings, files, assets, texts, timers and `rv_stock_screen_replace` work from the start. Apple creates the player, the music library, its settings and the alarms after that. Until then:
 
-- Their calls return `RV_CONFLICT`. `rv_stock_date_time_get` works.
+- Their calls return `RV_NOT_READY`. `rv_stock_date_time_get` works.
 - `rv_alarm_count`, `rv_alarm_tone_count` and `rv_sleep_timer_count` return 0, `rv_sleep_timer_minutes` returns -1 and `rv_alarm_tone_name` gives "".
 - `rv_calendar_name` and `rv_calendar_text` give "". The iPod reads the calendars after `ready`, see [Calendars](calendar.md#while-the-ipod-reads-the-calendars).
 - `rv_player_lock` returns NULL and `rv_player_playing` returns 0.
 
-The iPod reads the [contacts](contacts.md) in the background. Their calls can return `RV_CONFLICT` after `ready` too.
+The iPod reads the [contacts](contacts.md) in the background. Their calls can return `RV_NOT_READY` after `ready` too.
 
-`.ready = fn` in the descriptor runs once when they exist, before the first menu opens. Timers, posts and events come after it, also those started in the module entry. It runs before any screen opens: `rv_ui_push`, `rv_stock_screen_open`, `rv_media_library_reload` and `rv_media_library_reload_offer` return `RV_CONFLICT` in it.
+`.ready = fn` in the descriptor runs once when they exist, before the first menu opens. Timers, posts and events come after it, also those started in the module entry. It runs before any screen opens: `rv_ui_push`, `rv_stock_screen_open`, `rv_media_library_reload` and `rv_media_library_reload_offer` return `RV_NOT_READY` in it.
 
 The first menu waits for `ready`. Start a timer in it for work that takes long. The order between extensions is open: a service of another extension may run before that extension's `ready`. The core refuses a module other than `main` that sets `ready`.
 
-The player and library calls also return `RV_CONFLICT` while a computer uses the iPod's disk. The events `disk-mode` and `library` tell when that ends.
+The player and library calls also return `RV_NOT_READY` while a computer uses the iPod's disk. The events `disk-mode` and `library` tell when that ends.
 
 ## Versions
 
@@ -151,7 +151,7 @@ The core answers the library id `reprise` itself. List it under `required`. `rep
 | `reprise_extension_startup_set(index, state)` | takes `REPRISE_SWITCH_OFF` or `REPRISE_SWITCH_ON` and returns `RV_OK` before the disk has it; `RV_BAD_ARGUMENT` when the extension has no startup switch or for another `state`. A task of the core saves it in `/Reprise/Data/Core/Extensions`. When that fails, `reprise_extension_startup` returns the saved state again |
 | `reprise_extension_pending(index)` | 1 if the choice for extension `index` differs from the state it booted with; 0 for a crashed extension, which stays quarantined |
 | `reprise_restart_pending()` | 1 if any extension has a pending choice |
-| `reprise_restart()` | saves the choices and the settings and restarts the iPod while a change is pending; otherwise `RV_CONFLICT`, also when the choices could not be saved |
+| `reprise_restart()` | saves the choices and the settings and restarts the iPod while a change is pending. `RV_NOT_FOUND` without a pending change, `RV_NOT_READY` while the save waits, `RV_DISK_ERROR` when it failed |
 
 The switch getters and setters share `enum reprise_switch`. `struct reprise_extension` keeps its size. A later fact about an extension comes as its own function.
 

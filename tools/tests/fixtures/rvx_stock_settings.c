@@ -84,14 +84,25 @@ static void fake_SettingsModel_SetBacklightTimer(void *m, uint32_t id)
 static void *fake_PreferencesService_Get(void) { return service; }
 static void *fake_SettingsModel_GetInstance(void) { return model; }
 static int volume_gets;
-static void *fake_Volume_Get(void) { volume_gets++; return player; }
+static uint32_t ceiling(void *v) { (void)v; return 100; }
+static uint8_t volume_methods[0x100];
+static void *volume = volume_methods;
+static void *fake_Volume_Get(void) { volume_gets++; return &volume; }
 static void *fake_MediaPlayer_GetInstance(void) { return player; }
 static void *fake_RadioModel_Get(void) { return radio; }
 static void *fake_DateTimeSettings_Get(void) { return settings; }
 static void *fake_AlarmsService_Get(void) { return alarms; }
 static void *fake_UI_GetResourceService(void) { return service; }
-static void *fake_ScreenLockService_Get(void) { return NULL; }
-static int fake_ScreenLockService_GetLockState(void *s) { (void)s; return 0; }
+static int combination_lock;
+static void *fake_ScreenLockService_Get(void)
+{
+    return combination_lock ? &combination_lock : NULL;
+}
+static int fake_ScreenLockService_GetLockState(void *s)
+{
+    (void)s;
+    return ScreenLockState_Locked;
+}
 static uint32_t fake_Volume_GetLimit(void *v) { (void)v; return 0; }
 static uint32_t fake_PreferencesService_GetBrightness(void *s) { (void)s; return 0; }
 static int fake_SettingsModel_GetLanguageIndex(void *m) { (void)m; return 0; }
@@ -478,14 +489,23 @@ static void test_before_ready(void)
     int32_t v = 7;
     struct rv_time_zone zone;
     struct rv_date_time now = {.year = 2026, .month = 1, .day = 1};
-    assert(rv_stock_setting_get(RV_STOCK_SETTING_CLOCK_24H, &v) == RV_CONFLICT);
-    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_CLOCK_24H, 1) == RV_CONFLICT);
-    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == RV_CONFLICT);
-    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 1) == RV_CONFLICT);
-    assert(rv_stock_date_time_set(NULL, &now) == RV_CONFLICT);
-    assert(rv_stock_time_zone(2, &zone) == RV_CONFLICT);
+    assert(rv_stock_setting_get(RV_STOCK_SETTING_CLOCK_24H, &v) == RV_NOT_READY);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_CLOCK_24H, 1) == RV_NOT_READY);
+    assert(rv_stock_menu_item_get(RV_MAIN_PODCASTS, &v) == RV_NOT_READY);
+    assert(rv_stock_menu_item_set(NULL, RV_MAIN_PODCASTS, 1) == RV_NOT_READY);
+    assert(rv_stock_date_time_set(NULL, &now) == RV_NOT_READY);
+    assert(rv_stock_time_zone(2, &zone) == RV_NOT_READY);
     assert(v == 7 && !volume_gets);
     started = 1;
+}
+
+static void test_volume_limit_locked(void)
+{
+    uint32_t (*method)(void *) = ceiling;
+    memcpy(volume_methods + Volume_ceiling_method, &method, sizeof method);
+    combination_lock = 1;
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_VOLUME_LIMIT, 0) == RV_READ_ONLY);
+    combination_lock = 0;
 }
 
 /* Settings > Backlight has no row for 15 s. */
@@ -507,6 +527,7 @@ int main(void)
     test_time_zone();
     test_menu_items();
     test_date_time();
+    test_volume_limit_locked();
     test_backlight();
     int32_t v;
     assert(rvx_stock_setting_get(RV_STOCK_SETTING_LANGUAGE + 1, &v) == BAD_ARGUMENT);

@@ -323,7 +323,7 @@ If the iPod starts again before that, the interface does not run. Apple's menus 
 
 The question also comes after a start with Previous held and after a crash in Apple's code while the interface shows.
 
-`rv_stock_screen_replace` for the Main menu and `rv_ui_renderer_set` return `RV_CONFLICT` when the trial cannot be saved.
+`rv_stock_screen_replace` for the Main menu and `rv_ui_renderer_set` return `RV_DISK_ERROR` when the trial cannot be saved.
 
 While you write an interface, each build that hangs costs one restart: reset the iPod with Menu and Select and copy the next build.
 

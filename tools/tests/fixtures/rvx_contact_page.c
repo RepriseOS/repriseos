@@ -122,7 +122,7 @@ static const char *host_SettingsModel_FormatBytes(void *m, uint64_t bytes)
 int(rv_disk_usage_get)(struct rv_disk_usage *usage)
 {
     (void)usage;
-    return RV_CONFLICT;
+    return RV_NOT_READY;
 }
 
 const void *apple_resource(u32 type, u32 id)

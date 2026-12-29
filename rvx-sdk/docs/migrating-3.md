@@ -321,7 +321,7 @@ No compiler error.
 
 The module entry and the first `setting_changed` run before Apple's player, music library, settings and alarms exist. Until they do:
 
-- The calls for them return `RV_CONFLICT`.
+- The calls for them return `RV_NOT_READY`.
 - `rv_alarm_count` returns 0.
 - `rv_sleep_timer_minutes` returns -1.
 - `rv_player_playing` returns 0.
@@ -353,11 +353,26 @@ static void ready(void)
 RV_DESCRIPTOR(extension, .ready = ready);
 ```
 
-- `rv_ui_push`, `rv_media_library_reload` and `rv_media_library_reload_offer` return `RV_CONFLICT` in `ready`. Call them from a timer.
+- `rv_ui_push`, `rv_media_library_reload` and `rv_media_library_reload_offer` return `RV_NOT_READY` in `ready`. Call them from a timer.
 - A timer started in the module entry runs after `ready`.
 - The first menu waits for `ready`. Do long work in a timer.
 
 [The start](modules.md#the-start) lists what works from the beginning.
+
+### Results that ask for another try
+
+No compiler error. `RV_CONFLICT` means that a thing is in use, or that it changed after you read it. Two results took over its other meanings:
+
+| Returns | Means | Do |
+|---|---|---|
+| `RV_NOT_READY` | the iPod starts, the library or a cover loads, a computer uses the disk, or a send queue is full | make the same call later |
+| `RV_BAD_CONTEXT` | the call does not work from this callback | call it from another one |
+
+- Search your code for `RV_CONFLICT`. Code that tries again on it checks for `RV_NOT_READY`.
+- `rv_alarm_set` and `rv_alarm_remove` return `RV_READ_ONLY` for a calendar alarm.
+- `rv_stock_setting_set` returns `RV_READ_ONLY` for the Volume Limit while the combination lock is set.
+- `rv_cover_get` outside a draw callback and `rv_accessory_reconnect` in an accessory callback return `RV_BAD_CONTEXT`.
+- The headers name the results of each call.
 
 ### Closing a screen
 
@@ -404,7 +419,7 @@ No compiler error.
 - The first draw can come before `opened`. Allocate what it shows in [`prepare`](ui.md#preparing-a-screen).
 - A row's `.data` reaches the screen it opens as `ctx->arg`. `arg` is NULL for a row without it.
 - `released` runs once for each push that returned `RV_OK`. Free `arg` yourself after any other result.
-- `rv_ui_push` returns `RV_CONFLICT` in a draw callback, while the iPod is locked, over a lock screen and before the first screen is open. Try again later.
+- `rv_ui_push` returns `RV_NOT_READY` while the iPod is locked, over a lock screen and before the first screen is open. Try again later. It returns `RV_BAD_CONTEXT` in a draw callback.
 
 ```c
 struct page *page = rv_alloc(self, sizeof *page);

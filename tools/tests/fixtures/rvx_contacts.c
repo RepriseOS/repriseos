@@ -298,15 +298,15 @@ static void test_load(void)
     /* From the start the byte is set and there is no model. */
     loading = 1;
     instance = NULL;
-    assert(rv_contact_count(&count) == RV_CONFLICT);
-    assert(rv_contact_field(0, 0, &field) == RV_CONFLICT);
+    assert(rv_contact_count(&count) == RV_NOT_READY);
+    assert(rv_contact_field(0, 0, &field) == RV_NOT_READY);
     loading = 0;
-    assert(rv_contact_count(&count) == RV_CONFLICT);
-    assert(rv_contact_field(0, 0, &field) == RV_CONFLICT);
+    assert(rv_contact_count(&count) == RV_NOT_READY);
+    assert(rv_contact_field(0, 0, &field) == RV_NOT_READY);
     loading = 1;
     instance = model;
-    assert(rv_contact_count(&count) == RV_CONFLICT);
-    assert(rv_contact_field(0, 0, &field) == RV_CONFLICT);
+    assert(rv_contact_count(&count) == RV_NOT_READY);
+    assert(rv_contact_field(0, 0, &field) == RV_NOT_READY);
     assert(count == 77 && !sorts);
     loading = 0;
     assert(rv_contact_count(&count) == RV_OK && count == PEOPLE && sorts == 1);
@@ -352,7 +352,7 @@ static void test_lifetime(void)
     assert(rv_contact_field(6, 4, &kept) == RV_OK);
     assert(rv_contact_count(&count) == RV_OK);
     loading = 1;
-    assert(rv_contact_field(6, 5, &other) == RV_CONFLICT);
+    assert(rv_contact_field(6, 5, &other) == RV_NOT_READY);
     loading = 0;
     assert(!strcmp(kept.label, "Mobile:") && !strcmp(kept.value, "1"));
     for (u32 i = 0; i < 10; i++)

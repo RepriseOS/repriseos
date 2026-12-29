@@ -61,9 +61,9 @@ int main(void)
     struct rv_disk_usage u = {.size = sizeof u};
     app_pointer = app;
     RV_FIELD(app, App_disk_mode_state, uint8_t) = DiskModeState_Idle;
-    assert(rv_disk_usage_get(&u) == RV_CONFLICT); /* no library yet */
+    assert(rv_disk_usage_get(&u) == RV_NOT_READY); /* no library yet */
     RV_FIELD(app, App_browser, void *) = browser;
-    assert(rv_disk_usage_get(&u) == RV_CONFLICT && !u.total);
+    assert(rv_disk_usage_get(&u) == RV_NOT_READY && !u.total);
     RV_FIELD(browser, MediaBrowser_preferences, void *) = browser;
     assert(rv_disk_usage_get(&u) == RV_OK && u.size == sizeof u);
     assert(u.total == 1000 && u.free == 100 && u.audio == 300 && u.video == 200 &&
@@ -76,9 +76,9 @@ int main(void)
     assert(rv_disk_usage_get(NULL) == RV_BAD_ARGUMENT);
     u.size++;
     RV_FIELD(app, App_disk_mode_state, uint8_t) = DiskModeState_Idle + 1;
-    assert(rv_disk_usage_get(&u) == RV_CONFLICT);
+    assert(rv_disk_usage_get(&u) == RV_NOT_READY);
     RV_FIELD(app, App_disk_mode_state, uint8_t) = DiskModeState_Idle;
     ready = 0;
-    assert(rv_disk_usage_get(&u) == RV_CONFLICT);
+    assert(rv_disk_usage_get(&u) == RV_NOT_READY);
     return 0;
 }

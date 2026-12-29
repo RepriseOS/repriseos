@@ -77,10 +77,9 @@ enum rv_file_when {
 
 enum rv_result {
     RV_OK,
-    RV_CONFLICT,   /* a replace handler meets another handler, or the site is exclusive;
-                      the music library is busy; a file is open elsewhere or its
-                      handle is in use; the iPod is still starting: call again from the
-                      descriptor's `ready` */
+    RV_CONFLICT,   /* it is in use: a site has a handler, a file is open, a session of
+                      this extension is open. Or it changed after you read it, as the
+                      queue behind an index */
     RV_NO_MEMORY,
     RV_NOT_BOUND,
     RV_BAD_SITE,   /* no site with that id in this core */
@@ -91,7 +90,14 @@ enum rv_result {
                          the asset provider */
     RV_UNSUPPORTED,   /* this core does not do that */
     RV_DISK_ERROR,
-    RV_READ_ONLY,     /* a file, a place or a queue that cannot be changed */
+    RV_READ_ONLY,     /* a file, a place, a queue, an alarm or a setting that cannot be
+                         changed */
+    RV_NOT_READY,     /* too early or busy: the iPod starts, the music library or a cover
+                         loads, a computer uses the disk, a send queue is full. The
+                         same call works later: from the descriptor's `ready`, a
+                         timer or the next draw */
+    RV_BAD_CONTEXT,   /* the call does not work from this callback, such as a push from a
+                         draw */
 };
 
 enum rv_hook_mode {
@@ -483,7 +489,7 @@ void (rv_gfx_title_bar)(const struct rv_title_bar *bar);
  * outside it is clipped away, so a canvas may skip it. */
 const struct rv_rect *(rv_gfx_clip)(void);
 /* Copies what this draw has painted in `rect` as RGB565, row after row, for a
- * picture that fades into it. RV_CONFLICT outside a draw and RV_BAD_ARGUMENT
+ * picture that fades into it. RV_BAD_CONTEXT outside a draw and RV_BAD_ARGUMENT
  * when part of `rect` lies outside rv_gfx_clip: `pixels` stay as they were. */
 int (rv_gfx_read)(const struct rv_rect *rect, uint16_t *pixels)
     __attribute__((warn_unused_result));
@@ -939,7 +945,7 @@ struct rv_descriptor {
     void (*event)(uint32_t event, uint32_t value);
     /* Once per start of the iPod, when Apple's software is up and the music
      * library is loaded: before the first screen opens and before any timer,
-     * post or event. Calls that return RV_CONFLICT while the iPod starts work
+     * post or event. Calls that return RV_NOT_READY while the iPod starts work
      * from here on. rv_ui_push, rv_stock_screen_open and the
      * library reload need an open screen and still return it. The first
      * menu waits for this callback: put long work in a timer. The main
@@ -1018,8 +1024,8 @@ int (rv_setting_flush)(rv_extension_handle self);
 /* Apple's own settings, each with the values below. A set changes
  * the setting as Settings does, updates Settings' rows and is saved before
  * sleep. RV_BAD_ARGUMENT for an unknown id or a value outside its range, also
- * for a set of VOLUME_CEILING; RV_CONFLICT for a Volume Limit change while
- * the combination lock is on and before `ready`; RV_NOT_FOUND when Apple holds
+ * for a set of VOLUME_CEILING; RV_READ_ONLY for a Volume Limit change while
+ * the combination lock is on; RV_NOT_READY before `ready`; RV_NOT_FOUND when Apple holds
  * a value the list lacks. UI task. */
 enum rv_stock_setting {
     RV_STOCK_SETTING_NONE,
@@ -1065,9 +1071,9 @@ int (rv_stock_setting_set)(rv_extension_handle self, enum rv_stock_setting setti
  * 1970. A change works as the alarm screen does, and the alarms are saved
  * before sleep. rv_alarm_add writes the new alarm's index to `index`, which
  * may be NULL. RV_BAD_ARGUMENT for an index or field out of range;
- * RV_CONFLICT for a change of a calendar alarm, which comes from a synced
- * calendar and is read only, while Apple's alarm screen edits an alarm and
- * before `ready`, when rv_alarm_count is 0;
+ * RV_READ_ONLY for a change of a calendar alarm, which comes from a synced
+ * calendar; RV_CONFLICT while Apple's alarm screen edits an alarm;
+ * RV_NOT_READY before `ready`, when rv_alarm_count is 0;
  * RV_NO_MEMORY when rv_alarm_add cannot create the alarm. UI task.
  *
  * An index holds within one callback. A ringing alarm leaves the list until
@@ -1099,7 +1105,7 @@ uint32_t (rv_alarm_tone_name)(int index, char *out, uint32_t capacity);
 /* The Sleep Timer of Extras > Alarms: its choices (0 is Off), each one's
  * minutes, the choice set and its minutes left (0 while Off), and a new
  * choice, which starts the countdown. RV_BAD_ARGUMENT for a choice out of
- * range; rv_sleep_timer_minutes returns -1 for one. RV_CONFLICT, a count of 0
+ * range; rv_sleep_timer_minutes returns -1 for one. RV_NOT_READY, a count of 0
  * and -1 before `ready`. UI task. */
 int (rv_sleep_timer_count)(void);
 int (rv_sleep_timer_minutes)(int choice);
@@ -1110,7 +1116,7 @@ int (rv_sleep_timer_set)(rv_extension_handle self, int choice);
  * RV_MUSIC_ id (rv_menus.h): 0 hidden, 1 shown. A set works as
  * Settings > Main Menu or Music Menu does. RV_BAD_ARGUMENT for another id or
  * a value other than 0 and 1; RV_UNSUPPORTED for an item this iPod keeps no
- * saved setting for, such as Rentals; RV_CONFLICT before `ready`. UI task. */
+ * saved setting for, such as Rentals; RV_NOT_READY before `ready`. UI task. */
 int (rv_stock_menu_item_get)(uint32_t item, int32_t *shown);
 int (rv_stock_menu_item_set)(rv_extension_handle self, uint32_t item, int32_t shown);
 
@@ -1125,7 +1131,7 @@ struct rv_date_time {
     uint8_t weekday; /* 0 Sunday to 6 Saturday; a set ignores it */
 };
 /* A set works as Settings > Date & Time does. RV_BAD_ARGUMENT for NULL or a
- * date that does not exist, RV_CONFLICT for a set before `ready`. UI task. */
+ * date that does not exist, RV_NOT_READY for a set before `ready`. UI task. */
 int (rv_stock_date_time_get)(struct rv_date_time *now);
 int (rv_stock_date_time_set)(rv_extension_handle self, const struct rv_date_time *now);
 
@@ -1138,7 +1144,7 @@ struct rv_time_zone {
                                 6 North America, 7 Pacific, 8 South America */
 };
 /* RV_BAD_ARGUMENT for NULL or a row of RV_STOCK_TIME_ZONE_COUNT and up;
- * RV_NO_MEMORY when the heap cannot hold Apple's zone list; RV_CONFLICT before
+ * RV_NO_MEMORY when the heap cannot hold Apple's zone list; RV_NOT_READY before
  * `ready`. UI task. */
 int (rv_stock_time_zone)(int32_t row, struct rv_time_zone *zone);
 
@@ -1216,8 +1222,8 @@ int (rv_ui_post)(rv_extension_handle self, void (*callback)(void *arg), void *ar
 /* Screens by id, from code on the UI task: rows, timers, hooks there.
  * rv_ui_push opens one above the top screen, loading the screen's module
  * first; `arg` reaches the screen's callbacks as ctx->arg. RV_NOT_FOUND
- * for an unknown id, RV_CONFLICT inside a draw callback, while the iPod is locked,
- * over a lock screen and before the first screen is open. rv_ui_pop closes the extension's top screen;
+ * for an unknown id, RV_BAD_CONTEXT inside a draw callback, RV_NOT_READY while the iPod
+ * is locked, over a lock screen and before the first screen is open. rv_ui_pop closes the extension's top screen;
  * a screen another one covers closes when it is on top again. When rv_ui_push asks for it before that, its `closed` and `released`
  * run and a new one opens. rv_ui_pop takes no screen id: code that closes one
  * screen from a timer or an event calls rv_ui_close.
@@ -1669,13 +1675,13 @@ int (rv_media_menu_row_select)(rv_extension_handle self, uint32_t index);
  * the draw callback returns.
  *
  * RV_OK: *bitmap is the cover.
- * RV_CONFLICT: it loads, or the music library is not there yet. *bitmap is Apple's empty
+ * RV_NOT_READY: it loads, or the music library is not there yet. *bitmap is Apple's empty
  * cover. The canvas draws again when that changes.
  * RV_NOT_FOUND: there is none, or it cannot be read. *bitmap is Apple's empty cover.
  * RV_NO_MEMORY: no room beside the other covers of this draw, or on the heap. *bitmap is
  * Apple's empty cover, and the canvas does not draw again for it.
- * RV_BAD_ARGUMENT: outside a draw callback of the extension, or a wrong size. *bitmap is
- * NULL.
+ * RV_BAD_CONTEXT: outside a draw callback of the extension. *bitmap is NULL.
+ * RV_BAD_ARGUMENT: a wrong size. *bitmap is NULL.
  *
  * *bitmap can also be NULL when there is no memory for the empty cover. rv_gfx_bmap draws
  * nothing then. The core keeps the last covers, 384 KB. Two seconds after the canvas was
@@ -1686,7 +1692,7 @@ int (rv_cover_get)(rv_extension_handle self, uint32_t artwork, int size, const v
 /* Apple's music reload, as after disk mode: playback stops, the core's
  * loading screen, titled with the extension's name, shows the load's
  * progress, and the load ends on the main menu. RV_OK when it started;
- * RV_CONFLICT while a sync, disk mode or a load is in progress, while the iPod is
+ * RV_NOT_READY while a sync, disk mode or a load is in progress, while the iPod is
  * locked and before the first screen is open;
  * RV_NO_MEMORY when the loading screen cannot open. */
 int (rv_media_library_reload)(rv_extension_handle self);
@@ -1698,7 +1704,7 @@ int (rv_media_library_reload)(rv_extension_handle self);
  * closes the dialog; Menu closes it without calling `later`. The strings
  * stay the caller's and must live until the dialog closes; when the module
  * or heap block holding them goes the dialog forgets them, and closes when
- * it is on top. RV_OK; RV_CONFLICT while the dialog is open, while the
+ * it is on top. RV_OK; RV_CONFLICT while the dialog is open; RV_NOT_READY while the
  * library is busy, while the iPod is locked or before the first screen is open; RV_NO_MEMORY when it cannot open; RV_BAD_ARGUMENT
  * without `title`. */
 int (rv_media_library_reload_offer)(rv_extension_handle self, const char *title,

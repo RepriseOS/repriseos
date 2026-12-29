@@ -382,7 +382,7 @@ int rv_player_get(struct rv_player_state *out)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     static const uint8_t repeats[] = {
         [MediaPlayerRepeat_Off] = RV_PLAYER_REPEAT_OFF,
         [MediaPlayerRepeat_One] = RV_PLAYER_REPEAT_ONE,
@@ -429,7 +429,7 @@ int rv_player_item(int32_t index, struct rv_media_item *item)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     if (index < 0) {
         if (has_track(player))
             NATIVE_CALL(MediaPlayer_GetCurrentItem)(player, out);
@@ -446,7 +446,7 @@ int rv_player_playing_set(rv_extension_handle self, int playing)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     int result = RV_OK;
     if (!playing)
         NATIVE_CALL(MediaPlayer_Pause)(player);
@@ -465,7 +465,7 @@ int rv_player_seek(rv_extension_handle self, uint32_t position_ms)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     if (!has_track(player))
         return unlock(player, RV_NOT_FOUND);
     seek(player, position_ms);
@@ -478,7 +478,7 @@ int rv_player_skip(rv_extension_handle self, int direction)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     if (!has_track(player))
         return unlock(player, RV_NOT_FOUND);
     if (direction > 0)
@@ -500,7 +500,7 @@ int rv_player_order_set(rv_extension_handle self, int shuffle, int repeat)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     if (!player_list(player))
         return unlock(player, RV_NOT_FOUND);
     int result = RV_OK;
@@ -526,7 +526,7 @@ int rv_player_volume_set(rv_extension_handle self, uint32_t level)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     unlock(player, RV_OK);
     NATIVE_CALL(App_ApplyVolume)(*(void **)ADDR_App, level);
     return RV_OK;
@@ -539,7 +539,7 @@ int rv_player_play(rv_extension_handle self, const struct rv_media_selection *li
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     struct player_source source;
     struct player_plan plan;
     int result = player_source_from_selection(&source, list, 0);
@@ -559,7 +559,7 @@ int rv_queue_play(rv_extension_handle self, uint32_t index, uint32_t position_ms
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     int result = RV_OK;
     if (generation != player_queue_sync(&queue, player))
         result = RV_CONFLICT;
@@ -578,7 +578,7 @@ int rv_queue_insert(rv_extension_handle self, const struct rv_media_selection *i
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     struct player_source source;
     int result = player_source_from_selection(&source, items, 1);
     if (result == RV_OK && (flags & RV_QUEUE_ONCE) && !watch(player))
@@ -598,7 +598,7 @@ int rv_queue_remove(rv_extension_handle self, uint32_t index, uint32_t count,
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     return edited(player,
                   player_queue_remove(&queue, player, index, count, generation));
 }
@@ -610,7 +610,7 @@ int rv_queue_move(rv_extension_handle self, uint32_t from, uint32_t to,
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     return edited(player, player_queue_move(&queue, player, from, to, generation));
 }
 
@@ -620,7 +620,7 @@ int rv_queue_clear(rv_extension_handle self, uint32_t generation)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     return edited(player, player_queue_clear(&queue, player, generation));
 }
 
@@ -628,7 +628,7 @@ int rv_queue_entry_get(uint32_t index, struct rv_queue_entry *out)
 {
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     return unlock(player, player_queue_entry_get(&queue, player, index, out));
 }
 
@@ -638,7 +638,7 @@ int rv_queue_index_of(uint32_t id, uint32_t *index, uint32_t *generation)
         return RV_BAD_ARGUMENT;
     void *player = lock();
     if (!player)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     if (generation)
         *generation = player_queue_sync(&queue, player);
     return unlock(player, player_queue_index_of(player, id, index));
@@ -673,7 +673,7 @@ int rv_media_records_get(struct rv_media_records *out)
         return RV_BAD_ARGUMENT;
     void *data = track_data();
     if (!data)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     const void *first = RV_FIELD(data, TrackData_records, const void *);
     *out = (struct rv_media_records){
         .size = sizeof *out,
@@ -694,7 +694,7 @@ int rv_media_record_item(const void *record, struct rv_media_item *item)
         return RV_BAD_ARGUMENT;
     void *data = track_data();
     if (!data)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     if (RV_FIELD(record, MediaRecord_track_data, void *) != data)
         return RV_NOT_FOUND;
     NATIVE_CALL(MediaItem_InitFromRecord)(out, (void *)record, 0);

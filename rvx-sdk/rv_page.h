@@ -93,7 +93,7 @@ enum rv_page_text {
  * One extension at a time: RV_ALREADY_BOUND while another one draws them.
  *
  * RV_NOT_FOUND without such a canvas, RV_BAD_ARGUMENT for no or unknown kinds.
- * RV_CONFLICT when the core cannot save that the interface is on trial
+ * RV_DISK_ERROR when the core cannot save that the interface is on trial
  * (docs/interface.md, Trial start), RV_NO_MEMORY without memory for the trial.
  * Screens then keep the stock look.
  *
@@ -140,8 +140,8 @@ struct rv_disk_usage {
 };
 /* Set `size` before the call. The sizes are those of the last library load, `free` the
  * one the iPod read last. The first call after the start can read the disk: make it
- * outside a draw callback. RV_BAD_ARGUMENT for a small `size`, RV_CONFLICT while the music
- * library loads. UI task. */
+ * outside a draw callback. RV_BAD_ARGUMENT for a small `size`, RV_NOT_READY before `ready`,
+ * while the music library loads and in disk mode. UI task. */
 int (rv_disk_usage_get)(struct rv_disk_usage *usage);
 
 /* Does what choosing one of Apple's rows does: opens its screen over the one on
@@ -155,9 +155,9 @@ int (rv_disk_usage_get)(struct rv_disk_usage *usage);
  * (rv_menu_row_select opens that), for RV_MAIN_NOW_PLAYING while nothing plays, and
  * for Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks,
  * Podcasts, Movies, TV Shows, Rentals and Music Videos without such items.
- * RV_CONFLICT in a draw callback, in `covered` while another of these screens opens,
- * while the music library loads, while the iPod is locked, over a lock screen and before
- * the first screen is open. */
+ * RV_BAD_CONTEXT in a draw callback and in `covered` while another of these screens
+ * opens. RV_NOT_READY while the music library loads, while the iPod is locked, over a
+ * lock screen and before the first screen is open. */
 int (rv_stock_screen_open)(rv_extension_handle self, uint32_t item);
 
 /* The rows of one of Apple's menus, in the order of Apple's list: those shown now of
@@ -180,8 +180,8 @@ int (rv_menu_row)(rv_extension_handle self, enum rv_menu menu, uint32_t index,
  * Apple or of an extension. An action gets Apple's Main menu in ctx->controller.
  *
  * RV_NOT_FOUND for a row that is not shown now: rv_stock_screen_open opens Apple's
- * hidden ones. For Apple's rows also RV_NOT_FOUND and RV_CONFLICT in the cases of
- * rv_stock_screen_open. UI task. */
+ * hidden ones. For Apple's rows also RV_NOT_FOUND in the cases of rv_stock_screen_open.
+ * RV_BAD_CONTEXT and RV_NOT_READY as there. UI task. */
 int (rv_menu_row_select)(rv_extension_handle self, uint32_t item);
 
 /* What an extension shows beside the shuffle icon of Now Playing. */
@@ -263,9 +263,9 @@ enum rv_stock_replaceable {
  * the extension does not have, and for NULL when it does not replace this one.
  * RV_ALREADY_BOUND when another extension replaces it. RV_BAD_ARGUMENT for the Main
  * menu, charging or the idle clock when `screen` is no canvas of the main module.
- * RV_NO_MEMORY and RV_CONFLICT when the core cannot watch Apple's screens, and for the
- * Main menu when it cannot save that the interface is on trial. Apple's screen then
- * stays. UI task. */
+ * RV_NO_MEMORY and RV_CONFLICT when the core cannot watch Apple's screens.
+ * RV_DISK_ERROR for the Main menu when the core cannot save that the interface is on
+ * trial. Apple's screen then stays. UI task. */
 int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_replaceable which,
                               const char *screen);
 

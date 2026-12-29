@@ -227,7 +227,7 @@ static int acquire(void)
     /* Extensions load before Apple creates the App: no disk mode then. */
     void *app = *(void **)ADDR_App;
     if (app && RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
-        return CONFLICT;
+        return RV_NOT_READY;
     if (picker || holder)
         return OK;
     int result = rvx_bind_core(gates);

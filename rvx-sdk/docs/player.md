@@ -2,7 +2,7 @@
 
 `rv_player.h` reads and controls Apple's player and its queue. It is the core library `player`: import a call and the core loads the library with your extension. It takes 7.6 KB once for all extensions. For one value, such as whether music plays, the inline helpers of [`rv_media.h`](media.md) need no library.
 
-Every call runs on the UI task and takes the player's lock itself. A call returns `RV_CONFLICT` while the library reloads, in disk mode and before the extension's [`ready`](modules.md#the-start).
+Every call runs on the UI task and takes the player's lock itself. A call returns `RV_NOT_READY` while the library reloads, in disk mode and before the extension's [`ready`](modules.md#the-start).
 
 ## State
 
@@ -108,7 +108,8 @@ A change made right after a song has started waits until the song has loaded. A 
 | Returns | When |
 |---|---|
 | `RV_OK` | done |
-| `RV_CONFLICT` | the library is busy, the iPod is starting, or `generation` has passed |
+| `RV_NOT_READY` | the library is busy, or the iPod is starting |
+| `RV_CONFLICT` | `generation` has passed, or the player refuses to start the song |
 | `RV_NOT_FOUND` | nothing plays, or the entry has left the queue |
 | `RV_READ_ONLY` | the queue cannot be changed |
 | `RV_UNSUPPORTED` | nothing in the selection can play, or the queue's order is fixed |

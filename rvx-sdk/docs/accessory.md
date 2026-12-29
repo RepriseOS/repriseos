@@ -42,7 +42,7 @@ The config's two `claims` pick the messages the extension receives. Each rule ho
 |---|---|
 | Claimed message | 4096 bytes (`RV_ACCESSORY_MESSAGE_BYTES`). A message is dropped when its middle reports pass that size, and arrives cut to it when only its last report does |
 | Waiting messages | 4; while all four wait, the report that filled the last one waits for its status stage |
-| Send | 1024 bytes, 4 queued; `RV_CONFLICT` when the queue is full |
+| Send | 1024 bytes, 4 queued; `RV_NOT_READY` when the queue is full |
 
 A message carries the zero padding of its last report. The protocol's own length field marks its end.
 
@@ -153,7 +153,7 @@ Some cars select the disk configuration first and then send a vendor request tha
 
 With the flag, the iPod enters disk mode at the computer's first disk command. An extension that picks the USB connection gets `RV_USB_EVENT_COMPUTER` at that command instead, see [usb.md](usb.md). A connected USB function keeps its connection when the host sends a `vendor` request. In a car that gets the switch, Now Playing stays up.
 
-Close restarts the USB connection after a switch, and the iPod offers the disk again. An open within half a second of a close during the switch can return `RV_CONFLICT`.
+Close restarts the USB connection after a switch, and the iPod offers the disk again. An open within half a second of a close during the switch can return `RV_NOT_READY`.
 
 Set the flag when `rv_accessory_capabilities` has `RV_ACCESSORY_CAPABILITY_SWITCH_ON_VENDOR`. A core without it refuses the open with `RV_UNSUPPORTED`.
 

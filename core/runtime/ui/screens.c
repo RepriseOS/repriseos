@@ -612,8 +612,10 @@ int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
 
 int rvx_push(Pkg *p, const char *id, void *arg)
 {
-    if (rvx_drawing || !rvx_top_controller() || rvx_locked())
-        return CONFLICT;
+    if (rvx_drawing)
+        return RV_BAD_CONTEXT;
+    if (!rvx_top_controller() || rvx_locked())
+        return RV_NOT_READY;
     return rvx_open(p, id, arg, rvx_origin ? rvx_origin->controller : NULL);
 }
 

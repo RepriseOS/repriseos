@@ -13,7 +13,7 @@ int rv_disk_usage_get(struct rv_disk_usage *usage)
                         ? RV_FIELD(*(void **)ADDR_App, App_browser, void *)
                         : NULL;
     if (!browser || !RV_FIELD(browser, MediaBrowser_preferences, void *))
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     struct rv_disk_usage u = {
         .size = usage->size,
         .total = NATIVE_CALL(Disk_GetTotalBytes)(),

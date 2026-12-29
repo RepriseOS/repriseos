@@ -156,8 +156,8 @@ struct rv_usb_function {
 uint32_t (rv_usb_capabilities)(void);
 
 /* The picker: one extension at a time. RV_ALREADY_BOUND while another
- * extension watches, RV_CONFLICT while this one does or while a computer has
- * the disk. `event` runs on the UI task with `arg` and selects at once or
+ * extension watches, RV_CONFLICT while this one does, RV_NOT_READY while a
+ * computer has the disk. `event` runs on the UI task with `arg` and selects at once or
  * after asking. A choice lasts until RV_USB_EVENT_DISCONNECTED or the end of the
  * watch. A NULL `event` ends the watch: a waiting computer gets the disk,
  * unless a holder keeps it, and a function connection reconnects as Apple's.
@@ -175,7 +175,7 @@ int (rv_usb_select)(rv_extension_handle self, enum rv_usb_mode mode);
 
 /* The holder keeps the disk on the iPod for every computer: one holder at a
  * time. Apple posts no disk request meanwhile, so a picker gets no event.
- * RV_ALREADY_BOUND while another extension holds the disk, RV_CONFLICT while
+ * RV_ALREADY_BOUND while another extension holds the disk, RV_NOT_READY while
  * a computer has it. UI task. */
 int (rv_usb_disk_hold)(rv_extension_handle self, int hold);
 
@@ -186,7 +186,7 @@ int (rv_usb_disk_hold)(rv_extension_handle self, int hold);
  * has 7 or 9 bytes and is one of rv_usb_endpoint for its direction and type
  * within the limits above, and the string indices of interface and
  * association descriptors name `strings`. RV_ALREADY_BOUND while another
- * extension has a function, RV_CONFLICT while this one has it or while the
+ * extension has a function, RV_CONFLICT while this one has it, RV_NOT_READY while the
  * last one still disconnects, RV_BAD_ARGUMENT for bad descriptors, a NULL
  * string or a bad iso_ring. UI task. */
 int (rv_usb_open)(rv_extension_handle self, const struct rv_usb_function *function,

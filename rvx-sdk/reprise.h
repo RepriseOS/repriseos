@@ -113,7 +113,9 @@ int (reprise_extension_smooth_motion_set)(uint32_t index, int state);
  * with. It is 0 for a crashed extension, which stays quarantined. The setter
  * returns RV_OK at once and the core saves the choice on a task of its own.
  * When that fails, the switch goes back to the saved state. Restart waits for
- * the save. It returns only when the save fails or still waits. */
+ * the save and does not return once the iPod restarts. RV_NOT_FOUND without a
+ * pending change, RV_NOT_READY while the save waits, RV_DISK_ERROR when it
+ * failed. */
 int (reprise_extension_startup)(uint32_t index);
 int (reprise_extension_startup_set)(uint32_t index, int state);
 int (reprise_extension_pending)(uint32_t index);

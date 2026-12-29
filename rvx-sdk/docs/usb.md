@@ -28,7 +28,7 @@ The callback may select at once, for a fixed preference, or open a dialog and se
 
 ## Keeping the disk
 
-`rv_usb_disk_hold(self, 1)` keeps the disk on the iPod for every computer. USB Debug uses it for its Disk Mode switch. Apple posts no disk request while a holder keeps the disk, so a picker gets no `RV_USB_EVENT_COMPUTER`. A hold that starts during a question makes `rv_usb_select` return `RV_CONFLICT` for `RV_USB_MODE_DISK` and `RV_USB_MODE_FUNCTION`. `rv_usb_disk_hold` returns `RV_ALREADY_BOUND` while another extension holds the disk. While a computer has the disk, `rv_usb_watch` and `rv_usb_disk_hold(self, 1)` return `RV_CONFLICT`.
+`rv_usb_disk_hold(self, 1)` keeps the disk on the iPod for every computer. USB Debug uses it for its Disk Mode switch. Apple posts no disk request while a holder keeps the disk, so a picker gets no `RV_USB_EVENT_COMPUTER`. A hold that starts during a question makes `rv_usb_select` return `RV_CONFLICT` for `RV_USB_MODE_DISK` and `RV_USB_MODE_FUNCTION`. `rv_usb_disk_hold` returns `RV_ALREADY_BOUND` while another extension holds the disk. While a computer has the disk, `rv_usb_watch` and `rv_usb_disk_hold(self, 1)` return `RV_NOT_READY`.
 
 ## Hosting a function
 

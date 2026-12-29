@@ -100,7 +100,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 
 ## Apple's settings
 
-`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(self, setting, value)` changes it. A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps. `rv_setting_flush(self)` leaves them unwritten. The calls work from the extension's [`ready`](modules.md#the-start) on. Before that they return `RV_CONFLICT`, as do the menu item, time zone and date set calls below.
+`rv_stock_setting_get(setting, &value)` reads one of Apple's own settings and `rv_stock_setting_set(self, setting, value)` changes it. A set works as the Settings screen does: the iPod applies the value at once and Settings shows it. Apple's preferences are saved before the iPod sleeps. `rv_setting_flush(self)` leaves them unwritten. The calls work from the extension's [`ready`](modules.md#the-start) on. Before that they return `RV_NOT_READY`, as do the menu item, time zone and date set calls below.
 
 | Setting | Values |
 |---|---|
@@ -125,7 +125,7 @@ A setting read in the main module's entry gets no fallback, because the declarat
 - A value outside the list returns `RV_BAD_ARGUMENT`, as does a set of `RV_STOCK_SETTING_VOLUME_CEILING`.
 - A get returns `RV_NOT_FOUND` when Apple holds a value outside the list.
 - Apple raises a Volume Limit below a tenth of the ceiling to that tenth. On an EU iPod the ceiling follows the EU volume limit, so a stored limit can read above or at a new ceiling.
-- While the combination lock is set, a Volume Limit change returns `RV_CONFLICT`.
+- While the combination lock is set, a Volume Limit change returns `RV_READ_ONLY`.
 - Settings > Backlight has no 15 s row. A get can return 15. A set of 15 returns `RV_BAD_ARGUMENT`.
 - Turning daylight saving on or off moves the clock by an hour. The clock chip keeps the choice, outside the preferences file.
 - For Clicker 1 and 2, Settings > Clicker shows Apple's labels, which name the other route: 1 shows Headphones, 2 shows Speaker.

@@ -657,7 +657,7 @@ const struct rv_rect *rv_gfx_clip(void)
 int rv_gfx_read(const struct rv_rect *r, uint16_t *pixels)
 {
     if (!gc)
-        return RV_CONFLICT;
+        return RV_BAD_CONTEXT;
     const struct rect *c = clip();
     const uint8_t *target = *(uint8_t *const *)((const uint8_t *)gc + GraphicsContext_bitmap);
     u32 format = RV_FIELD(target, Bitmap_format, u32);

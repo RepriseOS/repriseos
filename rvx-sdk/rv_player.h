@@ -4,7 +4,7 @@
  *
  * Every call runs on the UI task and takes the player's lock itself. While the
  * library reloads, in disk mode and before the extension's `ready` a call returns
- * RV_CONFLICT.
+ * RV_NOT_READY. RV_CONFLICT when the player refuses to start a song.
  *
  * The play options and play-once entries follow RenewOS by Gabe Chantayan. The
  * exact order and the paused start follow Resume on Restart by mooseses

@@ -118,7 +118,7 @@ int rv_contact_count(uint32_t *count)
         return RV_BAD_ARGUMENT;
     void *model = sorted_model();
     if (!model)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     *count = count_of(model);
     return RV_OK;
 }
@@ -129,7 +129,7 @@ int rv_contact_field(uint32_t contact, uint32_t index, struct rv_contact_field *
         return RV_BAD_ARGUMENT;
     void *model = sorted_model();
     if (!model)
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     void *c = contact < count_of(model) ? contact_at(model, contact) : NULL;
     if (!c)
         return RV_NOT_FOUND;

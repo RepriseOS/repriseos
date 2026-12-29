@@ -339,12 +339,12 @@ int main(void)
         proxy[i] = 0x7bef;
 
     /* Outside a draw and with wrong sizes. */
-    assert(rv_cover_get((rv_extension_handle)&one, 1, 87, &picture) == RV_BAD_ARGUMENT);
+    assert(rv_cover_get((rv_extension_handle)&one, 1, 87, &picture) == RV_BAD_CONTEXT);
     assert(!picture && !started);
     open_canvas(&a, &one);
     rvx_drawing = &a;
     clip_now = full;
-    assert(rv_cover_get((rv_extension_handle)&two, 1, 87, &picture) == RV_BAD_ARGUMENT);
+    assert(rv_cover_get((rv_extension_handle)&two, 1, 87, &picture) == RV_BAD_CONTEXT);
     assert(rv_cover_get((rv_extension_handle)&one, 1, 0, &picture) == RV_BAD_ARGUMENT);
     assert(rv_cover_get((rv_extension_handle)&one, 1, 241, &picture) ==
            RV_BAD_ARGUMENT);
@@ -353,7 +353,7 @@ int main(void)
 
     /* A screen of albums: in the order of the calls, few draws. */
     draw(&a, full, 1, 12, 87);
-    all(12, RV_CONFLICT);
+    all(12, RV_NOT_READY);
     assert(rest_of(&a, 1, 12, 87) <= 4);
     all(12, RV_OK);
     assert(done_loads == 12);
@@ -459,7 +459,7 @@ int main(void)
     draw(&a, full, 112, 12, 55); /* as it slides out */
     all(12, RV_OK);
     draw(&a, full, 300, 2, 55);
-    all(2, RV_CONFLICT);
+    all(2, RV_NOT_READY);
     assert(!pending.work && !cover(300, 55));
     assert(fire(&resting));
     assert(count_state(READY) == 12 && !cover(100, 55) && cover(112, 55));
@@ -502,7 +502,7 @@ int main(void)
     rvx_artwork_loads++;
     library = 0;
     draw(&a, full, 200, 6, 55);
-    all(6, RV_CONFLICT);
+    all(6, RV_NOT_READY);
     assert(!dropped && turn.armed);
     dirty = 0;
     fire(&turn);
@@ -512,7 +512,7 @@ int main(void)
     assert(dirty && !turn.armed);
     dirty = 0;
     draw(&a, full, 200, 6, 55);
-    all(6, RV_CONFLICT);
+    all(6, RV_NOT_READY);
     assert(dropped && pending.work && count_state(QUEUED) == 6);
     rest_of(&a, 200, 6, 55);
     all(6, RV_OK);
@@ -570,22 +570,22 @@ int main(void)
     nothing_left();
 
     /* Photos: outside a draw, wrong sizes, positions past the end. */
-    assert(photo(&a, 0, 0, 64, &picture) == RV_BAD_ARGUMENT && !picture);
+    assert(photo(&a, 0, 0, 64, &picture) == RV_BAD_CONTEXT && !picture);
     open_canvas(&a, &one);
     rvx_drawing = &a;
     assert(photo(&a, 0, 0, -1, &picture) == RV_BAD_ARGUMENT);
     assert(photo(&a, 0, 0, 241, &picture) == RV_BAD_ARGUMENT);
     assert(photo(&a, 0, 0, 64, NULL) == RV_BAD_ARGUMENT);
     assert(rv_photo_picture_get((rv_extension_handle)&two, 0, 0, 64, &picture) ==
-           RV_BAD_ARGUMENT);
+           RV_BAD_CONTEXT);
     assert(photo(&a, 0, 1000, 64, &picture) == RV_NOT_FOUND && !picture);
     assert(photo(&a, 2, 0, 64, &picture) == RV_NOT_FOUND && !covers);
 
     /* A cover and a photo with one id are two pictures, a photo of two albums is one. */
     clip_now = full;
-    assert(photo(&a, 0, 10, 64, &picture) == RV_CONFLICT && !picture);
-    assert(photo(&a, 1, 0, 64, &picture) == RV_CONFLICT);
-    assert(rv_cover_get((rv_extension_handle)&one, 11, 64, &picture) == RV_CONFLICT);
+    assert(photo(&a, 0, 10, 64, &picture) == RV_NOT_READY && !picture);
+    assert(photo(&a, 1, 0, 64, &picture) == RV_NOT_READY);
+    assert(rv_cover_get((rv_extension_handle)&one, 11, 64, &picture) == RV_NOT_READY);
     assert(picture && pixel(picture) == proxy[0]);
     rvx_drawing = NULL;
     rvx_ui_pass++;
@@ -618,7 +618,7 @@ int main(void)
             rvx_drawing = &a;
             int small = photo(&a, 0, i, 64, &picture);
             found = photo(&a, 0, i, RV_PHOTO_FULL, &picture) == RV_OK;
-            assert(small == (tries ? RV_OK : i < 16 ? small : RV_CONFLICT));
+            assert(small == (tries ? RV_OK : i < 16 ? small : RV_NOT_READY));
             rvx_drawing = NULL;
             rvx_ui_pass++;
             load();
@@ -633,7 +633,7 @@ int main(void)
     library = 0;
     rvx_artwork_loads++;
     rvx_drawing = &a;
-    assert(photo(&a, 0, 0, 64, &picture) == RV_CONFLICT && !picture);
+    assert(photo(&a, 0, 0, 64, &picture) == RV_NOT_READY && !picture);
     rvx_drawing = NULL;
     rvx_ui_pass++;
     assert(turn.armed && covers);
@@ -691,14 +691,15 @@ int main(void)
                 if (rand() % 3 == 0) {
                     u32 index = (u32)rand() % 60, side = rand() % 4 ? (u32)size : 0;
                     got[i] = photo(f, 0, index, (int)side, shown + i);
-                    assert(got[i] != RV_BAD_ARGUMENT && !shown[i] == (got[i] != RV_OK));
+                    assert(got[i] != RV_BAD_ARGUMENT && got[i] != RV_BAD_CONTEXT &&
+                           !shown[i] == (got[i] != RV_OK));
                     if (got[i] == RV_OK)
                         assert(pixel(shown[i]) == color_of((1 + index) | 1u << 16));
                     continue;
                 }
                 got[i] =
                     rv_cover_get((rv_extension_handle)f->ctx.self, id, size, shown + i);
-                assert(got[i] != RV_BAD_ARGUMENT);
+                assert(got[i] != RV_BAD_ARGUMENT && got[i] != RV_BAD_CONTEXT);
                 if (got[i] == RV_OK)
                     assert(pixel(shown[i]) == color_of(id));
             }

@@ -464,7 +464,7 @@ void cover_await(void)
 static int picture(Pkg *p, const struct frame *f, struct cover_key key,
                    const void **bitmap)
 {
-    int front = shows(f), result = RV_CONFLICT;
+    int front = shows(f), result = RV_NOT_READY;
     void *browser = cover_browser();
     struct cover *c = find(key);
     if ((!c || c->state == QUEUED) && front && !browser) {
@@ -497,9 +497,11 @@ int rv_cover_get(rv_extension_handle self, uint32_t artwork, int size,
     if (!bitmap)
         return RV_BAD_ARGUMENT;
     *bitmap = NULL;
-    struct frame *f = size < 1 || size > AREA_SIZE_MAX ? NULL : asking(p);
-    if (!f)
+    if (!p || size < 1 || size > AREA_SIZE_MAX)
         return RV_BAD_ARGUMENT;
+    struct frame *f = asking(p);
+    if (!f)
+        return RV_BAD_CONTEXT;
     struct cover_key key = {artwork, (uint16_t)size, 0};
     int result = artwork ? picture(p, f, key, bitmap) : RV_NOT_FOUND;
     if (result != RV_OK)
@@ -514,13 +516,15 @@ int rv_photo_picture_get(rv_extension_handle self, uint32_t album, uint32_t phot
     if (!bitmap)
         return RV_BAD_ARGUMENT;
     *bitmap = NULL;
-    struct frame *f = size < 0 || size > RV_PHOTO_SIDE_MAX ? NULL : asking(p);
-    if (!f)
+    if (!p || size < 0 || size > RV_PHOTO_SIDE_MAX)
         return RV_BAD_ARGUMENT;
+    struct frame *f = asking(p);
+    if (!f)
+        return RV_BAD_CONTEXT;
     void *browser = cover_browser();
     if (!browser) {
         cover_await();
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     }
     struct cover_key key = {cover_photo_id(browser, album, photo), (uint16_t)size, 1};
     return key.id ? picture(p, f, key, bitmap) : RV_NOT_FOUND;

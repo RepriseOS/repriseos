@@ -85,7 +85,7 @@ static int rvx_alarm_count(void)
 static int rvx_alarm_get(int index, struct rv_alarm *out)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     void *s = service();
     void *alarm = s && index >= 0 ? NATIVE_CALL(AlarmsService_GetAlarmAt)(s, (u32)index) : NULL;
     if (!alarm || !out)
@@ -122,7 +122,7 @@ static int apply(void *s, int index, const struct rv_alarm *in)
     int before = NATIVE_CALL(AlarmsService_GetSelectedIndex)(s);
     if (!NATIVE_CALL(AlarmsService_SelectAlarm)(s, index)) {
         NATIVE_CALL(AlarmsService_SelectAlarm)(s, before);
-        return CONFLICT; /* a calendar alarm */
+        return RV_READ_ONLY; /* a calendar alarm */
     }
     NATIVE_CALL(AlarmsService_HoldSelectedAlarm)(s, 1);
     uint32_t date[(DateTime_bytes + 3) / 4] = {0};
@@ -150,10 +150,13 @@ static int apply(void *s, int index, const struct rv_alarm *in)
 static int rvx_alarm_set(int index, const struct rv_alarm *in)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     void *s = service();
     if (!s || index < 0 || index >= rvx_alarm_count() || !valid(s, in))
         return BAD_ARGUMENT;
+    void *alarm = NATIVE_CALL(AlarmsService_GetAlarmAt)(s, (u32)index);
+    if (alarm && !RV_FIELD(alarm, Alarm_user, uint8_t))
+        return RV_READ_ONLY;
     if (busy(s))
         return CONFLICT;
     return apply(s, index, in);
@@ -162,7 +165,7 @@ static int rvx_alarm_set(int index, const struct rv_alarm *in)
 static int rvx_alarm_add(const struct rv_alarm *in, int *out)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     void *s = service();
     if (!s || !valid(s, in))
         return BAD_ARGUMENT;
@@ -183,12 +186,14 @@ static int rvx_alarm_add(const struct rv_alarm *in, int *out)
 static int rvx_alarm_remove(int index)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     void *s = service();
     void *alarm = s && index >= 0 ? NATIVE_CALL(AlarmsService_GetAlarmAt)(s, (u32)index) : NULL;
     if (!alarm)
         return BAD_ARGUMENT;
-    if (!RV_FIELD(alarm, Alarm_user, uint8_t) || busy(s))
+    if (!RV_FIELD(alarm, Alarm_user, uint8_t))
+        return RV_READ_ONLY;
+    if (busy(s))
         return CONFLICT;
     NATIVE_CALL(AlarmsService_DeleteAlarmAt)(s, index);
     return OK;

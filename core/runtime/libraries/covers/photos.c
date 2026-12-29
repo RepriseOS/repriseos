@@ -48,7 +48,7 @@ int rv_photo_album_count(uint32_t *count)
     void *browser = cover_browser();
     if (!browser) {
         cover_await();
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     }
     const uint8_t *database =
         RV_FIELD(browser, MediaBrowser_photo_databases, const uint8_t *);
@@ -64,7 +64,7 @@ int rv_photo_album_get(uint32_t album, struct rv_photo_album *info)
     void *browser = cover_browser();
     if (!browser) {
         cover_await();
-        return RV_CONFLICT;
+        return RV_NOT_READY;
     }
     uint8_t *a = album_at(browser, album);
     if (!a)

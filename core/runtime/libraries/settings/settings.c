@@ -294,7 +294,7 @@ static int rvx_stock_setting_set(u32 id, int32_t value)
         if (value < 0 || (u32)value > volume_ceiling(volume))
             return BAD_ARGUMENT;
         if (locked())
-            return CONFLICT;
+            return RV_READ_ONLY;
         NATIVE_CALL(App_SetVolumeLimit)(app, (u32)value);
         NATIVE_CALL(App_ApplyVolume)(app, RV_FIELD(volume, Volume_current, u32));
         NATIVE_CALL(SettingsModel_NotifyVolumeLimit)(model);
@@ -438,7 +438,7 @@ static int radio_menu_row(void *model, unsigned menu, const uint8_t *row)
 int rv_stock_menu_item_get(uint32_t item, int32_t *shown)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     unsigned menu = 0;
     uint8_t *row = find_menu_item(item, &menu);
@@ -459,7 +459,7 @@ int rv_stock_menu_item_set(rv_extension_handle self, uint32_t item, int32_t show
 {
     (void)self;
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     void *model = NATIVE_CALL(SettingsModel_GetInstance)();
     unsigned menu = 0;
@@ -532,7 +532,7 @@ int rv_stock_date_time_set(rv_extension_handle self, const struct rv_date_time *
 {
     (void)self;
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     void *service = NATIVE_CALL(PreferencesService_Get)();
     if (!now || !service || !valid_date_time(now))
         return BAD_ARGUMENT;
@@ -552,7 +552,7 @@ int rv_stock_date_time_set(rv_extension_handle self, const struct rv_date_time *
 int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     if (!zone || row < 0 || row >= TimeZone_Count)
         return BAD_ARGUMENT;
     int built = zones_open();
@@ -580,7 +580,7 @@ int rv_stock_time_zone(int32_t row, struct rv_time_zone *zone)
 int rv_stock_setting_get(enum rv_stock_setting setting, int32_t *value)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     return rvx_stock_setting_get(setting, value);
 }
 
@@ -588,7 +588,7 @@ int rv_stock_setting_set(rv_extension_handle self, enum rv_stock_setting setting
                          int32_t value)
 {
     if (!rvx_ready())
-        return CONFLICT;
+        return RV_NOT_READY;
     (void)self;
     return rvx_stock_setting_set(setting, value);
 }

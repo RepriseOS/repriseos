@@ -511,7 +511,7 @@ static void resume(void *hid)
 static int reconnect(struct rv_accessory *s)
 {
     if (rvx_usb_restarting())
-        return CONFLICT;
+        return RV_NOT_READY;
     return restart(s) ? OK : NOT_BOUND;
 }
 

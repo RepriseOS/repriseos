@@ -197,10 +197,11 @@ rv_gfx_bmap(6, y, cover);
 | Returns | When | `bitmap` |
 |---|---|---|
 | `RV_OK` | the cover is there | the cover |
-| `RV_CONFLICT` | it loads, or the music library is not there yet | the empty cover |
+| `RV_NOT_READY` | it loads, or the music library is not there yet | the empty cover |
 | `RV_NOT_FOUND` | the row has no cover, or its file cannot be read | the empty cover |
 | `RV_NO_MEMORY` | no room beside the other covers of this draw, or on the heap. The canvas does not draw again for it | the empty cover |
-| `RV_BAD_ARGUMENT` | outside a draw callback of the extension, or a wrong size | NULL |
+| `RV_BAD_CONTEXT` | outside a draw callback of the extension | NULL |
+| `RV_BAD_ARGUMENT` | a wrong size | NULL |
 
 `bitmap` is NULL too when there is no memory for the empty cover. `rv_gfx_bmap` draws nothing then.
 
@@ -215,7 +216,7 @@ rv_gfx_bmap(6, y, cover);
 | Returns | When |
 |---|---|
 | `RV_OK` | the reload started |
-| `RV_CONFLICT` | a sync, disk mode or a load is in progress, the iPod is locked, or the first screen has yet to open |
+| `RV_NOT_READY` | a sync, disk mode or a load is in progress, the iPod is locked, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the loading screen fails to open |
 
 Call it when the extension's import hooks missed a library that loaded before the extension started. Its hooks then see every record.
@@ -230,7 +231,8 @@ Call it when the extension's import hooks missed a library that loaded before th
 | Returns | When |
 |---|---|
 | `RV_OK` | the dialog opened |
-| `RV_CONFLICT` | the dialog is open, the library is busy, the iPod is locked, or the first screen has yet to open |
+| `RV_CONFLICT` | the dialog is open |
+| `RV_NOT_READY` | the library is busy, the iPod is locked, or the first screen has yet to open |
 | `RV_NO_MEMORY` | the dialog fails to open |
 | `RV_BAD_ARGUMENT` | `title` is NULL |
 

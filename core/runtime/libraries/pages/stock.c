@@ -309,8 +309,10 @@ static int player_stopped(void)
 int page_choose_stock(u32 item)
 {
     static uint8_t opening; /* `covered` runs inside the push */
-    if (rvx_drawing || opening || pages_busy() || !rvx_top_controller() || rvx_locked())
-        return RV_CONFLICT;
+    if (rvx_drawing || opening)
+        return RV_BAD_CONTEXT;
+    if (pages_busy() || !rvx_top_controller() || rvx_locked())
+        return RV_NOT_READY;
     const struct pushed *pushed = pushed_by(item);
     item = main_copy(item);
     /* Now Playing opens without a song too, which Apple's menu never does. */

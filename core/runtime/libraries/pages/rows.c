@@ -248,8 +248,10 @@ int rv_menu_row_select(rv_extension_handle self, uint32_t item)
 {
     if (!self)
         return RV_BAD_ARGUMENT;
-    if (rvx_drawing || pages_busy() || rvx_locked())
-        return RV_CONFLICT;
+    if (rvx_drawing)
+        return RV_BAD_CONTEXT;
+    if (pages_busy() || rvx_locked())
+        return RV_NOT_READY;
     for (const struct installed *i = rvx_installed; i; i = i->next)
         if (i->item == item) {
             if (i->host || !(i->entry->menus & MENU_TABLES) || !rvx_entry_on(i))

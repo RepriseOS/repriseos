@@ -352,7 +352,7 @@ static int function_connect(void)
     if (!usb_function.fn)
         return NOT_FOUND;
     if (usb_function.active || usb_function.pending)
-        return CONFLICT;
+        return RV_NOT_READY;
     if (!usb_function.work && !(usb_function.work = NATIVE_CALL(Semaphore_Create)()))
         return NO_MEMORY;
     if (!usb_function.task &&
@@ -411,7 +411,7 @@ int rv_usb_open(rv_extension_handle self, const struct rv_usb_function *fn, void
     if (usb_function.owner)
         return usb_function.owner == p ? CONFLICT : ALREADY_BOUND;
     if (function_connected())
-        return CONFLICT;
+        return RV_NOT_READY;
     if (!function_parse(fn))
         return BAD_ARGUMENT;
     usb_function.arg = arg;

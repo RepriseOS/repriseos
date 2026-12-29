@@ -226,7 +226,7 @@ static int take(const Pkg *p)
     if (state_of(p) == REPRISE_INTERFACE_TRIAL && reprise_store_flush())
         return OK;
     set(p->hash, before);
-    return CONFLICT;
+    return RV_DISK_ERROR;
 }
 
 /* A save, before the store is written. The player saves on its own task, also

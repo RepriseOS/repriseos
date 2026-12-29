@@ -4,7 +4,7 @@
  * call after the iPod read them sorts them. No call reads the disk. The contact that is
  * open on Apple's screens stays open. UI task.
  *
- * RV_CONFLICT while the iPod reads the contacts: after the start and after a computer was
+ * RV_NOT_READY while the iPod reads the contacts: after the start and after a computer was
  * connected. Try again in a tick. */
 
 #ifndef RV_CONTACTS_H

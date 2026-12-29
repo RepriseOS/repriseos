@@ -322,7 +322,7 @@ int rv_calendar_count(uint32_t *count)
         return BAD_ARGUMENT;
     void *s = store();
     if (!s)
-        return CONFLICT;
+        return RV_NOT_READY;
     *count = calendars(s);
     return OK;
 }
@@ -345,7 +345,7 @@ int rv_calendar_events(uint32_t from, uint32_t to, struct rv_calendar_event *eve
         return BAD_ARGUMENT;
     struct search q = {.store = store(), .events = events, .capacity = capacity};
     if (!q.store)
-        return CONFLICT;
+        return RV_NOT_READY;
     q.load = load_of(q.store);
     q.range[START_DAY] = from / DAY_SECONDS + UNIX_DAY;
     q.range[START_SECOND] = from % DAY_SECONDS;
@@ -363,7 +363,7 @@ int rv_calendar_todo(uint32_t index, struct rv_calendar_todo *todo)
         return BAD_ARGUMENT;
     void *s = store();
     if (!s)
-        return CONFLICT;
+        return RV_NOT_READY;
     u32 calendar, due[RANGE_WORDS];
     void *item = index < TODO ? record(s, 1, index, &calendar) : NULL;
     if (!item)

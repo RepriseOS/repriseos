@@ -76,7 +76,7 @@ int main(void)
             deep[y][x] = 0xff000000u | (uint32_t)(x << 19 | y << 10);
         }
     target(surface, sizeof surface[0], BMapFormat_RGB565);
-    assert(read_at(0, 0, 2, 2, out) == RV_CONFLICT && out[0] == 1);
+    assert(read_at(0, 0, 2, 2, out) == RV_BAD_CONTEXT && out[0] == 1);
 
     rvx_begin_draw(context_block, bounds);
     assert(rv_gfx_clip()->width == 4 && rv_gfx_clip()->height == 3);
@@ -97,6 +97,6 @@ int main(void)
     target(surface, sizeof surface[0], BMapFormat_Mask8);
     assert(read_at(2, 1, 1, 1, out) == RV_BAD_ARGUMENT);
     rvx_end_draw();
-    assert(read_at(2, 1, 1, 1, out) == RV_CONFLICT);
+    assert(read_at(2, 1, 1, 1, out) == RV_BAD_CONTEXT);
     return 0;
 }

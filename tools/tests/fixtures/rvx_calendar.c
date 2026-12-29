@@ -579,9 +579,9 @@ static void busy(u32 id)
     uint32_t count = 7;
     struct rv_calendar_todo todo;
     struct rv_calendar_event event;
-    assert(rv_calendar_count(&count) == RV_CONFLICT && count == 7);
-    assert(rv_calendar_events(0, 1, &event, 1, &count) == RV_CONFLICT && count == 7);
-    assert(rv_calendar_todo(0, &todo) == RV_CONFLICT);
+    assert(rv_calendar_count(&count) == RV_NOT_READY && count == 7);
+    assert(rv_calendar_events(0, 1, &event, 1, &count) == RV_NOT_READY && count == 7);
+    assert(rv_calendar_todo(0, &todo) == RV_NOT_READY);
     assert(rv_calendar_name(0, text, sizeof text) == 0 && !*text);
     text[0] = 'x';
     assert(rv_calendar_text(id, RV_CALENDAR_TEXT_TITLE, text, sizeof text) == 0 &&

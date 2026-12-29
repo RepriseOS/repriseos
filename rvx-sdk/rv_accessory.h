@@ -225,9 +225,9 @@ uint32_t (rv_accessory_capabilities)(void);
  * the USB connection, and the host enumerates the identity and flags of
  * `config`. On the serial pins the core sets a fixed rate and format.
  * RV_ALREADY_BOUND while another extension has the transport's session.
- * RV_CONFLICT while this extension has it, while the last session's callback
- * or send runs, or when another extension holds a site or, for a serial
- * rate, the serial interrupt the session needs.
+ * RV_CONFLICT while this extension has it, or when another extension holds a
+ * site or, for a serial rate, the serial interrupt the session needs.
+ * RV_NOT_READY while the last session's callback or send runs.
  * RV_UNSUPPORTED for a transport, a USB identity or flag, or a serial rate
  * this core lacks. RV_BAD_ARGUMENT for a bad config, or for a config or
  * callbacks struct_size below the struct's size.
@@ -252,7 +252,7 @@ void (rv_accessory_close)(rv_extension_handle self, struct rv_accessory *session
 /* Queues one message of 1 to 1024 bytes. Apple's HID code splits it into
  * reports. On the serial pins the bytes go out as they are:
  * RV_ACCESSORY_TRANSPORT_SERIAL takes a whole iAP1 frame with its checksum.
- * RV_CONFLICT while four sends wait. RV_NOT_BOUND while the connection is
+ * RV_NOT_READY while four sends wait. RV_NOT_BOUND while the connection is
  * inactive. RV_BAD_ARGUMENT for an empty or longer message. Any task but the
  * USB and serial tasks. */
 int (rv_accessory_send)(rv_extension_handle self, struct rv_accessory *session,
@@ -274,10 +274,10 @@ void (rv_accessory_tx_claim)(rv_extension_handle self, struct rv_accessory *sess
 
 /* Restarts the USB connection, as a replug does: the host sees a disconnect
  * of half a second and enumerates again. RV_NOT_BOUND without a cable, or
- * while a computer holds the disk configuration. RV_CONFLICT while a restart
+ * while a computer holds the disk configuration. RV_NOT_READY while a restart
  * runs. On the serial pins it ends the connection with INACTIVE. Autobaud
  * then locks on the accessory's next FF, and a fixed line starts again at
- * once. RV_BAD_ARGUMENT from a callback. UI task. */
+ * once. RV_BAD_CONTEXT from a callback. UI task. */
 int (rv_accessory_reconnect)(rv_extension_handle self, struct rv_accessory *session);
 
 /* Switches the dock's 3.3 V accessory supply off for `on` 0, or on again.
