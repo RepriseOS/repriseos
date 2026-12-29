@@ -203,11 +203,38 @@ static void lock_draw(const struct context *ctx, int width, int height)
     draws_seen++;
     assert(rv_interface_lock_set((rv_extension_handle)&interface, NULL, 0) == RV_BAD_CONTEXT);
 }
+/* The buttons of a drawn screen. */
+static int takes, closes, inputs;
+static int lock_input(const struct context *ctx, const struct input *in)
+{
+    assert(ctx->self == &interface && !ctx->controller && in->button == RV_BUTTON_NEXT);
+    assert(((const struct rv_lock_screen *)ctx->arg)->kind == RV_LOCK_KIND_IPOD);
+    inputs++;
+    if (closes)
+        on_top = 0;
+    return takes;
+}
+static int resets;
+void rvx_input_reset(void) { resets++; }
+void rvx_input_forget(const struct frame *f) { assert(f->screen->canvas.draw); }
+int rvx_screen_input(struct frame *f, u32 kind, void *event)
+{
+    const struct input in = {.kind = RV_INPUT_KIND_PRESS, .button = RV_BUTTON_NEXT};
+    assert(kind == InputEvent_ButtonDown && !f->ctx.controller);
+    assert(f->screen->canvas.menu_long_press && !f->screen->canvas.wheel_motion);
+    return f->screen->canvas.input(&f->ctx, &in);
+}
+static const struct screen buttons = {.id = "buttons",
+                                      .kind = RV_SCREEN_KIND_CANVAS,
+                                      .canvas = {.draw = lock_draw,
+                                                 .input = lock_input,
+                                                 .full_screen = 1,
+                                                 .menu_long_press = 1}};
 static const struct screen declared = {
     .id = "lock", .kind = RV_SCREEN_KIND_CANVAS, .canvas = {.draw = lock_draw, .full_screen = 1}};
 const struct screen *page_canvas_of(const Pkg *p, const char *id)
 {
-    return !strcmp(id, declared.id) ? &declared : NULL;
+    return !strcmp(id, declared.id) ? &declared : !strcmp(id, buttons.id) ? &buttons : NULL;
 }
 
 /* A list of one block, or of two instances whose second is `template`. */
@@ -470,6 +497,39 @@ static void test_text(void)
     assert(page_drawn_text(kept, sizeof kept, NULL) && !*kept);
 }
 
+static void test_input(void)
+{
+    static uint8_t event[0x40];
+    void *c = controllers[0];
+    RV_FIELD(event, InputEvent_kind, u32) = InputEvent_ButtonDown;
+    show(RES_LockediPod_Screen, 0, RES_LockediPod_Unlock_Layout);
+    assert(set("lock", RV_LOCKS_ALL) == RV_OK && drawn_now());
+    assert(!page_drawn_input(&page_lock_group, c, event)); /* it has no input */
+    resets = 0;
+    assert(set("buttons", RV_LOCKS_ALL) == RV_OK && resets == 1);
+    assert(!page_drawn_input(&page_lock_group, c, event) && !inputs); /* not drawn yet */
+    assert(drawn_now());
+    assert(!page_drawn_input(&page_lock_group, c, event) && inputs == 1);
+    takes = 1;
+    /* The next draw is still to come. */
+    typed[2] = "6";
+    page_drawn_pass();
+    assert(!page_drawn_drawer());
+    assert(page_drawn_input(&page_lock_group, c, event) && inputs == 2);
+    assert(!page_drawn_input(&page_recording_group, c, event));
+    assert(!page_drawn_input(&page_lock_group, controllers[1], event) && inputs == 2);
+    /* A callback that closed the screen took the button. */
+    takes = 0, closes = 1;
+    assert(page_drawn_input(&page_lock_group, c, event) && inputs == 3);
+    on_top = 1, closes = 0;
+    page_drawn_opens(c);
+    assert(resets == 2);
+    /* Before the first draw. */
+    assert(!page_drawn_drawer() && page_drawn_input(&page_lock_group, c, event) == takes);
+    assert(inputs == 4);
+    assert(set(NULL, 0) == RV_OK);
+}
+
 int main(void)
 {
     app[App_disk_mode_state] = DiskModeState_Idle;
@@ -482,6 +542,7 @@ int main(void)
     test_gives_back();
     test_text();
     assert(draws_seen);
+    test_input();
     puts("PASS: lock screens of an interface");
     return 0;
 }

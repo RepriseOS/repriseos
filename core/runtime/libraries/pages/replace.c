@@ -414,6 +414,11 @@ static int on_stack(u32 screen)
     return 0;
 }
 
+int page_on_stack(u32 screen)
+{
+    return stand_in(screen) || on_stack(screen);
+}
+
 /* (navigator, screen, count): pops until `screen` is on top. Without the screen on
  * its stack Apple's code removes everything and the iPod panics, so a frame in
  * its place ends the pop. Copies of an extension's screen share one id: the

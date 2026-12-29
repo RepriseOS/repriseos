@@ -29,6 +29,9 @@ extern struct drawn_group page_lock_group, page_recording_group;
 /* Answers rv_interface_lock_set and the calls like it. `all` has the bits of all kinds. */
 int page_drawn_set(struct drawn_group *g, Pkg *p, const char *screen, u32 kinds,
                    u32 all);
+/* Gives an event of `controller` to the `input` of the canvas that draws it. 1 when the
+ * canvas took it or closed the screen. */
+int page_drawn_input(struct drawn_group *g, void *controller, void *event);
 /* Copies a text of Apple's, NULL for none. A cut one ends on a whole UTF-8 character. 1
  * when it is another text than before. */
 int page_drawn_text(char *kept, u32 capacity, const char *now);

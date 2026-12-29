@@ -18,6 +18,9 @@ struct state {
 static struct state state, seen;
 /* `drawer` drew the screen in front. The panic handler reads it. */
 static const Pkg *drawer;
+/* The group whose canvas has the buttons: since the screen opened or its first draw, also
+ * while the next one is to come. */
+static const struct drawn_group *hears;
 static uint8_t trial_ended;
 
 static void draw(const struct context *ctx, int width, int height);
@@ -86,6 +89,7 @@ struct frame *page_drawn_frame(void)
     drawer = state.group ? page_interface() : NULL;
     if (!drawer)
         return NULL;
+    hears = state.group;
     if (!seen.group)
         seen = state;
     if (state.group->complete)
@@ -99,6 +103,32 @@ struct frame *page_drawn_frame(void)
 const Pkg *page_drawn_drawer(void)
 {
     return drawer;
+}
+
+static int input(const struct context *ctx, const struct input *in)
+{
+    struct context own = {.self = ctx->self, .arg = state.shown, .row = -1};
+    u32 outer = rvx_enter(ctx->self);
+    int taken = state.group->skin->canvas.input(&own, in);
+    rvx_leave(outer);
+    return taken;
+}
+
+int page_drawn_input(struct drawn_group *g, void *controller, void *event)
+{
+    if (hears != g || controller != rvx_top_controller())
+        return 0;
+    read(controller, &state);
+    if (state.group != g || !g->skin->canvas.input)
+        return 0;
+    if (g->complete)
+        g->complete(controller, state.shown);
+    frame.ctx.self = (Pkg *)page_interface();
+    canvas.canvas.input = input;
+    canvas.canvas.wheel_motion = g->skin->canvas.wheel_motion;
+    canvas.canvas.menu_long_press = g->skin->canvas.menu_long_press;
+    int taken = rvx_screen_input(&frame, RV_FIELD(event, InputEvent_kind, u32), event);
+    return taken || rvx_top_controller() != controller;
 }
 
 static void redraw(void)
@@ -130,6 +160,7 @@ void page_drawn_pass(void)
     void *top = any_drawn() ? rvx_top_controller() : NULL;
     if (!top) {
         drawer = NULL;
+        hears = NULL;
         seen.group = NULL;
         return;
     }
@@ -144,6 +175,8 @@ void page_drawn_pass(void)
     }
     static struct state now;
     read(top, &now);
+    if (now.group != hears)
+        hears = NULL;
     if (now.group == seen.group &&
         (!now.group || same(&now, &seen) ||
          *(const volatile uint8_t *)ADDR_Backlight_state == BacklightState_Off))
@@ -165,6 +198,11 @@ void page_drawn_opens(void *controller)
     uint8_t *d = draws(controller) ? apple_definition(controller) : NULL;
     if (!d)
         return;
+    /* A button can come before the first draw. */
+    const struct drawn_layout *l;
+    hears = group_of(controller, &l);
+    rvx_input_forget(&frame);
+    rvx_input_reset();
     if (!RV_FIELD(d, ScreenDefinition_transition, uint16_t))
         RV_FIELD(d, ScreenDefinition_transition, uint16_t) = Transition_Instant;
     /* That of a canvas below, which counts before the screen's own. */
@@ -183,6 +221,8 @@ static void give_back(struct drawn_group *g)
     if (!g->skin)
         return;
     g->skin = NULL;
+    if (hears == g)
+        hears = NULL;
     /* Those of a screen below the one on top too. */
     page_drawn_forget_bitmaps();
     if (seen.group != g)
@@ -301,6 +341,7 @@ int page_drawn_set(struct drawn_group *g, Pkg *p, const char *screen, u32 kinds,
     if (result != RV_OK)
         return result;
     give_back(g);
+    rvx_input_reset(); /* no screen of an extension may have opened yet */
     g->skin = s;
     g->kinds = kinds;
     trial_ended = 0;

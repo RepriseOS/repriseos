@@ -164,7 +164,7 @@ interface ran.
 | `log` | none: the extension log | 2,724 |
 | `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 9,156 |
 | `pager` | none: the library pager | 7,508 |
-| `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace`, `rv_photo_slideshow_open` | 31,568 |
+| `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_recording_*`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace`, `rv_photo_slideshow_open` | 32,876 |
 | `pcm` | `rv_pcm_*` | 1,708 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,868 |
 | `radio` | `rv_radio_*` | 1,884 |

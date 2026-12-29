@@ -360,6 +360,7 @@ void rvx_ui_timer_start(struct rvx_ui_timer *timer, uint32_t ms)
 #define rvx_unbind_core host_unbind
 #define rvx_next host_next
 #define u32 uintptr_t
+#define page_on_stack page_is_open /* page.h has it with the narrow `u32` */
 #include "../../../core/runtime/libraries/pages/replace.c"
 #undef u32
 
@@ -537,6 +538,9 @@ static void test_replace(void)
     }
     struct apple c = controller_of(RES_MediaLists_Rentals_Screen);
     assert(!own_shows(&c, &below));
+    top = &below;
+    assert(page_on_stack(RES_MediaLists_Rentals_Screen));
+    assert(!page_on_stack(RES_VoiceMemos_Main_Menu_Screen));
 
     /* A list without its rows stays Apple's. */
     without_rows = 1;

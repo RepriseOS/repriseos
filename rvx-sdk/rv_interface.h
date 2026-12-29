@@ -317,11 +317,18 @@ struct rv_recording_screen {
  * caller draws the pages already (rv_interface_set). Another call replaces the canvas and
  * the steps.
  *
- * Apple's code takes every button, records, saves and deletes. Of the canvas only `draw`
- * runs. It gets the whole screen, a struct rv_recording_screen as `ctx->arg` and no
- * controller. It runs again when the struct changes and after rv_ui_invalidate.
- * rv_cover_get loads no cover in it. A crash in it loses the recording. Test it on one you
- * do not need: the trial of an interface can end before its first recording.
+ * Of the canvas only `draw` and `input` run. Both get a struct rv_recording_screen as
+ * `ctx->arg` and no controller. `draw` gets the whole screen. It runs again when the struct
+ * changes and after rv_ui_invalidate. rv_cover_get loads no cover in it.
+ *
+ * `input` gets the buttons of RV_RECORDING_STEP_RECORDING and controls the recording with
+ * rv_recording_pause, rv_recording_save and rv_recording_delete. Apple's code gets the
+ * buttons it leaves: Menu and Play pause and open RV_RECORDING_STEP_PAUSED, a held Menu
+ * saves and opens the Main menu. A Menu held for longer does this in any case. Apple's code
+ * takes every button of RV_RECORDING_STEP_PAUSED.
+ *
+ * A crash in the canvas loses the recording. Test it on one you do not need: the trial of
+ * an interface can end before its first recording.
  *
  * Apple's picture shows while the interface is on trial and while a computer or the
  * loading of the music library has the iPod. The recording goes on.
@@ -333,5 +340,28 @@ struct rv_recording_screen {
  * RepriseOS cannot follow Apple's screens. UI task. */
 int (rv_interface_recording_set)(rv_extension_handle self, const char *screen,
                                  uint32_t steps);
+
+/* The calls below are for the extension that draws the pages. They return RV_NOT_FOUND for
+ * any other caller and RV_BAD_CONTEXT in a draw. UI task. */
+
+/* Starts a recording and opens its screen, with the list of Voice Memos below it. Music and
+ * the radio stop. RV_NOT_FOUND without a microphone, RV_CONFLICT during a recording and
+ * while the backlight is off, RV_NOT_READY while a screen closes, RV_NO_MEMORY when it did
+ * not start. With a full disk Apple's question is open then. The errors of
+ * rv_stock_screen_open come too. */
+int (rv_recording_start)(rv_extension_handle self);
+
+/* The three below control the recording whose screen is in front. They return RV_NOT_FOUND
+ * without one, before the recording runs and on RV_RECORDING_STEP_PAUSED.
+ *
+ * Pauses, or goes on for 0 in `on`. The recording screen stays. RV_OK also when nothing
+ * changes, RV_CONFLICT when it cannot go on without a microphone, RV_NOT_FOUND also without
+ * a canvas for RV_RECORDING_STEP_RECORDING. */
+int (rv_recording_pause)(rv_extension_handle self, int on);
+/* Saves the recording and closes its screen. The list of Voice Memos is in front then. A
+ * recording shorter than a second is deleted. */
+int (rv_recording_save)(rv_extension_handle self);
+/* Deletes the recording and closes its screen. It asks nothing. */
+int (rv_recording_delete)(rv_extension_handle self);
 
 #endif

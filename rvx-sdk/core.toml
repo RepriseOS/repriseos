@@ -91,6 +91,10 @@ exports = [
     { name = "rv_stock_screen_replace", since = "3.0" },
     { name = "rv_interface_lock_set", since = "3.0" },
     { name = "rv_interface_recording_set", since = "3.0" },
+    { name = "rv_recording_start", since = "3.0" },
+    { name = "rv_recording_pause", since = "3.0" },
+    { name = "rv_recording_save", since = "3.0" },
+    { name = "rv_recording_delete", since = "3.0" },
     # Radio
     { name = "rv_radio_get", since = "3.0" },
     { name = "rv_radio_play", since = "3.0" },

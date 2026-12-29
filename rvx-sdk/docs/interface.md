@@ -187,18 +187,44 @@ rv_interface_recording_set(self, "recording", RV_RECORDINGS_ALL);
 
 | `step` | Shows | Buttons |
 |---|---|---|
-| `RV_RECORDING_STEP_RECORDING` | the recording | Menu pauses it. A held Menu saves it and opens the Main menu |
-| `RV_RECORDING_STEP_PAUSED` | the menu of a paused recording | `rows` has the texts and `selected` the highlighted one |
+| `RV_RECORDING_STEP_RECORDING` | the recording | your canvas's `input`. Apple's code gets those it leaves: Menu and Play pause and open the menu below. A held Menu saves and opens the Main menu |
+| `RV_RECORDING_STEP_PAUSED` | the menu of a paused recording | Apple's code. `rows` has the texts and `selected` the highlighted one |
 
 - `seconds` changes once a second while the display is lit.
-- `paused` is 1 while nothing is recorded. This can also happen in the first step, when the disk is full. Show it.
-- The recording continues after Resume with a delay of about 2 seconds.
+- `paused` is 1 while nothing is recorded. This can also happen in the first step, after `rv_recording_pause` and when the disk is full. Show it.
+- The recording continues about 2 seconds after Resume in Apple's menu. `rv_recording_pause` continues it at once.
 - The list of Voice Memos and its questions are [pages](#apples-lists-questions-and-pages-of-text).
+- A Menu held for longer than a second saves and opens the Main menu, whatever `input` returns.
 - A crash in this canvas ends the recording. Test it on a recording you do not need. The [trial](#trial-start) of an interface can end before its first recording.
+
+These calls give a recording your own buttons:
+
+| Call | |
+|---|---|
+| `rv_recording_start(self)` | starts a recording from any screen |
+| `rv_recording_pause(self, on)` | pauses, or continues for 0 |
+| `rv_recording_save(self)` | saves and goes to the list of Voice Memos |
+| `rv_recording_delete(self)` | deletes without a question and goes to the list |
+
+The last three work in `RV_RECORDING_STEP_RECORDING` only.
+
+A start waits for a sleeping disk, which takes a few seconds. The iPod finds a microphone a few seconds after it is plugged in.
+
+```c
+static int input(const struct rv_context *ctx, const struct rv_input *in)
+{
+    const struct rv_recording_screen *r = ctx->arg;
+    if (in->button != RV_BUTTON_CENTER || in->kind == RV_INPUT_KIND_WHEEL)
+        return 0;
+    if (in->kind == RV_INPUT_KIND_RELEASE)
+        (void)rv_recording_pause(self, !r->paused);
+    return 1;
+}
+```
 
 These rules hold for this canvas:
 
-- Apple's code takes every button. Only `draw` of the canvas runs.
+- Only its `draw` and `input` run.
 - The canvas gets the whole screen. It draws its own clock and battery.
 - It draws again when the struct changes. Call `rv_ui_invalidate` for the clock and the battery.
 - The screens open and close without a move.

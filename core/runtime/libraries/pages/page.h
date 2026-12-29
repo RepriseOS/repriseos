@@ -202,6 +202,8 @@ void page_drawn_pass(void);
 void page_list_pass(void);
 /* replace.c: a screen in place of the radio's closes without a radio. */
 void page_radio_pass(void);
+/* Whether a pop to Apple's `screen` ends at it or at the page in its place. */
+int page_on_stack(u32 screen);
 int page_radio_connected(void); /* stock.c */
 /* Whether there is a microphone or a voice memo. */
 int page_memos_available(void);
