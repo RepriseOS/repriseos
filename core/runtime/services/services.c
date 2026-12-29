@@ -166,7 +166,10 @@ const void *rv_extension_service(const char *id)
 int rv_ui_push(rv_extension_handle self, const char *screen, void *arg)
 {
     rvx_ui_call(PKG, __func__);
-    return rvx_push(PKG, screen, arg);
+    rvx_push_released = 0;
+    int result = rvx_push(PKG, screen, arg);
+    /* `released` ran and freed `arg`: the caller must not. */
+    return rvx_push_released ? RV_OK : result;
 }
 
 void rv_ui_pop(rv_extension_handle self)

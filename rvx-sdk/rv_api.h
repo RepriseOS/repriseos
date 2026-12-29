@@ -757,7 +757,8 @@ struct rv_screen {
     uint16_t reserved2;
     const char *(*caption_text)(const struct rv_context *ctx);
     const struct rv_bitmap *bitmap;
-    /* `opened` runs after the screen was pushed. `closed` runs as it leaves,
+    /* `opened` runs after the screen was pushed, often after its first draw. What
+     * that draw needs belongs in `prepare`. `closed` runs as it leaves,
      * and only after `opened`: stop sound, timers and loading there. The screen
      * still slides out then, so the callbacks that draw it or give its texts,
      * rows and values go on, with ctx->leaving 1. No input, tick, select or
@@ -787,6 +788,15 @@ struct rv_screen {
      * ctx->arg. The page has no rows yet. May be NULL. */
     enum rv_transition (*transition_over)(const struct rv_context *ctx,
                                           const char *below);
+    /* Before the push, so before the first draw, row or text callback:
+     * allocate and load what the screen shows here. RV_OK opens the screen.
+     * Another rv_result keeps it closed, and rv_ui_push returns that result. No
+     * other callback of this push runs then. Free here what you made. After
+     * RV_OK `released` always runs once. Without memory for the screen it runs
+     * at once, without `opened` and `closed`, and rv_ui_push returns RV_OK.
+     * ctx->controller is NULL. No rv_ui_push, rv_ui_pop or rv_ui_close here.
+     * May be NULL. */
+    int (*prepare)(const struct rv_context *ctx);
 };
 
 /* The menus an entry can add a row to, as bits of its `menus` (RV_MENU_BIT):

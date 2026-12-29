@@ -51,7 +51,7 @@ The core's services are exports of the library `core`. Every build imports from 
 | `trigger` in the manifest | Loaded | Unloaded |
 |---|---|---|
 | `always` | at boot; only the first module, `main` | when the iPod restarts |
-| `screen` | when a push looks up one of the ids in its `screens` list | when its last screen closes, unless `preload = "always"` |
+| `screen` | when a push looks up one of the ids in its `screens` list | when its last screen closes or a push of one fails, unless `preload = "always"` |
 | `manual` | `rv_module_load` | on `rv_module_unload` once its last screen closes, unless `preload = "always"` |
 
 A non-main module's hooks and screens are bound when it loads and dropped when it unloads. The unload does not wait for a handler that is running. See [Hooks in a module that unloads](#hooks-in-a-module-that-unloads).

@@ -63,6 +63,11 @@ _Static_assert(offsetof(struct screen, canvas.fixed_top) ==
                "RVX canvas transition ABI");
 _Static_assert(offsetof(struct screen, settled) == offsetof(struct rv_screen, settled),
                "RVX screen callbacks ABI");
+_Static_assert(offsetof(struct screen, prepare) == offsetof(struct rv_screen, prepare) &&
+                   sizeof(struct screen) == sizeof(struct rv_screen) &&
+                   offsetof(struct context, data) == offsetof(struct rv_context, data) &&
+                   sizeof(struct context) == sizeof(struct rv_context),
+               "RVX prepare and row data ABI");
 _Static_assert(offsetof(struct screen, progress.cancel) ==
                        offsetof(struct rv_screen, progress.cancel) &&
                    offsetof(struct screen, progress.keep_awake) ==

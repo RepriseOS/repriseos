@@ -2,6 +2,7 @@
 /* Opens, shows and closes the screens of extensions and of the core. */
 
 #include "screens.h"
+#include "prepare.h"
 #include "menus.h"
 #include "pages.h"
 #include "runtime/services/ui_timer.h"
@@ -309,19 +310,39 @@ static void choose_move(struct frame *f, void *parent)
     f->move = (uint8_t)move;
 }
 
-int rvx_present(struct frame *f, void *parent)
+/* Apple's lists, questions and texts are read by the pages library and show only
+ * as pages. */
+static int apple_page(const struct frame *f)
 {
-    release_older(f);
+    return f->stock_controller && !f->ctx.self &&
+           f->screen->kind != RV_SCREEN_KIND_CANVAS;
+}
+
+/* What is wrong with the declaration of `f`'s screen, OK for nothing. */
+static int refusal(const struct frame *f)
+{
+    const struct screen *s = f->screen;
+    if (s->kind == RV_SCREEN_KIND_DIALOG && !apple_page(f) && !rvx_dialog_valid(s))
+        return BAD_ARGUMENT;
+    if ((s->kind == RV_SCREEN_KIND_STATUS || s->kind == RV_SCREEN_KIND_PROGRESS) &&
+        !s->progress.message && !s->progress.message_text)
+        return BAD_ARGUMENT;
+    if (s->kind == RV_SCREEN_KIND_STOCK && s->stock.screen != RV_STOCK_SCREEN_GAMES)
+        return NOT_FOUND;
+    return OK;
+}
+
+/* Opens `f`. After a failure the caller frees it. */
+static int present(struct frame *f, void *parent)
+{
     if (rvx_leave_game())
         parent = NULL;
     if (!parent) {
         void *nav = ((void *(*)(void))ADDR_Navigator_Get)();
         parent = nav ? *(void **)((uint8_t *)nav + 4) : NULL;
     }
-    if (!parent) {
-        discard(f);
+    if (!parent)
         return NOT_FOUND;
-    }
     f->parent = rvx_top;
     uint8_t from =
         RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_kind, uint8_t);
@@ -329,15 +350,7 @@ int rvx_present(struct frame *f, void *parent)
     int dialog = f->screen->kind == RV_SCREEN_KIND_DIALOG;
     int status = f->screen->kind == RV_SCREEN_KIND_STATUS;
     int progress = status || f->screen->kind == RV_SCREEN_KIND_PROGRESS;
-    /* Apple's lists, questions and texts are read by the pages library and show only
-     * as pages. */
-    int apple = f->stock_controller && !f->ctx.self && f->screen->kind != RV_SCREEN_KIND_CANVAS;
-    if ((dialog && !apple && !rvx_dialog_valid(f->screen)) ||
-        (progress && !f->screen->progress.message &&
-         !f->screen->progress.message_text)) {
-        osos_import_free(f);
-        return BAD_ARGUMENT;
-    }
+    int apple = apple_page(f);
     if (f->screen->kind == RV_SCREEN_KIND_CHOICE) {
         int32_t row =
             rvx_row_of_choice(f, rvx_shown_value(f->ctx.self, f->screen->choice.key));
@@ -348,10 +361,8 @@ int rvx_present(struct frame *f, void *parent)
     }
     if (rvx_pages_library())
         rvx_pages_library()->wrap(f);
-    if (apple && !f->page) {
-        osos_import_free(f);
+    if (apple && !f->page)
         return NO_MEMORY;
-    }
     if (f->page)
         dialog = status = progress = 0;
     if (f->screen->kind == RV_SCREEN_KIND_CANVAS)
@@ -361,16 +372,11 @@ int rvx_present(struct frame *f, void *parent)
     rvx_input_reset();
     void *c = NULL;
     if (native || f->screen->kind == RV_SCREEN_KIND_STOCK) {
-        if (!native && f->screen->stock.screen != RV_STOCK_SCREEN_GAMES) {
-            osos_import_free(f);
-            return NOT_FOUND;
-        }
         f->stock_methods = osos_import_alloc(12 + 0x200);
         if (f->stock_methods) {
             u32 screen, layout;
             if (!rvx_prepare_native(f, &screen, &layout)) {
                 osos_import_free(f->stock_methods);
-                discard(f);
                 return NO_MEMORY;
             }
             rvx_top = f;
@@ -438,9 +444,8 @@ int rvx_present(struct frame *f, void *parent)
         rvx_top = f->parent;
         if (f->page) {
             unwrap(f);
-            return rvx_present(f, parent);
+            return present(f, parent);
         }
-        discard(f);
         return NO_MEMORY;
     }
     f->ctx.controller = c;
@@ -484,6 +489,38 @@ int rvx_present(struct frame *f, void *parent)
     if (track_push && rvx_frame_of(c) == f)
         rvx_advance_push(f, c, PUSH_OPENED);
     return OK;
+}
+
+uint8_t rvx_push_released;
+
+/* A screen of `module` did not open: a module loaded for its screens unloads soon.
+ * Its own code can be the caller. */
+static void drop_module(Pkg *p, unsigned module)
+{
+    if (module && p->records[module].trigger == 1 && p->records[module].preload != 0) {
+        p->modules[module].pending_unload = 1;
+        rvx_retire_later();
+    }
+}
+
+int rvx_present(struct frame *f, void *parent)
+{
+    release_older(f);
+    uint8_t released = 0;
+    int result = refusal(f);
+    if (result == OK)
+        result = open_prepared(f, parent, present, &released);
+    if (result != OK) {
+        Pkg *p = f->ctx.self;
+        unsigned module = f->module;
+        if (f->ctx.selection)
+            rvx_selection_unopened(f->ctx.selection);
+        discard(f);
+        drop_module(p, module);
+    }
+    /* `released` can push a screen itself. */
+    rvx_push_released = released;
+    return result;
 }
 
 struct frame *rvx_new_frame(Pkg *p, void *arg)
@@ -561,8 +598,10 @@ int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
         for (u32 j = 0; j < m->desc->screen_count; j++)
             if (reprise_string_equal(screens[j].id, id)) {
                 struct frame *f = rvx_new_frame(p, arg);
-                if (!f)
+                if (!f) {
+                    drop_module(p, i);
                     return NO_MEMORY;
+                }
                 f->module = i;
                 f->screen = screens + j;
                 return rvx_present(f, controller);

@@ -83,7 +83,8 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `.canvas.tick`, `.canvas.tick_ms` | for a canvas: `tick(ctx, elapsed_ms)` runs every `tick_ms` while the canvas is on top. It starts at `.settled`, stops while the canvas is covered and ends when it closes. See [Canvases](#canvases). |
 | `.caption`, `.caption_text`, `.bitmap` | the line of text and the icon beside a list in the split layout; the callback gives the line as it is now |
 | `.title_text` | the title as it is now, for a screen whose title is made at run time; `.title` may then be 0 |
-| `.opened` | runs after the screen was pushed |
+| `.prepare` | runs before the push and before any draw, row or text callback. Allocate and load there what the screen shows. `RV_OK` opens the screen. Another `rv_result` keeps it closed. See [Preparing a screen](#preparing-a-screen) |
+| `.opened` | runs after the screen was pushed, often after its first draw |
 | `.closed` | runs as the screen leaves, and only after `.opened`. Stop sound, timers and loading there. The screen slides out after it. The callbacks that draw it or give its texts, rows and values go on, with `ctx->leaving` 1. |
 | `.released` | the last callback, up to 2 s after `.closed`. Free what the screen shows and `arg` there. It runs once for every push that returned `RV_OK`. |
 | `.settled` | for a slider or canvas, runs once per push when the open transition ended. With `RV_TRANSITION_REVEAL` the title bar starts to drop in then, in 90 ms |
@@ -99,6 +100,29 @@ Each `rv_pane` of `RV_SCREEN_LIST_PANES` gives the caption and icon shown while 
 | `RV_TRANSITION_INSTANT` | at once, and closes at once. A screen that opens over it uses its own transition. Apple's screens slide |
 
 Two canvases are of the same kind when both have a title bar or both are full-screen.
+
+### Preparing a screen
+
+```c
+static int prepare(const struct rv_context *ctx)
+{
+    pixels = rv_alloc(self, WIDTH * HEIGHT * 4);
+    return pixels ? RV_OK : RV_NO_MEMORY;
+}
+
+static void released(const struct rv_context *ctx)
+{
+    rv_free(self, pixels);
+    pixels = NULL;
+}
+```
+
+- After `RV_OK`, `.released` always runs once.
+- After another result `rv_ui_push` returns that result. No other callback of this push runs. Free in `.prepare` what it made.
+- A screen with the same id that waits to close or slides out ends first. Its `.released` runs before `.prepare`.
+- Without memory for the screen, `.released` runs at once, without `.opened` and `.closed`. `rv_ui_push` returns `RV_OK` then.
+- `ctx->controller` is NULL.
+- Open and close no screen there.
 
 ### A canvas over a canvas
 

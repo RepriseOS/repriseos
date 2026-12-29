@@ -36,6 +36,7 @@ class PayloadTests(unittest.TestCase):
                 "rvx_button_opens",
                 "rvx_look",
                 "rvx_push",
+                "rvx_prepare",
                 "rvx_row_data",
                 "rvx_log",
                 "osos_file_open",

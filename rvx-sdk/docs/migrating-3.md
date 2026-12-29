@@ -394,6 +394,7 @@ No compiler error.
 
 - A screen you closed can wait under another one. `rv_ui_push` with its id ends it and opens a new one. The old one gets `closed` and `released`.
 - Give each push an `arg` of its own. Free it in `released`.
+- The first draw can come before `opened`. Allocate what it shows in [`prepare`](ui.md#preparing-a-screen).
 - A row's `.data` reaches the screen it opens as `ctx->arg`. `arg` is NULL for a row without it.
 - `released` runs once for each push that returned `RV_OK`. Free `arg` yourself after any other result.
 - `rv_ui_push` returns `RV_CONFLICT` in a draw callback, while the iPod is locked, over a lock screen and before the first screen is open. Try again later.

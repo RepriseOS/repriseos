@@ -165,17 +165,27 @@ void rvx_selection_keep(const struct rv_media_selection *s)
         group.kept = 1;
 }
 
-void rvx_selection_left(const struct rv_media_selection *s)
+static int on_a_screen(void)
 {
-    if (!is_group(s))
-        return;
     for (const struct frame *f = rvx_top; f; f = f->parent)
         if (is_group(f->ctx.selection))
-            return;
+            return 1;
     for (const struct frame *f = rvx_closing; f; f = f->parent)
         if (is_group(f->ctx.selection))
-            return;
-    rvx_selection_reset();
+            return 1;
+    return 0;
+}
+
+void rvx_selection_left(const struct rv_media_selection *s)
+{
+    if (is_group(s) && !on_a_screen())
+        rvx_selection_reset();
+}
+
+void rvx_selection_unopened(const struct rv_media_selection *s)
+{
+    if (is_group(s) && !on_a_screen())
+        group.kept = 0;
 }
 
 void rvx_selection_done(void)

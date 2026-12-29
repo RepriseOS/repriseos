@@ -269,7 +269,7 @@ rv_stock_screen_replace(self, RV_STOCK_NOW_PLAYING, NULL); /* Apple's again */
 - One canvas can stand in for several lists. `info.list` says which one it shows.
 - Apple's screen opens when yours cannot: without memory, while the music library loads, for a list without a library and over a lock screen.
 - Browse Album, Browse Artist, Browse Compilation and Start Genius go back to the Main menu and open their screen from there. Menu returns to your Main menu. It leaves out the Music menu and the lists you replace.
-- The first draw can come before `opened`. Data you allocate in `opened` is missing then.
+- The first draw can come before `opened`. Allocate what it needs in [`prepare`](ui.md#preparing-a-screen). When `prepare` refuses, Apple's screen opens. The core asks for a Main menu again every 2 s.
 - `ctx->selection` is still set in `released`.
 - An event reaches the extension whatever is on screen. `rv_ui_screen_is_top(self, "player")` tells whether that screen of yours is in front.
 - One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.

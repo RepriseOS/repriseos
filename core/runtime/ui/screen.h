@@ -183,6 +183,7 @@ struct screen {
     const struct context_row *context_rows;
     u32 context_count;
     int (*transition_over)(const struct context *, const char *below);
+    int (*prepare)(const struct context *);
 };
 
 struct rvx_page;
@@ -410,6 +411,8 @@ void *rvx_top_controller(void);
 /* Opens screen `id` of `p`, a core overlay's for NULL. */
 int rvx_open(Pkg *p, const char *id, void *arg, void *controller);
 int rvx_push(Pkg *, const char *, void *);
+/* 1 when the last push failed after its `prepare` returned OK. */
+extern uint8_t rvx_push_released;
 /* The runtime's own rows (info.c), owned by no package; their screens are
  * core overlays (overlay.c). */
 extern const struct menu_entry rvx_core_entries[];
