@@ -21,7 +21,7 @@ The calls on this page read and change Apple's alarms and Sleep Timer, the ones 
 - A field out of range returns `RV_BAD_ARGUMENT`.
 - `rv_alarm_add` returns `RV_NO_MEMORY` when the iPod cannot create the alarm.
 - Calendar alarms come from the calendars and are read only: a change returns `RV_READ_ONLY`.
-- While Apple's alarm screen edits an alarm, a change of your own alarms returns `RV_CONFLICT`.
+- While Apple's alarm screen edits an alarm, a change of an alarm returns `RV_CONFLICT`. A canvas in place of its [date or time picker](interface.md#date-and-time-pickers) can change the alarm `rv_alarm_chosen(&index)` tells.
 - A Once alarm with a time that has passed keeps its time before the change. For a new alarm that is an hour from now.
 - A playlist past the last one leaves the alarm's playlist as it was.
 - `time` is the time the alarm is set to. A snoozed alarm rings again before it.

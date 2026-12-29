@@ -67,6 +67,14 @@ static const struct {
     [RV_STOCK_SCREEN_COVER_FLOW] = {RES_CoverFlow_Screen, 0},
     [RV_STOCK_SCREEN_SEARCH] = {RES_Search_Main_Screen, 0},
     [RV_STOCK_SCREEN_CALENDAR] = {RES_Calendar_Monthly_Screen, 0},
+    [RV_STOCK_SCREEN_CLOCKS] = {RES_Clock_Screen, 0},
+    [RV_STOCK_SCREEN_STOPWATCH] = {RES_Stopwatch_Screen, 0},
+    [RV_STOCK_SCREEN_STOPWATCH_SESSION] = {RES_Stopwatch_SessionSummary_Screen, 0},
+    [RV_STOCK_SCREEN_DATE] = {RES_Settings_DateTime_SetDate_Screen, 0},
+    [RV_STOCK_SCREEN_TIME] = {RES_Settings_DateTime_SetTime_Screen, 0},
+    [RV_STOCK_SCREEN_TIME_ZONE] = {RES_Settings_DateTime_SetTimeZone_Screen, 0},
+    [RV_STOCK_SCREEN_ALARM_DATE] = {RES_Alarms_Set_Alarm_Date_Screen, 0},
+    [RV_STOCK_SCREEN_ALARM_TIME] = {RES_Alarms_Set_Alarm_Time_Screen, 0},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -328,12 +336,19 @@ static int locked_for(void *controller)
             rvx_screen_id(controller) != RES_Settings_VolumeLimit_Screen);
 }
 
+/* Apple opens the stopwatch over its list, which is there for the way back. Other hidden
+ * screens open to do something and are left out of it. */
+static int returns_to(void *controller)
+{
+    return rvx_screen_id(controller) == RES_Stopwatch_Menu_Screen;
+}
+
 /* A list, a question, a slider or a text of Apple's as a page. */
 static int open_list(void *navigator, void *controller)
 {
     if (!page_draws_lists() || pages_busy() || locked_for(controller) ||
         RV_FIELD(navigator, Navigator_popping, uint8_t) ||
-        *rvx_saved_transition() == Transition_Hidden ||
+        (*rvx_saved_transition() == Transition_Hidden && !returns_to(controller)) ||
         RV_FIELD(controller, ScreenController_pass_through, uint8_t))
         return 0;
     const struct screen *page = page_apple_screen(controller);

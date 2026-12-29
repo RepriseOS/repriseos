@@ -126,7 +126,7 @@ struct screen {
             const struct background *background;
             uint8_t full_screen, wheel_motion, menu_long_press, fixed_top;
             uint16_t tick_ms;
-            uint8_t fixed_bottom, reserved;
+            uint8_t fixed_bottom, keep_awake; /* rv_keep_awake */
             void (*covered)(const struct context *), (*uncovered)(const struct context *);
             void (*tick)(const struct context *, u32);
         } canvas;

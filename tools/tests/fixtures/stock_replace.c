@@ -27,8 +27,9 @@
 #define FIELD_void void
 #undef RV_FIELD
 #define RV_FIELD(base, offset, type)                                                   \
-    (((struct __attribute__((packed)) { FIELD_##type at; } *)                          \
-      ((uint8_t *)(base) + (offset)))->at)
+    (((struct __attribute__((packed)) { FIELD_##type at; } *)((uint8_t *)(base) +      \
+                                                              (offset)))               \
+         ->at)
 
 /* One of Apple's controllers, its library view and the browser of that. */
 struct apple {
@@ -48,19 +49,6 @@ static void *playing = record;
 #define ADDR_App (&app_pointer)
 static _Alignas(8) uint8_t power[PowerController_screen + 8];
 static void *power_pointer = power;
-static _Alignas(8) uint8_t search_service[SearchService_rows + 12];
-static void *search_pointer;
-static int published;
-
-static int fake_SearchService_PublishResults(void *service)
-{
-    assert(service == search_service);
-    published++;
-    return 1;
-}
-
-#undef ADDR_SearchService_Instance
-#define ADDR_SearchService_Instance (&search_pointer)
 #undef ADDR_PowerController_Instance
 #define ADDR_PowerController_Instance (&power_pointer)
 
@@ -73,10 +61,12 @@ int rvx_combination_needed(void)
 
 #define osos_string_init_text(string, text) ((string)->data = (char *)(text))
 #define osos_string_destroy(string) ((string)->data = NULL)
-#define osos_media_item_init(item) (*(item) = (struct osos_media_item){0}, items_alive++)
+#define osos_media_item_init(item)                                                     \
+    (*(item) = (struct osos_media_item){0}, items_alive++)
 #define osos_media_item_valid(item) ((item)->record != NULL)
 #define osos_player_get() player_object
-#define osos_player_current_item(player, item) ((void)(player), (item)->record = playing)
+#define osos_player_current_item(player, item)                                         \
+    ((void)(player), (item)->record = playing)
 
 static void *fake_UI_GetLayoutManager(void)
 {
@@ -124,7 +114,6 @@ static void fake_NowPlayingModel_AllowIdleJump(void *m)
 
 /* What the way back and Apple's plain lists call, which this test does not reach. */
 #define UNUSED(name) static __typeof__(name) *const fake_##name;
-UNUSED(NavigatorProperties_Keep)
 UNUSED(ScreenDefinition_GetOrInsertLayout)
 UNUSED(Controller_AssignEventMap)
 UNUSED(UI_ClearLayoutEventTables)
@@ -285,9 +274,20 @@ void page_stand_in_back(void *kept)
 {
 }
 
+static void fake_NavigatorProperties_Keep(void *properties,
+                                          const struct osos_string *all)
+{
+}
+
+static int draws_lists, pages_opened;
+
 int page_draws_lists(void)
 {
-    return 0;
+    return draws_lists;
+}
+
+void page_search_closed(const struct frame *f)
+{
 }
 
 struct page_wishes page_asked;
@@ -300,17 +300,19 @@ int page_apple_runs(void)
 
 const struct screen *page_apple_screen(void *controller)
 {
-    abort();
+    static const struct screen page = {.kind = RV_SCREEN_KIND_DYNAMIC_LIST};
+    return &page;
 }
 
 void page_note_drop(void)
 {
-    abort();
 }
 
 int rvx_open_core(const struct screen *s, void *arg, void *controller, int stock_look)
 {
-    abort();
+    pages_opened++;
+    own_opens++;
+    return RV_OK;
 }
 
 int page_choose_stock(u32 item)
@@ -324,18 +326,21 @@ const struct rvx_trial_calls *rvx_trial_library(int load)
 }
 
 static struct frame *popped;
+
 void rvx_pop_later(struct frame *f)
 {
     popped = f;
 }
 
 static struct frame *shown_frame;
+
 struct frame *rvx_shown(void)
 {
     return shown_frame;
 }
 
 static int radio_in;
+
 int page_radio_connected(void)
 {
     return radio_in;
@@ -420,6 +425,14 @@ static const struct {
     {RES_CoverFlow_Screen, RV_STOCK_SCREEN_COVER_FLOW, 0},
     {RES_Search_Main_Screen, RV_STOCK_SCREEN_SEARCH, 0},
     {RES_Calendar_Monthly_Screen, RV_STOCK_SCREEN_CALENDAR, 0},
+    {RES_Clock_Screen, RV_STOCK_SCREEN_CLOCKS, 0},
+    {RES_Stopwatch_Screen, RV_STOCK_SCREEN_STOPWATCH, 0},
+    {RES_Stopwatch_SessionSummary_Screen, RV_STOCK_SCREEN_STOPWATCH_SESSION, 0},
+    {RES_Settings_DateTime_SetDate_Screen, RV_STOCK_SCREEN_DATE, 0},
+    {RES_Settings_DateTime_SetTime_Screen, RV_STOCK_SCREEN_TIME, 0},
+    {RES_Settings_DateTime_SetTimeZone_Screen, RV_STOCK_SCREEN_TIME_ZONE, 0},
+    {RES_Alarms_Set_Alarm_Date_Screen, RV_STOCK_SCREEN_ALARM_DATE, 0},
+    {RES_Alarms_Set_Alarm_Time_Screen, RV_STOCK_SCREEN_ALARM_TIME, 0},
 };
 
 static struct apple controller_of(uint32_t screen)
@@ -685,31 +698,31 @@ static void test_closed(void)
     power_pointer = power;
 }
 
-/* Search closes without Apple's screen ever on show. */
-static void test_search_closed(void)
+/* Apple's lists as pages. One Apple opens hidden stays its own, but the list of the
+ * stopwatch is there for the way back. */
+static void test_pages(void)
 {
-    struct apple search = controller_of(RES_Search_Main_Screen);
-    void *some = &search;
-    published = 0;
-    close_own(&search, NULL); /* no service */
-    assert(!published);
-    search_pointer = search_service;
-    struct frame given = {.stock_screen = RES_Search_Main_Screen};
-    page_stand_in_closed(&given); /* no controller of Apple's */
-    assert(!published);
-    close_own(&search, NULL);
-    assert(published == 1);
-    memcpy(search_service + SearchService_rows, &some, sizeof some);
-    close_own(&search, NULL);
-    assert(published == 1);
-    search_pointer = NULL;
+    struct apple list = {.screen = RES_Alarms_Menu_Screen},
+                 log = {.screen = RES_Stopwatch_Menu_Screen};
+    struct apple below = {.screen = RES_MainMenus_Main_Screen};
+    uint16_t *transition = rvx_saved_transition();
+    draws_lists = 1;
+    pages_opened = 0;
+    assert(own_shows(&list, &below) && own_shows(&log, &below) && pages_opened == 2);
+    *transition = Transition_Hidden;
+    assert(!own_shows(&list, &below) && pages_opened == 2);
+    assert(own_shows(&log, &below) && pages_opened == 3);
+    log.bytes[ScreenController_pass_through] = 1;
+    assert(!own_shows(&log, &below) && pages_opened == 3);
+    *transition = Transition_Standard;
+    draws_lists = 0;
 }
 
 /* A page of Apple's goes back to a screen that is not open. */
 static void test_pop(void)
 {
     uintptr_t (*pop)(void *, uintptr_t, uintptr_t, const void *) =
-        (uintptr_t(*)(void *, uintptr_t, uintptr_t, const void *))pop_hook->value;
+        (uintptr_t (*)(void *, uintptr_t, uintptr_t, const void *))pop_hook->value;
     struct apple below = {.screen = RES_ExtrasMenu_Screen};
     top = &below;
     apple_runs = 1;
@@ -742,7 +755,7 @@ static void test_pop(void)
 static void test_locked_pop(void)
 {
     uintptr_t (*pop)(void *, uintptr_t, uintptr_t, const void *) =
-        (uintptr_t(*)(void *, uintptr_t, uintptr_t, const void *))pop_hook->value;
+        (uintptr_t (*)(void *, uintptr_t, uintptr_t, const void *))pop_hook->value;
     struct apple stock = {.screen = RES_MainMenus_Main_Screen};
     struct apple own = {.screen = RES_MainMenus_Music_Screen};
     struct apple above = {.screen = RES_ExtrasMenu_Screen};
@@ -813,6 +826,6 @@ int main(void)
     test_closed();
     test_pop();
     test_locked_pop();
-    test_search_closed();
+    test_pages();
     return 0;
 }

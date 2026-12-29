@@ -354,7 +354,7 @@ class ListsTest(unittest.TestCase):
             [symbol("RV_EVENT_", n) for n in lists.EVENTS],
         )
         self.assertIn(f"RVX_EVENT_COUNT = {len(lists.EVENTS) + 1},", text)
-        self.assertEqual(list(lists.CAPABILITIES.values()), list(range(13)))
+        self.assertEqual(list(lists.CAPABILITIES.values()), list(range(14)))
         self.assertEqual(list(lists.EVENTS.values()), list(range(1, 21)))
         self.assertEqual(
             members("rvx_list_flags")[:-1],
@@ -379,7 +379,7 @@ class ListsTest(unittest.TestCase):
             )
             self.assertEqual(self.result(blob), "too-new", bit)
         for doc, bit in (
-            (document(capabilities=["usb"]), 13),
+            (document(capabilities=["usb"]), 14),
             (document(module=[{**BASE["module"][0], "events": ["song"]}]), 21),
             (document(capabilities=["raw-sites"], site=[site(stack=1)]), 32 + 3),
         ):

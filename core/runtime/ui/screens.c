@@ -472,9 +472,10 @@ static int present(struct frame *f, void *parent)
         rvx_native_refresh(f);
     if (f->page) {
         rvx_pages_library()->start(f);
-        if (rvx_progress_ticks(f->page))
-            rvx_progress_attach(f);
     }
+    if ((f->page || f->screen->kind == RV_SCREEN_KIND_CANVAS) &&
+        rvx_progress_ticks(rvx_page_of(f)))
+        rvx_progress_attach(f);
     int initial = f->screen->kind == RV_SCREEN_KIND_DYNAMIC_LIST &&
                   f->screen->dynamic.initial && rvx_row_count(f);
     if (initial)

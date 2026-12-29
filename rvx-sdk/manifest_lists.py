@@ -44,6 +44,7 @@ CAPABILITIES = {
     "files-write": 10,
     "background": 11,
     "smooth-motion": 12,
+    "clocks": 13,
 }
 # The values of enum rv_event.
 EVENTS = {
@@ -134,6 +135,8 @@ USES = {
     "rv_stock_date_time_set": "stock-settings",
     "rv_alarm_": "alarms",
     "rv_sleep_timer_": "alarms",
+    "rv_clock_": "clocks",
+    "rv_stopwatch_": "clocks",
     "rv_usb_": "usb",
     "rv_accessory_": "accessory",
     "rv_pcm_": "pcm",

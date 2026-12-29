@@ -7,8 +7,8 @@
  * cancel, the rest nothing. The spinner is Apple's sync arrows, whose frame
  * advances on each read of DiskModeProperty_SyncArrows. On the stock screen
  * DiskModeController's timer notifies them; here a runtime timer runs every
- * 250 ms while a progress screen, or a status screen with keep_awake or a
- * bar, is open. On the progress screen on top it notifies the arrows and the
+ * 250 ms while a progress screen, a canvas with keep_awake, or a status
+ * screen with keep_awake or a bar, is open. On the progress screen on top it notifies the arrows and the
  * bar. For every open screen with keep_awake, covered ones too, it restarts
  * the idle timer. For RV_KEEP_AWAKE_BACKLIGHT_ON on the screen on top it
  * restarts the backlight timer. A progress or status screen
@@ -31,14 +31,16 @@ static struct rvx_ui_timer tick_timer = {.fired = tick};
 int rvx_progress_ticks(const struct screen *d)
 {
     return d->kind == RV_SCREEN_KIND_PROGRESS ||
+           (d->kind == RV_SCREEN_KIND_CANVAS && d->canvas.keep_awake) ||
            (d->kind == RV_SCREEN_KIND_STATUS &&
             (d->status.keep_awake || (CORE_PROGRESS_DETAIL(d) && d->status.bar)));
 }
 
 static uint8_t keep_awake(const struct screen *d)
 {
-    return d->kind == RV_SCREEN_KIND_STATUS ? d->status.keep_awake
-                                            : d->progress.keep_awake;
+    return d->kind == RV_SCREEN_KIND_CANVAS   ? d->canvas.keep_awake
+           : d->kind == RV_SCREEN_KIND_STATUS ? d->status.keep_awake
+                                              : d->progress.keep_awake;
 }
 
 /* The newest open screen the timer serves, not counting one being popped. */
@@ -105,6 +107,8 @@ static void tick(struct rvx_ui_timer *timer)
         return;
     }
     const struct screen *d = f->screen;
+    if (d->kind == RV_SCREEN_KIND_CANVAS)
+        return;
     if (d->kind == RV_SCREEN_KIND_STATUS) {
         if (CORE_PROGRESS_DETAIL(d) && d->status.bar)
             rvx_follow_bar(f);

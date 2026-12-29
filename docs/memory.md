@@ -154,9 +154,10 @@ interface ran.
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
 | `accessory` | `rv_accessory_*` | 11,336 |
-| `alarms` | `rv_alarm_*` | 2,036 |
+| `alarms` | `rv_alarm_*` | 2,304 |
 | `battery` | `rv_battery_get`, and the `battery` event | 1,576 |
-| `calendar` | `rv_calendar_*` | 3,608 |
+| `calendar` | `rv_calendar_*` | 3,700 |
+| `clocks` | `rv_clock_*`, `rv_stopwatch_*` | 1,644 |
 | `contacts` | `rv_contact_count`, `rv_contact_field` | 668 |
 | `covers` | `rv_cover_get`, `rv_photo_album_*`, `rv_photo_picture_get`, `rv_contact_photo_get` | 8,244 |
 | `events` | `rv_event_*`, and the events a manifest lists | 5,680 |

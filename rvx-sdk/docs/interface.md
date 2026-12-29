@@ -387,6 +387,9 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 | `RV_STOCK_SCREEN_COVER_FLOW` | Cover Flow with its list of songs. A library without albums does not open it |
 | `RV_STOCK_SCREEN_SEARCH` | [Search](#a-search-screen), with or without songs in the library |
 | `RV_STOCK_SCREEN_CALENDAR` | the [month](calendar.md#a-month-screen) of one calendar or of all |
+| `RV_STOCK_SCREEN_CLOCKS`, `RV_STOCK_SCREEN_STOPWATCH`, `RV_STOCK_SCREEN_STOPWATCH_SESSION` | the clocks, the stopwatch and a session of its log. See [Clocks and stopwatch](clocks.md#screens-in-place-of-apples) |
+| `RV_STOCK_SCREEN_DATE`, `RV_STOCK_SCREEN_TIME`, `RV_STOCK_SCREEN_TIME_ZONE` | [the pickers](#date-and-time-pickers) of Settings > Date & Time |
+| `RV_STOCK_SCREEN_ALARM_DATE`, `RV_STOCK_SCREEN_ALARM_TIME` | [the pickers](#date-and-time-pickers) of an alarm |
 | `RV_STOCK_SCREEN_TV_SHOWS`, `RV_STOCK_SCREEN_TV_EPISODES` | the TV shows, the episodes of a show or a season |
 | `RV_STOCK_SCREEN_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
 | `RV_STOCK_SCREEN_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |

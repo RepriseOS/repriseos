@@ -35,6 +35,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | [Files](files.md) | Reading and writing files, and file work that leaves the screen running |
 | [Alarms](alarms.md) | Apple's alarms and Sleep Timer |
 | [Calendars](calendar.md) | The events and To Do's of Apple's calendars |
+| [Clocks and stopwatch](clocks.md) | The clocks of Extras > Clocks, the stopwatch and its log |
 | [Contacts](contacts.md) | The names, numbers and addresses of Extras > Contacts |
 | [System](system.md) | A clock, a wait for background tasks, disk mode and Apple's pictures |
 | [Logging](logging.md) | The extension's log files and the Logging switch |
@@ -89,6 +90,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | `rv_radio.h` | [Radio](radio.md): the state, tuning, seeking and presets |
 | `rv_photos.h` | [Photos](photos.md): the photo albums, their pictures and the slideshow |
 | `rv_calendar.h` | [Calendars](calendar.md): the events between two times, the To Do's and their texts |
+| `rv_clocks.h` | [Clocks and stopwatch](clocks.md): the clocks, the stopwatch and its log |
 | `rv_events.h` | [Events](events.md): the events, switching them off, the record of a track that ended |
 | `rv_transitions.h` | The [drawn moves](ui.md#drawn-moves) between two canvases |
 | `rv_contacts.h` | [Contacts](contacts.md): the number of contacts and the fields of one |

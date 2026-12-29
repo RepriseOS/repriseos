@@ -691,7 +691,7 @@ struct rv_pane_extra {
     const struct rv_bitmap *(*badge_for)(const struct rv_context *ctx);
 };
 
-/* `keep_awake` of a progress or status screen. The iPod stays
+/* `keep_awake` of a progress or status screen or a canvas. The iPod stays
  * awake for as long as the screen is open, also while another screen covers
  * it. RV_KEEP_AWAKE_BACKLIGHT_ON holds the backlight on only while the screen
  * is on top. */
@@ -774,7 +774,7 @@ struct rv_screen {
              * `smooth-motion`, its switch and Dynamic Frame Rate give up to 60. */
             uint16_t tick_ms;
             uint8_t fixed_bottom; /* the same at the bottom: a player bar */
-            uint8_t reserved;
+            uint8_t keep_awake;   /* rv_keep_awake: a stopwatch */
             /* covered runs when another screen, the extension's or Apple's,
              * comes over the canvas; uncovered when the canvas shows again
              * after that screen closed. Each runs once per change, and only
@@ -1274,6 +1274,9 @@ int (rv_alarm_get)(int index, struct rv_alarm *alarm);
 int (rv_alarm_set)(rv_extension_handle self, int index, const struct rv_alarm *alarm);
 int (rv_alarm_add)(rv_extension_handle self, const struct rv_alarm *alarm, int *index);
 int (rv_alarm_remove)(rv_extension_handle self, int index);
+/* The alarm a canvas in place of RV_STOCK_SCREEN_ALARM_DATE or _TIME is for. rv_alarm_set
+ * changes that one although Apple's screen below edits it. RV_NOT_FOUND without one. */
+int (rv_alarm_chosen)(int *index);
 /* Apple's alarm sounds: how many, and the name of one into `out`, cut at a
  * character boundary and NUL-terminated within `capacity`. Returns the bytes
  * written before the NUL; "" for an index out of range. */

@@ -58,6 +58,8 @@ _Static_assert(offsetof(struct screen, canvas.fixed_top) ==
                        offsetof(struct rv_screen, canvas.fixed_top) &&
                    offsetof(struct screen, canvas.fixed_bottom) ==
                        offsetof(struct rv_screen, canvas.fixed_bottom) &&
+                   offsetof(struct screen, canvas.keep_awake) ==
+                       offsetof(struct rv_screen, canvas.keep_awake) &&
                    offsetof(struct screen, move) == offsetof(struct rv_screen, move) &&
                    offsetof(struct screen, transition_over) ==
                        offsetof(struct rv_screen, transition_over),
