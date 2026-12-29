@@ -321,7 +321,28 @@ for (uint32_t i = 0; rv_indicator_get(self, i, &info) == RV_OK; i++)
     draw_indicator(info.text, info.icon);
 ```
 
-The canvas redraws when an extension refreshes its indicators.
+The canvas redraws when an extension refreshes its indicators. An indicator can be for music or podcasts only. Read the list again on `RV_EVENT_SONG`.
+
+## Controls
+
+`rv_control_get` gives the [controls](controls.md) extensions add to Now Playing. `rv_control_set` chooses a value, as the wheel does on Apple's screen.
+
+```c
+struct rv_control_info info = {.size = sizeof info};
+for (uint32_t i = 0; rv_control_get(self, i, &info) == RV_OK; i++)
+    if (!info.page)
+        draw_control(info.control, info.label, info.values, info.value_count, info.value);
+
+rv_control_set(self, control, 1); /* the `control` of the one to change */
+```
+
+- `page` is 1 for a page. It has no values. `rv_control_open(self, info.control)` opens it over your screen. Pages come last in the list.
+- After the last page the centre button returns to your screen. Menu returns from every page.
+- The list holds the controls for the item that plays. Read it again on `RV_EVENT_SONG`.
+- Keep `control` of the one you show, not its index. The index changes when a control appears or goes.
+- Draw `icon` with `rv_gfx_mask`. It is NULL for a control without one.
+- The canvas redraws when an extension refreshes its controls, and after `rv_control_set`.
+- `rv_stock_control_shown(self, which)` answers 0 for Genius, the rating or shuffle when an extension hid it. Leave that control out too.
 
 ## Replacing Apple's screens
 

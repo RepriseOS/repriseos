@@ -79,6 +79,7 @@ An item that is not valid gives 0.
 | `BITRATE` | kbps |
 | `FILE_SIZE` | bytes |
 | `CHAPTER_COUNT` | chapters |
+| `KINDS` | `MediaKind_Music`, `MediaKind_Podcast`, `MediaKind_Audiobook`, `MediaKind_ITunesU` or a kind of video. Test it with `&`, an item can have several |
 
 ## Apple's strings
 

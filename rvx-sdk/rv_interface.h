@@ -202,6 +202,32 @@ struct rv_indicator_info {
 int (rv_indicator_get)(rv_extension_handle self, uint32_t index,
                        struct rv_indicator_info *info);
 
+/* A control an extension adds to Now Playing (struct rv_control). */
+struct rv_control_info {
+    uint32_t size;
+    uint32_t control; /* for rv_control_set and rv_control_open */
+    const char *label;
+    const char *values[3];
+    uint32_t value_count;
+    uint32_t value;   /* the one chosen now */
+    const void *icon; /* as in rv_indicator_info */
+    const char *extension;
+    int page;         /* 1 for a page: no values, rv_control_open shows it */
+};
+/* Control `index` of those available now, in the order of Now Playing: the strips,
+ * then the pages. Set `size` before the call. Read from 0 up to RV_NOT_FOUND. The texts
+ * stay valid as a row's do.
+ * The caller's canvases redraw when an extension refreshes its controls
+ * (rv_ui_refresh). UI task. */
+int (rv_control_get)(rv_extension_handle self, uint32_t index, struct rv_control_info *info);
+/* Chooses `value` of a control, as the wheel does on Now Playing. `control` is that of
+ * rv_control_info. RV_NOT_FOUND when it is not available now. UI task. */
+int (rv_control_set)(rv_extension_handle self, uint32_t control, uint32_t value);
+/* Opens a page over the caller's screen. The centre button goes on to the next page and
+ * after the last back to the caller's screen, Menu goes back at once. RV_NOT_FOUND when
+ * the page is not available now, else as rv_ui_push. UI task. */
+int (rv_control_open)(rv_extension_handle self, uint32_t control);
+
 /* Replaces one of Apple's screens, any of enum rv_stock_screen (rv_api.h) but
  * RV_STOCK_SCREEN_GAMES, which returns RV_BAD_ARGUMENT.
  *

@@ -159,6 +159,14 @@ static void test_numbers(void)
     assert(!rv_media_item_number(item, RV_MEDIA_NUMBER_RATING));
     assert(!rv_media_item_number(NULL, RV_MEDIA_NUMBER_RATING));
     assert(!rv_media_item_number(item, (enum rv_media_number)99));
+
+    static uint32_t record[MediaRecord_media_kind / 4 + 1];
+    void *before = RV_FIELD(item, MediaItem_record, void *);
+    RV_FIELD(item, MediaItem_record, void *) = record;
+    assert(rv_media_item_number(item, RV_MEDIA_NUMBER_KINDS) == MediaKind_Music);
+    record[MediaRecord_media_kind / 4] = MediaKind_Podcast;
+    assert(rv_media_item_number(item, RV_MEDIA_NUMBER_KINDS) == MediaKind_Podcast);
+    RV_FIELD(item, MediaItem_record, void *) = before;
 }
 
 static void test_system(void)

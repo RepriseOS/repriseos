@@ -162,7 +162,11 @@ static void test_descriptor(void)
     image.d.indicators = (void *)outside, image.d.indicator_count = 1;
     refused(0, "the indicators lie outside the module", 0);
     image.d.indicator_count = 1;
-    refused(1, "only the main module may have indicators and ready", 0);
+    refused(1, "only the main module may have indicators, controls and ready", 0);
+    image.d.controls = (void *)outside, image.d.control_count = 1;
+    refused(0, "the controls lie outside the module", 0);
+    image.d.control_count = 1;
+    refused(1, "only the main module may have indicators, controls and ready", 0);
     image.screens[1].kind = RV_SCREEN_KIND_STATUS + 1;
     refused(0, "unknown kind of screen", 2);
     image.screens[1].kind = RV_SCREEN_KIND_LIST;

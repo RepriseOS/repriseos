@@ -126,6 +126,7 @@ enum rv_media_number {
     RV_MEDIA_NUMBER_BITRATE,   /* in kbps */
     RV_MEDIA_NUMBER_FILE_SIZE, /* in bytes */
     RV_MEDIA_NUMBER_CHAPTER_COUNT,
+    RV_MEDIA_NUMBER_KINDS, /* MediaKind_Music, MediaKind_Podcast and so on. Can be several */
 };
 
 /* A number of the item. 0 when it has none and for an item that is not valid. */
@@ -157,6 +158,11 @@ static inline uint32_t rv_media_item_number(const void *item,
         return rv_media_item_value(item, MediaItem_file_size_method);
     case RV_MEDIA_NUMBER_CHAPTER_COUNT:
         return rv_media_item_value(item, MediaItem_chapter_count_method);
+    case RV_MEDIA_NUMBER_KINDS: {
+        uint32_t kinds = RV_FIELD(RV_FIELD(item, MediaItem_record, const uint8_t *),
+                                  MediaRecord_media_kind, uint32_t);
+        return kinds ? kinds : MediaKind_Music;
+    }
     }
     return 0;
 }

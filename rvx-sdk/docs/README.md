@@ -22,6 +22,7 @@ An extension adds rows, screens and functions to RepriseOS. It is one `.rvx` fil
 | [Assets](assets.md) | Bitmaps and data packed into the `.rvx` |
 | [Canvas kit](canvas.md) | Palette, plots, value cells and Select/Menu input for an editor canvas |
 | [Status indicators](indicators.md) | Marks on Now Playing beside the shuffle and repeat glyphs |
+| [Now Playing controls](controls.md) | Controls the centre button of Now Playing reaches |
 
 ## The iPod
 

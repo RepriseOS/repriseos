@@ -103,6 +103,7 @@ extern struct installed *rvx_installed;
 extern Pkg *rvx_packages;
 extern struct frame *rvx_top, *rvx_drawing;
 extern const struct context *rvx_origin;
+int rvx_plays(uint32_t kinds);
 const void *osos_resource_get(void *, u32, u32, u32 *);
 u32 rvx_menu_table(unsigned), rvx_menu_anchor(unsigned);
 const uint8_t *core_block_with_word(const void *, u32, u32, u32 *);

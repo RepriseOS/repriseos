@@ -260,6 +260,12 @@ void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu)
         reveal_layout(screen, screen + CORE_CANVAS_SECOND, core_canvas_template(1), over_menu);
 }
 
+void core_clone_canvas_kind(uint32_t screen, uint32_t kind)
+{
+    set_kind(screen, screen + 1, kind);
+    set_kind(screen, screen + CORE_CANVAS_SECOND, kind);
+}
+
 /* The stock layout's events: Select pops, as on the Brightness page. */
 int core_clone_slider(struct core_screen *s)
 {

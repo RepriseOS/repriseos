@@ -171,5 +171,6 @@
 #define RV_SCREENS(array) .screens = (array), .screen_count = RV_COUNT(array)
 #define RV_ENTRIES(array) .entries = (array), .entry_count = RV_COUNT(array)
 #define RV_INDICATORS(array) .indicators = (array), .indicator_count = RV_COUNT(array)
+#define RV_CONTROLS(array) .controls = (array), .control_count = RV_COUNT(array)
 
 #endif

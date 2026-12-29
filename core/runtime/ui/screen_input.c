@@ -200,5 +200,10 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
     }
     consumed = (pressed & bit) != 0;
     pressed &= ~bit;
+    if (!consumed && f->control &&
+        (in.button == RV_BUTTON_CENTER || in.button == RV_BUTTON_MENU)) {
+        rvx_controls_page_left(f, in.button == RV_BUTTON_MENU);
+        return 1;
+    }
     return consumed || kept;
 }

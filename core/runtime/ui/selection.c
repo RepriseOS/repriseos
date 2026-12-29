@@ -205,3 +205,30 @@ const struct rv_media_selection *rvx_selection_group(struct rv_media_selection *
                                        .get = group_get};
     return out;
 }
+
+int rvx_plays(uint32_t kinds)
+{
+    if (!kinds)
+        return 1;
+    void *app = *(void **)ADDR_App;
+    if (!rvx_ready() || !app ||
+        RV_FIELD(app, App_disk_mode_state, uint8_t) != DiskModeState_Idle)
+        return 0;
+    uint8_t *player = NATIVE_CALL(MediaPlayer_GetInstance)();
+    uint32_t playing = 0;
+    NATIVE_CALL(Mutex_Lock)(player + MediaPlayer_mutex);
+    if (RV_FIELD(player, MediaPlayer_current_track, void *)) {
+        uint32_t storage[MediaItem_bytes / 4];
+        struct MediaItem *item = (struct MediaItem *)storage;
+        NATIVE_CALL(MediaItem_InitFromRecord)(item, NULL, 0);
+        NATIVE_CALL(MediaPlayer_GetCurrentItem)(player, item);
+        const uint8_t *record = RV_FIELD(item, MediaItem_record, const uint8_t *);
+        if (record)
+            playing = RV_FIELD(record, MediaRecord_media_kind, uint32_t);
+        if (record && !playing)
+            playing = MediaKind_Music;
+        NATIVE_CALL(MediaItem_Destroy)(item);
+    }
+    NATIVE_CALL(Mutex_Unlock)(player + MediaPlayer_mutex);
+    return (kinds & playing) != 0;
+}

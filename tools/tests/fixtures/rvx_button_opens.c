@@ -35,6 +35,7 @@ int rvx_set_int(Pkg *p, uint16_t key, int32_t n)
     (void)p, (void)key, (void)n;
     return OK;
 }
+void rvx_controls_page_left(struct frame *f, int back) { (void)f, (void)back; }
 struct frame *rvx_top;
 struct frame *rvx_frame_of(void *controller)
 {

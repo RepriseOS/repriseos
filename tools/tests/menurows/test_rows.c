@@ -88,6 +88,12 @@ const char *page_row_text(const uint8_t *r, u32 d)
     return d == SourceDestination_Title ? "apple" : NULL;
 }
 
+static uint32_t plays = MediaKind_Music;
+int rvx_plays(uint32_t kinds)
+{
+    return !kinds || (kinds & plays);
+}
+
 u32 rvx_enter(const Pkg *p)
 {
     (void)p;
@@ -412,6 +418,13 @@ int main(void)
     }
     assert(rv_indicator_get(self, 1, &v) == RV_OK);
     assert(rv_indicator_get(self, (u32)-1, &v) == RV_NOT_FOUND);
+
+    /* One for podcasts shows with a podcast. */
+    const struct rv_indicator kinds[] = {{.text = ready, .kinds = MediaKind_Podcast}};
+    desc = (struct rvx_descriptor){kinds, 1};
+    assert(rv_indicator_get(self, 0, &v) == RV_NOT_FOUND);
+    plays = MediaKind_Podcast;
+    assert(rv_indicator_get(self, 0, &v) == RV_OK);
 
     /* The icon stays with the canvas and has the size Now Playing takes. */
     const struct rv_bitmap icon = {.asset = "icon"};

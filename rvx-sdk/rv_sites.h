@@ -433,3 +433,8 @@
  * width, align, mode), mode a TextTruncation_* value. Text that fits, or with mode
  * TextTruncation_None, goes on to Text_DrawLine. */
 #define RV_SITE_GraphicsContext_DrawUtf8Truncated_entry 0xc3f0f156
+/* Now Playing leaves the song position for Genius or the rating: (controller, event), a
+ * CppString with the name of the layout. rv_stock_control_show hides one of them. */
+#define RV_SITE_MusicNowPlaying_AfterScrub_call 0xb82c6453
+/* Whether Now Playing leaves out shuffle after the rating: (GeniusMix). */
+#define RV_SITE_MusicNowPlaying_SkipSlider_call 0xdb2cf1de

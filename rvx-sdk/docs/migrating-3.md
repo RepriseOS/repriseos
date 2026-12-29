@@ -690,5 +690,5 @@ The draw callback of a full-screen canvas may run up to three times for one redr
 
 - A canvas that opens over another canvas slides in under a title bar that stays still. See [A canvas over a canvas](ui.md#a-canvas-over-a-canvas).
 - An [interface](interface.md) the listener installed draws your lists, choices, sliders, texts, dialogs, progress and status screens in its own look. Your callbacks stay the same. Your canvases keep your drawing.
-- An interface shows your status indicators too.
+- An interface shows your status indicators too. It can also show the [controls](controls.md) you add to Now Playing.
 - RepriseOS closes your open files before a computer gets the disk.

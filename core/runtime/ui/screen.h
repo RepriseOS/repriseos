@@ -225,6 +225,7 @@ struct frame {
     uint8_t reads_rows;     /* a canvas that read rows of Apple's menus or indicators */
     uint8_t transition;     /* a canvas's rv_transition, chosen at its push */
     uint16_t tick_ms;       /* a canvas's, until rv_ui_tick_set */
+    uint16_t control;       /* a page of Now Playing (struct rv_control): its place + 1 */
     struct rv_move move;    /* of `transition`, over another canvas */
     uint8_t stock_look;     /* never a drawn page */
     uint8_t stock_above;    /* a screen that opened Apple's screen above it: */

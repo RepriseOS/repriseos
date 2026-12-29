@@ -51,8 +51,8 @@ struct rvx_setting {
 struct rvx_descriptor {
     u32 size;
     /* Of a setting, row, screen, entry, context row, indicator, pane, pane
-     * extra, background and bitmap, as the module was built. */
-    uint16_t sizes[10];
+     * extra, background, bitmap and control, as the module was built, and one unused. */
+    uint16_t sizes[12];
     const struct rvx_hook *hooks;
     u32 count;
     const struct rvx_setting *settings;
@@ -68,6 +68,8 @@ struct rvx_descriptor {
     const void *service;
     void (*event)(u32, u32);
     void (*ready)(void);
+    const void *controls; /* struct rv_control */
+    u32 control_count;
 };
 
 struct rvx_site {
@@ -278,6 +280,9 @@ int rvx_disk_running(void);
 void rvx_memory_bind(void);
 /* The Now Playing model takes the player's current item, or none (memory.c). UI task. */
 void rvx_refresh_now_playing(void);
+/* 1 when an item of one of `kinds` (MediaKind_*) is the player's current one, and for 0
+ * (selection.c). An item without a kind counts as music. UI task. */
+int rvx_plays(uint32_t kinds);
 /* Shares identical ArtworkDB thumbnail chains while the database loads (artwork.c). */
 void rvx_artwork_bind(void);
 /* Changes when the databases of covers and photos go and with each load of the ArtworkDB.
@@ -616,7 +621,7 @@ int rvx_ready(void);
 void rvx_ready_bind(void);
 void rvx_drop_posts(Pkg *, const struct rvx_module *);
 
-_Static_assert(sizeof(struct rvx_descriptor) == 84 &&
+_Static_assert(sizeof(struct rvx_descriptor) == 96 &&
                    sizeof(struct rvx_file_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
@@ -635,6 +640,25 @@ void rvx_indicators_bind(void);
 /* Now Playing asks for its shuffle image again: `p`'s indicators changed, or
  * for NULL every extension's, as after an asset provider change. */
 void rvx_indicators_refresh(Pkg *p);
+
+/* The controls on Now Playing are the core library controls, and these its calls. It
+ * loads as indicators does, or for an extension that imports from it. */
+struct frame;
+struct rvx_controls_calls {
+    void (*bind)(void);
+    /* Once Apple's start has ended, before the first screen opens. */
+    void (*build)(void);
+    /* The control on screen reads its value again when it is one of `p`, for NULL of
+     * any extension. */
+    void (*refresh)(Pkg *p);
+    /* The centre button left page `f` (frame.control), or Menu for `back`. */
+    void (*page_left)(struct frame *f, int back);
+};
+/* Once, after the boot starts the extensions. */
+void rvx_controls_bind(void);
+void rvx_controls_page_left(struct frame *f, int back);
+void rvx_controls_ready(void);
+void rvx_controls_refresh(Pkg *p);
 
 /* The running marker names the extension whose code the runtime calls
  * directly, with the task that makes the call (crash.c). A crash on that task

@@ -1005,12 +1005,57 @@ struct rv_menu_entry {
  * always) and `text` (NULL or a NULL result: no text) get only ctx->self set.
  * The core asks them on the UI task whenever Now Playing asks for its glyphs
  * and on rv_ui_refresh(self, NULL); they must not call rv_ui_refresh. `icon` is
- * a `kind = "indicator"` asset, a mask of at most 32 x 14. */
+ * a `kind = "indicator"` asset, a mask of at most 32 x 14. `kinds` is that of
+ * rv_control. */
 struct rv_indicator {
     const char *(*text)(const struct rv_context *ctx);
     const struct rv_bitmap *icon;
     int (*available)(const struct rv_context *ctx);
+    uint32_t kinds;
 };
+
+/* A control the centre button of Now Playing reaches, one of two kinds.
+ * - With `values`: a strip of two or three values under the cover, as Apple's shuffle
+ *   control, after the rating and before shuffle. The wheel moves along the values.
+ * - With `screen`: a page over Now Playing, as Apple's lyrics, after all other steps.
+ *   The centre button goes on from it unless the canvas's `input` takes the press.
+ * Controls of a kind follow the extensions' load order, then their list order. An
+ * interface that draws Now Playing shows them too (rv_control_get). Every callback runs
+ * on the UI task with only ctx->self set and must not call rv_ui_refresh. Call
+ * rv_ui_refresh(self, NULL) from elsewhere when the value changed. */
+struct rv_control {
+    rv_text_id label;         /* its name, for an interface. Apple's screen shows none */
+    const char *screen;       /* the id of the page, a canvas of this extension. NULL for
+                                 a strip. A page has only `label`, `available` and
+                                 `kinds` */
+    const rv_text_id *values; /* the texts of the values, two or three */
+    uint32_t value_count;
+    const struct rv_bitmap *icon; /* left of the values, a `kind = "indicator"` asset, or
+                                     NULL. It takes the colour of the shuffle icon */
+    int (*value)(const struct rv_context *ctx);           /* the value now, from 0 */
+    void (*set)(const struct rv_context *ctx, int value); /* the listener chose `value` */
+    /* 0 leaves the control out; NULL: always there. Asked when the centre button gets
+     * to it. */
+    int (*available)(const struct rv_context *ctx);
+    /* What the control is for: MediaKind_Music, MediaKind_Podcast and the other kinds of
+     * osos-2.0.5.h, joined with |. It shows while an item of one of them plays. 0: for all. */
+    uint32_t kinds;
+};
+
+/* Apple's controls on Now Playing after the song position. */
+enum rv_stock_control {
+    RV_STOCK_CONTROL_GENIUS,
+    RV_STOCK_CONTROL_RATING,
+    RV_STOCK_CONTROL_SHUFFLE,
+    RV_STOCK_CONTROL_COUNT
+};
+/* Whether the centre button of Now Playing stops at one of Apple's controls. It leaves
+ * the rating and the shuffle setting as they are. Holds until the iPod restarts: call it
+ * from `setting_changed`. The last call counts when several extensions make it. UI
+ * task. */
+int (rv_stock_control_show)(rv_extension_handle self, enum rv_stock_control which, int shown);
+/* 1 unless an extension hid it. An interface that draws Now Playing reads it. UI task. */
+int (rv_stock_control_shown)(rv_extension_handle self, enum rv_stock_control which);
 
 /* Returned by a module's entry and defined with RV_DESCRIPTOR; everything it points to lives as long as the
  * module is loaded. The main module's declares everything. A screen or
@@ -1026,6 +1071,7 @@ struct rv_descriptor {
      * can tell from them how to read this module's tables. */
     uint16_t setting_size, row_size, screen_size, entry_size, context_row_size;
     uint16_t indicator_size, pane_size, pane_extra_size, background_size, bitmap_size;
+    uint16_t control_size, unused;
     const struct rv_hook *hooks;
     uint32_t hook_count;
     const struct rv_setting *settings;
@@ -1056,6 +1102,8 @@ struct rv_descriptor {
      * menu waits for this callback: put long work in a timer. The main
      * module's only. UI task; may be NULL. */
     void (*ready)(void);
+    const struct rv_control *controls;
+    uint32_t control_count;
 };
 
 /* The section rvx-pack reads the descriptor from. A host build has none. */
@@ -1076,6 +1124,7 @@ struct rv_descriptor {
         .entry_size = sizeof(struct rv_menu_entry),                                            \
         .context_row_size = sizeof(struct rv_context_row),                                     \
         .indicator_size = sizeof(struct rv_indicator),                                         \
+        .control_size = sizeof(struct rv_control),                                             \
         .pane_size = sizeof(struct rv_pane),                                                   \
         .pane_extra_size = sizeof(struct rv_pane_extra),                                       \
         .background_size = sizeof(struct rv_background),                                       \

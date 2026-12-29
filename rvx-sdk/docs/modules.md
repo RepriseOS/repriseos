@@ -31,6 +31,7 @@ const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
 | `screens`, `screen_count` | `RV_SCREENS(array)`; a screen kind the core does not know fails the load |
 | `entries`, `entry_count` | `RV_ENTRIES(array)` |
 | `indicators`, `indicator_count` | `RV_INDICATORS(array)`, see [Status indicators](indicators.md) |
+| `controls`, `control_count` | `RV_CONTROLS(array)`, see [Now Playing controls](controls.md) |
 | `unload` | called before the hooks are unbound; may be NULL |
 | `setting_changed` | see [Settings](settings.md); may be NULL |
 | `ready` | runs once when the iPod has started, see [The start](#the-start); `main` only; may be NULL |

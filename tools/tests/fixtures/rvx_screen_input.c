@@ -39,6 +39,13 @@ static void set_max(void *w, int m) { (void)w; (void)m; }
 
 struct frame *rvx_frame_of(void *c) { return c ? open_frame : NULL; }
 int rvx_slide(struct frame *f, int steps) { (void)f, (void)steps; return 0; }
+static int left, went_back;
+void rvx_controls_page_left(struct frame *f, int back)
+{
+    assert(f->control);
+    left++;
+    went_back = back;
+}
 int rvx_set_int(Pkg *p, uint16_t k, int32_t v) { (void)p; (void)k; (void)v; return 0; }
 
 static int input(const struct context *ctx, const struct input *in)
@@ -157,5 +164,29 @@ int main(void)
     assert(send(InputEvent_ButtonPressAndHold, UIKey_Menu, 0, 0, NULL) == 1 && !calls);
     assert(!send(InputEvent_ButtonLongPressAndHold, UIKey_Menu, 0, 0, &kind));
     assert(kind == InputEvent_ButtonLongPressAndHold && !calls);
+
+    /* A page of Now Playing: the centre button and Menu leave it unless the canvas takes the
+     * press or it is held. Another canvas stays. */
+    frame.page = NULL;
+    for (int page = 0; page < 2; page++)
+        for (answer = 0; answer < 2; answer++) {
+            frame.control = (uint16_t)page;
+            left = 0;
+            send(InputEvent_ButtonDown, UIKey_Center, 0, 0, NULL);
+            assert(!left);
+            assert(send(InputEvent_ButtonUp, UIKey_Center, 0, 0, NULL) == (page || answer));
+            assert(left == (page && !answer));
+            send(InputEvent_ButtonDown, UIKey_Center, 0, 0, NULL);
+            send(InputEvent_ButtonPressAndHold, UIKey_Center, 0, 0, NULL);
+            send(InputEvent_ButtonUp, UIKey_Center, 0, 0, NULL);
+            send(InputEvent_ButtonDown, UIKey_Next, 0, 0, NULL);
+            send(InputEvent_ButtonUp, UIKey_Next, 0, 0, NULL);
+            assert(left == (page && !answer) && !went_back);
+            send(InputEvent_ButtonDown, UIKey_Menu, 0, 0, NULL);
+            send(InputEvent_ButtonUp, UIKey_Menu, 0, 0, NULL);
+            assert(left == 2 * (page && !answer) && went_back == (page && !answer));
+            went_back = 0;
+        }
+    frame.control = 0;
     return 0;
 }

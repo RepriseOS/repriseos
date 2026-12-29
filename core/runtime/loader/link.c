@@ -203,10 +203,12 @@ static int descriptor_valid(Pkg *p, u32 index, const struct rvx_module *m,
         return refuse(p, "the menu entries lie outside the module");
     if (index == 0 && !rvx_entries_valid(p, d->entries, d->entry_count))
         return refuse(p, "a menu entry has a bad place");
-    if (index && (d->indicator_count || d->ready))
-        return refuse(p, "only the main module may have indicators and ready");
+    if (index && (d->indicator_count || d->control_count || d->ready))
+        return refuse(p, "only the main module may have indicators, controls and ready");
     if (!within(m, d->indicators, d->indicator_count, sizeof(struct rv_indicator)))
         return refuse(p, "the indicators lie outside the module");
+    if (!within(m, d->controls, d->control_count, sizeof(struct rv_control)))
+        return refuse(p, "the controls lie outside the module");
     const struct screen *screens = d->screens;
     for (u32 i = 0; i < d->screen_count; i++)
         if (!screen_valid(p, m, screens + i, i))

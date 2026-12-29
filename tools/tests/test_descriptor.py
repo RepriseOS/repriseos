@@ -201,6 +201,32 @@ class DescriptorTests(unittest.TestCase):
             listed={"main": {"events": ["song"]}},
         )
 
+    def test_controls(self):
+        head = (
+            SCREENS.replace('5, words)}', '5, words), RV_SCREEN_CANVAS("drawn", 5, draw, NULL)}')
+            + "static int value(const struct rv_context *ctx) { (void)ctx; return 0; }"
+            "static void chosen(const struct rv_context *ctx, int v) { (void)ctx, (void)v; }"
+        )
+        for message, fields in (
+            (None, ".values = words, .value_count = 2, .value = value, .set = chosen"),
+            (None, '.screen = "drawn"'),
+            (None, '.screen = "drawn", .kinds = 0x5'),
+            ("which is no canvas", '.screen = "page"'),
+            ("has both", '.screen = "page", .values = words, .value_count = 2'),
+            ("which is not declared", '.screen = "gone"'),
+            ("needs two or three values", ".values = words, .value_count = 4"),
+            ("needs two or three values", ".label = 5"),
+        ):
+            source = (
+                head + f"static const struct rv_control controls[] = {{{{{fields}}}}};"
+                "RV_EXTENSION(RV_SETTINGS(settings), RV_SCREENS(screens), RV_CONTROLS(controls));"
+            )
+            with self.subTest(fields=fields):
+                if message:
+                    self.refuses(message, source)
+                else:
+                    self.check(source)
+
     def test_a_function_at_offset_0_is_set(self):
         source = (
             '__attribute__((target("arm"), section(".text.rv_module_entry")))'

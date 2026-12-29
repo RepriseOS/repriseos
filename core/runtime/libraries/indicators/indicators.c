@@ -213,7 +213,8 @@ static u32 collect(const char **texts, const struct rv_bitmap **icons, Pkg **fro
             const struct rv_indicator *d = &list[i];
             struct context ctx = {.self = p, .row = -1};
             u32 outer = rvx_enter(p);
-            int shown = !d->available || d->available((const struct rv_context *)&ctx);
+            int shown = rvx_plays(d->kinds) &&
+                        (!d->available || d->available((const struct rv_context *)&ctx));
             const char *text = shown && d->text ? d->text((const struct rv_context *)&ctx) : NULL;
             rvx_leave(outer);
             const struct rv_bitmap *icon = d->icon && d->icon->asset ? d->icon : NULL;

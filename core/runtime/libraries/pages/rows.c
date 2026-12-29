@@ -299,7 +299,7 @@ static int read_indicator(Pkg *p, const struct rv_indicator *d, struct frame *f,
     struct context ctx = {.self = p, .row = -1};
     const struct rv_context *given = (const struct rv_context *)&ctx;
     u32 outer = rvx_enter(p);
-    int available = !d->available || d->available(given);
+    int available = rvx_plays(d->kinds) && (!d->available || d->available(given));
     const char *text = available && d->text ? d->text(given) : NULL;
     rvx_leave(outer);
     if (!available)

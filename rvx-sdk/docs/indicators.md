@@ -14,7 +14,8 @@ RV_DESCRIPTOR(extension, RV_INDICATORS(indicators));
 |---|---|
 | `text` | the text, such as `"30"`; NULL, or a NULL or empty result, for none |
 | `icon` | a `kind = "indicator"` asset, drawn after the text |
-| `available` | 0 hides the indicator; NULL shows it always |
+| `available` | 0 hides the indicator. NULL hides none |
+| `kinds` | limits the indicator to music, podcasts or audiobooks, [as for a control](controls.md#music-podcasts-and-audiobooks). 0 shows it for all |
 
 The core draws the text in bold Helvetica as tall as the glyphs. Text and icon take the shuffle glyph's colour. A theme and dark mode reach the indicators as they reach the glyphs. Indicators follow the extensions' load order, then their order in the list. Only the main module declares indicators.
 

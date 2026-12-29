@@ -66,9 +66,13 @@ static void screen_released(struct frame *f)
  *   those for other screens.
  * - Over another full screen or Cover Flow's kind the whole screen slides.
  * - A full-screen canvas has no status bar. The whole screen slides, as
- *   Extras > Games opens a game, unless it reveals itself. */
+ *   Extras > Games opens a game, unless it reveals itself.
+ * - A canvas over Now Playing, `player`: the whole screen slides. For the full-screen
+ *   kind UI_TransitionToLayout moves Now Playing to the right instead, for the clock's
+ *   it does as asked. A canvas over such a canvas has the kind too: the two can close
+ *   together. */
 static int slide_in(struct frame *f, u32 screen, u32 *layout,
-                    enum core_template template, uint8_t from)
+                    enum core_template template, uint8_t from, int player)
 {
     int full =
         f->screen->kind == RV_SCREEN_KIND_CANVAS && f->screen->canvas.full_screen;
@@ -80,11 +84,15 @@ static int slide_in(struct frame *f, u32 screen, u32 *layout,
     int reveal = transition == RV_TRANSITION_REVEAL && slot < 0 &&
                  (from == LayoutKind_Menu ||
                   (from == LayoutKind_SplitList && core_templates_coverless(shown)));
+    player |= slot >= 0 && from == LayoutKind_Clock;
     /* The layouts keep what an earlier opening set. A copy of this screen that is
      * on screen still leaves by it. */
     if (!under || !under->native || under->native->id != screen) {
         if (f->screen->transition == RV_TRANSITION_REVEAL)
             core_clone_reveal(screen, t, reveal);
+        if (template == CORE_TEMPLATE_CANVAS && !reveal)
+            core_clone_canvas_kind(screen,
+                                   player ? LayoutKind_Clock : LayoutKind_FullScreen);
         if (!reveal)
             core_clone_set_style(screen + 1, t,
                                  transition == RV_TRANSITION_FROM_PANE && slot < 0 &&
@@ -99,10 +107,10 @@ static int slide_in(struct frame *f, u32 screen, u32 *layout,
         rvx_slide_end(1);
         return Transition_Instant;
     }
-    if (slot >= 0)
+    if (slot >= 0 || player)
         return Transition_ScreenPush;
     if ((full && !reveal) || from == LayoutKind_FullScreen ||
-        from == LayoutKind_CoverFlow)
+        from == LayoutKind_CoverFlow || from == LayoutKind_Clock)
         return Transition_ScreenPush;
     if (reveal && !full)
         *layout = screen + CORE_REVEAL_LAYOUT;
@@ -392,7 +400,7 @@ static int present(struct frame *f, void *parent)
             u32 opens_on = layout;
             f->transition = f->screen->transition;
             if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
-                transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_SLIDER, from);
+                transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_SLIDER, from, 0);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
                                               opens_on, transition);
             if (c && f->screen->kind == RV_SCREEN_KIND_SLIDER) {
@@ -435,7 +443,8 @@ static int present(struct frame *f, void *parent)
                 rvx_pages_library()->take_layout(f);
             u32 opens_on = layout;
             choose_move(f, parent);
-            u32 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_CANVAS, from);
+            u32 transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_CANVAS, from,
+                                      rvx_screen_id(parent) == RES_NowPlaying_Screen);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
                                               opens_on, transition);
             if (c) {

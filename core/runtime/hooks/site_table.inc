@@ -794,3 +794,7 @@
      0xebfe814f, CALL, 1, 4, 0x0},
     {RV_SITE_GraphicsContext_DrawUtf8Truncated_entry, SITE_GraphicsContext_DrawUtf8Truncated_entry,
      0xe92d4fff, ENTRY, 1, 36, 0x0},
+    {RV_SITE_MusicNowPlaying_AfterScrub_call, SITE_MusicNowPlaying_AfterScrub_call,
+     0xebffe718, CALL, 1, 2, 0x0},
+    {RV_SITE_MusicNowPlaying_SkipSlider_call, SITE_MusicNowPlaying_SkipSlider_call,
+     0xebfe5dd6, CALL, 1, 1, 0x0},

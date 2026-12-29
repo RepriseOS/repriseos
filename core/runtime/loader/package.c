@@ -393,6 +393,7 @@ RVX_BOOT static void boot(const void *preferences)
     rvx_fat_names_bind();
     rvx_install_menus();
     rvx_indicators_bind();
+    rvx_controls_bind();
     rvx_cache_bitmaps();
     rvx_boot_files_end();
 }

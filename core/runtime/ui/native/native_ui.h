@@ -492,6 +492,8 @@ void core_clone_set_style(uint32_t layout, uint32_t template, int16_t enter,
  * it has Cover Flow's kind and styles. Over any other screen it opens as
  * RV_TRANSITION_SLIDE. */
 void core_clone_reveal(uint32_t screen, uint32_t template, int over_menu);
+/* The kind of both layouts of canvas `screen`, for its next push. */
+void core_clone_canvas_kind(uint32_t screen, uint32_t kind);
 /* Which of the two canvas templates layout `layout` shows, 0 or 1, -1 for none. */
 int core_canvas_slot(uint32_t layout);
 /* The canvas template of slot 0 or 1. */

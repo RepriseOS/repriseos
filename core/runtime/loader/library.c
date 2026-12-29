@@ -7,8 +7,8 @@
  * reads it again, except for medialist: a screen in place of a media list
  * needs it too. A library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
- * imports from. The indicators, events, log, trial and pager libraries need no importer:
- * see rvx_indicators_bind, rvx_events_add, rvx_log_library, rvx_trial_library and
+ * imports from. The indicators, controls, events, log, trial and pager libraries need no
+ * importer: see rvx_indicators_bind, rvx_controls_bind, rvx_events_add, rvx_log_library, rvx_trial_library and
  * rvx_pager_library. The log library is the one a Logging switch reads after the
  * boot. */
 
@@ -128,6 +128,41 @@ void rvx_indicators_refresh(Pkg *p)
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_INDICATORS);
     if (l && l->calls)
         ((const struct rvx_indicators_calls *)l->calls)->refresh(p);
+}
+
+RVX_BOOT void rvx_controls_bind(void)
+{
+    for (const Pkg *p = rvx_packages; p; p = p->next) {
+        const struct rvx_descriptor *d =
+            p->state == 2 && !p->modules[0].loading ? p->modules[0].desc : NULL;
+        if (!d || !d->controls || !d->control_count)
+            continue;
+        const struct rvx_library *l = load(RVX_LIBRARY_CONTROLS);
+        if (l && l->calls)
+            ((const struct rvx_controls_calls *)l->calls)->bind();
+        return;
+    }
+}
+
+void rvx_controls_ready(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_CONTROLS);
+    if (l && l->calls)
+        ((const struct rvx_controls_calls *)l->calls)->build();
+}
+
+void rvx_controls_refresh(Pkg *p)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_CONTROLS);
+    if (l && l->calls)
+        ((const struct rvx_controls_calls *)l->calls)->refresh(p);
+}
+
+void rvx_controls_page_left(struct frame *f, int back)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_CONTROLS);
+    if (l && l->calls)
+        ((const struct rvx_controls_calls *)l->calls)->page_left(f, back);
 }
 
 _Static_assert((int)RVX_EVENT_COUNT == (int)RV_EVENT_COUNT,

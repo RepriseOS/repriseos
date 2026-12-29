@@ -30,26 +30,30 @@ RESERVED_KEYS = {0, 0xFFFF}
 # The structs of rv_api.h on the iPod, with the offsets of the fields the
 # checks read. tools/tests/test_descriptor.py compares them with the header.
 SIZES = {
-    "rv_descriptor": 84,
+    "rv_descriptor": 96,
     "rv_setting": 44,
     "rv_row": 28,
     "rv_context_row": 32,
     "rv_screen": 96,
     "rv_menu_entry": 68,
+    "rv_control": 36,
 }
 OFFSETS = {
     "rv_descriptor": {
-        "settings": 32,
-        "setting_count": 36,
-        "setting_changed": 44,
-        "screens": 48,
-        "screen_count": 52,
-        "entries": 56,
-        "entry_count": 60,
-        "indicator_count": 68,
-        "event": 76,
-        "ready": 80,
+        "settings": 36,
+        "setting_count": 40,
+        "setting_changed": 48,
+        "screens": 52,
+        "screen_count": 56,
+        "entries": 60,
+        "entry_count": 64,
+        "indicator_count": 72,
+        "event": 80,
+        "ready": 84,
+        "controls": 88,
+        "control_count": 92,
     },
+    "rv_control": {"screen": 4, "values": 8, "value_count": 12},
     "rv_setting": {"key": 0},
     "rv_row": {"kind": 2, "key": 4, "screen": 8, "action": 12},
     "rv_screen": {
@@ -222,6 +226,7 @@ class Checker:
                 ("setting_changed", "setting_changed"),
                 ("entry_count", "a menu entry"),
                 ("indicator_count", "an indicator"),
+                ("control_count", "a control"),
                 ("ready", "ready"),
             ):
                 if has(module, module.descriptor, "rv_descriptor", name):
@@ -232,6 +237,31 @@ class Checker:
             self.screen(module, screen, main)
         for number, entry in enumerate(entries):
             self.entry(module, entry, f"{module.name}: menu entry {number}")
+        base = module.descriptor
+        if main and base is not None:
+            for number, control in enumerate(
+                table(module, base, "rv_descriptor", "controls", "control_count", "rv_control")
+            ):
+                self.control(module, control, f"{module.name}: control {number}")
+
+    def control(self, module, control, where):
+        """A page names a screen, a strip has two or three values."""
+        count = field(module, control, "rv_control", "value_count")
+        if has(module, control, "rv_control", "screen"):
+            name = text(module, field(module, control, "rv_control", "screen"))
+            if count or has(module, control, "rv_control", "values"):
+                raise ValueError(f"{where} has both a screen and values")
+            if name and self.screens is not None and name not in self.screens:
+                raise ValueError(f"{where} opens the screen {name!r}, which is not declared")
+            for screen in tables(module)[1]:
+                if (
+                    name
+                    and text(module, field(module, screen, "rv_screen", "id")) == name
+                    and field(module, screen, "rv_screen", "kind") != CANVAS
+                ):
+                    raise ValueError(f"{where} opens the screen {name!r}, which is no canvas")
+        elif count not in (2, 3) or not has(module, control, "rv_control", "values"):
+            raise ValueError(f"{where} needs two or three values, or a screen")
 
     def screen(self, module, screen, main):
         def get(name):
