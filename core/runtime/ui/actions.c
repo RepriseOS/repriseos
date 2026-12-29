@@ -34,10 +34,12 @@ int rvx_act(const struct context *ctx, const struct row *r, const struct pane *p
     Pkg *p = ctx->self;
     switch (r->kind) {
     case RV_ROW_KIND_PUSH:
-        return rvx_open(p, r->screen, NULL, ctx->controller);
+        return rvx_open(p, r->screen, (void *)r->data, ctx->controller);
     case RV_ROW_KIND_ACTION:
-        if (r->action)
-            r->action(ctx);
+        if (r->action) {
+            struct context own = rvx_row_context(ctx, r);
+            r->action(&own);
+        }
         break;
     case RV_ROW_KIND_SETTING: {
         /* A choice, multi-choice or slider screen of the setting opens: a
@@ -69,7 +71,7 @@ int rvx_act(const struct context *ctx, const struct row *r, const struct pane *p
             else
                 rvx_write_setting(p, r->key, RV_SETTING_TYPE_INT, &v, sizeof v);
         } else {
-            struct frame *f = rvx_new_frame(p, NULL);
+            struct frame *f = rvx_new_frame(p, (void *)r->data);
             if (!f)
                 return NO_MEMORY;
             if (declared) {

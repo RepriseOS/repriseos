@@ -16,6 +16,7 @@
 /* screen.h mirrors the SDK's UI structs field for field. */
 _Static_assert(sizeof(struct row) == sizeof(struct rv_row) &&
                    offsetof(struct row, id) == offsetof(struct rv_row, id) &&
+                   offsetof(struct row, data) == offsetof(struct rv_row, data) &&
                    offsetof(struct row, stock) == offsetof(struct rv_row, stock) &&
                    sizeof(struct pane) == sizeof(struct rv_pane) &&
                    offsetof(struct pane, plain) ==

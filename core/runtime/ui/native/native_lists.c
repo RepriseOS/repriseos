@@ -353,7 +353,8 @@ void core_lists_ask_available(const struct core_screen *s, const struct screen *
         if (!stock_at(d, i)) {
             uint32_t item;
             uint8_t *row = table_row(s, d, i, &item);
-            rvx_set_row(row, item, (uint8_t)(d->list.available(ctx, i) != 0), 1);
+            struct context own = rvx_row_context(ctx, &d->list.rows[i]);
+            rvx_set_row(row, item, (uint8_t)(d->list.available(&own, i) != 0), 1);
         }
 }
 

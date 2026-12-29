@@ -203,7 +203,9 @@ enum rv_row_kind {
 
 /* What every UI callback receives: where it runs. `controller` is the Apple
  * controller of the screen or menu, for Apple calls. `arg` is what rv_ui_push
- * passed for this screen, NULL for a screen a row opened. In a context menu's
+ * passed for this screen, or the `data` of the row that opened it. `data` is
+ * the row's own in its `action` and `text` and in the `available` of a list or
+ * a context menu. It is NULL elsewhere. In a context menu's
  * callbacks, `selection` is what the menu opened on, `row` the model row (-1
  * for an album or artist list's "All" row) and `list` the controller of the
  * list it opened on (NULL for Now Playing). A screen the menu's row or action
@@ -222,11 +224,15 @@ struct rv_context {
     int32_t row;
     void *list;
     uint32_t leaving;
+    const void *data;
 };
 
 /* One row of a list screen or an entry in a menu. `text`, when set, gives the
  * label each time the row is drawn, for a value that changes; `label` still
- * names the row and is what a context menu shows. */
+ * names the row and is what a context menu shows. `data` tells
+ * rows apart that share a function: `action`, `text` and `available` find it in
+ * ctx->data. A screen the row opens gets it as ctx->arg. The core never reads
+ * or frees what it points to. */
 struct rv_row {
     rv_text_id label;
     uint8_t kind;
@@ -242,6 +248,7 @@ struct rv_row {
     /* A name other extensions anchor their hosted rows on (rv_menu_entry
      * host_after); NULL for a row none can follow. */
     const char *id;
+    const void *data;
 };
 
 /* A row of a screen's long-press menu. `available` is asked each time the menu

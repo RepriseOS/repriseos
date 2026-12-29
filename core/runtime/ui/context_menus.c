@@ -43,6 +43,7 @@ static unsigned append_context(void *menu, unsigned kind, void *controller, int 
         if (!(e->menus & (1u << kind)) || (e->shown && !rvx_get_int(i->pkg, e->shown)))
             continue;
         media.self = i->pkg;
+        media.data = e->row.data;
         if (!e->available || e->available(&media)) {
             osos_context_menu_append(menu, i->item + 2, i->action, 1);
             added++;

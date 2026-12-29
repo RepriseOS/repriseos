@@ -103,9 +103,11 @@ static void open_menu(struct frame *f)
         return;
     struct context ctx = menu_context(f);
     u32 n = 0;
-    for (u32 i = 0; i < d->context_count && i < MENU_ROWS; i++)
+    for (u32 i = 0; i < d->context_count && i < MENU_ROWS; i++) {
+        ctx.data = d->context_rows[i].row.data;
         if (!d->context_rows[i].available || d->context_rows[i].available(&ctx))
             p->menu[n++] = (uint8_t)i;
+    }
     p->menu_count = (uint16_t)n;
     p->menu_selected = 0;
     page_redraw(f);

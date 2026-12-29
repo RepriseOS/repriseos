@@ -509,6 +509,7 @@ struct frame *rvx_new_frame(Pkg *p, void *arg)
         f->ctx.self = p;
         f->ctx.arg = arg;
         f->ctx.leaving = 0;
+        f->ctx.data = NULL;
         f->stock_controller = rvx_stand_in.controller;
         f->stock_screen = rvx_stand_in.screen;
         f->root = rvx_stand_in.screen == RES_MainMenus_Main_Screen;

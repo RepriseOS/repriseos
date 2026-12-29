@@ -14,6 +14,21 @@ An extension declares its UI in the descriptor and the core draws it as stock sc
 
 Every row macro takes `.id = "name"` after its arguments. Other extensions anchor [hosted entries](menus.md#hosted-entries) on that name.
 
+`.data = &thing` tells rows apart that share a function. The row's `action` and `text` get it as `ctx->data`. So does the `available` of a list or a context menu. A screen the row opens gets it as `ctx->arg`. The core never frees it.
+
+```c
+static void play(const struct rv_context *ctx)
+{
+    const struct station *station = ctx->data;
+    tune(station->frequency);
+}
+
+static const struct rv_row rows[] = {
+    RV_ROW_ACTION(RV_TEXT(news), play, .data = &stations[0]),
+    RV_ROW_ACTION(RV_TEXT(jazz), play, .data = &stations[1]),
+};
+```
+
 ## Settings
 
 `RV_SETTING_BOOL`, `RV_SETTING_INT`, `RV_SETTING_LABELLED`, `RV_SETTING_CHOICE`, `RV_SETTING_SLIDER` and `RV_SETTING_MULTI` declare a setting. The last four take its labels. An `RV_ROW_SETTING` row shows it. Choice, multi-choice and slider settings get a generated screen. See [Settings](settings.md).
@@ -130,7 +145,8 @@ Every UI callback receives a `struct rv_context`.
 |---|---|
 | `self` | the extension's handle |
 | `controller` | the Apple controller of the screen or menu, for Apple calls |
-| `arg` | what `rv_ui_push` passed; NULL for a screen a row opened |
+| `arg` | what `rv_ui_push` passed, or the `.data` of the row that opened the screen |
+| `data` | the row's `.data` in its `action` and `text` and in the `available` of a list or a context menu; NULL elsewhere |
 | `selection`, `row`, `list` | in a context menu's action: what the menu opened on, as a [selection](media.md#selections), the model row (-1 on an "All" row) and the list controller (NULL for Now Playing). A screen the context row opens, by push or from its action, keeps all three until it closes. So does any screen opened above it. The songs of an album or artist end when the next context menu opens. A screen in place of one of Apple's lists has that list's rows in `selection`, until its `released` returns. Elsewhere `selection` and `list` are NULL and `row` is -1 |
 
 ## Dynamic lists

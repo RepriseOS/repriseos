@@ -253,7 +253,8 @@ u32 rvx_row_count(struct frame *f)
 /* A row's text: what `text` returns, else its label. */
 static const char *row_label(const struct row *row, struct frame *f)
 {
-    const char *text = row->text ? row->text(&f->ctx) : NULL;
+    struct context own = rvx_row_context(&f->ctx, row);
+    const char *text = row->text ? row->text(&own) : NULL;
     return text ? text : rvx_text(f->ctx.self, row->label);
 }
 
@@ -576,6 +577,7 @@ static void open_context(struct frame *f)
     osos_context_menu_init(menu);
     unsigned shown = 0;
     for (u32 i = 0; i < count; i++) {
+        ctx.data = d->context_rows[i].row.data;
         if (d->context_rows[i].available && !d->context_rows[i].available(&ctx))
             continue;
         core_screens_handler_name(f->context_actions[i], base + 1 + i);

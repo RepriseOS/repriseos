@@ -21,7 +21,7 @@ const u32 rvx_clear_bitmap[] = {BMapFormat_BGRA8888, 0x00200004, 0, 0, 1, 1, 4, 
 /* An entry's row text: what `text` returns, else its label. */
 const char *rvx_entry_label(const struct menu_entry *e, Pkg *p)
 {
-    struct context ctx = {.self = p, .row = -1};
+    struct context ctx = {.self = p, .row = -1, .data = e->row.data};
     const char *text = e->row.text ? e->row.text(&ctx) : NULL;
     return text ? text : rvx_text(p, e->row.label);
 }

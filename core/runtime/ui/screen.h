@@ -11,6 +11,7 @@ struct context {
     int32_t row;
     void *list;
     u32 leaving; /* from `closed` on */
+    const void *data; /* the row's own, in its callbacks */
 };
 
 /* Texts are ids into the owner's pool (text.c); the _text callbacks beside
@@ -28,7 +29,17 @@ struct row {
     void (*action)(const struct context *);
     const char *(*text)(const struct context *);
     const char *id;
+    const void *data;
 };
+
+/* What a callback of row `r` gets. */
+static inline struct context rvx_row_context(const struct context *ctx,
+                                             const struct row *r)
+{
+    struct context own = *ctx;
+    own.data = r->data;
+    return own;
+}
 
 struct context_row {
     struct row row;

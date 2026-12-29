@@ -21,9 +21,10 @@ void page_read_rows(struct frame *f)
             p->entries[n] = (struct page_row){NULL, rvx_choice_of_row(f, n)};
     } else if (d->kind == RV_SCREEN_KIND_LIST) {
         for (u32 k = 0; k < d->list.count; k++) {
+            struct context own = rvx_row_context(&f->ctx, &d->list.rows[k]);
             if (d->list.rows[k].kind == RV_ROW_KIND_STOCK
                     ? rvx_stock_shown(d->list.rows[k].stock)
-                    : !d->list.available || d->list.available(&f->ctx, k))
+                    : !d->list.available || d->list.available(&own, k))
                 p->entries[n++] = (struct page_row){NULL, k};
             for (const struct installed *i = rvx_installed; i; i = i->next)
                 if (hosts(f, i) && i->host_index == k &&
@@ -229,7 +230,8 @@ static void declared_row(Pkg *p, const struct context *ctx, const struct row *r,
         out->opens = !out->value;
         return;
     }
-    const char *text = r->text ? r->text(ctx) : NULL;
+    struct context own = rvx_row_context(ctx, r);
+    const char *text = r->text ? r->text(&own) : NULL;
     out->label = text ? text : rvx_text(p, r->label);
     out->id = r->id;
     out->kind = r->kind;
