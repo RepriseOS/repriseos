@@ -107,7 +107,14 @@ Another Name
 
 The presets come from listening tests.
 
-Example Filter by Upstream Author. Source: github.com/example/filters, src/filter.c. Used for the filter. GPL-2.0-or-later, used here under GPL-3.0-only. Modified by Your Name, 2026.
+Example Filter
+Copyright (C) 2006 Upstream Author
+
+Source: github.com/example/filters, src/filter.c.
+Used for the filter.
+GPL-2.0-or-later, used here under GPL-3.0-only.
+
+Modified by Your Name, 2026.
 
 Example Icons by Icon Author. Source: github.com/example/icons, Icons.ttf. Used for the Settings icon. MIT.
 
@@ -120,12 +127,6 @@ from smallest to largest.
 ```text
 GNU GENERAL PUBLIC LICENSE
 Version 3, 29 June 2007
-
-My Extension
-Copyright (C) 2026 Your Name
-
-Example Filter
-Copyright (C) 2006 Upstream Author
 
 Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/> Everyone is permitted to copy and distribute verbatim copies of this license document, but changing it is not allowed.
 ...
@@ -143,7 +144,9 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-A section starts with the text's own title, then the names and copyright lines, then the rest of the text. A part without `copyright` that shares the package's licence text is credited on the Notice page only. A text without a title starts with the licence's short name, such as `BSD 3-Clause "New" or "Revised" License`. Parts that share an untitled file under different licences get every licence's short name, such as `BSD 2-Clause "Simplified" License and BSD 3-Clause "New" or "Revised" License`. A part on a shared bundled text adds the text's licence, so a GPL-2.0-or-later part on the GPL-3.0 text adds no name. The page starts with the first section's title.
+For GPL, LGPL, AGPL and GFDL, the Licence page keeps the title and text together. The Notice page lists each part's copyright lines under its name or custom credit. It omits a matching `by` name when the copyright line already names that author. Distinct authors stay in the credit.
+
+Other sections start with the text's own title, then the names and copyright lines, then the rest of the text. A part without `copyright` that shares the package's licence text is credited on the Notice page only. A text without a title starts with the licence's short name, such as `BSD 3-Clause "New" or "Revised" License`. Parts that share an untitled file under different licences get every licence's short name, such as `BSD 2-Clause "Simplified" License and BSD 3-Clause "New" or "Revised" License`. A part on a shared bundled text adds the text's licence, so a GPL-2.0-or-later part on the GPL-3.0 text adds no name. The page starts with the first section's title.
 
 A `license_file` has a title when its first paragraph is one line of at most 60 characters that names the licence. "The MIT License (MIT)", "MIT License", "BSD 3-Clause License" and "Apache License, Version 2.0" are titles. A first paragraph equal to the bundled text's title also counts, such as Apache's three-line title. A file that several parts share has a title when its first paragraph names the licence of any of these parts. The title heads the section and is not repeated below the names. A file that starts with its copyright lines gets the short name as its heading.
 

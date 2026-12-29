@@ -388,7 +388,7 @@ static const char *credits_text(const struct context *ctx, u32 index)
 {
     (void)ctx;
     return index == 0   ? "RepriseOS " REPRISE_VERSION_TEXT
-           : index == 2 ? "Build: " REPRISE_REVISION
+           : index == 2 ? "Build: " REPRISE_REVISION "\n\n" REPRISE_COPYRIGHT
                         : NULL;
 }
 

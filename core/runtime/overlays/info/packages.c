@@ -57,13 +57,7 @@ void info_release(char **memory)
 
 static u32 crc32(const uint8_t *p, u32 n)
 {
-    u32 crc = 0xffffffffu;
-    while (n--) {
-        crc ^= *p++;
-        for (int k = 0; k < 8; k++)
-            crc = crc >> 1 ^ (0xedb88320u & -(crc & 1));
-    }
-    return ~crc;
+    return ((u32(*)(u32, const uint8_t *, u32))ADDR_Zlib_Crc32)(0, p, n);
 }
 
 static uint8_t lower(uint8_t c)

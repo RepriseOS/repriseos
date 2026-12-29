@@ -216,47 +216,32 @@ class SampleTests(unittest.TestCase):
             "GPL-3.0-only. Provided as is, without warranty of any kind.\n\n"
             "Source: github.com/RepriseOS/extensions\n\n"
             "Simple is Jan Meier's passive crossfeed circuit.\n\n"
-            "Rockbox crossfeed by Thom Johansen, Bertrik Sikken and Michael Sevakis. "
-            "Source: github.com/Rockbox/rockbox, lib/rbcodec/dsp/crossfeed.c. "
-            "Used for the crossfeed effect. GPL-2.0-or-later, used here under GPL-3.0-only. "
-            "Modified by Your Name, 2026.\n\n"
-            "Rockbox shelf filter by Thom Johansen. "
-            "Source: github.com/Rockbox/rockbox, lib/rbcodec/dsp/dsp_filter.c, "
-            "filter_shelf_coefs. Used for the Custom filter design. "
-            "GPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
-            "RepriseOS equalizer audio and canvas code by lgreitis. "
-            "Source: github.com/RepriseOS/repriseos, payload/eq_audio.c and "
-            "payload/eq_canvas.c (dbc0e6f, d640115, 93f6a45), in the SDK's rv_audio.h "
-            "and rv_canvas.c. Used for the settings handoff, the crossfade and the "
-            "editor's drawing. GPL-3.0-only.\n\n"
-            "The licence texts are on the Licence page.\n",
-        )
-        # The GPL text once, in two parts; the second starts with the heading.
-        body = GPL3_BODY.split("\n\n")
-        cut = next(
-            i
-            for i, p in enumerate(body)
-            if p.startswith("You may not impose any further")
-        )
-        self.assertEqual(
-            licence.decode(),
-            "GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n\n"
-            "Crossfeed\n"
-            "Copyright (C) 2026 Your Name\n"
-            "Copyright (C) RepriseOS contributors\n\n"
-            "Rockbox crossfeed\n"
+            "Rockbox crossfeed by Thom Johansen, Bertrik Sikken and Michael Sevakis\n"
             "Copyright (C) 2006 Thom Johansen\n"
             "Copyright (C) 2010 Bertrik Sikken\n"
             "Copyright (C) 2012 Michael Sevakis\n\n"
+            "Source: github.com/Rockbox/rockbox, lib/rbcodec/dsp/crossfeed.c.\n"
+            "Used for the crossfeed effect.\nGPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
+            "Modified by Your Name, 2026.\n\n"
             "Rockbox shelf filter\n"
             "Copyright (C) 2006-2007 Thom Johansen\n\n"
-            "RepriseOS equalizer audio and canvas code\n"
+            "Source: github.com/Rockbox/rockbox, lib/rbcodec/dsp/dsp_filter.c, "
+            "filter_shelf_coefs.\nUsed for the Custom filter design.\n"
+            "GPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
+            "RepriseOS equalizer audio and canvas code by lgreitis\n"
             "Copyright (C) RepriseOS contributors\n\n"
-            + "\n\n".join(body[:cut])
-            + "\fGNU General Public License v3.0 (continued)\n\n"
-            + "\n\n".join(body[cut:])
-            + "\n",
+            "Source: github.com/RepriseOS/repriseos, payload/eq_audio.c and "
+            "payload/eq_canvas.c (dbc0e6f, d640115, 93f6a45), in the SDK's rv_audio.h "
+            "and rv_canvas.c.\nUsed for the settings handoff, the crossfade and the "
+            "editor's drawing.\nGPL-3.0-only.\n\n"
+            "The licence texts are on the Licence page.\n",
         )
+        # The GPL text once, in two parts; the second starts with the heading.
+        body = licence.decode().split(
+            "\fGNU General Public License v3.0 (continued)\n\n"
+        )
+        self.assertEqual(len(body), 2)
+        self.assertEqual("\n\n".join(body), GPL3 + "\n")
 
     def test_flat_as_a_theme(self):
         with Folder(FLAT, {"LICENSE.inter": INTER}) as path:
@@ -280,7 +265,7 @@ class SampleTests(unittest.TestCase):
             "The licence texts are on the Licence page.\n",
         )
         package, icons, font = licence.decode().split(f"\n\n{RULE}\n")
-        heading = f"{GPL3_TITLE}\n\nFlat\nCopyright (C) 2026 Your Name\n\n"
+        heading = f"{GPL3_TITLE}\n\n"
         self.assertTrue(package.startswith(heading))
         self.assertEqual(
             package.removeprefix(heading).replace(
@@ -309,29 +294,23 @@ class SampleTests(unittest.TestCase):
             "Copyright (C) 2026 Your Name\n\n"
             "GPL-3.0-only. Provided as is, without warranty of any kind.\n\n"
             "Source: github.com/RepriseOS/homebrew\n\n"
-            "Rockbox 2048 by Franklin Wei. Source: github.com/Rockbox/rockbox, "
-            "apps/plugins/2048.c and apps/plugins/bitmaps/native/_2048_tiles.48x48x24.bmp. "
-            "Used for the game, the tile artwork and the icon cut from it. "
-            "GPL-2.0-or-later, used here under GPL-3.0-only. "
+            "Rockbox 2048\n"
+            "Copyright (C) 2014 Franklin Wei\n\nSource: github.com/Rockbox/rockbox, "
+            "apps/plugins/2048.c and apps/plugins/bitmaps/native/_2048_tiles.48x48x24.bmp.\n"
+            "Used for the game, the tile artwork and the icon cut from it.\n"
+            "GPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
             "Rockbox's 2048 is a clone of 2048 by Gabriele Cirulli.\n\n"
-            "Rockbox high score table by Linus Nielsen Feltzing. "
-            "Source: github.com/Rockbox/rockbox, apps/plugins/lib/highscore.c. "
-            "Used for the high score table. GPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
+            "Rockbox high score table\n"
+            "Copyright (C) 2005 Linus Nielsen Feltzing\n\n"
+            "Source: github.com/Rockbox/rockbox, apps/plugins/lib/highscore.c.\n"
+            "Used for the high score table.\nGPL-2.0-or-later, used here under GPL-3.0-only.\n\n"
             "eApp SDK runtime by RepriseOS contributors. "
             "Source: github.com/RepriseOS/eapp-sdk, runtime/. "
             "Used for the runtime every eApp links. MIT.\n\n"
             "The licence texts are on the Licence page.\n",
         )
         package, runtime = licence.decode().split(f"\n\n{RULE}\n")
-        self.assertTrue(
-            package.startswith(
-                f"{GPL3_TITLE}\n\n2048\n"
-                "Copyright (C) 2026 Your Name\n\n"
-                "Rockbox 2048\nCopyright (C) 2014 Franklin Wei\n\n"
-                "Rockbox high score table\nCopyright (C) 2005 Linus Nielsen Feltzing\n\n"
-                "Copyright (C) 2007 Free Software Foundation"
-            )
-        )
+        self.assertTrue(package.startswith(f"{GPL3_TITLE}\n\nCopyright (C) 2007"))
         self.assertEqual(
             runtime,
             "MIT License\n\neApp SDK runtime\n"
@@ -423,8 +402,7 @@ class MessageTests(unittest.TestCase):
             {"L": "Copyright 2020 A\n\nPermission to use.\n"},
         ) as path:
             extension(path)
-        # Licences with no notice condition may leave copyright out: a section
-        # of its own shows the name alone.
+        # GNU sections omit the name even when no copyright is supplied.
         for spdx in (
             "LGPL-2.1-only",
             "MPL-2.0",
@@ -435,7 +413,9 @@ class MessageTests(unittest.TestCase):
             with self.subTest(spdx):
                 with Folder(part(spdx)) as path:
                     _, licence, _ = extension(path)
-                self.assertIn("\n\np\n\n", "\n\n" + licence.decode())
+                self.assertEqual(
+                    "\n\np\n\n" in licence.decode(), spdx != "LGPL-2.1-only"
+                )
         # The package's own copyright stays required.
         self.assertEqual(
             self.error('[package]\nlicense = "GPL-3.0-only"\n'),
@@ -451,19 +431,19 @@ class MessageTests(unittest.TestCase):
                 notice, licence, _ = extension(path)
             return notice.decode(), licence.decode()
 
-        header = f"{GPL3_TITLE}\n\nCrossfeed\nCopyright (C) 2026 Me\n\n"
+        header = f"{GPL3_TITLE}\n\n"
         body = GPL3_BODY.partition("\n\n")[0]
         credit = "p by A. GPL-2.0-or-later, used here under GPL-3.0-only."
         # The Notice page alone names it.
         notice, licence = pages("")
         self.assertIn(credit, notice)
         self.assertTrue(licence.startswith(header + body))
-        # With a copyright line both pages do.
-        notice, licence = pages('copyright = ["2006 A"]\n')
-        self.assertIn(credit, notice)
-        self.assertTrue(
-            licence.startswith(f"{header}p\nCopyright (C) 2006 A\n\n{body}")
-        )
+        notice, with_holder = pages('copyright = ["2006 A"]\n')
+        self.assertIn(credit.replace("p by A. ", "p\nCopyright (C) 2006 A\n"), notice)
+        self.assertEqual(with_holder, licence)
+        notice, distinct = pages('copyright = ["2006 B"]\n')
+        self.assertIn("p by A\nCopyright (C) 2006 B\n", notice)
+        self.assertEqual(distinct, licence)
 
     def test_a_part_whose_copyright_is_in_the_packages_file_keeps_its_name(self):
         text = PACKAGE + 'license = "MIT"\nlicense_file = "L"\n'
@@ -737,7 +717,9 @@ class RuleTests(unittest.TestCase):
             notice, licence, _ = self.pages(text, render=eapp, move_texts=True)
             # Each part's licence as its Notice paragraph names it.
             index = [
-                p.replace(". ", ": ", 1).rstrip(".")
+                p.replace("\nCopyright (C) c\n", ". ")
+                .replace(". ", ": ", 1)
+                .rstrip(".")
                 for p in notice.split("\n\n")
                 if p.startswith("p")
             ]
@@ -802,7 +784,7 @@ class RuleTests(unittest.TestCase):
             "b. LGPL-2.0-or-later, used here under LGPL-2.1-or-later.", notice
         )
         # One section under the LGPL-2.1 text's title.
-        self.assertIn(f"\n{title('lgpl-2.1')}\n\na\n\nb\n\n", licence)
+        self.assertEqual(licence.count(f"\n{title('lgpl-2.1')}\n\nCopyright"), 1)
         self.assertEqual(licence.count("GNU Library General Public License"), 0)
         # Without an LGPL-2.1 text it needs its own file.
         text = PACKAGE + '[[part]]\nname = "b"\nlicense = "LGPL-2.0-or-later"\n'
@@ -845,7 +827,7 @@ class RuleTests(unittest.TestCase):
         )
         _, licence, _ = self.pages(text, {"C": copying}, render=extension)
         self.assertIn(
-            "GNU LESSER GENERAL PUBLIC LICENSE Version 2.1, February 1999\n\na\n\nb\n\n",
+            "GNU LESSER GENERAL PUBLIC LICENSE Version 2.1, February 1999\n\nClause 0.",
             licence,
         )
         self.assertIn(
@@ -858,7 +840,7 @@ class RuleTests(unittest.TestCase):
             '[[part]]\nname = "a"\nlicense = "LGPL-2.1-or-later"\nlicense_file = "C"\n'
         )
         _, again, _ = self.pages(reversed_, {"C": copying}, render=extension)
-        self.assertEqual(again, licence.replace("\n\na\n\nb\n\n", "\n\nb\n\na\n\n"))
+        self.assertEqual(again, licence)
 
     def test_a_shared_bundled_text_keeps_its_licences_heading(self):
         # A GPL-2.0-or-later part on the GPL-3.0 text adds no GPL-2.0 name.
@@ -874,14 +856,15 @@ class RuleTests(unittest.TestCase):
     def test_lgpl3_brings_gpl3(self):
         text = '[package]\ncopyright = ["c"]\nlicense = "MIT"\n[[part]]\nname = "lib"\n'
         text += 'license = "LGPL-3.0-only"\ncopyright = ["2020 Lib"]\n'
-        _, licence, _ = self.pages(text, move_texts=True)
+        notice, licence, _ = self.pages(text, move_texts=True)
+        self.assertIn("lib\nCopyright (C) 2020 Lib\nLGPL-3.0-only.", notice)
         page = licence.replace(credits.PART_BREAK, "\n\n")
         self.assertTrue(page.startswith("MIT License\n\n"))
         order = [
             page.index(h)
             for h in (
                 "MIT License\n\n",
-                f"\n{title('lgpl-3.0')}\n\nlib\n",
+                f"\n{title('lgpl-3.0')}\n\nCopyright (C) 2007",
                 f"\n{GPL3_TITLE}\n\nCopyright (C) 2007",
             )
         ]
@@ -897,12 +880,15 @@ class RuleTests(unittest.TestCase):
             text, {"L": "Use it.\n", "G": "The runtime exception.\n"}
         )
         self.assertIn("Mine. Provided as is", notice)
-        self.assertIn("GPL-3.0-or-later WITH GCC-exception-3.1.", notice)
+        self.assertIn(
+            "gcc\nCopyright (C) 2009 FSF\nGPL-3.0-or-later WITH GCC-exception-3.1.",
+            notice,
+        )
         self.assertEqual(
             licence,
             "Mine\n\n2048\nCopyright (C) 2026 Me\n\nUse it.\n\n"
-            f"{RULE}\nGNU General Public License v3.0 with GCC-exception-3.1\n\ngcc\n"
-            "Copyright (C) 2009 FSF\n\nThe runtime exception.\n",
+            f"{RULE}\nGNU General Public License v3.0 with GCC-exception-3.1\n\n"
+            "The runtime exception.\n",
         )
         no_file = (
             PACKAGE
@@ -1012,7 +998,7 @@ class RuleTests(unittest.TestCase):
             "Timothy B. Terriberry\n\nRedistribution is permitted.\n",
             licence,
         )
-        self.assertTrue(licence.startswith(f"{GPL3_TITLE}\n\n2048\n"))
+        self.assertTrue(licence.startswith(f"{GPL3_TITLE}\n\nCopyright (C) 2007"))
 
     def test_title_names(self):
         for spdx, first in (
@@ -1080,9 +1066,7 @@ class RuleTests(unittest.TestCase):
             "Permission is hereby granted.\n"
         )
         _, licence, _ = self.pages(text, {"L": upstream})
-        self.assertTrue(
-            licence.startswith(f"{GPL3_TITLE}\n\n2048\nCopyright (C) 2026 Me\n\n")
-        )
+        self.assertTrue(licence.startswith(f"{GPL3_TITLE}\n\nCopyright (C) 2007"))
         self.assertTrue(
             licence.endswith(
                 f"\n\n{RULE}\nThe MIT License (MIT)\n\nCupertino Icons\n\n"
@@ -1130,8 +1114,8 @@ class CutTests(unittest.TestCase):
             f'[[part]]\nname = "part {i}"\nlicense = "GPL-3.0-only"\ncopyright = ["{i} Holder"]\n'
             for i in range(30)
         )
-        with Folder(text + names, {"L": long_text(74)}) as path:
-            _, licence, _ = eapp(path)
+        with Folder(text + names, {"L": long_text(76)}) as path:
+            notice, licence, _ = eapp(path)
         parts = licence.decode().split(credits.PART_BREAK)
         self.assertEqual(len(parts), 3)
         for part in parts:
@@ -1143,17 +1127,16 @@ class CutTests(unittest.TestCase):
         # A rule only between sections in one part.
         self.assertTrue(parts[0].startswith("Own\n\n2048\n"))
         self.assertFalse(parts[0].endswith(RULE))
-        self.assertTrue(parts[1].startswith(f"{GPL3_TITLE}\n\npart 0\n"))
-        self.assertIn(
-            "part 29\nCopyright (C) 29 Holder\n\nCopyright (C) 2007 Free", parts[1]
-        )
+        self.assertTrue(parts[1].startswith(f"{GPL3_TITLE}\n\nCopyright (C) 2007"))
+        for i in range(30):
+            self.assertIn(f"part {i}\nCopyright (C) {i} Holder\n", notice.decode())
         self.assertTrue(
             parts[2].startswith("GNU General Public License v3.0 (continued)\n\n")
         )
         self.assertNotIn(RULE, parts[1] + parts[2])
         # Every paragraph of the texts is there once, whole.
         joined = "\n\n".join(parts)
-        for paragraph in GPL3.split("\n\n") + long_text(74).strip().split("\n\n"):
+        for paragraph in GPL3.split("\n\n") + long_text(76).strip().split("\n\n"):
             self.assertIn(paragraph, joined)
         # A section that starts in one part goes on in the next with its
         # heading; that part starts with no rule.
@@ -1161,7 +1144,8 @@ class CutTests(unittest.TestCase):
             _, licence, _ = eapp(path)
         parts = licence.decode().split(credits.PART_BREAK)
         self.assertIn(
-            f"Clause 9. {'x' * 300}\n\n{RULE}\n{GPL3_TITLE}\n\npart 0\n", parts[0]
+            f"Clause 9. {'x' * 300}\n\n{RULE}\n{GPL3_TITLE}\n\nCopyright (C) 2007",
+            parts[0],
         )
         self.assertTrue(
             parts[1].startswith("GNU General Public License v3.0 (continued)\n\n")
@@ -1274,6 +1258,14 @@ class ExtensionTests(unittest.TestCase):
             assets = rvx.text_assets(self.DOCUMENT, path.parent)
             notice, licence, _ = extension(path, extra_parts=[rvx.SDK_PART])
         self.assertEqual([a["name"] for a in assets], ["notice", "license"])
+        sdk = credits.copyright_line(rvx.SDK_PART["copyright"][0]).encode()
+        self.assertIn(b"RVX SDK\n" + sdk + b"\n\nSource:", notice)
+        self.assertIn(
+            b"\nUsed for the runtime and helpers every extension links.\nGPL-3.0-only.\n\nbitmap.py",
+            notice,
+        )
+        self.assertNotIn(b"RVX SDK", licence)
+        self.assertNotIn(sdk, licence)
         self.assertIn(b"adapted from the RepriseOS core by lgreitis", notice)
         self.assertEqual([a["data"] for a in assets], [notice, licence])
         for a in assets:

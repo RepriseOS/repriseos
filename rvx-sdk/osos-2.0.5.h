@@ -22,28 +22,57 @@ struct MediaEntry;
 struct MediaItem;
 struct MediaList;
 struct MediaTrack;
+struct Mem;
 struct NativePath;
 struct NativeString;
 struct ThreeBandEQ;
+struct sqlite3;
+struct sqlite3_blob;
+struct sqlite3_context;
+struct sqlite3_stmt;
+struct sqlite3_vfs;
+struct z_stream_s;
 
 int AIFFParser_Close(void *parser);
 void *AIFFParser_Construct(void *parser);
 int AIFFParser_GetInfo(void *parser, void *out_info);
 int AIFFParser_Open(void *parser, const char *path);
+void ATA_BuildTaskFile(void *task_file, uint32_t lba, uint32_t count, uint32_t select);
+void ATA_BuildTaskFile48(void *task_file, uint32_t lba, uint32_t count, uint32_t select);
 int ATA_Close(void *drive);
+void ATA_EnableInterrupts(void *drive, int enable);
+int ATA_EnableReadAhead(void *drive);
+int ATA_EnableSmart(void *drive);
+int ATA_EnableWriteCache(void *drive);
 int ATA_FlushCache(int reopen);
+int ATA_GetCommandError(void *drive);
 int ATA_GetPowerState(uint32_t *out_powered);
+void ATA_HandleInterrupt(void);
+int ATA_IdentifyDrive(void *drive, void *buffer);
 int ATA_Init(void);
 int ATA_Open(uint32_t unit, void **out_drive);
+int ATA_ReadDataRegister(volatile const uint16_t *reg, uint16_t *out_value);
+int ATA_ReadPio(void *drive, void *buffer, uint32_t count);
 int ATA_ReadRegister(volatile const uint8_t *reg, uint32_t *out_value);
 int ATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 void ATA_ResetDrive(void);
+int ATA_RunDma(void *drive);
+int ATA_SelectDrive(void *drive);
+int ATA_SelectTransferMode(void *drive);
 int ATA_SendCommand(void *drive, const void *task_file);
 uint32_t ATA_SetPower(int on);
+int ATA_SetTiming(void *drive, uint32_t pio_mode, uint32_t multiword_mode, uint32_t ultra_mode, uint32_t clock_khz);
+int ATA_SetTransferMode(void *drive, uint32_t mode);
 void ATA_SetupDma(void *drive, const void *buffer, uint32_t sectors, int write, int mode);
 int ATA_Standby(int reopen);
+void ATA_WaitInterrupt(void *drive, uint32_t mask);
 int ATA_WaitNotBusy(void *drive, uint32_t milliseconds);
+int ATA_WriteDataRegister(volatile uint16_t *reg, uint32_t value);
+int ATA_WritePio(void *drive, const void *buffer, uint32_t count);
+int ATA_WriteRegister(volatile uint8_t *reg, uint32_t value);
 int ATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
+int ATA_WriteTaskFile(void *drive, const void *task_file, int ignore_open);
+int ATA_WriteTaskFile48(void *drive, const void *task_file);
 int AVSManager_Drain(void *manager);
 void *AVSManager_Get(void);
 int AVSManager_QueueFrame(void *manager, void *surface);
@@ -63,7 +92,11 @@ void *AccessoryManager_Get(void);
 void AccessoryManager_OnNotification(void *observer, uint32_t topic, uint32_t arg, const uint8_t *data, uint32_t bytes);
 void *AccessoryStatus_Get(void);
 uint8_t AccessoryStatus_IsVideoAccepted(void *status);
+void AccessoryStatus_SetTVConnection(void *status, uint32_t connection);
+void AccessoryStatus_SetTVStandard(void *status, uint32_t standard);
 void AccessoryStatus_SetVideoAccepted(void *status, uint8_t accepted);
+void AccessoryStatus_SetVideoFit(void *status, uint32_t fit);
+void AccessoryStatus_SetWideScreen(void *status, uint32_t wide);
 int Accessory_SetPowerMode(int mode);
 uint32_t AlarmPropertiesScreen_Activate(void *controller, uint32_t entering);
 uint32_t AlarmPropertiesScreen_Deactivate(void *controller, uint32_t leaving);
@@ -354,6 +387,8 @@ int BankResourceService_GetResource(void *service, uint32_t type, uint32_t id, v
 void BankResourceService_RegisterBank(void *service, uint32_t code, void *bank, int select);
 void BankResourceService_SelectBank(void *service, uint32_t code);
 int BankResourceService_SetResource(void *service, uint32_t type, uint32_t id, const void *data, uint32_t bytes);
+uint32_t Base64_DecodeInPlace(char *text, uint32_t bytes);
+char *Base64_Encode(const void *data, uint32_t bytes);
 uint32_t BatteryGauge_GetLevel(void *gauge, int allow_drop);
 uint16_t Battery_AdcToMillivolts(uint32_t raw);
 uint32_t Battery_GetChargeFraction(void);
@@ -417,16 +452,28 @@ void *BrowserValue_InitEmpty(void *value);
 int BufferedFile_GetPosition(void *file, uint64_t *position);
 uint32_t ButtonEvent_GetUIKeyCode(void *event);
 int CEATA_Close(void *drive);
+void CEATA_EnableInterrupts(void *drive, int enable);
 int CEATA_FlushCache(int reopen);
+int CEATA_GetCommandError(void);
 int CEATA_GetPowerState(uint32_t *out_powered);
+void CEATA_HandleInterrupt(void);
 int CEATA_Identify(void *drive, void *buffer);
 int CEATA_Init(void);
 int CEATA_Open(uint32_t unit, void **out_drive);
+int CEATA_ReadRegister(uint32_t reg, uint32_t *out_value);
+int CEATA_ReadRegisters(uint32_t address, void *buffer, uint32_t bytes);
 int CEATA_ReadSectors(void *drive, uint32_t lba, uint32_t count, void *buffer);
 int CEATA_ResetDrive(void);
 int CEATA_SendCommand(void *drive, const void *task_file, uint32_t bytes);
 uint32_t CEATA_SetPower(int on);
+int CEATA_SoftReset(void);
 int CEATA_Standby(int reopen);
+int CEATA_StartDrive(uint32_t bus_width);
+int CEATA_StopTransfer(void);
+int CEATA_WaitInterrupt(void *drive, uint32_t mask);
+int CEATA_WaitReady(void);
+int CEATA_WriteRegister(uint32_t reg, uint32_t value);
+int CEATA_WriteRegisters(uint32_t address, const uint32_t *buffer, uint32_t bytes);
 int CEATA_WriteSectors(void *drive, uint32_t lba, uint32_t count, const void *buffer);
 int CalendarDates_Contains(void *dates, const void *first_day, const void *day);
 void CalendarDayCell_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -593,14 +640,19 @@ int DirectoryIterator_Next(struct DirectoryIterator *iterator, struct NativePath
 int Directory_CreateWithParents(const char *path, uint32_t volume);
 int DiskClient_Yield(void *client);
 int DiskDeviceMedia_FlushCache(void *media);
+int DiskDeviceMedia_PowerUp(void *media);
 int DiskDevice_FlushCache(void *device);
 void *DiskDevice_Get(uint32_t unit);
+uint32_t DiskDevice_GetBlockBytes(void *device);
+uint32_t DiskDevice_GetLastBlock(void *device);
 int DiskDevice_PowerDown(void *device);
 int DiskDevice_PowerUp(void *device);
 int DiskDevice_ReadSectors(void *device, uint32_t lba, void *buffer, int count);
 int DiskDevice_WriteSectors(void *device, uint32_t lba, const void *buffer, int count, uint32_t flags);
 int DiskHold_IsAnyHeld(void);
 void DiskMedia_ExecuteCommand(void *media);
+void DiskMedia_ReadBlocks(void *port, uint32_t block, uint32_t count);
+void DiskMedia_WriteBlocks(void *port, uint32_t block, uint32_t count);
 void *DiskModeController_Construct(void *memory, const char *name);
 void *DiskModeController_CreateNamed(const char *name);
 void *DiskModeController_CreateScreen(const char *name, uint32_t screen_id, uint32_t layout_id, uint32_t transition);
@@ -623,48 +675,73 @@ void DiskModeModel_SetProgressMaximum(int maximum);
 void DiskModeModel_SetProgressValue(int value);
 int DiskMode_ClientsAllowEntry(void);
 int DiskMode_ClientsAllowRequest(void);
+int DiskPort_Init(void *port);
+int DiskPort_SetPower(void *port, int off);
 void *DiskReader_Get(void);
 void DiskReader_SetRunning(void *self, int running);
 void DiskReader_Start(void *reader);
 void DiskReader_Stop(void *reader);
+int Disk_CheckBatteryVoltage(void);
 int Disk_FlushCache(int reopen);
+int Disk_GetBlockBytes(uint32_t *out_bytes);
+int Disk_GetBlockCount(uint32_t *out_count);
 uint64_t Disk_GetCachedFreeBytes(void);
 uint64_t Disk_GetFreeBytes(void);
 int Disk_GetPowerState(uint32_t *out_powered);
 int Disk_GetSectorBytes(uint32_t *out_bytes);
 uint32_t Disk_GetStorageKind(void);
 uint64_t Disk_GetTotalBytes(void);
+int Disk_HasExternalPower(void);
 int Disk_InitAndOpen(uint32_t init_a, uint32_t init_b);
 int Disk_Open(uint32_t unit, void **out_handle);
 int Disk_ReadBlocks(void *buffer, uint32_t block, uint32_t count);
+int Disk_ResetDrive(void);
 int Disk_SelectDriver(void);
 int Disk_SetPower(int on);
 int Disk_Standby(int reopen);
 int Disk_WriteBlocks(const void *buffer, uint32_t block, uint32_t count);
+void DisplayLayerConfig_Init(void *config);
+int DisplayLayer_AllocateSurfaces(void *layer, int clear);
+int DisplayLayer_Configure(void *layer, void *config);
 void DisplayLayer_Disable(void *layer);
 void DisplayLayer_Enable(void *layer);
+void *DisplayLayer_GetDrawSurface(void *layer);
 void DisplayLayer_HoldSurface(void *layer);
 void *DisplayLayer_Lock(void *layer);
 int DisplayLayer_PopState(void *layer);
 int DisplayLayer_PushState(void *layer);
 void DisplayLayer_ReleaseHeldSurface(void *layer);
+int DisplayLayer_ReleaseSurfaces(void *layer);
 void DisplayLayer_SetAlpha(void *layer, uint8_t alpha);
 void DisplayLayer_SetPlanes(void *layer, void *plane0, void *plane1, void *plane2, void *plane3);
 void *DisplayLayer_SetRects(void *layer, int x, int y, int source_y, int source_x, int width, int height, int source_width, int source_height);
 int DisplayLayer_SetSurface(void *layer, void *surface);
+int DisplayLayer_ShowPlanes(void *layer, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3);
 void *DisplayLayer_Unlock(void *layer);
 void DisplayLayer_UseLayerAlpha(void *layer);
 void DisplayLayer_UsePixelAlpha(void *layer);
+void DisplayPipe_FitVideoWindow(void *display, int full_screen, uint32_t source_x, uint32_t source_y, uint32_t source_width, uint32_t source_height, uint32_t x, uint32_t y, uint32_t width, uint32_t height, int has_aspect, uint32_t aspect_width, uint32_t aspect_height);
 void *DisplayPipe_Get(void);
+int DisplayPipe_GetWindowPlanes(void *display, uint32_t window, uint32_t *planes);
 void DisplayPipe_HandleSyncInterrupt(void *display);
 int DisplayPipe_Init(void *display);
 void DisplayPipe_OnSyncInterrupt(void *display);
 int DisplayPipe_Open(void *display);
 void DisplayPipe_RequestFrame(void *display);
+void DisplayPipe_RestoreRegisters(void);
+void DisplayPipe_SaveRegisters(void);
 int DisplayPipe_SetBackgroundColor(void *display, uint32_t color);
 int DisplayPipe_SetGammaTables(const uint32_t *red, const uint32_t *green, const uint32_t *blue);
 void DisplayPipe_SetSyncInterrupt(void *display, void *semaphore);
+int DisplayPipe_SetVideoFit(void *display, uint8_t fit);
+int DisplayPipe_SetVideoFullScreen(void *display, int on);
 int DisplayPipe_StartFrame(void *display, int from_interrupt);
+int DisplayPipe_WriteBlendRegister(uint32_t index, uint32_t high, uint32_t second_alpha, uint32_t low, uint32_t alpha);
+int DisplayPipe_WriteVideoTransform(uint32_t a, uint32_t b, uint32_t c, uint32_t d, uint32_t swap_axes);
+void *DisplaySurface_Create(uint32_t format, uint32_t rows, uint32_t width, uint32_t stride, uint32_t alignment_shift, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3);
+void DisplaySurface_Fill(void *surface, const void *color);
+void *DisplaySurface_GetPlane(void *surface, uint32_t plane);
+void DisplaySurface_SetPlanes(void *surface, uint32_t plane0, uint32_t plane1, uint32_t plane2, uint32_t plane3);
 void DisplaySurface_SetReleased(void *surface, uint8_t released);
 void DisplaySurface_WaitReleased(void *surface);
 void DmaChannel_SetBurst(void *channel, uint8_t burst_index);
@@ -829,6 +906,7 @@ int FileVolume_Unmount(uint32_t index);
 int FileVolume_WriteSectors(void *volume, uint32_t sector, uint32_t count, const void *buffer, uint32_t flags);
 int File_CloseLegacyHandle(void *handle);
 int File_DeleteLegacyPath(void *path);
+int File_DeleteUtf8(const char *path, uint32_t volume);
 int File_DiscardBytes(void *file, int bytes);
 int File_GetLegacyHandlePosition(void *handle, uint32_t *out_position);
 int File_GetLegacyHandleSize(void *handle, uint32_t *out_bytes);
@@ -1332,13 +1410,16 @@ void GamesService_RequestSelectedGameLaunch(void *service);
 void GamesService_ResetAfterGame(void *service);
 void GamesService_ScanRoot(void *service, void *list, uint32_t volume, const char *root);
 void GamesService_StopGame(void *service);
+int GeniusDatabase_Close(void);
 void *GeniusDatabase_Get(void);
+int GeniusDatabase_Open(void);
 void *GeniusHost_Create(void);
 int GeniusLib_GetVersionLimits(uint32_t *limits);
 void *GeniusLib_Inflate(const void *data, uint32_t bytes, uint32_t growth);
 uint64_t GeniusLib_NextTrack(void *generator);
 void *GeniusMix_GetInstance(void);
 int GeniusMix_IsPlaying(void *mix);
+void GeniusPlaylistBuilder_Release(void *builder);
 void *GeniusQueries_Create(void *queries);
 void *GeniusQueries_ReadConfig(void *statement, uint32_t *out_bytes, uint32_t *out_version);
 void GeniusSliderView_Draw(void *view, void *draw_argument, const int32_t *clip);
@@ -1373,12 +1454,19 @@ void *GraniteLayerManager_Get(uint32_t output);
 void *GraniteLayerManager_GetLayer(void *manager, uint32_t layer);
 int GraniteLayerManager_IsUnused(void *manager);
 void GraniteLayerManager_LockLayers(void *manager);
+void GraniteLayerManager_PopOrder(void *manager);
 void GraniteLayerManager_PushOrder(void *manager);
 int GraniteLayerManager_Resume(void *manager);
+void GraniteLayerManager_SetBackgroundColor(void *manager, uint32_t color);
 void GraniteLayerManager_SetDriverCallback(void *manager, void *callback);
 void GraniteLayerManager_SetLayerInUse(void *manager, uint32_t layer, int in_use);
 void GraniteLayerManager_SetLayerOrder(void *manager, uint32_t first, uint32_t second, uint32_t third, uint32_t fourth, uint32_t fifth);
 void GraniteLayerManager_SetOrder(void *manager, uint8_t order, uint8_t argument);
+int GraniteLayerManager_SetTVConnection(void *manager, uint8_t connection);
+void GraniteLayerManager_SetTVOrder(void *manager, uint32_t video, const uint8_t *priorities);
+int GraniteLayerManager_SetTVStandard(void *manager, uint8_t standard);
+int GraniteLayerManager_SetTVWideScreen(void *manager, uint8_t wide);
+int GraniteLayerManager_SetVideoFit(void *manager, uint8_t fit);
 void GraniteLayerManager_StartTVOut(void *manager);
 void GraniteLayerManager_StopTVOut(void *manager);
 int GraniteLayerManager_Suspend(void *manager);
@@ -1799,6 +1887,9 @@ void Lock_Acquire(void *lock);
 void Lock_Destroy(void *lock);
 void Lock_Init(void *lock);
 void Lock_Release(void *lock);
+void LowBatteryTask_Run(void);
+int MMC_InitCard(void);
+int MMC_SendCommand(uint32_t command, uint32_t argument, uint32_t *out_response, uint32_t timeout_us);
 int MMU_InvalidateTlb(void);
 void MMU_MapSections(uint32_t virtual_first, uint32_t virtual_last, uint32_t physical, uint32_t flags);
 void MMU_Setup_thunk(void);
@@ -1855,6 +1946,9 @@ void MainMediaMenu_InvalidateLibraryBrowserCache(void *controller);
 int MainMenu_Activate(void *controller, int entering);
 void MarqueeTextView_SetText(void *view, const char *text);
 int MarqueeTextView_UpdateText(void *view, const char *text);
+int Md5_Final(uint8_t *digest, void *context);
+int Md5_Init(void *context);
+int Md5_Update(void *context, const void *data, uint32_t bytes);
 void MeCCADecoder_Close(void *decoder);
 int MeCCADecoder_CommitEmptyBlock(void *decoder, uint32_t flags);
 int MeCCADecoder_Configure(void *decoder, const uint8_t *format);
@@ -2516,6 +2610,7 @@ int PMU_ReadRtc(uint32_t bank, uint8_t *bcd);
 void PMU_SetBacklightEnabled(int enabled);
 void PMU_SetBacklightLevel(uint32_t level);
 int PMU_SetBacklightPercent(uint32_t percent);
+void PMU_SetDiskSupply(int on);
 void PMU_SetHcldo(uint32_t millivolts);
 int PMU_Unlock(void);
 int PMU_WriteInterruptMasks(const uint8_t *bytes);
@@ -2523,6 +2618,11 @@ int PMU_WriteLdo(uint32_t index, uint8_t out, uint32_t enable);
 int PMU_WriteMemory(uint32_t offset, uint32_t count, const void *buffer);
 int PMU_WriteRegisters(uint8_t reg, uint32_t count, const uint8_t *bytes);
 int PMU_WriteRtc(uint32_t bank, const uint8_t *bcd);
+int Partition_FindData(void *device, uint8_t *out_scheme, uint32_t *out_start, uint32_t *out_count, uint32_t *out_apm, int flag);
+int Partition_FindFirmware(void *device, uint32_t *out_start, uint32_t *out_count);
+int Partition_MountData(void *device, int flag);
+int Partition_QueryFirmwareExtent(void *block_buffer, uint32_t *out_start, uint32_t *out_count);
+int Partition_WriteFirmwareLayout(uint32_t start, uint32_t count, void *block_buffer, uint32_t *out_free_start, uint32_t *out_free_count);
 void *PhotoAlbum_Create(void *database, uint32_t id);
 int PhotoAlbum_ReleaseImages(void *album, uint32_t first, uint32_t last);
 void *PhotoBrowseService_Get(void);
@@ -2542,11 +2642,34 @@ int PlayCounts_Write(void *browser);
 struct MediaEntry *PlaybackList_GetEntryByIndex(void *list, uint32_t index);
 int PlaylistsController_Activate(void *controller, int entering);
 int PlaylistsController_SelectRow(void *controller, int index, int reset_selection);
+int PlistCursor_FindKey(void *cursor, void *key);
+int PlistCursor_GetArray(void *cursor, int index, void *out_cursor);
+uint32_t PlistCursor_GetCount(void *cursor);
+int32_t PlistCursor_GetInteger(void *cursor, int index, int32_t fallback);
+int64_t PlistCursor_GetInteger64ByKey(void *cursor, void *key, int64_t fallback);
+void PlistCursor_GetString(void *out, void *cursor, int index, const char *fallback);
+void PlistCursor_Init(void *cursor);
+void PlistDocument_Destroy(void *document);
+void *PlistDocument_Load(void *document, struct NativePath *path, uint32_t volume);
+void PlistWriter_AddInteger64(void *writer, int64_t value, uint32_t indent);
+void PlistWriter_AddUnsigned(void *writer, uint32_t value, uint32_t indent);
+void PlistWriter_Append(void *writer, const char *text);
+void PlistWriter_Begin(void *writer);
+void PlistWriter_CloseArray(void *writer, uint32_t indent);
 void PlistWriter_CloseDict(void *writer, uint32_t indent);
+void *PlistWriter_Construct(void *writer, char *buffer, uint32_t bytes, uint32_t indent_kind);
+void PlistWriter_End(void *writer);
+void PlistWriter_OpenArray(void *writer, const char *key, uint32_t indent);
+void PlistWriter_OpenBareDict(void *writer, uint32_t indent);
 void PlistWriter_OpenDict(void *writer, const char *key, uint32_t indent);
+void PlistWriter_Reset(void *writer);
 void PlistWriter_WriteBool(void *writer, const char *key, uint32_t value, uint32_t indent);
+void PlistWriter_WriteData(void *writer, const char *key, const char *value, uint32_t indent);
 void PlistWriter_WriteInteger(void *writer, const char *key, int32_t value, uint32_t indent);
+void PlistWriter_WriteInteger64(void *writer, const char *key, int64_t value, uint32_t indent);
+void PlistWriter_WriteReal(void *writer, const char *key, const char *value, uint32_t indent);
 void PlistWriter_WriteString(void *writer, const char *key, const char *value, uint32_t indent);
+void PlistWriter_WriteUnsigned(void *writer, const char *key, uint32_t value, uint32_t indent);
 int PodcastEpisodes_BuildAndShowContextualMenu(void *controller);
 int PodcastEpisodes_DispatchAction(void *controller, const char *action, uint32_t argument);
 int Podcasts_AddRowToOnTheGo(void *controller, int row);
@@ -2633,6 +2756,8 @@ void Preferences_SetTimeFlags(void *browser, uint32_t flags);
 int Preferences_SetTimeZoneId(void *browser, uint32_t zone_id);
 void Preferences_SetVolumeLimit(void *browser, uint32_t limit);
 void Preferences_StoreClockOffset(void *browser);
+void *PrimaryDatabase_Get(void);
+const char *PrimaryDatabase_GetPath(void *database);
 void *Process_GetCurrent(void);
 void *Process_GetCurrentContext(void);
 void *Process_Spawn(const char *name, int (*main)(int argc, char **argv), const char *arguments, uint32_t priority, uint32_t stack_bytes, int with_queue, uint32_t queue_entries);
@@ -2880,8 +3005,11 @@ char *SettingsModel_GetLanguageName(void *model, uint32_t index);
 int SettingsModel_GetPackedLanguageCode(void *model);
 int SettingsModel_GetProperty(void *model, uint32_t type, uint32_t property, uintptr_t *out);
 int SettingsModel_GetTVOut(void *settings);
+int SettingsModel_GetTVSignal(void *settings);
 void SettingsModel_InitMainMenuRows(void *model);
 void SettingsModel_InitMusicMenuRows(void *model);
+int SettingsModel_IsTVWideScreen(void *settings);
+int SettingsModel_IsVideoFit(void *settings);
 void SettingsModel_NotifyBrightness(void *model);
 void SettingsModel_NotifyClicker(void *model);
 void SettingsModel_NotifyRepeat(void *model);
@@ -2924,6 +3052,10 @@ void Settings_SetEUVolumeLimit(void *browser, uint32_t enabled);
 int Settings_ShowBacklightTimer(void *controller);
 int Settings_ToggleRecommendedVolumeLimit(void *controller, uint32_t argument);
 int Settings_UpdateRadioItems(void);
+uint8_t *Sha1_Digest(const void *data, uint32_t bytes, uint8_t *digest);
+int Sha1_Final(uint8_t *digest, void *context);
+int Sha1_Init(void *context);
+int Sha1_Update(void *context, const void *data, uint32_t bytes);
 void SilverGlobalController_HandleMikeyCenterDoubleClick(void *controller);
 void SilverGlobalController_HandleMikeyCenterTripleClick(void *controller);
 int SilverGlobalController_HandleNext(void *controller);
@@ -2968,6 +3100,89 @@ int SpeakersMenu_Show(void *menu, void *event);
 int Speakers_CycleBacklight(void);
 int Speakers_CycleLargeAlbumArt(void);
 int Speakers_HandleAction(void *controller, const char *action, void *argument);
+int SqliteDatabase_BindInt64(void *database, struct sqlite3_stmt *stmt, int index, int64_t value);
+int SqliteDatabase_Close(void *database);
+void *SqliteDatabase_Construct(void *database);
+int SqliteDatabase_Finalize(void *database, struct sqlite3_stmt *stmt);
+int SqliteDatabase_Open(void *database, int read_only);
+int SqliteDatabase_Prepare(void *database, struct sqlite3_stmt **out, const char *sql);
+int SqliteDatabase_Reset(void *database, struct sqlite3_stmt *stmt);
+int SqliteDatabase_Run(void *database, struct sqlite3_stmt *stmt, void *row_reader);
+int SqliteVfs_Access(struct sqlite3_vfs *vfs, const char *path, int flags);
+int SqliteVfs_FullPathname(struct sqlite3_vfs *vfs, const char *path, int bytes, char *out);
+int SqliteVfs_Open(struct sqlite3_vfs *vfs, const char *path, void *file, int flags, int *out_flags);
+int Sqlite_BindBlob(struct sqlite3_stmt *stmt, int index, const void *data, int bytes, void (*destructor)(void *data));
+int Sqlite_BindDouble(struct sqlite3_stmt *stmt, int index, double value);
+int Sqlite_BindInt(struct sqlite3_stmt *stmt, int index, int value);
+int Sqlite_BindInt64(struct sqlite3_stmt *stmt, int index, int64_t value);
+int Sqlite_BindNull(struct sqlite3_stmt *stmt, int index);
+int Sqlite_BindParameterCount(struct sqlite3_stmt *stmt);
+int Sqlite_BindParameterIndex(struct sqlite3_stmt *stmt, const char *name);
+int Sqlite_BindText(struct sqlite3_stmt *stmt, int index, const char *text, int bytes, void (*destructor)(void *data));
+int Sqlite_BlobBytes(struct sqlite3_blob *blob);
+int Sqlite_BlobClose(struct sqlite3_blob *blob);
+int Sqlite_BlobOpen(struct sqlite3 *db, const char *database, const char *table, const char *column, int64_t rowid, int flags, struct sqlite3_blob **out);
+int Sqlite_BlobRead(struct sqlite3_blob *blob, void *out, int bytes, int offset);
+int Sqlite_BlobWrite(struct sqlite3_blob *blob, const void *data, int bytes, int offset);
+int Sqlite_BusyHandler(struct sqlite3 *db, int (*handler)(void *arg, int count), void *arg);
+int Sqlite_BusyTimeout(struct sqlite3 *db, int milliseconds);
+int Sqlite_Changes(struct sqlite3 *db);
+int Sqlite_ClearBindings(struct sqlite3_stmt *stmt);
+int Sqlite_Close(struct sqlite3 *db);
+const void *Sqlite_ColumnBlob(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnBytes(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnCount(struct sqlite3_stmt *stmt);
+double Sqlite_ColumnDouble(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnInt(struct sqlite3_stmt *stmt, int column);
+int64_t Sqlite_ColumnInt64(struct sqlite3_stmt *stmt, int column);
+const char *Sqlite_ColumnName(struct sqlite3_stmt *stmt, int column);
+const unsigned char *Sqlite_ColumnText(struct sqlite3_stmt *stmt, int column);
+int Sqlite_ColumnType(struct sqlite3_stmt *stmt, int column);
+int Sqlite_CreateFunction(struct sqlite3 *db, const char *name, int args, int encoding, void *user, void (*function)(struct sqlite3_context *context, int count, struct Mem **values), void (*step)(struct sqlite3_context *context, int count, struct Mem **values), void (*final)(struct sqlite3_context *context));
+struct sqlite3 *Sqlite_DbHandle(struct sqlite3_stmt *stmt);
+int Sqlite_Errcode(struct sqlite3 *db);
+const char *Sqlite_Errmsg(struct sqlite3 *db);
+int Sqlite_Exec(struct sqlite3 *db, const char *sql, int (*callback)(void *arg, int columns, char **values, char **names), void *arg, char **error);
+int Sqlite_Finalize(struct sqlite3_stmt *stmt);
+void Sqlite_Free(void *data);
+void Sqlite_FreeTable(char **table);
+int Sqlite_GetAutocommit(struct sqlite3 *db);
+int Sqlite_GetTable(struct sqlite3 *db, const char *sql, char ***table, int *rows, int *columns, char **error);
+void Sqlite_Interrupt(struct sqlite3 *db);
+int64_t Sqlite_LastInsertRowid(struct sqlite3 *db);
+const char *Sqlite_Libversion(void);
+int Sqlite_LibversionNumber(void);
+void *Sqlite_Malloc(int bytes);
+int64_t Sqlite_MemoryHighwater(int reset);
+int64_t Sqlite_MemoryUsed(void);
+char *Sqlite_Mprintf(const char *format, ...);
+int Sqlite_Open(const char *path, struct sqlite3 **out);
+int Sqlite_OpenV2(const char *path, struct sqlite3 **out, int flags, const char *vfs);
+int Sqlite_Prepare(struct sqlite3 *db, const char *sql, int bytes, struct sqlite3_stmt **out, const char **tail);
+int Sqlite_PrepareV2(struct sqlite3 *db, const char *sql, int bytes, struct sqlite3_stmt **out, const char **tail);
+void Sqlite_ProgressHandler(struct sqlite3 *db, int steps, int (*handler)(void *arg), void *arg);
+void *Sqlite_Realloc(void *data, int bytes);
+int Sqlite_ReleaseMemory(int bytes);
+int Sqlite_Reset(struct sqlite3_stmt *stmt);
+void Sqlite_ResultDouble(struct sqlite3_context *context, double value);
+void Sqlite_ResultInt(struct sqlite3_context *context, int value);
+void Sqlite_ResultInt64(struct sqlite3_context *context, int64_t value);
+void Sqlite_ResultNull(struct sqlite3_context *context);
+void Sqlite_ResultText(struct sqlite3_context *context, const char *text, int bytes, void (*destructor)(void *data));
+int Sqlite_Sleep(int milliseconds);
+char *Sqlite_Snprintf(int bytes, char *out, const char *format, ...);
+void Sqlite_SoftHeapLimit(int bytes);
+int Sqlite_Step(struct sqlite3_stmt *stmt);
+int Sqlite_Threadsafe(void);
+int Sqlite_TotalChanges(struct sqlite3 *db);
+void *Sqlite_Trace(struct sqlite3 *db, void (*callback)(void *arg, const char *sql), void *arg);
+void *Sqlite_UserData(struct sqlite3_context *context);
+int Sqlite_ValueInt(struct Mem *value);
+const unsigned char *Sqlite_ValueText(struct Mem *value);
+int Sqlite_ValueType(struct Mem *value);
+struct sqlite3_vfs *Sqlite_VfsFind(const char *name);
+int Sqlite_VfsRegister(struct sqlite3_vfs *vfs, int make_default);
+int Sqlite_VfsUnregister(struct sqlite3_vfs *vfs);
 void StarView_Draw(void *view, void *draw_argument, const int32_t *clip);
 void StarView_InitOptionsFromDescriptor(const void *descriptor, void *options);
 int StatusBarLock_GetBitmapProperty(void *model, uint32_t type, uint32_t property, void **out);
@@ -3034,15 +3249,32 @@ int TVOutSlideshowAsk_HandleSelect(void *controller, const void *event);
 void TVOutSlideshow_Enter(void *controller);
 void TVOutSlideshow_FinishFade(void *controller);
 void TVOutSlideshow_Leave(void *controller);
+void TVOut_ApplyPictureSettings(void *manager, uint32_t standard, uint32_t fit, uint32_t full_screen);
+int TVOut_ConfigureWindow(void *display, uint32_t window, void *config);
+void TVOut_DisableFieldInterrupt(void);
+void TVOut_EnableFieldInterrupt(void);
+void *TVOut_Get(void);
+int TVOut_GetWindowPlanes(void *display, uint32_t window, uint32_t *planes);
 void TVOut_OnFieldInterrupt(void);
 void TVOut_ResetWindows(void *display);
+int TVOut_SetBackgroundColor(void *display, uint32_t color);
+int TVOut_SetConnection(void *display, uint32_t connection);
+int TVOut_SetCopyLevel(void *display, uint8_t level);
 int TVOut_SetPower(void *display, int on);
+int TVOut_SetScan(void *display, uint32_t scan);
+int TVOut_SetStandard(void *display, uint32_t standard);
+int TVOut_SetVideoFit(void *display, uint32_t fit);
+int TVOut_SetWideScreen(void *display, uint32_t wide);
+int TVOut_SetWindowBlendMode(void *display, uint32_t window, uint32_t mode);
 int TVOut_SetWindowEnable(void *display, uint32_t window, int enable);
+int TVOut_SetWindowFormat(void *display, uint32_t format);
 int TVOut_SetWindowPosition(void *display, uint32_t window, uint32_t x, uint32_t y);
 int TVOut_SetWindowPriority(void *display, uint32_t window, uint32_t priority);
+int TVOut_SetWindowRect(void *display, uint32_t window, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
 int TVOut_SetWindowSource(void *display, uint32_t window, const uint32_t *planes);
-int TVOut_Start(void *display, uint8_t argument1, uint8_t argument2, uint8_t connection);
+int TVOut_Start(void *display, uint8_t standard, uint8_t unused, uint8_t connection);
 int TVOut_Stop(void *display);
+void TVOut_WriteSignalling(void);
 void TaskMessage_PostBegin(uint32_t client, uint32_t flag);
 void TaskMessage_PostBeginFlagged(uint32_t client);
 int TaskMessage_PostBeginIfPowered(uint32_t client);
@@ -3159,6 +3391,7 @@ void *UI_CreateScreenController(void *registry, uint32_t screen_id, uint32_t lay
 void *UI_CreateTemplateFromResource(void *context, void *owner, void *event_target, const void *options, uint32_t view_id, uint32_t argument);
 void *UI_CreateTransitionAnimation(void *manager, void *view, void *window, uint32_t duration_ms, uint32_t delay_ms, int ease_out);
 void UI_DisplayPreparedLayout(void *manager, void *layout);
+int UI_DrawStatsBar(uint16_t *pixels, uint32_t stride);
 int UI_EmitControllerEvent(void *controller, void *event_name);
 void *UI_FindServiceById(uint32_t service_id);
 void *UI_FindTemplateView(void *owner, uint32_t template_id);
@@ -3395,6 +3628,17 @@ int Window_TakeDirtyRect(void *window, int32_t *out_rect);
 void *WorldClockService_Get(void);
 void WorldClockService_PushTriggeredAlarm(void *service);
 int WorldClockService_SyncFile(void *service, int save);
+int XmlDocument_LoadFile(void *node, struct NativePath *path, uint32_t volume);
+void *XmlNode_Construct(void *node);
+void XmlNode_Destroy(void *node);
+uint32_t XmlNode_GetChildCount(void *node);
+uint32_t Zlib_Adler32(uint32_t adler, const uint8_t *data, uint32_t bytes);
+uint32_t Zlib_Crc32(uint32_t crc, const uint8_t *data, uint32_t bytes);
+int Zlib_Inflate(struct z_stream_s *stream, int flush);
+int Zlib_InflateEnd(struct z_stream_s *stream);
+int Zlib_InflateInit(struct z_stream_s *stream, const char *version, int stream_bytes);
+int Zlib_InflateInit2(struct z_stream_s *stream, int window_bits, const char *version, int stream_bytes);
+int Zlib_InflateReset(struct z_stream_s *stream);
 uint32_t eglBindTexImage(void *display, void *surface, int32_t buffer);
 uint32_t eglChooseConfig(void *display, const int32_t *attrib_list, void **configs, int32_t config_size, int32_t *num_config);
 uint32_t eglCopyBuffers(void *display, void *surface, void *target);
@@ -3586,6 +3830,8 @@ void *tt_face_lookup_table(void *face, unsigned long tag);
 int tt_size_init(void *size);
 
 extern void *const AIFFParser_vtable[];
+extern uint8_t ATA_Drive[0x50];
+extern uint32_t ATA_DriverState[5];
 extern void *const ATA_DriverTable[13];
 extern uint16_t ATA_Identify[256];
 extern uint32_t AVSManager_frame_counters[3];
@@ -3635,7 +3881,10 @@ extern void *const Bitmap_vtable[];
 extern void *BlockCache;
 extern uint8_t BrowserRegistry[];
 extern const uint8_t ButtonKeyCodes[5];
+extern uint8_t CEATA_Drive[0x50];
+extern uint32_t CEATA_DriverState[11];
 extern void *const CEATA_DriverTable[13];
+extern uint16_t CEATA_IdentifyData[256];
 extern void *CalendarService_Instance;
 extern int32_t CalendarZone_local_offset;
 extern uint32_t ClickerRoute;
@@ -3673,9 +3922,12 @@ extern void *const DiskModeScreenController_vtable[];
 extern void *DiskReader_instance;
 extern void *const *Disk_Driver;
 extern void *Disk_Handle;
+extern volatile uint32_t Disk_PowerBlocked;
 extern const uint32_t DisplayBlendRegisters[];
 extern const uint8_t DisplayLayerOrders[];
 extern uint8_t DisplayPipe_instance[];
+extern const uint32_t DisplayPipe_register_ranges[14];
+extern uint32_t DisplayPipe_saved_registers[0x5d0];
 extern const uint8_t EGL_ProcedureTable[];
 extern const uint32_t EQ_PresetIds[];
 extern const uint32_t EQ_PresetNameIds[];
@@ -3911,6 +4163,7 @@ extern const uint32_t ResourceNameTable[];
 extern const uint8_t ResourceRomImage[];
 extern void *const ResourceScreenController_vtable[];
 extern void *const RootView_vtable[];
+extern uint8_t SQLite_iPod_VFS[];
 extern void *const SbitFont_vtable[];
 extern void *const ScalableFont_vtable[];
 extern uint8_t ScreenBitmap[];
@@ -3936,12 +4189,18 @@ extern const uint32_t SongText_WeightEntries[256];
 extern uint32_t SongText_Weights[3];
 extern void *const SongsController_vtable[];
 extern void *const SportTimerChosenDispatcher_vtable[];
+extern const void *const SqliteFile_methods[];
+extern const void *const Sqlite_apis[150];
+extern int Sqlite_auto_extension_count;
+extern void **Sqlite_auto_extensions;
+extern char *Sqlite_temp_directory;
 extern void *const StarView_vtable[];
 extern uint8_t StorageArbiter[];
 extern void *StreamCache_wake_semaphore;
 extern void *const StreamController_vtable[];
 extern void *const TVEpisodesController_vtable[];
 extern void *const TVEpisodesScreenController_vtable[];
+extern uint8_t TVOut_state[0x34];
 extern void *const TVSeasonsController_vtable[];
 extern void *const TVSeasonsScreenController_vtable[];
 extern void *const TVShowsController_vtable[];
@@ -4013,20 +4272,42 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AIFFParser_Construct 0x080eb9f8
 #define ADDR_AIFFParser_GetInfo 0x080eb148
 #define ADDR_AIFFParser_Open 0x080eb8d0
+#define ADDR_ATA_BuildTaskFile 0x08086310
+#define ADDR_ATA_BuildTaskFile48 0x08086340
 #define ADDR_ATA_Close 0x083626d0
+#define ADDR_ATA_EnableInterrupts 0x0836326c
+#define ADDR_ATA_EnableReadAhead 0x08362728
+#define ADDR_ATA_EnableSmart 0x08363760
+#define ADDR_ATA_EnableWriteCache 0x08362798
 #define ADDR_ATA_FlushCache 0x08362808
+#define ADDR_ATA_GetCommandError 0x083629a0
 #define ADDR_ATA_GetPowerState 0x08362a14
+#define ADDR_ATA_HandleInterrupt 0x08362cec
+#define ADDR_ATA_IdentifyDrive 0x08362a80
 #define ADDR_ATA_Init 0x08362c94
 #define ADDR_ATA_Open 0x08362d18
+#define ADDR_ATA_ReadDataRegister 0x080b9d3c
+#define ADDR_ATA_ReadPio 0x080b9cc0
 #define ADDR_ATA_ReadRegister 0x080b07e4
 #define ADDR_ATA_ReadSectors 0x08362f1c
 #define ADDR_ATA_ResetDrive 0x08362a30
+#define ADDR_ATA_RunDma 0x08072934
+#define ADDR_ATA_SelectDrive 0x080a6cbc
+#define ADDR_ATA_SelectTransferMode 0x080c32ac
 #define ADDR_ATA_SendCommand 0x083628c0
 #define ADDR_ATA_SetPower 0x083632bc
+#define ADDR_ATA_SetTiming 0x080d1108
+#define ADDR_ATA_SetTransferMode 0x083636f0
 #define ADDR_ATA_SetupDma 0x0808748c
 #define ADDR_ATA_Standby 0x083637d8
+#define ADDR_ATA_WaitInterrupt 0x083638b4
 #define ADDR_ATA_WaitNotBusy 0x080ccd48
+#define ADDR_ATA_WriteDataRegister 0x080bec18
+#define ADDR_ATA_WritePio 0x08362eac
+#define ADDR_ATA_WriteRegister 0x080b9d74
 #define ADDR_ATA_WriteSectors 0x083638ec
+#define ADDR_ATA_WriteTaskFile 0x083630fc
+#define ADDR_ATA_WriteTaskFile48 0x08363198
 #define ADDR_AVSManager_Drain 0x080ead6c
 #define ADDR_AVSManager_Get 0x080ea744
 #define ADDR_AVSManager_QueueFrame 0x080ea804
@@ -4048,7 +4329,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_AccessoryManager_OnNotification 0x082a0a10
 #define ADDR_AccessoryStatus_Get 0x082502b4
 #define ADDR_AccessoryStatus_IsVideoAccepted 0x0825079c
+#define ADDR_AccessoryStatus_SetTVConnection 0x082502fc
+#define ADDR_AccessoryStatus_SetTVStandard 0x08250360
 #define ADDR_AccessoryStatus_SetVideoAccepted 0x082507a4
+#define ADDR_AccessoryStatus_SetVideoFit 0x0825062c
+#define ADDR_AccessoryStatus_SetWideScreen 0x082505c8
 #define ADDR_Accessory_SetPowerMode 0x080d7714
 #define ADDR_AlarmPropertiesScreen_Activate 0x0839edd4
 #define ADDR_AlarmPropertiesScreen_Deactivate 0x0839efec
@@ -4363,6 +4648,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BankResourceService_RegisterBank 0x08193e6c
 #define ADDR_BankResourceService_SelectBank 0x08193f34
 #define ADDR_BankResourceService_SetResource 0x08193edc
+#define ADDR_Base64_DecodeInPlace 0x0826ae68
+#define ADDR_Base64_Encode 0x0826af2c
 #define ADDR_BatteryGauge_GetLevel 0x081dc03c
 #define ADDR_Battery_AdcToMillivolts 0x082dbf80
 #define ADDR_Battery_GetChargeFraction 0x08046624
@@ -4428,16 +4715,28 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BuiltinFont_GetFont 0x08294840
 #define ADDR_ButtonEvent_GetUIKeyCode 0x0829b978
 #define ADDR_CEATA_Close 0x083606d4
+#define ADDR_CEATA_EnableInterrupts 0x08361058
 #define ADDR_CEATA_FlushCache 0x0836072c
+#define ADDR_CEATA_GetCommandError 0x080b9b1c
 #define ADDR_CEATA_GetPowerState 0x08360820
+#define ADDR_CEATA_HandleInterrupt 0x08360c04
 #define ADDR_CEATA_Identify 0x08360848
 #define ADDR_CEATA_Init 0x08360afc
 #define ADDR_CEATA_Open 0x08360c2c
+#define ADDR_CEATA_ReadRegister 0x080cc4e0
+#define ADDR_CEATA_ReadRegisters 0x0808e024
 #define ADDR_CEATA_ReadSectors 0x08360d38
 #define ADDR_CEATA_ResetDrive 0x0836083c
 #define ADDR_CEATA_SendCommand 0x080d0d68
 #define ADDR_CEATA_SetPower 0x083610d8
+#define ADDR_CEATA_SoftReset 0x0809e8b4
 #define ADDR_CEATA_Standby 0x083612cc
+#define ADDR_CEATA_StartDrive 0x08069e7c
+#define ADDR_CEATA_StopTransfer 0x0808dfa4
+#define ADDR_CEATA_WaitInterrupt 0x08361384
+#define ADDR_CEATA_WaitReady 0x080c3128
+#define ADDR_CEATA_WriteRegister 0x080cc52c
+#define ADDR_CEATA_WriteRegisters 0x08095e3c
 #define ADDR_CEATA_WriteSectors 0x083613c4
 #define ADDR_CalendarDates_Contains 0x08193dd0
 #define ADDR_CalendarDayCell_Draw 0x081bff58
@@ -4619,8 +4918,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskClient_OnGranted 0x081d8248
 #define ADDR_DiskClient_Yield 0x081d8258
 #define ADDR_DiskDeviceMedia_FlushCache 0x0826fec4
+#define ADDR_DiskDeviceMedia_PowerUp 0x0826ff5c
 #define ADDR_DiskDevice_FlushCache 0x081433bc
 #define ADDR_DiskDevice_Get 0x081e7a7c
+#define ADDR_DiskDevice_GetBlockBytes 0x081432b4
+#define ADDR_DiskDevice_GetLastBlock 0x08143584
 #define ADDR_DiskDevice_PowerDown 0x081432ec
 #define ADDR_DiskDevice_PowerUp 0x08143548
 #define ADDR_DiskDevice_ReadSectors 0x08143710
@@ -4628,6 +4930,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskHoldTask_Run 0x08389b1c
 #define ADDR_DiskHold_IsAnyHeld 0x0803cfd0
 #define ADDR_DiskMedia_ExecuteCommand 0x08279fac
+#define ADDR_DiskMedia_ReadBlocks 0x0827a1e8
+#define ADDR_DiskMedia_WriteBlocks 0x0827a2b4
 #define ADDR_DiskModeController_Activate 0x0814e58c
 #define ADDR_DiskModeController_Construct 0x0814e894
 #define ADDR_DiskModeController_CreateNamed 0x0814e570
@@ -4656,6 +4960,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskModeModel_SetProgressValue 0x0814ea94
 #define ADDR_DiskMode_ClientsAllowEntry 0x081c7acc
 #define ADDR_DiskMode_ClientsAllowRequest 0x081c79e4
+#define ADDR_DiskPort_Init 0x0827a474
+#define ADDR_DiskPort_SetPower 0x0827a34c
 #define ADDR_DiskPowerTask_Run 0x08389a70
 #define ADDR_DiskReaderTask_Run 0x0807bb30
 #define ADDR_DiskReader_Construct 0x081489d0
@@ -4663,51 +4969,74 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskReader_SetRunning 0x08251364
 #define ADDR_DiskReader_Start 0x081489a4
 #define ADDR_DiskReader_Stop 0x08148980
+#define ADDR_Disk_CheckBatteryVoltage 0x082b2ee0
 #define ADDR_Disk_FlushCache 0x082b3524
+#define ADDR_Disk_GetBlockBytes 0x082b358c
+#define ADDR_Disk_GetBlockCount 0x082b359c
 #define ADDR_Disk_GetCachedFreeBytes 0x0804b14c
 #define ADDR_Disk_GetFreeBytes 0x0804b124
 #define ADDR_Disk_GetPowerState 0x082b3630
 #define ADDR_Disk_GetSectorBytes 0x080dc244
 #define ADDR_Disk_GetStorageKind 0x082b31ec
 #define ADDR_Disk_GetTotalBytes 0x0804b108
+#define ADDR_Disk_HasExternalPower 0x082b3960
 #define ADDR_Disk_InitAndOpen 0x082b36b0
 #define ADDR_Disk_Open 0x082b3708
 #define ADDR_Disk_ReadBlocks 0x082b3820
+#define ADDR_Disk_ResetDrive 0x082b3674
 #define ADDR_Disk_SelectDriver 0x080d9d40
 #define ADDR_Disk_SetPower 0x082b3754
 #define ADDR_Disk_Standby 0x082b3874
 #define ADDR_Disk_WriteBlocks 0x082b38e0
+#define ADDR_DisplayLayerConfig_Init 0x08115920
+#define ADDR_DisplayLayer_AllocateSurfaces 0x08115454
 #define ADDR_DisplayLayer_Commit 0x08114be4
+#define ADDR_DisplayLayer_Configure 0x08115c94
 #define ADDR_DisplayLayer_Disable 0x08115c24
 #define ADDR_DisplayLayer_Enable 0x08115bd8
+#define ADDR_DisplayLayer_GetDrawSurface 0x0811506c
 #define ADDR_DisplayLayer_HoldSurface 0x08115a60
 #define ADDR_DisplayLayer_Lock 0x08115bc0
 #define ADDR_DisplayLayer_PopState 0x081152a8
 #define ADDR_DisplayLayer_PushState 0x081157bc
 #define ADDR_DisplayLayer_ReleaseHeldSurface 0x08115a1c
+#define ADDR_DisplayLayer_ReleaseSurfaces 0x081153b0
 #define ADDR_DisplayLayer_SetAlpha 0x081150b4
 #define ADDR_DisplayLayer_SetPlanes 0x081151d4
 #define ADDR_DisplayLayer_SetRects 0x081150c4
 #define ADDR_DisplayLayer_SetSurface 0x08114f68
+#define ADDR_DisplayLayer_ShowPlanes 0x08114fe0
 #define ADDR_DisplayLayer_Unlock 0x08115c0c
 #define ADDR_DisplayLayer_UseLayerAlpha 0x08115b9c
 #define ADDR_DisplayLayer_UsePixelAlpha 0x08115bac
 #define ADDR_DisplayPipe_ConfigureWindow 0x08143c30
+#define ADDR_DisplayPipe_FitVideoWindow 0x08144854
 #define ADDR_DisplayPipe_Get 0x0814435c
+#define ADDR_DisplayPipe_GetWindowPlanes 0x081444bc
 #define ADDR_DisplayPipe_HandleSyncInterrupt 0x08144488
 #define ADDR_DisplayPipe_Init 0x08144158
 #define ADDR_DisplayPipe_OnSyncInterrupt 0x080cc2b4
 #define ADDR_DisplayPipe_Open 0x08144e04
 #define ADDR_DisplayPipe_RequestFrame 0x08144d44
+#define ADDR_DisplayPipe_RestoreRegisters 0x081443b8
+#define ADDR_DisplayPipe_SaveRegisters 0x08143bd8
 #define ADDR_DisplayPipe_SetBackgroundColor 0x08144818
 #define ADDR_DisplayPipe_SetGammaTables 0x08088abc
 #define ADDR_DisplayPipe_SetOrder 0x0814482c
 #define ADDR_DisplayPipe_SetSyncInterrupt 0x08144d50
+#define ADDR_DisplayPipe_SetVideoFit 0x08144848
+#define ADDR_DisplayPipe_SetVideoFullScreen 0x08144db4
 #define ADDR_DisplayPipe_SetWindowAlpha 0x08144410
 #define ADDR_DisplayPipe_SetWindowBlendMode 0x0814472c
 #define ADDR_DisplayPipe_SetWindowEnable 0x081440b8
 #define ADDR_DisplayPipe_SetWindowSource 0x081445cc
 #define ADDR_DisplayPipe_StartFrame 0x08144d38
+#define ADDR_DisplayPipe_WriteBlendRegister 0x080ca2f0
+#define ADDR_DisplayPipe_WriteVideoTransform 0x080d6f90
+#define ADDR_DisplaySurface_Create 0x080fb888
+#define ADDR_DisplaySurface_Fill 0x080fb8fc
+#define ADDR_DisplaySurface_GetPlane 0x0828e2c8
+#define ADDR_DisplaySurface_SetPlanes 0x080fb7bc
 #define ADDR_DisplaySurface_SetReleased 0x080fb85c
 #define ADDR_DisplaySurface_WaitReleased 0x080fb8c8
 #define ADDR_DmaChannel_Configure 0x080eceb4
@@ -4893,6 +5222,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_FileVolume_WriteSectors 0x0828d880
 #define ADDR_File_CloseLegacyHandle 0x0804f6e4
 #define ADDR_File_DeleteLegacyPath 0x0804f99c
+#define ADDR_File_DeleteUtf8 0x08079eec
 #define ADDR_File_DiscardBytes 0x080929e4
 #define ADDR_File_GetLegacyHandlePosition 0x0829bdac
 #define ADDR_File_GetLegacyHandleSize 0x0829be28
@@ -5423,7 +5753,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GamesService_ResetAfterGame 0x080f6918
 #define ADDR_GamesService_ScanRoot 0x080f5b48
 #define ADDR_GamesService_StopGame 0x080f591c
+#define ADDR_GeniusDatabase_Close 0x08114a88
 #define ADDR_GeniusDatabase_Get 0x081eaf84
+#define ADDR_GeniusDatabase_Open 0x08114a98
 #define ADDR_GeniusHost_Create 0x0814f32c
 #define ADDR_GeniusLib_CreateMixPlaylist 0x082c13c0
 #define ADDR_GeniusLib_CreatePlaylist 0x082c1720
@@ -5436,6 +5768,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GeniusMix_Start 0x081abc00
 #define ADDR_GeniusPlaylistBuilder_AddNext 0x08164760
 #define ADDR_GeniusPlaylistBuilder_Fill 0x08164574
+#define ADDR_GeniusPlaylistBuilder_Release 0x0816445c
 #define ADDR_GeniusPlaylistBuilder_Start 0x0816435c
 #define ADDR_GeniusPlaylist_RestoreFromFile 0x080a02f4
 #define ADDR_GeniusPlaylist_WriteFile 0x080aa4c0
@@ -5483,13 +5816,20 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GraniteLayerManager_GetLayer 0x081cef94
 #define ADDR_GraniteLayerManager_IsUnused 0x081ced34
 #define ADDR_GraniteLayerManager_LockLayers 0x081ce8d8
+#define ADDR_GraniteLayerManager_PopOrder 0x081ceff4
 #define ADDR_GraniteLayerManager_PushOrder 0x081cf120
 #define ADDR_GraniteLayerManager_Resume 0x081ce99c
 #define ADDR_GraniteLayerManager_RunDriverUpdate 0x081ceeb4
+#define ADDR_GraniteLayerManager_SetBackgroundColor 0x081cec2c
 #define ADDR_GraniteLayerManager_SetDriverCallback 0x081cef04
 #define ADDR_GraniteLayerManager_SetLayerInUse 0x081ce85c
 #define ADDR_GraniteLayerManager_SetLayerOrder 0x082837e8
 #define ADDR_GraniteLayerManager_SetOrder 0x081cf068
+#define ADDR_GraniteLayerManager_SetTVConnection 0x081ced60
+#define ADDR_GraniteLayerManager_SetTVOrder 0x081cec3c
+#define ADDR_GraniteLayerManager_SetTVStandard 0x081cea18
+#define ADDR_GraniteLayerManager_SetTVWideScreen 0x081cee00
+#define ADDR_GraniteLayerManager_SetVideoFit 0x081cece8
 #define ADDR_GraniteLayerManager_StartDriverTask 0x081ce6c8
 #define ADDR_GraniteLayerManager_StartTVOut 0x081cf07c
 #define ADDR_GraniteLayerManager_StopTVOut 0x081cf1a0
@@ -5973,6 +6313,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Lock_Destroy 0x08074814
 #define ADDR_Lock_Init 0x08069668
 #define ADDR_Lock_Release 0x08074864
+#define ADDR_LowBatteryTask_Run 0x0838a1ac
+#define ADDR_MMC_InitCard 0x080e34a8
+#define ADDR_MMC_SendCommand 0x0806c654
 #define ADDR_MMU_InvalidateTlb 0x0802cddc
 #define ADDR_MMU_MapSections 0x0805c24c
 #define ADDR_MMU_Setup 0x22004554
@@ -6047,6 +6390,9 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MarqueeTextView_Draw 0x081a8dc8
 #define ADDR_MarqueeTextView_SetText 0x081a8a14
 #define ADDR_MarqueeTextView_UpdateText 0x081a8d4c
+#define ADDR_Md5_Final 0x08051448
+#define ADDR_Md5_Init 0x080515a0
+#define ADDR_Md5_Update 0x080515e8
 #define ADDR_MeCCADecodeTask_Run 0x22002f9c
 #define ADDR_MeCCADecoder_Close 0x220065c8
 #define ADDR_MeCCADecoder_CommitEmptyBlock 0x2200604c
@@ -6759,6 +7105,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PMU_SetBacklightEnabled 0x08363c70
 #define ADDR_PMU_SetBacklightLevel 0x08363e78
 #define ADDR_PMU_SetBacklightPercent 0x082dc3c4
+#define ADDR_PMU_SetDiskSupply 0x082dc1dc
 #define ADDR_PMU_SetHcldo 0x082dbe9c
 #define ADDR_PMU_Unlock 0x08059768
 #define ADDR_PMU_WriteInterruptMasks 0x08364118
@@ -6766,6 +7113,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PMU_WriteMemory 0x082dc5e4
 #define ADDR_PMU_WriteRegisters 0x08363f58
 #define ADDR_PMU_WriteRtc 0x082dc620
+#define ADDR_Partition_FindData 0x0809b7e8
+#define ADDR_Partition_FindFirmware 0x080a91b0
+#define ADDR_Partition_MountData 0x08071854
+#define ADDR_Partition_QueryFirmwareExtent 0x082b3c40
+#define ADDR_Partition_WriteFirmwareLayout 0x082b3d3c
 #define ADDR_PcfPowerMgrTask_Run 0x0838a2cc
 #define ADDR_PhotoAlbum_Create 0x080530d4
 #define ADDR_PhotoAlbum_ReleaseImages 0x08061144
@@ -6794,11 +7146,34 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_PlaybackList_GetEntryByIndex 0x0829cab8
 #define ADDR_PlaylistsController_Activate 0x08228ccc
 #define ADDR_PlaylistsController_SelectRow 0x08229144
+#define ADDR_PlistCursor_FindKey 0x08292aa8
+#define ADDR_PlistCursor_GetArray 0x08292c10
+#define ADDR_PlistCursor_GetCount 0x0815cf94
+#define ADDR_PlistCursor_GetInteger 0x08292b94
+#define ADDR_PlistCursor_GetInteger64ByKey 0x08292cb0
+#define ADDR_PlistCursor_GetString 0x08292d60
+#define ADDR_PlistCursor_Init 0x0815cfd8
+#define ADDR_PlistDocument_Destroy 0x081bddd8
+#define ADDR_PlistDocument_Load 0x081bdd68
+#define ADDR_PlistWriter_AddInteger64 0x08118ed0
+#define ADDR_PlistWriter_AddUnsigned 0x08118dc0
+#define ADDR_PlistWriter_Append 0x08118f74
+#define ADDR_PlistWriter_Begin 0x08118f54
+#define ADDR_PlistWriter_CloseArray 0x08118d30
 #define ADDR_PlistWriter_CloseDict 0x08118cf0
+#define ADDR_PlistWriter_Construct 0x08118fd0
+#define ADDR_PlistWriter_End 0x08118f30
+#define ADDR_PlistWriter_OpenArray 0x08118a74
+#define ADDR_PlistWriter_OpenBareDict 0x08118e1c
 #define ADDR_PlistWriter_OpenDict 0x08118a14
+#define ADDR_PlistWriter_Reset 0x08118f3c
 #define ADDR_PlistWriter_WriteBool 0x08118c78
+#define ADDR_PlistWriter_WriteData 0x081189a0
 #define ADDR_PlistWriter_WriteInteger 0x0811891c
+#define ADDR_PlistWriter_WriteInteger64 0x08118ad4
+#define ADDR_PlistWriter_WriteReal 0x08118e5c
 #define ADDR_PlistWriter_WriteString 0x08118b50
+#define ADDR_PlistWriter_WriteUnsigned 0x08118bfc
 #define ADDR_PodcastEpisodes_BuildAndShowContextualMenu 0x082309d0
 #define ADDR_PodcastEpisodes_DispatchAction 0x0823077c
 #define ADDR_Podcasts_AddRowToOnTheGo 0x08227a10
@@ -6892,6 +7267,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Preferences_SetTimeZoneId 0x0805cc84
 #define ADDR_Preferences_SetVolumeLimit 0x0805cec4
 #define ADDR_Preferences_StoreClockOffset 0x0805ae6c
+#define ADDR_PrimaryDatabase_Get 0x081cf418
+#define ADDR_PrimaryDatabase_GetPath 0x08294b98
 #define ADDR_Process_AddMessageHandler 0x081217a0
 #define ADDR_Process_AddMessageHandlers 0x08121854
 #define ADDR_Process_GetCurrent 0x080c09f4
@@ -7174,8 +7551,11 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SettingsModel_GetPackedLanguageCode 0x081e3b4c
 #define ADDR_SettingsModel_GetProperty 0x081e11f4
 #define ADDR_SettingsModel_GetTVOut 0x081e1e3c
+#define ADDR_SettingsModel_GetTVSignal 0x081e223c
 #define ADDR_SettingsModel_InitMainMenuRows 0x081e23e0
 #define ADDR_SettingsModel_InitMusicMenuRows 0x081e2bac
+#define ADDR_SettingsModel_IsTVWideScreen 0x081e3fc8
+#define ADDR_SettingsModel_IsVideoFit 0x081e3a74
 #define ADDR_SettingsModel_LoadPreferences 0x081e3f00
 #define ADDR_SettingsModel_NotifyBrightness 0x081e3388
 #define ADDR_SettingsModel_NotifyClicker 0x081e22f8
@@ -7221,6 +7601,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Settings_ShowBacklightTimer 0x0821e504
 #define ADDR_Settings_ToggleRecommendedVolumeLimit 0x0821e714
 #define ADDR_Settings_UpdateRadioItems 0x082851cc
+#define ADDR_Sha1_Digest 0x0805a0c4
+#define ADDR_Sha1_Final 0x0805a1b8
+#define ADDR_Sha1_Init 0x0805a334
+#define ADDR_Sha1_Update 0x0805a388
 #define ADDR_SilverGlobalController_HandleMikeyCenterDoubleClick 0x081c6314
 #define ADDR_SilverGlobalController_HandleMikeyCenterTripleClick 0x081c6348
 #define ADDR_SilverGlobalController_HandleNext 0x081c39b8
@@ -7269,6 +7653,89 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_Speakers_CycleLargeAlbumArt 0x080f464c
 #define ADDR_Speakers_HandleAction 0x080f4420
 #define ADDR_SportTimerChosenDispatcher_Activate 0x0821abc4
+#define ADDR_SqliteDatabase_BindInt64 0x0820c018
+#define ADDR_SqliteDatabase_Close 0x08134170
+#define ADDR_SqliteDatabase_Construct 0x081341ac
+#define ADDR_SqliteDatabase_Finalize 0x0820be3c
+#define ADDR_SqliteDatabase_Open 0x0813412c
+#define ADDR_SqliteDatabase_Prepare 0x0820bde0
+#define ADDR_SqliteDatabase_Reset 0x0820bdd8
+#define ADDR_SqliteDatabase_Run 0x0820be44
+#define ADDR_SqliteVfs_Access 0x0822d5a8
+#define ADDR_SqliteVfs_FullPathname 0x0822d1dc
+#define ADDR_SqliteVfs_Open 0x0822d244
+#define ADDR_Sqlite_BindBlob 0x08385944
+#define ADDR_Sqlite_BindDouble 0x0838596c
+#define ADDR_Sqlite_BindInt 0x083859b0
+#define ADDR_Sqlite_BindInt64 0x083859b8
+#define ADDR_Sqlite_BindNull 0x083859fc
+#define ADDR_Sqlite_BindParameterCount 0x08385a00
+#define ADDR_Sqlite_BindParameterIndex 0x08385a0c
+#define ADDR_Sqlite_BindText 0x08385ab0
+#define ADDR_Sqlite_BlobBytes 0x08385b90
+#define ADDR_Sqlite_BlobClose 0x08385b98
+#define ADDR_Sqlite_BlobOpen 0x08385bbc
+#define ADDR_Sqlite_BlobRead 0x083860bc
+#define ADDR_Sqlite_BlobWrite 0x083860dc
+#define ADDR_Sqlite_BusyHandler 0x083860fc
+#define ADDR_Sqlite_BusyTimeout 0x08386114
+#define ADDR_Sqlite_Changes 0x08386144
+#define ADDR_Sqlite_ClearBindings 0x0838614c
+#define ADDR_Sqlite_Close 0x08386198
+#define ADDR_Sqlite_ColumnBlob 0x083863e4
+#define ADDR_Sqlite_ColumnBytes 0x08386408
+#define ADDR_Sqlite_ColumnCount 0x08386450
+#define ADDR_Sqlite_ColumnDouble 0x0838647c
+#define ADDR_Sqlite_ColumnInt 0x083864a8
+#define ADDR_Sqlite_ColumnInt64 0x083864cc
+#define ADDR_Sqlite_ColumnName 0x083864f8
+#define ADDR_Sqlite_ColumnText 0x08386518
+#define ADDR_Sqlite_ColumnType 0x08386560
+#define ADDR_Sqlite_CreateFunction 0x08386a18
+#define ADDR_Sqlite_DbHandle 0x08386b10
+#define ADDR_Sqlite_Errcode 0x08386c40
+#define ADDR_Sqlite_Errmsg 0x08386c80
+#define ADDR_Sqlite_Exec 0x08386d80
+#define ADDR_Sqlite_Finalize 0x08387108
+#define ADDR_Sqlite_Free 0x08387128
+#define ADDR_Sqlite_FreeTable 0x08387168
+#define ADDR_Sqlite_GetAutocommit 0x083871a8
+#define ADDR_Sqlite_GetTable 0x083871dc
+#define ADDR_Sqlite_Interrupt 0x08387504
+#define ADDR_Sqlite_LastInsertRowid 0x08387520
+#define ADDR_Sqlite_Libversion 0x08387530
+#define ADDR_Sqlite_LibversionNumber 0x0838753c
+#define ADDR_Sqlite_Malloc 0x08387548
+#define ADDR_Sqlite_MemoryHighwater 0x08387658
+#define ADDR_Sqlite_MemoryUsed 0x08387688
+#define ADDR_Sqlite_Mprintf 0x083876a0
+#define ADDR_Sqlite_Open 0x083876bc
+#define ADDR_Sqlite_OpenV2 0x0838777c
+#define ADDR_Sqlite_Prepare 0x08387800
+#define ADDR_Sqlite_PrepareV2 0x0838786c
+#define ADDR_Sqlite_ProgressHandler 0x083878a4
+#define ADDR_Sqlite_Realloc 0x08387920
+#define ADDR_Sqlite_ReleaseMemory 0x08387a40
+#define ADDR_Sqlite_Reset 0x08387ad8
+#define ADDR_Sqlite_ResultDouble 0x08387b70
+#define ADDR_Sqlite_ResultInt 0x08387c34
+#define ADDR_Sqlite_ResultInt64 0x08387c44
+#define ADDR_Sqlite_ResultNull 0x08387c4c
+#define ADDR_Sqlite_ResultText 0x08387c54
+#define ADDR_Sqlite_Sleep 0x08387dc0
+#define ADDR_Sqlite_Snprintf 0x08387de8
+#define ADDR_Sqlite_SoftHeapLimit 0x08387e3c
+#define ADDR_Sqlite_Step 0x08387ea4
+#define ADDR_Sqlite_Threadsafe 0x08388058
+#define ADDR_Sqlite_TotalChanges 0x08388060
+#define ADDR_Sqlite_Trace 0x08388068
+#define ADDR_Sqlite_UserData 0x0838813c
+#define ADDR_Sqlite_ValueInt 0x083881ac
+#define ADDR_Sqlite_ValueText 0x083881d0
+#define ADDR_Sqlite_ValueType 0x08388204
+#define ADDR_Sqlite_VfsFind 0x0838820c
+#define ADDR_Sqlite_VfsRegister 0x08388270
+#define ADDR_Sqlite_VfsUnregister 0x083882c8
 #define ADDR_StarView_Construct 0x0817bac4
 #define ADDR_StarView_CreateFromDescriptor 0x081f12fc
 #define ADDR_StarView_Draw 0x0817b96c
@@ -7346,15 +7813,32 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TVOutSlideshow_FinishFade 0x081901bc
 #define ADDR_TVOutSlideshow_Leave 0x081900e0
 #define ADDR_TVOutSlideshow_ShowPhoto 0x0818f1a8
+#define ADDR_TVOut_ApplyPictureSettings 0x0828416c
+#define ADDR_TVOut_ConfigureWindow 0x0815e3d4
+#define ADDR_TVOut_DisableFieldInterrupt 0x080bc584
+#define ADDR_TVOut_EnableFieldInterrupt 0x080b392c
+#define ADDR_TVOut_Get 0x0815e904
+#define ADDR_TVOut_GetWindowPlanes 0x0815ef88
 #define ADDR_TVOut_OnFieldInterrupt 0x0808b66c
 #define ADDR_TVOut_ResetWindows 0x0815ff2c
+#define ADDR_TVOut_SetBackgroundColor 0x0815f3d4
+#define ADDR_TVOut_SetConnection 0x0815fce8
+#define ADDR_TVOut_SetCopyLevel 0x0815fe40
 #define ADDR_TVOut_SetPower 0x0815e7a8
+#define ADDR_TVOut_SetScan 0x0815fc5c
+#define ADDR_TVOut_SetStandard 0x0815fb9c
+#define ADDR_TVOut_SetVideoFit 0x0815f55c
+#define ADDR_TVOut_SetWideScreen 0x0815f4cc
+#define ADDR_TVOut_SetWindowBlendMode 0x0815f2cc
 #define ADDR_TVOut_SetWindowEnable 0x0815e730
+#define ADDR_TVOut_SetWindowFormat 0x0815fb04
 #define ADDR_TVOut_SetWindowPosition 0x0815f15c
 #define ADDR_TVOut_SetWindowPriority 0x0815f1e8
+#define ADDR_TVOut_SetWindowRect 0x0815f414
 #define ADDR_TVOut_SetWindowSource 0x0815f030
 #define ADDR_TVOut_Start 0x0815fe6c
 #define ADDR_TVOut_Stop 0x0815ff18
+#define ADDR_TVOut_WriteSignalling 0x0806be80
 #define ADDR_TaskMessage_PostBegin 0x0803d124
 #define ADDR_TaskMessage_PostBeginFlagged 0x0803d188
 #define ADDR_TaskMessage_PostBeginIfPowered 0x0803ceb4
@@ -7486,6 +7970,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_UI_CreateTemplateFromResource 0x081df580
 #define ADDR_UI_CreateTransitionAnimation 0x081769b8
 #define ADDR_UI_DisplayPreparedLayout 0x08174464
+#define ADDR_UI_DrawStatsBar 0x08288d04
 #define ADDR_UI_EmitControllerEvent 0x0812a150
 #define ADDR_UI_FindServiceById 0x081c7d44
 #define ADDR_UI_FindTemplateView 0x081af514
@@ -7756,6 +8241,17 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_WorldClockService_Get 0x0827b824
 #define ADDR_WorldClockService_PushTriggeredAlarm 0x0827b5ac
 #define ADDR_WorldClockService_SyncFile 0x0827c100
+#define ADDR_XmlDocument_LoadFile 0x08252b5c
+#define ADDR_XmlNode_Construct 0x082530dc
+#define ADDR_XmlNode_Destroy 0x0825311c
+#define ADDR_XmlNode_GetChildCount 0x082985d4
+#define ADDR_Zlib_Adler32 0x082a99bc
+#define ADDR_Zlib_Crc32 0x082bbbf4
+#define ADDR_Zlib_Inflate 0x082cb8bc
+#define ADDR_Zlib_InflateEnd 0x082cceb8
+#define ADDR_Zlib_InflateInit 0x082ccff8
+#define ADDR_Zlib_InflateInit2 0x082ccf04
+#define ADDR_Zlib_InflateReset 0x082cd008
 #define ADDR_eglBindTexImage 0x082c17a8
 #define ADDR_eglChooseConfig 0x082c17b0
 #define ADDR_eglCopyBuffers 0x082c17c4
@@ -7946,6 +8442,8 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_tt_face_lookup_table 0x080b09a8
 #define ADDR_tt_size_init 0x08072df0
 #define ADDR_AIFFParser_vtable 0x08987cb8
+#define ADDR_ATA_Drive 0x089d8aa4
+#define ADDR_ATA_DriverState 0x089d8a90
 #define ADDR_ATA_DriverTable 0x089d313c
 #define ADDR_ATA_Identify 0x08ae087c
 #define ADDR_AVSManager_frame_counters 0x08a12394
@@ -7995,7 +8493,10 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_BlockCache 0x089d380c
 #define ADDR_BrowserRegistry 0x08a1a6dc
 #define ADDR_ButtonKeyCodes 0x089d2ec5
+#define ADDR_CEATA_Drive 0x089d8a40
+#define ADDR_CEATA_DriverState 0x089d8a14
 #define ADDR_CEATA_DriverTable 0x089d3170
+#define ADDR_CEATA_IdentifyData 0x08ae067c
 #define ADDR_CalendarService_Instance 0x089d83fc
 #define ADDR_CalendarZone_local_offset 0x089d8438
 #define ADDR_ClickerRoute 0x089d2bdc
@@ -8033,9 +8534,12 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_DiskReader_instance 0x08a12650
 #define ADDR_Disk_Driver 0x089d3134
 #define ADDR_Disk_Handle 0x089d3138
+#define ADDR_Disk_PowerBlocked 0x089d3130
 #define ADDR_DisplayBlendRegisters 0x083f35e0
 #define ADDR_DisplayLayerOrders 0x083f35ec
 #define ADDR_DisplayPipe_instance 0x08acf384
+#define ADDR_DisplayPipe_register_ranges 0x089d4fd4
+#define ADDR_DisplayPipe_saved_registers 0x08acf570
 #define ADDR_EGL_ProcedureTable 0x083e3ed0
 #define ADDR_EQ_PresetIds 0x083e4110
 #define ADDR_EQ_PresetNameIds 0x083e40b4
@@ -8271,6 +8775,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_ResourceRomImage 0x084020dc
 #define ADDR_ResourceScreenController_vtable 0x0899d3fc
 #define ADDR_RootView_vtable 0x0898a99c
+#define ADDR_SQLite_iPod_VFS 0x08a12dac
 #define ADDR_SbitFont_vtable 0x089af018
 #define ADDR_ScalableFont_vtable 0x0898baec
 #define ADDR_ScreenBitmap 0x08a80294
@@ -8296,12 +8801,18 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongText_Weights 0x08aed440
 #define ADDR_SongsController_vtable 0x089a6eec
 #define ADDR_SportTimerChosenDispatcher_vtable 0x089a72dc
+#define ADDR_SqliteFile_methods 0x0890d5b0
+#define ADDR_Sqlite_apis 0x08902794
+#define ADDR_Sqlite_auto_extension_count 0x08a11f94
+#define ADDR_Sqlite_auto_extensions 0x08a11f98
+#define ADDR_Sqlite_temp_directory 0x08a11f80
 #define ADDR_StarView_vtable 0x08991190
 #define ADDR_StorageArbiter 0x08a7e8f8
 #define ADDR_StreamCache_wake_semaphore 0x08a123d0
 #define ADDR_StreamController_vtable 0x0899bbcc
 #define ADDR_TVEpisodesController_vtable 0x089a9f38
 #define ADDR_TVEpisodesScreenController_vtable 0x089a5b4c
+#define ADDR_TVOut_state 0x089d500c
 #define ADDR_TVSeasonsController_vtable 0x089a9710
 #define ADDR_TVSeasonsScreenController_vtable 0x089a538c
 #define ADDR_TVShowsController_vtable 0x089a8400
@@ -8481,6 +8992,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_DiskModeScreenController_HandleTimer_slot 0x0899e234
 #define SITE_DiskMode_ClientsAllowEntry_call 0x08108a00
 #define SITE_DiskMode_ClientsAllowRequest_call 0x0810b740
+#define SITE_Disk_CheckBatteryVoltage_Minimum_word 0x082b2f20
 #define SITE_DisplayLayer_SetPlanes_CleanRange_call 0x08115290
 #define SITE_DisplayPipe_HandleSyncInterrupt_StartFrame_call 0x081444ac
 #define SITE_DisplayPipe_Init_SetGammaTables_call 0x081441bc
@@ -9157,9 +9669,81 @@ extern const uint8_t tt_driver_class[];
 #define SITE_Window_SwapBuffers_CopyFrame_branch 0x082830f4
 
 #define AIFFParser_bytes 0x444
+#define ATAController_enable 0x0
+#define ATAController_dma_command 0x8
+#define ATAController_reset 0xc
+#define ATAController_interrupt_pending 0x10
+#define ATAController_interrupt_mask 0x14
+#define ATAController_transfer_mode 0x18
+#define ATAController_multiword_timing 0x28
+#define ATAController_pio_timing 0x2c
+#define ATAController_ultra_timing 0x30
+#define ATAController_transfer_last_byte 0x34
+#define ATAController_read_address 0x3c
+#define ATAController_read_bytes 0x40
+#define ATAController_write_address 0x44
+#define ATAController_write_bytes 0x48
+#define ATAController_task_file 0x54
+#define ATAController_pio_ready 0x78
+#define ATAController_pio_value 0x7c
+#define ATAController_single_address 0x88
+#define ATADrive_magic 0x0
+#define ATADrive_unit 0x4
+#define ATADrive_select 0xc
+#define ATADrive_sectors 0x14
+#define ATADrive_sector_bytes 0x18
+#define ATADrive_cylinders 0x1a
+#define ATADrive_heads 0x1c
+#define ATADrive_sectors_per_track 0x1e
+#define ATADrive_ultra_modes 0x24
+#define ATADrive_multiword_modes 0x26
+#define ATADrive_lba48 0x28
+#define ATADrive_dma 0x29
+#define ATADrive_word155 0x2a
+#define ATADrive_firmware 0x2c
+#define ATADrive_controller 0x38
 #define ATADrive_registers 0x3c
 #define ATADrive_open 0x44
+#define ATADrive_interrupts 0x48
+#define ATADrive_selected 0x4c
+#define ATADrive_bytes 0x50
+#define ATADriverState_unit 0x0
+#define ATADriverState_drive_count 0x4
+#define ATADriverState_clock_khz 0x8
+#define ATADriverState_opened_clock_khz 0xc
+#define ATADriverState_event 0x10
+#define ATAIdentify_firmware 0x2e
+#define ATAIdentify_model 0x36
+#define ATAIdentify_field_validity 0x6a
+#define ATAIdentify_sectors28 0x78
+#define ATAIdentify_multiword_modes 0x7e
+#define ATAIdentify_command_sets_supported 0xa4
+#define ATAIdentify_command_sets_enabled 0xaa
+#define ATAIdentify_command_sets_enabled_2 0xac
+#define ATAIdentify_ultra_modes 0xb0
+#define ATAIdentify_sectors48 0xc8
+#define ATARegisters_data 0x0
+#define ATARegisters_features 0x4
+#define ATARegisters_count 0x8
+#define ATARegisters_lba_low 0xc
+#define ATARegisters_lba_mid 0x10
+#define ATARegisters_lba_high 0x14
+#define ATARegisters_device 0x18
 #define ATARegisters_status 0x1c
+#define ATARegisters_alternate_status 0x20
+#define ATATaskFile_previous_features 0x0
+#define ATATaskFile_previous_count 0x1
+#define ATATaskFile_previous_lba_low 0x2
+#define ATATaskFile_previous_lba_mid 0x3
+#define ATATaskFile_previous_lba_high 0x4
+#define ATATaskFile_features 0x5
+#define ATATaskFile_count 0x6
+#define ATATaskFile_lba_low 0x7
+#define ATATaskFile_lba_mid 0x8
+#define ATATaskFile_lba_high 0x9
+#define ATATaskFile_device 0xa
+#define ATATaskFile_command 0xb
+#define ATATaskFile_bytes 0xc
 #define AVSManager_paused 0x2
 #define AVSManager_queue_mask 0x10
 #define AVSManager_read_index 0x14
@@ -9173,6 +9757,10 @@ extern const uint8_t tt_driver_class[];
 #define AVSManager_lock 0x44
 #define AVSManager_output 0x9c
 #define AccessoryStatus_video_accepted 0x66
+#define AccessoryStatus_tv_standard 0x5c
+#define AccessoryStatus_video_fit 0x5d
+#define AccessoryStatus_wide_screen 0x5e
+#define AccessoryStatus_tv_connection 0x61
 #define Alarm_label 0x4
 #define Alarm_fire_time 0x8
 #define Alarm_event_time 0xc
@@ -9599,6 +10187,41 @@ extern const uint8_t tt_driver_class[];
 #define BuiltinFontDescriptor_source 0x4
 #define BuiltinFontDescriptor_font 0xc
 #define BuiltinFontDescriptor_bytes 0x10
+#define CEATAController_control 0x0
+#define CEATAController_data_control 0x4
+#define CEATAController_command 0x8
+#define CEATAController_argument 0xc
+#define CEATAController_state 0x10
+#define CEATAController_status_clear 0x14
+#define CEATAController_data_status 0x18
+#define CEATAController_response 0x20
+#define CEATAController_clock_divider 0x30
+#define CEATAController_interrupt_pending 0x38
+#define CEATAController_interrupt_mask 0x3c
+#define CEATAController_fifo 0x40
+#define CEATAController_dma_address 0x44
+#define CEATAController_block_bytes 0x48
+#define CEATAController_block_count 0x4c
+#define CEATAController_reset 0x6c
+#define CEATADriverState_recover 0x0
+#define CEATADriverState_unit 0x1
+#define CEATADriverState_registers 0x4
+#define CEATADriverState_register_buffer 0x8
+#define CEATADriverState_card_address 0xc
+#define CEATADriverState_start_timeout 0x10
+#define CEATADriverState_command_timeout 0x14
+#define CEATADriverState_busy_timeout 0x18
+#define CEATADriverState_drive_count 0x1c
+#define CEATADriverState_event 0x28
+#define CEATATaskFile_count_high 0x2
+#define CEATATaskFile_lba_24 0x3
+#define CEATATaskFile_count 0xa
+#define CEATATaskFile_lba_0 0xb
+#define CEATATaskFile_lba_8 0xc
+#define CEATATaskFile_lba_16 0xd
+#define CEATATaskFile_device 0xe
+#define CEATATaskFile_command 0xf
+#define CEATATaskFile_bytes 0x10
 #define Calendar_name 0x4
 #define Calendar_events 0x8
 #define Calendar_event_count 0xc
@@ -9760,6 +10383,19 @@ extern const uint8_t tt_driver_class[];
 #define DiskClient_request_posted 0x8
 #define DiskDevice_media 0x4
 #define DiskDevice_lock 0x10
+#define DiskDeviceMedia_base_block 0x18
+#define DiskDeviceMedia_base_pending 0x1c
+#define DiskDriver_init 0x0
+#define DiskDriver_open 0x4
+#define DiskDriver_close 0x8
+#define DiskDriver_read_sectors 0xc
+#define DiskDriver_write_sectors 0x10
+#define DiskDriver_flush_cache 0x1c
+#define DiskDriver_standby 0x20
+#define DiskDriver_set_power 0x24
+#define DiskDriver_get_power_state 0x28
+#define DiskDriver_reset 0x30
+#define DiskDriver_bytes 0x34
 #define DiskModeController_active 0xb0
 #define DiskModeController_syncing 0xb1
 #define DiskModeController_sync_ticks 0xb4
@@ -9787,12 +10423,30 @@ extern const uint8_t tt_driver_class[];
 #define DisplayLayer_stride 0x30
 #define DisplayLayer_enabled 0x41
 #define DisplayLayer_blend_mode 0x49
+#define DisplayLayer_draw_surface 0x4c
 #define DisplayLayer_pending_surface 0x50
 #define DisplayLayer_held_surface 0x60
 #define DisplayLayer_committed_surface 0x64
 #define DisplayLayer_lock 0x78
 #define DisplayLayer_dirty 0x1bc
 #define DisplayLayer_planes 0x1c8
+#define DisplayLayerConfig_format 0x0
+#define DisplayLayerConfig_buffers 0x1
+#define DisplayLayerConfig_x 0x4
+#define DisplayLayerConfig_y 0x8
+#define DisplayLayerConfig_width 0xc
+#define DisplayLayerConfig_height 0x10
+#define DisplayLayerConfig_stride 0x14
+#define DisplayLayerConfig_rows 0x18
+#define DisplayLayerConfig_source_width 0x1c
+#define DisplayLayerConfig_source_height 0x20
+#define DisplayLayerConfig_source_y 0x24
+#define DisplayLayerConfig_source_x 0x28
+#define DisplayLayerConfig_full_screen 0x2c
+#define DisplayLayerConfig_fill_color 0x30
+#define DisplayLayerConfig_has_aspect 0x34
+#define DisplayLayerConfig_aspect_width 0x38
+#define DisplayLayerConfig_aspect_height 0x3c
 #define DisplayPipe_background_color 0x24
 #define DisplayPipe_control 0x8
 #define DisplayPipe_video_mode 0x28
@@ -9812,7 +10466,10 @@ extern const uint8_t tt_driver_class[];
 #define DisplayPipe_gamma_red 0x400
 #define DisplayPipe_gamma_green 0x800
 #define DisplayPipe_gamma_blue 0xc00
+#define DisplayPipe_video_transform 0x3ac
 #define DisplayPipeDriver_frame_pending 0x1e8
+#define DisplayPipeDriver_video_full_screen 0x1e5
+#define DisplayPipeDriver_video_fit 0x1e6
 #define DisplaySlot_stride 0x0
 #define DisplaySlot_format 0x4
 #define DisplaySlot_source 0x8
@@ -9822,6 +10479,27 @@ extern const uint8_t tt_driver_class[];
 #define DisplaySurface_released 0x3d
 #define DisplaySurface_lock 0x40
 #define DisplaySurface_condition 0x48
+#define DisplaySurface_references 0x4
+#define DisplaySurface_format 0x8
+#define DisplaySurface_height 0xc
+#define DisplaySurface_width 0x10
+#define DisplaySurface_stride 0x14
+#define DisplaySurface_plane0 0x24
+#define DisplaySurface_plane1 0x28
+#define DisplaySurface_plane2 0x2c
+#define DisplayWindowConfig_enabled 0x5
+#define DisplayWindowConfig_stride 0x8
+#define DisplayWindowConfig_rows 0xc
+#define DisplayWindowConfig_width 0x10
+#define DisplayWindowConfig_height 0x14
+#define DisplayWindowConfig_x 0x18
+#define DisplayWindowConfig_y 0x1c
+#define DisplayWindowConfig_source_x 0x20
+#define DisplayWindowConfig_source_y 0x24
+#define DisplayWindowConfig_source_width 0x28
+#define DisplayWindowConfig_source_height 0x2c
+#define DisplayWindowConfig_format 0x3c
+#define DisplayWindowConfig_planes 0x40
 #define DmaChannel_source 0x0
 #define DmaChannel_destination 0x4
 #define DmaChannel_burst_index 0xd
@@ -10483,6 +11161,9 @@ extern const uint8_t tt_driver_class[];
 #define GraniteLayerManager_output 0x90
 #define GraniteLayerManager_display 0x94
 #define GraniteLayerManager_suspended 0xa5
+#define GraniteLayerManager_background_color 0x20
+#define GraniteLayerManager_tv_standard 0x99
+#define GraniteLayerManager_tv_connection 0x9b
 #define GraphicsContext_bytes 0x44
 #define GraphicsContext_pen_x 0x0
 #define GraphicsContext_pen_y 0x4
@@ -11690,6 +12371,18 @@ extern const uint8_t tt_driver_class[];
 #define PixelBuffer_bytes 0x8
 #define PlaylistsScreenController_screen_definition 0xd4
 #define PlaylistsScreenController_layout 0x104
+#define PlistCursor_node 0x0
+#define PlistCursor_kind 0x4
+#define PlistDocument_root 0x0
+#define PlistDocument_cursor 0x28
+#define PlistDocument_status 0x30
+#define PlistWriter_buffer 0x4
+#define PlistWriter_capacity 0x8
+#define PlistWriter_used 0xc
+#define PlistWriter_missing 0x10
+#define PlistWriter_indent_kind 0x14
+#define PlistWriter_line 0x15
+#define PlistWriter_indent_text 0x215
 #define PodcastEpisodesScreenController_screen_definition 0xd0
 #define PodcastEpisodesScreenController_layout 0x100
 #define PodcastRow_name 0x0
@@ -12000,6 +12693,9 @@ extern const uint8_t tt_driver_class[];
 #define ScsiDiskClient_context 0x8
 #define ScsiDiskClient_wanted 0xc
 #define ScsiDiskClient_state 0xd
+#define ScsiDiskMedia_last_block 0x58
+#define ScsiDiskMedia_lba48 0x5c
+#define ScsiDiskMedia_block_bytes 0x64
 #define SearchService_library_browser 0x28
 #define SearchService_query_active 0x19
 #define SearchService_kind_mode 0x1a
@@ -12087,6 +12783,20 @@ extern const uint8_t tt_driver_class[];
 #define SourceBinding_service 0x0
 #define SourceBinding_property 0x4
 #define SourceBinding_destination 0x8
+#define SqliteDatabase_db 0x4
+#define SqliteDatabase_is_open 0x8
+#define SqliteDatabase_lock 0xc
+#define SqliteFile_methods 0x0
+#define SqliteFile_file 0x4
+#define SqliteFile_is_open 0x8
+#define SqliteFile_delete_on_close 0x9
+#define SqliteFile_flags 0xc
+#define SqliteRowReader_column_kind_method 0x18
+#define SqliteRowReader_text_method 0x20
+#define SqliteRowReader_int_method 0x40
+#define SqliteRowReader_int64_method 0x44
+#define SqliteRowReader_double_method 0x48
+#define SqliteRowReader_blob_method 0x4c
 #define SsinInstance_view_bindings 0x0
 #define SsinInstance_template 0x4
 #define SsinInstance_layout_events_id 0x8
@@ -12164,8 +12874,32 @@ extern const uint8_t tt_driver_class[];
 #define TT_Face_kern_avail_bits 0x2e8
 #define TT_Face_kern_order_bits 0x2ec
 #define TT_Face_bytes 0x308
+#define TVEncoderRegs_clock 0x0
+#define TVEncoderRegs_config 0x8
+#define TVEncoderRegs_dac_power 0x3c
+#define TVEncoderRegs_copy_protection 0x100
+#define TVEncoderRegs_field_interrupt 0x280
+#define TVEncoderRegs_field_interrupt_mask 0x284
+#define TVEncoderRegs_closed_caption 0x3c0
 #define TVEpisodesScreenController_screen_definition 0xd0
 #define TVEpisodesScreenController_layout 0x100
+#define TVMixerRegs_control 0x0
+#define TVMixerRegs_config 0x4
+#define TVMixerRegs_video_blend 0x8
+#define TVMixerRegs_window_blend 0xc
+#define TVMixerRegs_window0 0x10
+#define TVMixerRegs_window_step 0xc
+#define TVMixerRegs_priority 0x40
+#define TVMixerRegs_background_color 0x48
+#define TVOutState_video_fit 0x0
+#define TVOutState_wide_screen 0x1
+#define TVOutState_standard 0x2
+#define TVOutState_scan 0x3
+#define TVOutState_connection 0x4
+#define TVOutState_copy_level 0x7
+#define TVOutState_needs_video_setup 0x8
+#define TVOutState_width 0x24
+#define TVOutState_lines 0x20
 #define TVSeasonsScreenController_screen_definition 0xdc
 #define TVSeasonsScreenController_layout 0x10c
 #define TVShowsScreenController_screen_definition 0xd8
@@ -12614,7 +13348,27 @@ extern const uint8_t tt_driver_class[];
 #define Window_on_lcd 0xf8
 #define Window_layer 0xfc
 #define Window_compositor_layer 0x100
+#define XmlNode_name 0x0
+#define XmlNode_attributes 0x4
+#define XmlNode_text 0x10
+#define XmlNode_children_begin 0x14
+#define XmlNode_children_end 0x18
+#define XmlNode_children_capacity 0x1c
+#define z_stream_next_in 0x0
+#define z_stream_avail_in 0x4
+#define z_stream_total_in 0x8
+#define z_stream_next_out 0xc
+#define z_stream_avail_out 0x10
+#define z_stream_total_out 0x14
+#define z_stream_msg 0x18
+#define z_stream_state 0x1c
+#define z_stream_zalloc 0x20
+#define z_stream_zfree 0x24
+#define z_stream_opaque 0x28
+#define z_stream_data_type 0x2c
+#define z_stream_adler 0x30
 
+#define ATA_BASE 0x38700000
 #define AccessoryEvent_Attached 0x10001
 #define AccessoryEvent_Authenticated 0x10004
 #define AccessoryEvent_AuthenticationFailed 0x10005
@@ -12781,6 +13535,7 @@ extern const uint8_t tt_driver_class[];
 #define BacklightTimer_5s 0x6034
 #define BacklightTimer_AlwaysOff 0x6032
 #define BacklightTimer_AlwaysOn 0x6038
+#define CEATA_BASE 0x38b00000
 #define CalendarProperty_Attendees 0x36b7
 #define CalendarProperty_AttendeesLabel 0x36b6
 #define CalendarProperty_Calendars 0x368f
@@ -12878,6 +13633,23 @@ extern const uint8_t tt_driver_class[];
 #define DateTime_DefaultYear 0x7d2
 #define DigitalAudioNotification_Connected 0x1
 #define DigitalAudioNotification_Disconnected 0x2
+#define DiskError_Aborted 0x4e
+#define DiskError_AlreadyOpen 0xe
+#define DiskError_Bit0 0x4c
+#define DiskError_Bit1 0x4d
+#define DiskError_BusyBeforeCommand 0x58
+#define DiskError_BusyTimeout 0x5a
+#define DiskError_Failed 0x5b
+#define DiskError_InterruptTimeout 0x1f
+#define DiskError_NoDrive 0x5
+#define DiskError_NoDriver 0x11
+#define DiskError_NotOpen 0x7
+#define DiskError_NotReady 0x59
+#define DiskError_Other 0x51
+#define DiskError_PastLba28 0x20
+#define DiskError_Uncorrectable 0x4f
+#define DiskError_UnknownKind 0x13
+#define DiskError_ZeroCount 0x9
 #define DiskModeProperty_Detail 0x8c82
 #define DiskModeProperty_Progress 0x8ca8
 #define DiskModeProperty_SyncArrows 0x8c83
@@ -12896,12 +13668,22 @@ extern const uint8_t tt_driver_class[];
 #define DisplayFormat_YUV420 0x8
 #define DisplayFormat_YUV420Pairs 0x9
 #define DisplayGamma_Entries 0x100
+#define DisplayLayerBuffers_Caller 0x3
+#define DisplayLayerBuffers_One 0x0
+#define DisplayLayerBuffers_Three 0x2
+#define DisplayLayerBuffers_Two 0x1
 #define DisplayLayerEnable_Layer0 0x40
 #define DisplayLayerEnable_Layer1 0x20
 #define DisplayLayerEnable_Layer2 0x10
 #define DisplayLayerEnable_Layer3 0x8
 #define DisplayLayerEnable_Layer4 0x4
 #define DisplayLayerEnable_Video 0x80
+#define DisplaySurfacePlane_ARGB8888 0x5
+#define DisplaySurfacePlane_Cb 0x2
+#define DisplaySurfacePlane_ChromaPairs 0x1
+#define DisplaySurfacePlane_Cr 0x3
+#define DisplaySurfacePlane_Luma 0x0
+#define DisplaySurfacePlane_RGB565 0x4
 #define DisplayVideoMode_YUV420 0x100
 #define DmaChannelConfig_Enable 0x1
 #define EDGE_INTERRUPT_BASE 0x38e02000
@@ -13307,8 +14089,23 @@ extern const uint8_t tt_driver_class[];
 #define LayoutKind_Page 0x9
 #define LayoutKind_SplitList 0x4
 #define LayoutKind_System 0xa
+#define LcdDcs_Columns 0x2a
+#define LcdDcs_PictureOff 0x28
+#define LcdDcs_PictureOn 0x29
+#define LcdDcs_PixelFormat 0x3a
+#define LcdDcs_Pixels 0x2c
+#define LcdDcs_Rows 0x2b
+#define LcdDcs_SleepIn 0x10
+#define LcdDcs_SleepOut 0x11
+#define LcdDcs_SyncOutputOn 0x35
 #define LcdPanelMode_Idle 0xb
 #define LcdPanelMode_Normal 0x3d
+#define LcdPanelReg_IdleMode 0xb
+#define LcdPanelReg_Pixels 0x202
+#define LcdPanelReg_StartX 0x200
+#define LcdPanelReg_StartY 0x201
+#define LcdPanelReg_WindowFirst 0x210
+#define LcdResetGpio 0x36
 #define LcdSyncGpio 0x37
 #define LcdTypeGpio0 0x34
 #define LcdTypeGpio1 0x35
@@ -13567,6 +14364,8 @@ extern const uint8_t tt_driver_class[];
 #define PMU_GpioStatus_HoldUnlocked 0x2
 #define PMU_HcldoIndex 0x6
 #define PMU_I2CWriteAddress 0xe6
+#define PartitionKind_Firmware 0x2
+#define PartitionKind_FirmwareAlternate 0x1
 #define PlayCounts_Magic 0x7064686d
 #define PodcastArtwork_Selector 0x2713
 #define PowerEvent_BacklightTimeout 0x0
@@ -13821,6 +14620,17 @@ extern const uint8_t tt_driver_class[];
 #define StringCacheFlags_ReadOnly 0x40
 #define StringInputStream_DestroyComplete 0x2
 #define StringInputStream_ResourceMode 0xc
+#define TVConnection_Component 0x2
+#define TVConnection_Composite 0x0
+#define TVConnection_SVideo 0x1
+#define TVOut_Interrupt 0x1e
+#define TVScan_Interlaced 0x1
+#define TVScan_Progressive 0x0
+#define TVStandard_NTSC 0x0
+#define TVStandard_PAL 0x1
+#define TV_ENCODER_BASE 0x39300000
+#define TV_MIXER_BASE 0x39200000
+#define TV_SCALER_BASE 0x39100000
 #define TaskMessageClient_GlyphBuild 0x21
 #define TaskMessageClient_Unused 0x29
 #define TemplateKind_List 0x2

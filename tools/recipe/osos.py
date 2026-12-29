@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Compile the OSOS payload and resolve its patches into an assembly recipe."""
 
+import json
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -97,7 +98,9 @@ def build_recipe(
         flush=True,
     )
     display = "Development" if version.startswith("0.0.0-dev") else version
+    copyright_lines = "\n".join(core_assets.firmware_credits().package.lines)
     defines = (
+        f"-DREPRISE_COPYRIGHT={json.dumps(copyright_lines)}",
         f'-DREPRISE_VERSION_TEXT="{display}"',
         f'-DREPRISE_REVISION="{revision}"',
         f"-DREPRISE_BUILD_ID=0x{revision[:8]}u",

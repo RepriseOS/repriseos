@@ -41,7 +41,7 @@ LIBRARIES := $(foreach l,$(MANIFEST_LIBRARIES),$(if $(call sdk_library,$(l)),,$(
 ASSETS ?= $(MANIFEST_ASSETS)
 # credits.toml and the files it names, packed as the entries notice and
 # license (docs/credits.md); rvx-pack reports a missing one.
-CREDITS_FILES := $(wildcard $(MANIFEST_CREDITS))
+CREDITS_FILES := $(SDK)/credits.py $(wildcard $(MANIFEST_CREDITS))
 # translations/en.toml names the texts the descriptors show (docs/translations.md);
 # the other translations/<tag>.toml translate them. rv_format reads numbered
 # arguments (%2$u) in an extension that has a translation.

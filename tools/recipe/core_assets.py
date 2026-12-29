@@ -27,9 +27,13 @@ CREDITS = Path(__file__).resolve().parents[2] / "credits.toml"
 NAME = "RepriseOS"
 
 
+def firmware_credits():
+    return credits.load(CREDITS, name=NAME, fixed_license=LICENSE)
+
+
 def license_page():
     """The Licence page of credits.toml."""
-    loaded = credits.load(CREDITS, name=NAME, fixed_license=LICENSE)
+    loaded = firmware_credits()
     return credits.license_page(loaded, name=NAME)[0]
 
 
