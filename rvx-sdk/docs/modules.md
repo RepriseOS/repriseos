@@ -2,11 +2,30 @@
 
 A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple heap by the loader. Every module exports `rv_module_entry` (type `rv_module_entry_fn`), which returns a `struct rv_descriptor`. Modules other than `main` may return NULL if they declare no hooks or screens.
 
+`RV_EXTENSION(...)` writes the entry and the descriptor and defines `rv_self`, the extension's handle. It takes the fields of the table below.
+
+A module with work to do in its entry writes both itself:
+
+```c
+static rv_extension_handle self;
+
+RV_DESCRIPTOR(extension, RV_HOOKS(hooks), .unload = unload);
+
+const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
+{
+    self = handle;
+    prepare_tables();
+    return &extension;
+}
+```
+
 ## Descriptor
+
+`rvx-pack` checks the constant tables of a descriptor. It names the screen or row with a mistake.
 
 | Field | |
 |---|---|
-| `size` | `sizeof(struct rv_descriptor)` as built; the core refuses another size |
+| `size` | `sizeof(struct rv_descriptor)` as built. Core 3.0 takes this size alone. A later core can tell from it how to read an older module |
 | `hooks`, `hook_count` | `RV_HOOKS(array)`; bound in order; a conflict fails the load. Settings > Extensions names the extension that holds the site |
 | `settings`, `setting_count` | `RV_SETTINGS(array)` |
 | `screens`, `screen_count` | `RV_SCREENS(array)`; a screen kind the core does not know fails the load |
@@ -15,6 +34,7 @@ A module is one ELF, linked at 0 with `rvx.lds` and relocated into the Apple hea
 | `unload` | called before the hooks are unbound; may be NULL |
 | `setting_changed` | see [Settings](settings.md); may be NULL |
 | `ready` | runs once when the iPod has started, see [The start](#the-start); `main` only; may be NULL |
+| `event` | runs for the events the manifest lists for the module, see [Events](events.md) |
 | `service` | a table of the module's own functions for the extension's other modules and, for `main`, for other extensions; see [Services](#services); may be NULL |
 
 ## The start

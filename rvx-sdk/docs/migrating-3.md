@@ -26,7 +26,7 @@ capabilities = ["player", "background"]
 
 The packer compares the list with the calls in the code. It stops when they differ and prints the right list. Leave the key out when the extension uses none.
 
-[Capabilities](manifest.md#capabilities) lists them all. The packer cannot see `background` and `smooth-motion` in the code. Add those yourself. A timer that repeats needs `background` too.
+[Capabilities](manifest.md#capabilities) lists them all. The packer cannot see `background` and `smooth-motion` in the code. Add those yourself. Add `background` for a timer that repeats too: it runs while the screen is dark.
 
 ### The descriptor
 
@@ -43,6 +43,10 @@ static const struct rv_descriptor extension = {
 /* 3.0 */
 RV_DESCRIPTOR(extension, RV_HOOKS(hooks), .unload = unload);
 ```
+
+An entry that only stores the handle can go. `RV_EXTENSION(RV_HOOKS(hooks), .unload = unload);` writes the descriptor and the entry and defines the handle as `rv_self`.
+
+`rvx-pack` stops at a mistake in a constant table, such as a row that opens an unknown screen or names an undeclared setting. The message names the screen and the row.
 
 ### Optional functions
 

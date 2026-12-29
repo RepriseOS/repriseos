@@ -19,7 +19,7 @@
 | `writes` | optional: up to eight files and folders on the disk the extension writes to, such as `/iPod_Control/iTunes`. A `*` at the end stands for the rest of a name, as in `/playback-v3*`. See [Files](files.md#writing-outside-the-data-folder) |
 | `[libraries]` | optional: two lists, `required` and `optional`, of the library ids whose functions the modules call; at most four ids in all; see [Libraries](modules.md#libraries) |
 | `exports` | a library's functions, by C name |
-| `[[module]]` | one table per module, at most 15. The first is `name = "main"`, `trigger = "always"`. Each other one has a unique `name` (`[a-z0-9_-]+`), a `trigger` of `screen` or `manual`, for `screen` a `screens` list of the screen ids that load it, and optionally `preload`, see [Triggers](modules.md#triggers), and `events`, see [Events](events.md) |
+| `[[module]]` | one table per module, at most 15. The first is `name = "main"`, `trigger = "always"`. Leave that table out when it has no other key. Each other one has a unique `name` (`[a-z0-9_-]+`), a `trigger` of `screen` or `manual`, for `screen` a `screens` list of the screen ids that load it, and optionally `preload`, see [Triggers](modules.md#triggers), and `events`, see [Events](events.md) |
 | `[[asset]]` | `name`, `file`, and optionally `kind`, `preload` and `compress`, see [Assets](assets.md) |
 | `[[site]]` | a raw hook site, see [Raw sites](raw-sites.md) |
 

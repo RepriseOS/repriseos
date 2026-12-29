@@ -112,8 +112,8 @@
 #define RV_CONTEXT_ROW(row_, ...) {.row = row_ __VA_OPT__(, ) __VA_ARGS__}
 #define RV_SCREEN_CONTEXT(rows_) .context = (rows_), .context_count = RV_COUNT(rows_)
 
-/* A row in `menu_` (an rv_menu) after the stock row `after_` (0 for the end),
- * or in every menu of the mask `menus_` (RV_MENU_BIT(RV_MENU_SONG_CONTEXT) |
+/* A row in `menu_` (an rv_menu) after the stock row `after_` (0 for the menu's
+ * default place, docs/menus.md), or in every menu of the mask `menus_` (RV_MENU_BIT(RV_MENU_SONG_CONTEXT) |
  * ...) with `after_` 0. `row_` is one of the row macros; .pane fills the
  * menu's pane, and a music or video item (a Music or Videos row, a Main row
  * with .preview) without one shows the stock pane instead; .shown_by names

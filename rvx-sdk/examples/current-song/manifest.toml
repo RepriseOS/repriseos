@@ -1,0 +1,15 @@
+id = "current-song"
+name = "Current Song"
+description = "Shows the song that plays in Settings."
+version = "0.1.0"
+author = "Your Name"
+license = "GPL-3.0-only"
+repository = "https://github.com/RepriseOS/repriseos"
+api = "3.0"
+category = "media"
+capabilities = ["player"]    # the packer prints the right list when it differs
+
+[[module]]
+name = "main"
+trigger = "always"
+events = ["song"]            # calls `event` when another song plays
