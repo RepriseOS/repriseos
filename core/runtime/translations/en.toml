@@ -83,3 +83,8 @@ version_by = "Version %s by %s"
 unknown = "unknown"
 # The same page of an app that does not start on Apple's own firmware
 reprise_only = "Runs only on RepriseOS."
+
+# The start without extensions, with Previous held: under the boot logo and in
+# a label at the bottom of every screen
+[startup]
+safe_mode = "Safe Mode"

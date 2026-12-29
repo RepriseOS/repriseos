@@ -342,6 +342,15 @@ static void retry_failed_write(uint32_t partial)
 
 static void hold_recovery(void)
 {
+    wheel[4] = 7;
+    wheel[3] = WHEEL_READY;
+    wheel[6] = WHEEL_BUTTONS_VALUE | (WheelButton_Previous << 16);
+    assert(reprise_wheel_poll() == WheelButton_Previous && wheel[4] == 7);
+    wheel[6] = WHEEL_PACKET_VALUE | (WheelButton_Next << 8);
+    assert(reprise_wheel_poll() == WheelButton_Next && wheel[4] == 7);
+    wheel[3] = 0;
+    assert(!reprise_wheel_poll() && wheel[4] == 7);
+    memset(wheel, 0, sizeof wheel);
     uint32_t center = WHEEL_PACKET_VALUE | (WHEEL_CENTER << 8);
     wheel_pins = 0xab2e2ecdu;
     wheel_buttons = WHEEL_CENTER;
