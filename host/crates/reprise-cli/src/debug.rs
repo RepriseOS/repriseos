@@ -45,6 +45,15 @@ enum Until {
 
 #[derive(Debug, PartialEq, Eq)]
 enum Action {
+    Monitor {
+        watch: bool,
+    },
+    Recording,
+    Diagnose,
+    Stress {
+        path: String,
+        repeat: u32,
+    },
     Info,
     Peek {
         at: Location,
@@ -148,6 +157,12 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
     let mut restart = true;
     let mut rest = rest.iter();
     while let Some(arg) = rest.next() {
+        if matches!(command.as_str(), "metrics" | "audio") && arg == "--watch" {
+            if options.insert("--watch", "1").is_some() {
+                return Err("Duplicate --watch".into());
+            }
+            continue;
+        }
         if !arg.starts_with("--") {
             positional.push(arg.as_str());
             continue;
@@ -165,6 +180,8 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         }
     }
     let allowed: &[&str] = match command.as_str() {
+        "metrics" | "audio" => &["--watch"],
+        "stress" => &["--repeat", "--sequence"],
         "peek" => &["--out", "--symbols"],
         "poke" => &["--symbols"],
         "heap" => &["--watch"],
@@ -195,6 +212,31 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
     };
     let action = match (command.as_str(), positional.as_slice()) {
         ("info", []) => Action::Info,
+        ("metrics" | "audio", []) => Action::Monitor {
+            watch: options.contains_key("--watch"),
+        },
+        ("recording", []) => Action::Recording,
+        ("diagnose", []) => Action::Diagnose,
+        ("stress", []) => {
+            let sequence = options.get("--sequence").ok_or("stress needs --sequence")?;
+            let mut labels: Vec<_> = sequence.split(',').map(str::trim).collect();
+            while labels.last() == Some(&"Menu") {
+                labels.pop();
+            }
+            if labels.is_empty()
+                || labels
+                    .iter()
+                    .any(|s| s.is_empty() || *s == "Menu" || s.contains('/'))
+            {
+                return Err(
+                    "Use comma-separated submenu labels followed by optional Menu steps".into(),
+                );
+            }
+            Action::Stress {
+                path: labels.join("/"),
+                repeat: positive("--repeat", 1)?,
+            }
+        }
         ("peek", [at, length]) => Action::Peek {
             at: location(at),
             length: match number(length)? {
@@ -675,6 +717,137 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
     let mut debugger = Debugger::open(args.selector)?;
     let mut out = io::stdout().lock();
     match args.action {
+        Action::Monitor { watch } => {
+            let mut minimum = None;
+            let mut last = None;
+            loop {
+                let m = debugger.metrics()?;
+                if last != Some(m.time_us) {
+                    last = Some(m.time_us);
+                    if let Some(fill) = m.audio_percent {
+                        minimum = Some(minimum.map_or(fill, |v: u32| v.min(fill)));
+                    }
+                    if json {
+                        serde_json::to_writer(
+                            &mut out,
+                            &serde_json::json!({"metrics":m,"minimum_percent":minimum}),
+                        )?;
+                        writeln!(out)?;
+                    } else {
+                        let percent = |v: Option<u32>| {
+                            v.map_or_else(|| "n/a".to_string(), |n| format!("{n}%"))
+                        };
+                        let buffered = m
+                            .buffered_ms
+                            .map_or_else(|| "n/a".to_string(), |v| format!("{v}ms"));
+                        writeln!(out,
+                            "FPS {}  MAX {:.1}ms  CPU {}%  {} MHz  FREE {}K  BLOCK {}K  EXT {}K  \
+                             BUF {} ({buffered} at {} Hz)  MIN {}  underruns {}  requests {:#x}  boost {}  governor {}",
+                            m.fps, m.max_us as f64/1000., m.cpu_percent, m.mhz,
+                            m.free/1024, m.largest_block/1024, m.extensions/1024,
+                            percent(m.audio_percent), m.sample_rate, percent(minimum), m.underruns,
+                            m.requests, m.boost, m.governor)?;
+                    }
+                    out.flush()?;
+                }
+                if !watch {
+                    break;
+                }
+                sleep(Duration::from_millis(500));
+            }
+        }
+        Action::Recording => {
+            let r = debugger.recording()?;
+            if json {
+                print_json(&r)?;
+            } else {
+                writeln!(out,"{}  {} samples  216/108/36/18 MHz {:?}  boosted {}  buffer minimum {}  underruns {}",r.state,r.samples,r.levels,r.boosted,r.minimum_percent.map_or_else(||"n/a".to_string(),|v|format!("{v}%")),r.underruns)?;
+            }
+        }
+        Action::Diagnose => {
+            let d = debugger.diagnose()?;
+            if json {
+                print_json(&d)?;
+            } else {
+                for t in d.tasks {
+                    writeln!(
+                        out,
+                        "{:2} {:24} priority {:3} {:#05x} {:18} stack {:#010x}+{} saved SP {}",
+                        t.id,
+                        t.name,
+                        t.priority,
+                        t.status,
+                        t.states.join("+"),
+                        t.stack,
+                        t.stack_bytes,
+                        t.saved_sp
+                            .map_or_else(|| "-".into(), |v| format!("{v:#010x}"))
+                    )?;
+                }
+                for r in d.resources {
+                    let task = |id: Option<usize>| id.map_or_else(|| "-".into(), |n| n.to_string());
+                    writeln!(
+                        out,
+                        "{} owner {} waiter {} conflicts {}/{}",
+                        r.name,
+                        task(r.owner),
+                        task(r.first_waiter),
+                        r.conflicts,
+                        r.locks
+                    )?;
+                }
+            }
+        }
+        Action::Stress { path, repeat } => {
+            debugger.goto("")?;
+            let before = debugger.heap()?;
+            let initial = debugger.underruns()?;
+            let mut expected = None;
+            for iteration in 1..=repeat {
+                let (_, screen) = debugger
+                    .goto(&path)
+                    .map_err(|e| format!("Iteration {iteration}: {e}"))?;
+                if expected.get_or_insert(screen.title.clone()) != &screen.title {
+                    return Err(format!(
+                        "Iteration {iteration} reached unexpected screen {}",
+                        screen.title
+                    )
+                    .into());
+                }
+                debugger
+                    .goto("")
+                    .map_err(|e| format!("Iteration {iteration} returning to main menu: {e}"))?;
+                let heap = debugger.heap()?;
+                let growth = i64::from(before.free) - i64::from(heap.free);
+                let drops = debugger.underruns()?.wrapping_sub(initial);
+                let stack = debugger.stack(false)?.used();
+                if json {
+                    serde_json::to_writer(
+                        &mut out,
+                        &serde_json::json!({"iteration":iteration,"title":screen.title,"growth":growth,"heap":heap,"underruns":drops,"stack_used":stack}),
+                    )?;
+                    writeln!(out)?;
+                } else {
+                    writeln!(out,"{iteration}/{repeat} {}  free {}  growth {growth:+}  stack {stack}  underruns {drops}",screen.title,heap.free)?;
+                    for e in heap.extensions {
+                        let old = before
+                            .extensions
+                            .iter()
+                            .find(|x| x.file == e.file)
+                            .map_or(0, |x| x.live);
+                        if old != e.live {
+                            writeln!(
+                                out,
+                                "  {} {:+} bytes",
+                                e.file,
+                                i64::from(e.live) - i64::from(old)
+                            )?;
+                        }
+                    }
+                }
+                out.flush()?;
+            }
+        }
         Action::Info => {
             let info = debugger.info();
             if json {
@@ -1192,6 +1365,33 @@ mod tests {
 
     #[test]
     fn commands_parse_positionals_and_their_own_options() {
+        assert_eq!(
+            parse_line("audio --watch").unwrap().action,
+            Action::Monitor { watch: true }
+        );
+        assert_eq!(
+            parse_line("metrics").unwrap().action,
+            Action::Monitor { watch: false }
+        );
+        assert_eq!(parse_line("diagnose").unwrap().action, Action::Diagnose);
+        assert_eq!(parse_line("recording").unwrap().action, Action::Recording);
+        assert_eq!(
+            parse_line("stress --repeat 3 --sequence Music,Artists,Menu,Menu")
+                .unwrap()
+                .action,
+            Action::Stress {
+                path: "Music/Artists".into(),
+                repeat: 3
+            }
+        );
+        for line in [
+            "stress --sequence Menu",
+            "stress --sequence Music,,Artists",
+            "stress --sequence Music --repeat 0",
+            "metrics --watch --watch",
+        ] {
+            assert!(parse_line(line).is_err());
+        }
         let peek = parse_line("peek 0x08001000 64 --out dump.bin --device 1:2").unwrap(); // raw: synthetic address
         assert_eq!(
             peek.action,

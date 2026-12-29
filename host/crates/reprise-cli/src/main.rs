@@ -73,6 +73,10 @@ Usage:
     goto PATH
     clock | boot
     heap-watch [--period MS] [--seconds N]
+    metrics [--watch]     Performance, memory and audio without the overlay (alias audio)
+    recording             Read the on-device 60-second recording
+    diagnose              Task states, saved stack pointers and resource contention
+    stress --sequence LABEL,LABEL [--repeat N]   Open submenus and return to main
     stack [refill]
     fault undefined|abort|data
     reset

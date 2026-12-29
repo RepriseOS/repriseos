@@ -267,6 +267,85 @@ fn writes_set_the_address_then_send_one_word_per_request() {
     assert!(fake.0.borrow().requests.is_empty());
 }
 
+#[test]
+fn metrics_and_recordings_use_the_device_units() {
+    let fake = Fake::new(encode::info(64));
+    fake.reply(
+        METRICS,
+        words(&[
+            1, 30, 12000, 35, 108, 7000, 5000, 300, 88200, 176400, 7, 2, 0, 1, 44100,
+        ]),
+    );
+    fake.reply(RECORDING, words(&[3, 120, 10, 20, 30, 60, 8, 2, 11]));
+    let mut debugger = fake.debugger();
+    let m = debugger.metrics().unwrap();
+    assert_eq!(
+        (m.fps, m.audio_percent, m.buffered_ms, m.underruns),
+        (30, Some(50), Some(500), 7)
+    );
+    let r = debugger.recording().unwrap();
+    assert_eq!(
+        (r.state, r.levels, r.minimum_percent),
+        ("complete", [10, 20, 30, 60], Some(8))
+    );
+    let bad = Fake::new(encode::info(64));
+    bad.reply(METRICS, vec![0; 56]);
+    bad.reply(RECORDING, words(&[9; 9]));
+    assert!(bad.debugger().metrics().is_err());
+    assert!(bad.debugger().recording().is_err());
+}
+
+#[test]
+fn diagnosis_reads_tasks_and_lock_owners_without_ui_requests() {
+    use super::symbols::*;
+    let fake = Fake::new(wheel_info());
+    fake.map(ADDR_KERNEL_TASK_COUNT, words(&[1]));
+    fake.map(ADDR_KERNEL_CURRENT_TASK, words(&[ADDR_KERNEL_TASKS]));
+    let mut tasks = vec![0; KERNEL_TASK_BYTES * 2];
+    let t = &mut tasks[KERNEL_TASK_BYTES..];
+    put32(t, KERNEL_TASK_STACK, 100);
+    put32(t, KERNEL_TASK_STACK_BYTES, 256);
+    put32(t, KERNEL_TASK_CONTEXT, 200);
+    put32(
+        t,
+        KERNEL_TASK_STATUS,
+        KERNEL_TASK_STATUS_WAIT_RESOURCE as u32,
+    );
+    fake.map(ADDR_KERNEL_TASKS, tasks);
+    for address in [
+        ADDR_FAT_LOCK_RESOURCE,
+        ADDR_AUDIO_DECODE_LOCK,
+        ADDR_AUDIO_DECODE_PENDING_LOCK,
+    ] {
+        fake.map(address, words(&[0]));
+    }
+    for id in [
+        KERNEL_RESOURCE_CPU_SPEED,
+        KERNEL_RESOURCE_I2C0,
+        KERNEL_RESOURCE_PMU,
+    ] {
+        let mut r = vec![0; KERNEL_RESOURCE_BYTES];
+        put32(&mut r, KERNEL_RESOURCE_OWNER, ADDR_KERNEL_TASKS);
+        put32(
+            &mut r,
+            KERNEL_RESOURCE_WAITERS,
+            ADDR_KERNEL_TASKS + KERNEL_TASK_BYTES as u32,
+        );
+        fake.map(
+            ADDR_KERNEL_RESOURCES + (id * KERNEL_RESOURCE_BYTES) as u32,
+            r,
+        );
+    }
+    let d = fake.debugger().diagnose().unwrap();
+    assert_eq!(d.tasks[0].states, ["resource"]);
+    assert_eq!(d.tasks[0].saved_sp, Some(200));
+    assert_eq!(
+        (d.resources[0].owner, d.resources[0].first_waiter),
+        (Some(0), Some(1))
+    );
+    assert!(fake.0.borrow().requests.iter().all(|r| r.1 == READ));
+}
+
 fn wheel_info() -> Vec<u8> {
     let mut info = encode::info(64);
     let firmware = u32::from_str_radix(

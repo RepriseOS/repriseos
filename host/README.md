@@ -64,7 +64,30 @@ The wire protocol is in the extension's
 | screen parsing, `goto` | describe and navigate the current UI; a screen check and a later input are not atomic. Scrolling Now Playing changes volume |
 | `time-site` | stops timing after success or failure; if the stop is not acknowledged the command fails and warns that timing may still be active |
 
-The wheel addresses and display offsets in
+### Performance and diagnostics
+
+With Developer Tools 0.2.0, run `reprise debug metrics --watch` to sample performance,
+memory and audio twice a second. `audio` is an alias. The display switches stay as
+you set them. Stop with Ctrl-C. The device stops collecting USB metrics after three
+seconds without a request. The buffer minimum covers only the samples received.
+An idle queue can still contain PCM. Underruns count whole buffers filled with silence.
+
+For battery testing, unplug the cable, select Settings > Developer > Record 60s,
+then reconnect after 65 seconds and run `reprise debug recording`. The four counts
+are samples at CPU levels 0 through 3, fastest first. The timer follows the UI
+task and can miss stalls. A restart loses the recording.
+
+`reprise debug diagnose` reads task and lock records directly while USB responds.
+Reads occur at different times. A saved stack pointer belongs to a switched-out task.
+Lock conflicts are cumulative. A single snapshot cannot establish a deadlock.
+
+`reprise debug stress --sequence Music,Artists --repeat 10` opens those submenus
+from the main menu and returns there each time. Use submenu labels only, since
+selecting a setting or an action can change the device. Growth is the change in
+heap usage since the initial main menu, including caches. Use `--json` for one
+record per iteration with extension allocations, UI stack use and underrun changes.
+
+The debugger addresses and offsets in
 `crates/reprise-device/src/debug/symbols.rs` come from the firmware header.
 Regenerate them from the repository root after the header changes, and never
 edit them by hand:

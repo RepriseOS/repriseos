@@ -6,6 +6,8 @@
 //! claimed, so the mass-storage driver can keep the iPod's interfaces.
 
 mod display;
+mod monitor;
+pub use monitor::{Diagnostics, Metrics, Recording, Resource, Task};
 mod protocol;
 mod screen;
 mod symbols;
@@ -258,22 +260,25 @@ impl Debugger {
         Ok(())
     }
 
-    /// Inject wheel movements: positive is clockwise (down a list).
-    /// Apple carries a remainder, so a movement is not necessarily one row.
-    pub fn scroll(&mut self, steps: i32) -> Result<()> {
-        if steps == 0 {
-            return Ok(());
-        }
+    fn require_firmware(&self) -> Result<()> {
         let firmware = u32::from_str_radix(
             &crate::firmware::current().inputs["osos.bin"].sha256[..8],
             16,
         )
         .expect("valid pinned firmware fingerprint");
         if self.info.firmware_id != firmware {
-            return Err(invalid(
-                "Wheel synchronization requires the pinned Apple firmware",
-            ));
+            return Err(invalid("This command requires the pinned Apple firmware"));
         }
+        Ok(())
+    }
+
+    /// Inject wheel movements: positive is clockwise (down a list).
+    /// Apple carries a remainder, so a movement is not necessarily one row.
+    pub fn scroll(&mut self, steps: i32) -> Result<()> {
+        if steps == 0 {
+            return Ok(());
+        }
+        self.require_firmware()?;
         let mut position: u16 = 0;
         self.out(INPUT, INPUT_TOUCH, position)?;
         let result = (|| {

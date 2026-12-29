@@ -1,0 +1,240 @@
+// SPDX-License-Identifier: GPL-3.0-only
+use super::{protocol::*, symbols::*, Debugger};
+use crate::{invalid, Result};
+use serde::Serialize;
+use std::{
+    thread::sleep,
+    time::{Duration, Instant},
+};
+
+#[derive(Debug, Serialize)]
+pub struct Metrics {
+    pub time_us: u32,
+    pub fps: u32,
+    pub max_us: u32,
+    pub cpu_percent: u32,
+    pub mhz: u32,
+    pub free: u32,
+    pub largest_block: u32,
+    pub extensions: u32,
+    pub audio_bytes: u32,
+    pub capacity: u32,
+    pub audio_percent: Option<u32>,
+    pub sample_rate: u32,
+    pub buffered_ms: Option<u64>,
+    pub underruns: u32,
+    pub requests: u32,
+    pub boost: u32,
+    pub governor: u32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Recording {
+    pub state: &'static str,
+    pub samples: u32,
+    pub levels: [u32; 4],
+    pub minimum_percent: Option<u32>,
+    pub underruns: u32,
+    pub boosted: u32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Task {
+    pub id: usize,
+    pub name: String,
+    pub priority: u32,
+    pub status: u32,
+    pub states: Vec<&'static str>,
+    pub saved_sp: Option<u32>,
+    pub stack: u32,
+    pub stack_bytes: u32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Resource {
+    pub name: &'static str,
+    pub owner: Option<usize>,
+    pub first_waiter: Option<usize>,
+    pub locks: u32,
+    pub conflicts: u32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct Diagnostics {
+    pub tasks: Vec<Task>,
+    pub resources: Vec<Resource>,
+}
+
+fn field(data: &[u8], at: usize) -> u32 {
+    u32::from_le_bytes(data[at..at + 4].try_into().unwrap())
+}
+
+fn states(status: usize) -> Vec<&'static str> {
+    if status == 0 {
+        return vec!["ready"];
+    }
+    [
+        (KERNEL_TASK_STATUS_SUSPENDED, "suspended"),
+        (KERNEL_TASK_STATUS_DELAYED, "delayed"),
+        (KERNEL_TASK_STATUS_BLOCKED, "blocked"),
+        (KERNEL_TASK_STATUS_WAIT_MESSAGE, "message"),
+        (KERNEL_TASK_STATUS_WAIT_RESOURCE, "resource"),
+        (KERNEL_TASK_STATUS_WAIT_QUEUE, "queue"),
+        (KERNEL_TASK_STATUS_WAIT_SEMAPHORE, "semaphore"),
+    ]
+    .into_iter()
+    .filter_map(|(bit, name)| (status & bit != 0).then_some(name))
+    .collect()
+}
+
+impl Debugger {
+    pub fn metrics(&mut self) -> Result<Metrics> {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        loop {
+            let [time_us, fps, max_us, cpu_percent, mhz, free, largest_block, extensions, audio_bytes, capacity, underruns, requests, boost, governor, sample_rate] =
+                words(&self.read_reply(METRICS, 0, 60)?, "METRICS")?;
+            if time_us != 0 {
+                if audio_bytes > capacity {
+                    return Err(invalid("Invalid audio queue length"));
+                }
+                let audio_percent = (u64::from(audio_bytes) * 100)
+                    .checked_div(u64::from(capacity))
+                    .map(|n| n as u32);
+                return Ok(Metrics {
+                    time_us,
+                    fps,
+                    max_us,
+                    cpu_percent,
+                    mhz,
+                    free,
+                    largest_block,
+                    extensions,
+                    audio_bytes,
+                    capacity,
+                    audio_percent,
+                    sample_rate,
+                    // Output queue frames are 16-bit stereo.
+                    buffered_ms: (u64::from(audio_bytes) * 250).checked_div(u64::from(sample_rate)),
+                    underruns,
+                    requests,
+                    boost,
+                    governor,
+                });
+            }
+            if Instant::now() >= deadline {
+                return Err(invalid("No metrics from UI task. Try debug diagnose"));
+            }
+            sleep(Duration::from_millis(150));
+        }
+    }
+
+    pub fn recording(&mut self) -> Result<Recording> {
+        let [state, samples, a, b, c, d, minimum, underruns, boosted] =
+            words(&self.read_reply(RECORDING, 0, 36)?, "RECORDING")?;
+        let state = *["idle", "waiting", "recording", "complete"]
+            .get(state as usize)
+            .ok_or_else(|| invalid("Invalid recording state"))?;
+        Ok(Recording {
+            state,
+            samples,
+            levels: [a, b, c, d],
+            minimum_percent: (samples != 0 && minimum <= 100).then_some(minimum),
+            underruns,
+            boosted,
+        })
+    }
+
+    pub fn underruns(&mut self) -> Result<u32> {
+        self.require_firmware()?;
+        self.read_u32(ADDR_AUDIO_OUTPUT_QUEUE + AUDIO_OUTPUT_QUEUE_UNDERRUNS as u32)
+    }
+
+    /// READ only. A stalled UI task cannot service timers.
+    pub fn diagnose(&mut self) -> Result<Diagnostics> {
+        self.require_firmware()?;
+        let highest = self.read_u32(ADDR_KERNEL_TASK_COUNT)? as usize;
+        if highest > 1024 {
+            return Err(invalid("Invalid kernel task count"));
+        }
+        let table = self.read(ADDR_KERNEL_TASKS, (highest + 1) * KERNEL_TASK_BYTES)?;
+        let id_of = |address: u32| {
+            let offset = address.checked_sub(ADDR_KERNEL_TASKS)? as usize;
+            (offset < table.len() && offset.is_multiple_of(KERNEL_TASK_BYTES))
+                .then_some(offset / KERNEL_TASK_BYTES)
+        };
+        let current = id_of(self.read_u32(ADDR_KERNEL_CURRENT_TASK)?);
+        let mut tasks = Vec::new();
+        for (id, t) in table.as_chunks::<KERNEL_TASK_BYTES>().0.iter().enumerate() {
+            let stack = field(t, KERNEL_TASK_STACK);
+            let stack_bytes = field(t, KERNEL_TASK_STACK_BYTES);
+            let status = field(t, KERNEL_TASK_STATUS);
+            if stack == 0 || stack_bytes == 0 || status as usize & KERNEL_TASK_STATUS_INACTIVE != 0
+            {
+                continue;
+            }
+            let thread = field(t, KERNEL_TASK_THREAD);
+            let name = (thread != 0)
+                .then(|| thread.checked_add(THREAD_RECORD_NAME as u32))
+                .flatten()
+                .and_then(|at| {
+                    self.read(at, THREAD_RECORD_STACK_BASE - THREAD_RECORD_NAME)
+                        .ok()
+                })
+                .map(|b| {
+                    String::from_utf8_lossy(b.split(|&v| v == 0).next().unwrap_or_default())
+                        .escape_default()
+                        .to_string()
+                })
+                .unwrap_or_default();
+            let sp = field(t, KERNEL_TASK_CONTEXT);
+            let saved_sp = (Some(id) != current
+                && (stack..stack.saturating_add(stack_bytes)).contains(&sp))
+            .then_some(sp);
+            tasks.push(Task {
+                id,
+                name,
+                priority: field(t, KERNEL_TASK_PRIORITY),
+                status,
+                states: states(status as usize),
+                saved_sp,
+                stack,
+                stack_bytes,
+            });
+        }
+        let mut locks = vec![
+            ("CPU clock", KERNEL_RESOURCE_CPU_SPEED),
+            ("PMU", KERNEL_RESOURCE_PMU),
+            ("I2C0", KERNEL_RESOURCE_I2C0),
+            ("FAT", self.read_u32(ADDR_FAT_LOCK_RESOURCE)? as usize),
+        ];
+        for (name, addr) in [
+            ("Audio decode", ADDR_AUDIO_DECODE_LOCK),
+            ("Audio pending", ADDR_AUDIO_DECODE_PENDING_LOCK),
+        ] {
+            let handle = self.read_u32(addr)?;
+            if handle != 0 {
+                locks.push((name, self.read_u32(handle)? as usize));
+            }
+        }
+        let mut resources = Vec::new();
+        for (name, id) in locks {
+            if id == 0 {
+                continue;
+            }
+            let addr = id
+                .checked_mul(KERNEL_RESOURCE_BYTES)
+                .and_then(|v| u32::try_from(v).ok())
+                .and_then(|v| ADDR_KERNEL_RESOURCES.checked_add(v))
+                .ok_or_else(|| invalid("Invalid resource number"))?;
+            let r = self.read(addr, KERNEL_RESOURCE_BYTES)?;
+            resources.push(Resource {
+                name,
+                owner: id_of(field(&r, KERNEL_RESOURCE_OWNER)),
+                first_waiter: id_of(field(&r, KERNEL_RESOURCE_WAITERS)),
+                locks: field(&r, KERNEL_RESOURCE_LOCKS),
+                conflicts: field(&r, KERNEL_RESOURCE_CONFLICTS),
+            });
+        }
+        Ok(Diagnostics { tasks, resources })
+    }
+}
