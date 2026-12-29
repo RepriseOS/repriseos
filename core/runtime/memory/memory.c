@@ -217,6 +217,17 @@ RVX_BOOT_DATA static const struct rvx_hook game_hooks[] = {
      0},
 };
 
+/* Gives the Now Playing model a copy of the player's current item, or none when
+ * the player has none. UI task. */
+void rvx_refresh_now_playing(void)
+{
+    /* NowPlayingModel_Get would create the model; one that does not exist yet
+     * holds no item. */
+    void *model = *(void **)ADDR_NowPlayingModel_Instance;
+    if (model)
+        NATIVE_CALL(NowPlayingModel_RefreshCurrentItem)(model);
+}
+
 /* A game that built its own playback list leaves the App's and the Now Playing
  * model's current items on a record of that list. The game's teardown frees the
  * list and tells neither, so both point into freed memory until the next
@@ -232,11 +243,7 @@ static u32 reset_after_game(u32 service, const void *next)
     void *app = *(void **)ADDR_App;
     if (app)
         NATIVE_CALL(App_SyncCurrentItem)(app);
-    /* NowPlayingModel_Get would create the model; one that does not exist yet
-     * holds no item. */
-    void *model = *(void **)ADDR_NowPlayingModel_Instance;
-    if (model)
-        NATIVE_CALL(NowPlayingModel_RefreshCurrentItem)(model);
+    rvx_refresh_now_playing();
     return result;
 }
 
