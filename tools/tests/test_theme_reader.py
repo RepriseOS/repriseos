@@ -155,6 +155,22 @@ SHOWN = (
 ).encode()
 
 
+# The firmware's CRC-32 for the host.
+FIRMWARE_CRC = """
+static u32 firmware_crc32(u32 crc, const uint8_t *p, u32 n)
+{
+    crc = ~crc;
+    while (n--) {
+        crc ^= *p++;
+        for (int k = 0; k < 8; k++)
+            crc = crc >> 1 ^ (0xedb88320u & -(crc & 1));
+    }
+    return ~crc;
+}
+#define ADDR_Zlib_Crc32 firmware_crc32
+"""
+
+
 class ThemeReader(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -163,6 +179,7 @@ class ThemeReader(unittest.TestCase):
         cls.reader = Path(cls.folder.name) / "reader"
         program = (
             HARNESS
+            + FIRMWARE_CRC
             + cut("#define MAX_TEXT", "static const char *const folders")
             + cut("static u32 crc32", "static uint8_t lower")
             + cut("void info_copy_field", "char *info_put")
