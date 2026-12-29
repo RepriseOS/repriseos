@@ -203,7 +203,9 @@ class DescriptorTests(unittest.TestCase):
 
     def test_controls(self):
         head = (
-            SCREENS.replace('5, words)}', '5, words), RV_SCREEN_CANVAS("drawn", 5, draw, NULL)}')
+            SCREENS.replace(
+                "5, words)}", '5, words), RV_SCREEN_CANVAS("drawn", 5, draw, NULL)}'
+            )
             + "static int value(const struct rv_context *ctx) { (void)ctx; return 0; }"
             "static void chosen(const struct rv_context *ctx, int v) { (void)ctx, (void)v; }"
         )

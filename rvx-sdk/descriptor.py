@@ -240,7 +240,14 @@ class Checker:
         base = module.descriptor
         if main and base is not None:
             for number, control in enumerate(
-                table(module, base, "rv_descriptor", "controls", "control_count", "rv_control")
+                table(
+                    module,
+                    base,
+                    "rv_descriptor",
+                    "controls",
+                    "control_count",
+                    "rv_control",
+                )
             ):
                 self.control(module, control, f"{module.name}: control {number}")
 
@@ -252,14 +259,18 @@ class Checker:
             if count or has(module, control, "rv_control", "values"):
                 raise ValueError(f"{where} has both a screen and values")
             if name and self.screens is not None and name not in self.screens:
-                raise ValueError(f"{where} opens the screen {name!r}, which is not declared")
+                raise ValueError(
+                    f"{where} opens the screen {name!r}, which is not declared"
+                )
             for screen in tables(module)[1]:
                 if (
                     name
                     and text(module, field(module, screen, "rv_screen", "id")) == name
                     and field(module, screen, "rv_screen", "kind") != CANVAS
                 ):
-                    raise ValueError(f"{where} opens the screen {name!r}, which is no canvas")
+                    raise ValueError(
+                        f"{where} opens the screen {name!r}, which is no canvas"
+                    )
         elif count not in (2, 3) or not has(module, control, "rv_control", "values"):
             raise ValueError(f"{where} needs two or three values, or a screen")
 
