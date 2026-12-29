@@ -69,10 +69,18 @@ STUB(SettingsModel_NotifyRepeat, void *a)
 STUB(SettingsModel_NotifyShuffle, void *a)
 STUB(SettingsModel_NotifySortBy, void *a)
 STUB(SettingsModel_NotifySoundCheck, void *a)
-STUB(SettingsModel_NotifyVolumeLimit, void *a)
 STUB(SettingsModel_SelectEQMenuIndex, void *a, uint32_t b)
 STUB(SettingsModel_SetLanguage, void *a, uint32_t b)
 #pragma GCC diagnostic pop
+
+static void fake_SettingsModel_NotifyVolumeLimit(void *m) { (void)m; }
+static uint32_t eu_region, eu_limit;
+
+static uint32_t fake_Platform_UsesVolumeWarningPolicy(void) { return eu_region; }
+static uint8_t fake_Settings_GetEUVolumeLimit(void *b) { (void)b; return (uint8_t)eu_limit; }
+static void fake_Settings_SetEUVolumeLimit(void *b, uint32_t on) { (void)b; eu_limit = on; }
+#undef ADDR_Platform_UsesVolumeWarningPolicy
+#define ADDR_Platform_UsesVolumeWarningPolicy fake_Platform_UsesVolumeWarningPolicy
 
 static uint32_t backlight_set;
 static int backlight_looks;
@@ -505,6 +513,24 @@ static void test_before_ready(void)
     started = 1;
 }
 
+static void test_eu_volume_limit(void)
+{
+    int32_t v = 7;
+    eu_region = 0;
+    assert(rv_stock_setting_get(RV_STOCK_SETTING_EU_VOLUME_LIMIT, &v) == RV_NOT_FOUND);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 1) ==
+           RV_NOT_FOUND);
+    assert(v == 7 && !eu_limit);
+    eu_region = 1;
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 2) ==
+           RV_BAD_ARGUMENT);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 1) == RV_OK);
+    assert(rv_stock_setting_get(RV_STOCK_SETTING_EU_VOLUME_LIMIT, &v) == RV_OK);
+    assert(v == 1 && eu_limit == 1);
+    assert(rv_stock_setting_set(NULL, RV_STOCK_SETTING_EU_VOLUME_LIMIT, 0) == RV_OK);
+    assert(!eu_limit);
+}
+
 static void test_volume_limit_locked(void)
 {
     uint32_t (*method)(void *) = ceiling;
@@ -534,10 +560,11 @@ int main(void)
     test_menu_items();
     test_date_time();
     test_volume_limit_locked();
+    test_eu_volume_limit();
     test_backlight();
     int32_t v;
-    assert(rvx_stock_setting_get(RV_STOCK_SETTING_LANGUAGE + 1, &v) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_get(RV_STOCK_SETTING_EU_VOLUME_LIMIT + 1, &v) == BAD_ARGUMENT);
     assert(rvx_stock_setting_get(RV_STOCK_SETTING_NONE, &v) == BAD_ARGUMENT);
-    assert(rvx_stock_setting_set(RV_STOCK_SETTING_LANGUAGE + 1, 0) == BAD_ARGUMENT);
+    assert(rvx_stock_setting_set(RV_STOCK_SETTING_EU_VOLUME_LIMIT + 1, 0) == BAD_ARGUMENT);
     return 0;
 }

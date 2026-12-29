@@ -169,7 +169,7 @@ interface ran.
 | `pcm` | `rv_pcm_*` | 1,712 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,856 |
 | `radio` | `rv_radio_*` | 1,884 |
-| `settings` | `rv_stock_*` | 2,948 |
+| `settings` | `rv_stock_*` | 3,036 |
 | `titlebar` | `rv_gfx_title_bar` | 1,476 |
 | `transitions` | `rv_move_*` | 14,744 |
 | `trial` | none: the trial start of an interface | 1,644 |

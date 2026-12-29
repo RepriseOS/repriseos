@@ -139,6 +139,12 @@ static u32 volume_ceiling(void *volume)
     return RV_METHOD(volume, Volume_ceiling_method, u32 (*)(void *))(volume);
 }
 
+/* Whether the iPod has Settings > Volume Limit > EU Volume Limit. */
+static int eu_limited(void)
+{
+    return ((u32 (*)(void))ADDR_Platform_UsesVolumeWarningPolicy)() != 0;
+}
+
 static int locked(void)
 {
     void *lock = NATIVE_CALL(ScreenLockService_Get)();
@@ -177,6 +183,11 @@ static int rvx_stock_setting_get(u32 id, int32_t *out)
         return OK;
     case RV_STOCK_SETTING_VOLUME_CEILING:
         *out = (int32_t)volume_ceiling(volume);
+        return OK;
+    case RV_STOCK_SETTING_EU_VOLUME_LIMIT:
+        if (!eu_limited())
+            return NOT_FOUND;
+        *out = NATIVE_CALL(Settings_GetEUVolumeLimit)(browser(service)) != 0;
         return OK;
     case RV_STOCK_SETTING_BACKLIGHT:
         v = pref_get(service, Preference_BacklightTimer);
@@ -298,6 +309,15 @@ static int rvx_stock_setting_set(u32 id, int32_t value)
             return RV_READ_ONLY;
         NATIVE_CALL(App_SetVolumeLimit)(app, (u32)value);
         NATIVE_CALL(App_ApplyVolume)(app, RV_FIELD(volume, Volume_current, u32));
+        NATIVE_CALL(SettingsModel_NotifyVolumeLimit)(model);
+        return OK;
+    case RV_STOCK_SETTING_EU_VOLUME_LIMIT:
+        if (value < 0 || value > 1)
+            return BAD_ARGUMENT;
+        if (!eu_limited())
+            return NOT_FOUND;
+        /* It also lowers a volume above the new ceiling. */
+        NATIVE_CALL(Settings_SetEUVolumeLimit)(browser(service), (u32)value);
         NATIVE_CALL(SettingsModel_NotifyVolumeLimit)(model);
         return OK;
     case RV_STOCK_SETTING_BACKLIGHT:

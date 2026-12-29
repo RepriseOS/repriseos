@@ -1230,6 +1230,8 @@ enum rv_stock_setting {
     RV_STOCK_SETTING_SORT_BY,         /* Contacts: 0 First Name, 1 Last Name */
     RV_STOCK_SETTING_LANGUAGE,        /* the row of Settings > Language, below
                                          RV_STOCK_LANGUAGE_COUNT */
+    RV_STOCK_SETTING_EU_VOLUME_LIMIT, /* 0 Off, 1 On. It moves VOLUME_CEILING. RV_NOT_FOUND on
+                                         an iPod whose Settings lack it */
 };
 /* How many rows Apple's lists hold. */
 enum {
