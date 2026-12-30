@@ -48,7 +48,7 @@ enum Action {
     Monitor {
         watch: bool,
     },
-    Recording,
+    Recording(Option<PathBuf>),
     Diagnose,
     Stress {
         path: String,
@@ -157,7 +157,7 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
     let mut restart = true;
     let mut rest = rest.iter();
     while let Some(arg) = rest.next() {
-        if matches!(command.as_str(), "metrics" | "audio") && arg == "--watch" {
+        if command == "metrics" && arg == "--watch" {
             if options.insert("--watch", "1").is_some() {
                 return Err("Duplicate --watch".into());
             }
@@ -180,7 +180,8 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         }
     }
     let allowed: &[&str] = match command.as_str() {
-        "metrics" | "audio" => &["--watch"],
+        "metrics" => &["--watch"],
+        "recording" => &["--file"],
         "stress" => &["--repeat", "--sequence"],
         "peek" => &["--out", "--symbols"],
         "poke" => &["--symbols"],
@@ -212,10 +213,10 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
     };
     let action = match (command.as_str(), positional.as_slice()) {
         ("info", []) => Action::Info,
-        ("metrics" | "audio", []) => Action::Monitor {
+        ("metrics", []) => Action::Monitor {
             watch: options.contains_key("--watch"),
         },
-        ("recording", []) => Action::Recording,
+        ("recording", []) => Action::Recording(options.get("--file").map(PathBuf::from)),
         ("diagnose", []) => Action::Diagnose,
         ("stress", []) => {
             let sequence = options.get("--sequence").ok_or("stress needs --sequence")?;
@@ -703,6 +704,29 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
     if let Action::Mount | Action::Unmount | Action::Install { .. } = args.action {
         return run_volume(&args, json).map(|()| 0);
     }
+    if let Action::Recording(input) = &args.action {
+        let r = match input {
+            Some(path) => reprise_device::Recording::from_file(&read_bounded(path, 4096)?)?,
+            None => Debugger::open(args.selector)?.recording()?,
+        };
+        if json {
+            print_json(&r)?;
+        } else {
+            let mut out = io::stdout().lock();
+            write!(out, "{}  {} samples", r.state, r.samples)?;
+            if let (Some(levels), Some(boosted)) = (r.levels, r.boosted) {
+                write!(out, "  216/108/36/18 MHz {levels:?}  boosted {boosted}")?;
+            }
+            if let Some(drops) = r.underruns {
+                let minimum = r
+                    .minimum_percent
+                    .map_or_else(|| "n/a".to_string(), |v| format!("{v}%"));
+                write!(out, "  buffer minimum {minimum}  underruns {drops}")?;
+            }
+            writeln!(out)?;
+        }
+        return Ok(0);
+    }
     let symbols = load_symbols(&args.symbols)?;
     if let Action::Screenshot { output }
     | Action::Peek {
@@ -756,14 +780,7 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 sleep(Duration::from_millis(500));
             }
         }
-        Action::Recording => {
-            let r = debugger.recording()?;
-            if json {
-                print_json(&r)?;
-            } else {
-                writeln!(out,"{}  {} samples  216/108/36/18 MHz {:?}  boosted {}  buffer minimum {}  underruns {}",r.state,r.samples,r.levels,r.boosted,r.minimum_percent.map_or_else(||"n/a".to_string(),|v|format!("{v}%")),r.underruns)?;
-            }
-        }
+        Action::Recording(_) => unreachable!(),
         Action::Diagnose => {
             let d = debugger.diagnose()?;
             if json {
@@ -1366,7 +1383,7 @@ mod tests {
     #[test]
     fn commands_parse_positionals_and_their_own_options() {
         assert_eq!(
-            parse_line("audio --watch").unwrap().action,
+            parse_line("metrics --watch").unwrap().action,
             Action::Monitor { watch: true }
         );
         assert_eq!(
@@ -1374,7 +1391,14 @@ mod tests {
             Action::Monitor { watch: false }
         );
         assert_eq!(parse_line("diagnose").unwrap().action, Action::Diagnose);
-        assert_eq!(parse_line("recording").unwrap().action, Action::Recording);
+        assert_eq!(
+            parse_line("recording").unwrap().action,
+            Action::Recording(None)
+        );
+        assert_eq!(
+            parse_line("recording --file sample.json").unwrap().action,
+            Action::Recording(Some("sample.json".into()))
+        );
         assert_eq!(
             parse_line("stress --repeat 3 --sequence Music,Artists,Menu,Menu")
                 .unwrap()

@@ -66,16 +66,20 @@ The wire protocol is in the extension's
 
 ### Performance and diagnostics
 
-With Developer Tools 0.2.0, run `reprise debug metrics --watch` to sample performance,
-memory and audio twice a second. `audio` is an alias. The display switches stay as
+With Developer Tools 0.2.3, run `reprise debug metrics --watch` to sample performance,
+memory and audio twice a second. The display switches stay as
 you set them. Stop with Ctrl-C. The device stops collecting USB metrics after three
 seconds without a request. The buffer minimum covers only the samples received.
 An idle queue can still contain PCM. Underruns count whole buffers filled with silence.
 
-For battery testing, unplug the cable, select Settings > Developer > Record 60s,
-then reconnect after 65 seconds and run `reprise debug recording`. The four counts
-are samples at CPU levels 0 through 3, fastest first. The timer follows the UI
-task and can miss stalls. A restart loses the recording.
+For battery testing, unplug the cable, select Settings > Developer > Record,
+choose the metrics and duration, then select Start. With Location set to Memory,
+reconnect after recording and run `reprise debug recording`. Restarting clears
+the in-memory result. Disk also saves a JSON summary in
+`/Reprise/Data/Extensions/developer-tools/Recordings/`. Read a shared file
+offline with `reprise debug recording --file PATH`. The four CPU counts are
+samples at levels 0 through 3, fastest first. The timer follows the UI task
+and can miss stalls. Unselected metrics appear as null in JSON.
 
 `reprise debug diagnose` reads task and lock records directly while USB responds.
 Reads occur at different times. A saved stack pointer belongs to a switched-out task.

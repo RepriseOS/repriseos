@@ -28,14 +28,35 @@ pub struct Metrics {
     pub governor: u32,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, serde::Deserialize)]
 pub struct Recording {
-    pub state: &'static str,
+    pub state: String,
     pub samples: u32,
-    pub levels: [u32; 4],
+    pub levels: Option<[u32; 4]>,
     pub minimum_percent: Option<u32>,
-    pub underruns: u32,
-    pub boosted: u32,
+    pub underruns: Option<u32>,
+    pub boosted: Option<u32>,
+}
+
+impl Recording {
+    pub fn from_file(bytes: &[u8]) -> Result<Self> {
+        let r: Self =
+            serde_json::from_slice(bytes).map_err(|_| invalid("Invalid recording JSON"))?;
+        if r.state != "complete"
+            || r.samples == 0
+            || (r.levels.is_none() && r.underruns.is_none())
+            || r.levels.is_some() != r.boosted.is_some()
+            || r.boosted.is_some_and(|n| n > r.samples)
+            || r.levels.is_some_and(|counts| {
+                counts.into_iter().map(u64::from).sum::<u64>() != u64::from(r.samples)
+            })
+            || r.minimum_percent
+                .is_some_and(|n| n > 100 || r.underruns.is_none())
+        {
+            return Err(invalid("Invalid recording summary"));
+        }
+        Ok(r)
+    }
 }
 
 #[derive(Debug, Serialize)]
@@ -135,12 +156,12 @@ impl Debugger {
             .get(state as usize)
             .ok_or_else(|| invalid("Invalid recording state"))?;
         Ok(Recording {
-            state,
+            state: state.into(),
             samples,
-            levels: [a, b, c, d],
+            levels: (boosted != u32::MAX).then_some([a, b, c, d]),
             minimum_percent: (samples != 0 && minimum <= 100).then_some(minimum),
-            underruns,
-            boosted,
+            underruns: (underruns != u32::MAX).then_some(underruns),
+            boosted: (boosted != u32::MAX).then_some(boosted),
         })
     }
 

@@ -285,8 +285,8 @@ fn metrics_and_recordings_use_the_device_units() {
     );
     let r = debugger.recording().unwrap();
     assert_eq!(
-        (r.state, r.levels, r.minimum_percent),
-        ("complete", [10, 20, 30, 60], Some(8))
+        (r.state.as_str(), r.levels, r.minimum_percent),
+        ("complete", Some([10, 20, 30, 60]), Some(8))
     );
     let bad = Fake::new(encode::info(64));
     bad.reply(METRICS, vec![0; 56]);
@@ -875,4 +875,26 @@ fn disk_mode_waits_until_info_reports_it() {
     debugger.set_disk_mode(true).unwrap();
     assert_eq!(fake.requests(DISK_MODE)[0].2, 1);
     assert!(debugger.info().disk_mode);
+}
+
+#[test]
+fn saved_recordings_match_usb() {
+    for words_in in [
+        [3, 2, 1, 1, 0, 0, 101, u32::MAX, 1],
+        [3, 2, 0, 0, 0, 0, 42, 0, u32::MAX],
+        [3, 2, 1, 1, 0, 0, 42, 0, 1],
+    ] {
+        let fake = Fake::new(encode::info(64));
+        fake.reply(RECORDING, words(&words_in));
+        let r = fake.debugger().recording().unwrap();
+        let data = serde_json::to_vec(&r).unwrap();
+        let parsed = super::Recording::from_file(&data).unwrap();
+        assert_eq!(parsed.levels.is_some(), words_in[8] != u32::MAX);
+        assert_eq!(parsed.underruns.is_some(), words_in[7] != u32::MAX);
+        assert_eq!(serde_json::to_vec(&parsed).unwrap(), data);
+    }
+    assert!(super::Recording::from_file(
+        br#"{"state":"complete","samples":2,"levels":[1,2,0,0],"boosted":1}"#
+    )
+    .is_err());
 }
