@@ -83,11 +83,26 @@ and can miss stalls. Unselected groups are omitted or null. The command highligh
 intervals with slow frames or underruns. Add `--json` for the full timeline from
 either source. Developer Tools 0.2.3 files still open with summary data only.
 
-Starting with 0.2.5 the device stores only numeric layout IDs. The CLI adds
+Starting with 0.2.5 the device stores numeric layout IDs. The CLI adds
 `screen` and `peak_screen` for known resources from the matching firmware header,
 including when opening older files. Unknown IDs stay numeric. Use the hex ID
 to search `symbols/osos-2.0.5.h` in RepriseOS/reversing. Runtime layouts can
-change between boots.
+change between boots. With the optional SDK 2.74 lookup, Developer Tools
+0.2.6 also saves declared extension screens as `package/screen`.
+
+The CLI shows game entries even without a slow UI frame. In JSON, `game` is
+the Games list title at sample time. With CPU metrics, `game_callback_us` is
+the latest game callback duration rounded up to 100 microseconds. It can
+repeat across samples and misses intervening callbacks. UI frame counts and
+peaks do not measure game rendering. Games do not expose a common level or
+scene identifier.
+
+Developer Tools 0.2.7 can also report the latest named `game_section` and
+`game_units` supplied by an eApp. Arcade uses VM work units for completed
+profiler sections. `vm_function`, `vm_offset` and `vm_native` are the sampled
+function number, bytecode offset and native API slot (-1 outside a native
+call). Use the matching cart build. A short frame may have no VM yield.
+Section and location are interval observations, independent of the UI peak.
 
 For recordings from 0.2.4 and later, compare the peak timestamp with the surrounding
 samples. A pass that updates the picture and takes over 33.3 ms counts as slow.

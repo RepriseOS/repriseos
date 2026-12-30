@@ -31,6 +31,21 @@ struct rv_debug_info {
     const void *heap; /* Apple's MainHeap */
 };
 
+/* API 2.74. Look up a runtime resource from this boot. Returns the declared
+ * screen id and sets *owner to the package id, or NULL for an unknown or
+ * anonymous screen. Both strings belong to the core. */
+#define RV_HAS_DEBUG_SCREEN 1
+const char *(rv_debug_screen)(uint32_t resource, const char **owner);
+
+/* API 2.74. The game task reports a section (name, work units) or an
+ * Arcade location (function, bytecode offset, native slot or -1). With
+ * name NULL and function UINT32_MAX, ask whether to sample. An empty
+ * name clears the last sample on launch. Clear the slot before unload. */
+typedef int (*rv_game_probe)(const char *name, uint32_t units, uint32_t function,
+                             uint32_t offset, int32_t native);
+#define RV_HAS_GAME_PROBE 1
+rv_game_probe volatile *(rv_debug_game_slot)(void);
+
 /* Turns the extension in /Reprise/Extensions/<file>.rvx on or off as Settings >
  * Extensions does. UI task. Returns RV_UNSUPPORTED on a core that does not
  * turn extensions on and off while it runs. */

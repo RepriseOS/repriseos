@@ -751,7 +751,11 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
             }
             writeln!(out)?;
             for (index, t) in r.timeline.iter().enumerate() {
-                if t.slow_frames.unwrap_or(0) == 0 && t.underruns.unwrap_or(0) == 0 {
+                let previous = index.checked_sub(1).map(|i| &r.timeline[i]);
+                let entered_game = t.game.is_some()
+                    && previous.and_then(|row| row.game.as_ref()) != t.game.as_ref();
+                if !entered_game && t.slow_frames.unwrap_or(0) == 0 && t.underruns.unwrap_or(0) == 0
+                {
                     continue;
                 }
                 write!(
@@ -760,7 +764,25 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                     t.time_ms,
                     layout_label(t.screen.as_deref(), t.layout_id)
                 )?;
-                if let Some(previous) = index.checked_sub(1).map(|i| &r.timeline[i]) {
+                if let Some(game) = &t.game {
+                    write!(out, "  game {}", game.escape_debug())?;
+                }
+                if let Some(us) = t.game_callback_us {
+                    write!(out, "  last game callback {:.1} ms", f64::from(us) / 1000.0)?;
+                }
+                if let Some(section) = &t.game_section {
+                    write!(out, "  section {}", section.escape_debug())?;
+                    if let Some(units) = t.game_units {
+                        write!(out, " ({units} units)")?;
+                    }
+                }
+                if let (Some(function), Some(offset)) = (t.vm_function, t.vm_offset) {
+                    write!(out, "  VM function {function} +{offset}")?;
+                    if let Some(native) = t.vm_native.filter(|n| *n >= 0) {
+                        write!(out, "  native {native}")?;
+                    }
+                }
+                if let Some(previous) = previous {
                     if !previous.buttons.is_empty()
                         || previous.wheel_motion
                         || previous.layout_id != t.layout_id

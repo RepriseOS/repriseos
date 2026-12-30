@@ -902,7 +902,7 @@ fn saved_recordings_match_usb() {
 
 #[test]
 fn usb_timeline_pages_match_disk_and_reject_mixed_recordings() {
-    let json=br#"{"state":"complete","samples":1,"levels":[1,0,0,0],"boosted":1,"minimum_percent":6,"underruns":5,"context":{"interval_ms":500},"timeline":[{"time_ms":500,"screen":"Music","layout_id":1,"layout_changes":1,"wheel_motion":true,"buttons":["menu"],"fps":20,"frames":10,"slow_frames":1,"max_frame_us":42000,"peak_at_ms":450,"peak_screen":"Music","peak_layout_id":1,"cpu_percent":90,"mhz":216,"boost":true,"music_active":true,"sample_rate":44100,"underruns":5,"buffer_percent":6}]}"#;
+    let json=br#"{"state":"complete","samples":1,"levels":[1,0,0,0],"boosted":1,"minimum_percent":6,"underruns":5,"context":{"interval_ms":500},"timeline":[{"time_ms":500,"screen":"example/list","game":"Example","game_callback_us":1200,"game_section":"physics","game_units":19,"vm_function":2,"vm_offset":7,"vm_native":-1,"layout_id":1,"layout_changes":1,"wheel_motion":true,"buttons":["menu"],"fps":20,"frames":10,"slow_frames":1,"max_frame_us":42000,"peak_at_ms":450,"peak_screen":"Music","peak_layout_id":1,"cpu_percent":90,"mhz":216,"boost":true,"music_active":true,"sample_rate":44100,"underruns":5,"buffer_percent":6}]}"#;
     for different in [false, true] {
         let mut info = encode::info(4096);
         info[56] |= 16;

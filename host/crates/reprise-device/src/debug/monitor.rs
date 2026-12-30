@@ -47,6 +47,20 @@ pub struct RecordingInterval {
     pub time_ms: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub screen: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_callback_us: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_section: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_units: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vm_function: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vm_offset: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vm_native: Option<i32>,
     pub layout_id: u32,
     pub layout_changes: u32,
     pub wheel_motion: bool,
@@ -245,7 +259,8 @@ impl Debugger {
         if state == "complete" && self.info.recording_timeline {
             let mut json = Vec::new();
             let mut generation = None;
-            for page in 1..=128 {
+            // 640 samples at four rows per page.
+            for page in 1..=160 {
                 let b = self.read_reply(RECORDING, page, 4096)?;
                 if b.len() < 12 {
                     return Err(invalid("Short recording page"));
@@ -256,6 +271,9 @@ impl Debugger {
                 }
                 if n == 0 || n as usize > b.len() - 12 || last > 1 {
                     return Err(invalid("Invalid recording page"));
+                }
+                if json.len() + n as usize > Recording::MAX_BYTES {
+                    return Err(invalid("Recording too large"));
                 }
                 json.extend_from_slice(&b[12..12 + n as usize]);
                 if last == 1 {
