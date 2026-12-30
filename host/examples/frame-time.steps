@@ -1,0 +1,14 @@
+# Start with Frame Time off. Show Overlay must be on to see the graph.
+goto Settings/Developer/Overlay
+expect-title Overlay
+focus Frame Time
+expect-value Frame Time = Off
+press select
+expect-value Frame Time = On
+scroll -3
+scroll 3
+metrics after scrolling
+focus Frame Time
+expect-value Frame Time = On
+press select
+expect-value Frame Time = Off

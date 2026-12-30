@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+mod stress;
+
 use super::{
     ensure_new_output, parse_selector, print_json, read_bounded, volume, write_new_output,
     CliResult,
@@ -51,7 +53,7 @@ enum Action {
     Recording(Option<PathBuf>),
     Diagnose,
     Stress {
-        path: String,
+        plan: stress::Plan,
         repeat: u32,
     },
     Info,
@@ -182,7 +184,7 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
     let allowed: &[&str] = match command.as_str() {
         "metrics" => &["--watch"],
         "recording" => &["--file"],
-        "stress" => &["--repeat", "--sequence"],
+        "stress" => &["--repeat", "--sequence", "--script"],
         "peek" => &["--out", "--symbols"],
         "poke" => &["--symbols"],
         "heap" => &["--watch"],
@@ -218,8 +220,19 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         },
         ("recording", []) => Action::Recording(options.get("--file").map(PathBuf::from)),
         ("diagnose", []) => Action::Diagnose,
+        ("stress", []) if options.contains_key("--script") => {
+            if options.contains_key("--sequence") {
+                return Err("Choose --script or --sequence".into());
+            }
+            Action::Stress {
+                plan: stress::Plan::Script(options["--script"].into()),
+                repeat: positive("--repeat", 1)?,
+            }
+        }
         ("stress", []) => {
-            let sequence = options.get("--sequence").ok_or("stress needs --sequence")?;
+            let sequence = options
+                .get("--sequence")
+                .ok_or("stress needs --sequence or --script")?;
             let mut labels: Vec<_> = sequence.split(',').map(str::trim).collect();
             while labels.last() == Some(&"Menu") {
                 labels.pop();
@@ -234,7 +247,7 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
                 );
             }
             Action::Stress {
-                path: labels.join("/"),
+                plan: stress::Plan::Path(labels.join("/")),
                 repeat: positive("--repeat", 1)?,
             }
         }
@@ -706,7 +719,10 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
     }
     if let Action::Recording(input) = &args.action {
         let r = match input {
-            Some(path) => reprise_device::Recording::from_file(&read_bounded(path, 4096)?)?,
+            Some(path) => reprise_device::Recording::from_file(&read_bounded(
+                path,
+                reprise_device::Recording::MAX_BYTES,
+            )?)?,
             None => Debugger::open(args.selector)?.recording()?,
         };
         if json {
@@ -724,9 +740,73 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 write!(out, "  buffer minimum {minimum}  underruns {drops}")?;
             }
             writeln!(out)?;
+            for (index, t) in r.timeline.iter().enumerate() {
+                if t.slow_frames.unwrap_or(0) == 0 && t.underruns.unwrap_or(0) == 0 {
+                    continue;
+                }
+                write!(out, "{:>7} ms  {}", t.time_ms, t.screen.escape_default())?;
+                if t.screen == "Other" {
+                    write!(out, " ({:#x})", t.layout_id)?;
+                }
+                if let Some(previous) = index.checked_sub(1).map(|i| &r.timeline[i]) {
+                    if !previous.buttons.is_empty()
+                        || previous.wheel_motion
+                        || previous.layout_id != t.layout_id
+                        || previous.layout_changes > 0
+                    {
+                        write!(
+                            out,
+                            "  [previous {} ms  {} ({:#x})",
+                            previous.time_ms,
+                            previous.screen.escape_default(),
+                            previous.layout_id
+                        )?;
+                        if previous.wheel_motion {
+                            write!(out, "  wheel")?;
+                        }
+                        if !previous.buttons.is_empty() {
+                            write!(out, "  {}", previous.buttons.join(",").escape_default())?;
+                        }
+                        write!(out, "]")?;
+                    }
+                }
+                if let Some(peak) = t.max_frame_us.filter(|_| t.slow_frames.unwrap_or(0) > 0) {
+                    write!(
+                        out,
+                        "  {} slow  peak {:.1} ms at {} ms on {}  {} FPS  {} MHz  CPU {}%",
+                        t.slow_frames.unwrap_or(0),
+                        f64::from(peak) / 1000.0,
+                        t.peak_at_ms.unwrap_or(t.time_ms),
+                        t.peak_screen.as_ref().unwrap_or(&t.screen).escape_default(),
+                        t.fps.unwrap_or(0),
+                        t.mhz.unwrap_or(0),
+                        t.cpu_percent.unwrap_or(0)
+                    )?;
+                }
+                if t.wheel_motion {
+                    write!(out, "  wheel")?;
+                }
+                if !t.buttons.is_empty() {
+                    write!(out, "  buttons {}", t.buttons.join(",").escape_default())?;
+                }
+                if t.layout_changes > 0 {
+                    write!(out, "  {} layout changes", t.layout_changes)?;
+                }
+                if let Some(fill) = t.buffer_percent {
+                    write!(out, "  buffer {fill}%")?;
+                }
+                if let Some(drops) = t.underruns.filter(|v| *v > 0) {
+                    write!(out, "  +{drops} underruns")?;
+                }
+                writeln!(out)?;
+            }
         }
         return Ok(0);
     }
+    let script = match &args.action {
+        Action::Stress { plan, .. } => Some(plan.load()?),
+        _ => None,
+    };
     let symbols = load_symbols(&args.symbols)?;
     if let Action::Screenshot { output }
     | Action::Peek {
@@ -815,14 +895,15 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 }
             }
         }
-        Action::Stress { path, repeat } => {
+        Action::Stress { repeat, .. } => {
+            let script = script.expect("stress plan loaded before opening USB");
             debugger.goto("")?;
             let before = debugger.heap()?;
             let initial = debugger.underruns()?;
             let mut expected = None;
             for iteration in 1..=repeat {
-                let (_, screen) = debugger
-                    .goto(&path)
+                let (screen, checkpoints) = script
+                    .run(&mut debugger)
                     .map_err(|e| format!("Iteration {iteration}: {e}"))?;
                 if expected.get_or_insert(screen.title.clone()) != &screen.title {
                     return Err(format!(
@@ -841,11 +922,15 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 if json {
                     serde_json::to_writer(
                         &mut out,
-                        &serde_json::json!({"iteration":iteration,"title":screen.title,"growth":growth,"heap":heap,"underruns":drops,"stack_used":stack}),
+                        &serde_json::json!({"iteration":iteration,"checkpoints":checkpoints,"title":screen.title,"growth":growth,"heap":heap,"underruns":drops,"stack_used":stack}),
                     )?;
                     writeln!(out)?;
                 } else {
                     writeln!(out,"{iteration}/{repeat} {}  free {}  growth {growth:+}  stack {stack}  underruns {drops}",screen.title,heap.free)?;
+                    for point in checkpoints {
+                        let m = point.metrics;
+                        writeln!(out,"  {}  {} FPS  MAX {:.1} ms  {} MHz  CPU {}%  free {} bytes  underruns {}",point.name,m.fps,f64::from(m.max_us)/1000.0,m.mhz,m.cpu_percent,m.free,m.underruns)?;
+                    }
                     for e in heap.extensions {
                         let old = before
                             .extensions
@@ -1404,11 +1489,12 @@ mod tests {
                 .unwrap()
                 .action,
             Action::Stress {
-                path: "Music/Artists".into(),
+                plan: stress::Plan::Path("Music/Artists".into()),
                 repeat: 3
             }
         );
         for line in [
+            "stress --script x --sequence Music",
             "stress --sequence Menu",
             "stress --sequence Music,,Artists",
             "stress --sequence Music --repeat 0",

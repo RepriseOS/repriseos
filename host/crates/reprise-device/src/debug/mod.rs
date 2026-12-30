@@ -7,7 +7,7 @@
 
 mod display;
 mod monitor;
-pub use monitor::{Diagnostics, Metrics, Recording, Resource, Task};
+pub use monitor::{Diagnostics, Metrics, Recording, RecordingInterval, Resource, Task};
 mod protocol;
 mod screen;
 mod symbols;
@@ -711,6 +711,15 @@ impl Debugger {
             steps.push(format!("select '{label}' -> '{}'", screen.title));
         }
         Ok((steps, screen))
+    }
+
+    /// Highlight a named row on the current list without selecting it.
+    pub fn focus(&mut self, label: &str) -> Result<Screen> {
+        let screen = self.screen()?;
+        if screen.state != "list" || screen.selected.is_none() {
+            return Err(invalid("Focus requires a list with a visible selection"));
+        }
+        self.scroll_to(label, &mut Vec::new())
     }
 
     fn scroll_to(&mut self, label: &str, steps: &mut Vec<String>) -> Result<Screen> {

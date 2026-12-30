@@ -189,6 +189,7 @@ fn info_reply_is_parsed_and_checked() {
             clock_hz: 1_000_000,
             disk_mode: false,
             disk_busy: None,
+            recording_timeline: false,
         }
     );
     put32(&mut b, 56, 1);
@@ -897,4 +898,34 @@ fn saved_recordings_match_usb() {
         br#"{"state":"complete","samples":2,"levels":[1,2,0,0],"boosted":1}"#
     )
     .is_err());
+}
+
+#[test]
+fn usb_timeline_pages_match_disk_and_reject_mixed_recordings() {
+    let json=br#"{"state":"complete","samples":1,"levels":[1,0,0,0],"boosted":1,"minimum_percent":6,"underruns":5,"context":{"interval_ms":500},"timeline":[{"time_ms":500,"screen":"Music","layout_id":1,"layout_changes":1,"wheel_motion":true,"buttons":["menu"],"fps":20,"frames":10,"slow_frames":1,"max_frame_us":42000,"peak_at_ms":450,"peak_screen":"Music","peak_layout_id":1,"cpu_percent":90,"mhz":216,"boost":true,"music_active":true,"sample_rate":44100,"underruns":5,"buffer_percent":6}]}"#;
+    for different in [false, true] {
+        let mut info = encode::info(4096);
+        info[56] |= 16;
+        let fake = Fake::new(info);
+        fake.reply(RECORDING, words(&[3, 1, 1, 0, 0, 0, 6, 5, 1]));
+        for (i, chunk) in [&json[..120], &json[120..]].into_iter().enumerate() {
+            let mut b = words(&[
+                if different { i as u32 } else { 0 },
+                chunk.len() as u32,
+                i as u32,
+            ]);
+            b.extend_from_slice(chunk);
+            b.extend_from_slice(&[0; 4]);
+            fake.reply(RECORDING, b);
+        }
+        let r = fake.debugger().recording();
+        if different {
+            assert!(r.is_err());
+        } else {
+            assert_eq!(
+                serde_json::to_value(r.unwrap()).unwrap(),
+                serde_json::from_slice::<serde_json::Value>(json).unwrap()
+            );
+        }
+    }
 }

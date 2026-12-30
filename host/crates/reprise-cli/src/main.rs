@@ -77,6 +77,7 @@ Usage:
     recording [--file PATH]  Read the latest USB summary or a saved JSON file
     diagnose              Task states, saved stack pointers and resource contention
     stress --sequence LABEL,LABEL [--repeat N]   Open submenus and return to main
+    stress --script FILE [--repeat N]            Run feature steps and check results
     stack [refill]
     fault undefined|abort|data
     reset

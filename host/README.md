@@ -66,7 +66,7 @@ The wire protocol is in the extension's
 
 ### Performance and diagnostics
 
-With Developer Tools 0.2.3, run `reprise debug metrics --watch` to sample performance,
+With Developer Tools 0.2.4, run `reprise debug metrics --watch` to sample performance,
 memory and audio twice a second. The display switches stay as
 you set them. Stop with Ctrl-C. The device stops collecting USB metrics after three
 seconds without a request. The buffer minimum covers only the samples received.
@@ -79,7 +79,15 @@ the in-memory result. Disk also saves a JSON summary in
 `/Reprise/Data/Extensions/developer-tools/Recordings/`. Read a shared file
 offline with `reprise debug recording --file PATH`. The four CPU counts are
 samples at levels 0 through 3, fastest first. The timer follows the UI task
-and can miss stalls. Unselected metrics appear as null in JSON.
+and can miss stalls. Unselected groups are omitted or null. The command highlights
+intervals with slow frames or underruns. Add `--json` for the full timeline from
+either source. Developer Tools 0.2.3 files still open with summary data only.
+
+For recordings from 0.2.4, compare the peak timestamp with the surrounding
+samples. A pass that updates the picture and takes over 33.3 ms counts as slow.
+An idle screen at zero FPS produces no slow frames. Input, layout, CPU, music
+and buffer state help explain a spike, but an interval can include several
+actions. An underrun counts one silent buffer, not necessarily an audible glitch.
 
 `reprise debug diagnose` reads task and lock records directly while USB responds.
 Reads occur at different times. A saved stack pointer belongs to a switched-out task.
@@ -90,6 +98,31 @@ from the main menu and returns there each time. Use submenu labels only, since
 selecting a setting or an action can change the device. Growth is the change in
 heap usage since the initial main menu, including caches. Use `--json` for one
 record per iteration with extension allocations, UI stack use and underrun changes.
+
+For a feature test, run `reprise debug stress --script examples/frame-time.steps --repeat 3`
+from the host directory. The example expects Frame Time off. It enables the
+graph, scrolls, collects metrics and turns the graph off again. The script runs
+on the connected iPod. Check its actions before running it. A failure stops at
+that step without automatically reverting settings.
+
+Write one step per line. Blank lines and lines beginning with `#` are ignored.
+Each iteration starts and ends at the main menu.
+
+| Step | Effect |
+|---|---|
+| `goto Settings/Developer/Overlay` | Navigate by submenu labels from the main menu |
+| `focus Frame Time` | Highlight a list row without activating it |
+| `press select` | Send one press of select, menu, play, previous or next |
+| `scroll -3` | Inject three wheel movements upward |
+| `wait 500` | Wait 500 ms |
+| `expect-title Overlay` | Check the title |
+| `expect-value Frame Time = On` | Check a visible row value |
+| `expect-text Boost` | Check a visible label, preview or canvas string |
+| `metrics after scrolling` | Save a named metrics snapshot in the iteration output |
+
+Checks wait up to three seconds for a match. Use `focus` and `press select`
+for controls with side effects. Keep `goto` for menus because it retries
+navigation when the screen looks unchanged.
 
 The debugger addresses and offsets in
 `crates/reprise-device/src/debug/symbols.rs` come from the firmware header.

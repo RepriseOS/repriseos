@@ -129,6 +129,7 @@ pub struct Info {
     /// Whether a one-time mount is open, or a computer has the disk, or the
     /// iPod loads its library after. None from USB Debug before 0.3.0.
     pub disk_busy: Option<bool>,
+    pub recording_timeline: bool,
 }
 
 /// INFO stalls or answers garbage while the extension or Debugging is off.
@@ -171,6 +172,7 @@ impl Info {
             },
             clock_hz: u32_at(b, 48),
             disk_mode: u32_at(b, 56) & 1 != 0,
+            recording_timeline: u32_at(b, 56) & 16 != 0,
             disk_busy: (u32_at(b, 56) & 8 != 0).then(|| u32_at(b, 56) & 6 != 0),
         })
     }

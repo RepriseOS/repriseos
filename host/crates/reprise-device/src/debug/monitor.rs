@@ -36,9 +36,52 @@ pub struct Recording {
     pub minimum_percent: Option<u32>,
     pub underruns: Option<u32>,
     pub boosted: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub timeline: Vec<RecordingInterval>,
+}
+
+#[derive(Debug, Serialize, serde::Deserialize)]
+pub struct RecordingInterval {
+    pub time_ms: u32,
+    pub screen: String,
+    pub layout_id: u32,
+    pub layout_changes: u32,
+    pub wheel_motion: bool,
+    pub buttons: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fps: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frames: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub slow_frames: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_frame_us: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peak_at_ms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peak_screen: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub peak_layout_id: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cpu_percent: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mhz: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boost: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub music_active: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sample_rate: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub underruns: Option<u32>,
+    pub buffer_percent: Option<u32>,
 }
 
 impl Recording {
+    pub const MAX_BYTES: usize = 512 * 1024;
+
     pub fn from_file(bytes: &[u8]) -> Result<Self> {
         let r: Self =
             serde_json::from_slice(bytes).map_err(|_| invalid("Invalid recording JSON"))?;
@@ -54,6 +97,22 @@ impl Recording {
                 .is_some_and(|n| n > 100 || r.underruns.is_none())
         {
             return Err(invalid("Invalid recording summary"));
+        }
+        if r.context.is_none() && r.timeline.is_empty() {
+            return Ok(r);
+        }
+        if !r.context.as_ref().is_some_and(serde_json::Value::is_object)
+            || r.timeline.len() != r.samples as usize
+            || r.timeline.windows(2).any(|w| w[0].time_ms > w[1].time_ms)
+            || r.timeline.iter().any(|t| {
+                t.buffer_percent.is_some_and(|v| v > 100)
+                    || t.peak_at_ms.is_some_and(|v| v > t.time_ms)
+                    || t.slow_frames > t.frames
+                    || t.fps.is_some() != r.levels.is_some()
+                    || t.underruns.is_some() != r.underruns.is_some()
+            })
+        {
+            return Err(invalid("Invalid recording timeline"));
         }
         Ok(r)
     }
@@ -155,7 +214,35 @@ impl Debugger {
         let state = *["idle", "waiting", "recording", "complete"]
             .get(state as usize)
             .ok_or_else(|| invalid("Invalid recording state"))?;
+        if state == "complete" && self.info.recording_timeline {
+            let mut json = Vec::new();
+            let mut generation = None;
+            for page in 1..=128 {
+                let b = self.read_reply(RECORDING, page, 4096)?;
+                if b.len() < 12 {
+                    return Err(invalid("Short recording page"));
+                }
+                let [id, n, last] = words(&b[..12], "recording page")?;
+                if generation.replace(id).is_some_and(|old| old != id) {
+                    return Err(invalid("Recording changed during transfer"));
+                }
+                if n == 0 || n as usize > b.len() - 12 || last > 1 {
+                    return Err(invalid("Invalid recording page"));
+                }
+                json.extend_from_slice(&b[12..12 + n as usize]);
+                if last == 1 {
+                    let r = Recording::from_file(&json)?;
+                    if r.samples != samples || r.timeline.is_empty() {
+                        return Err(invalid("Incomplete recording transfer"));
+                    }
+                    return Ok(r);
+                }
+            }
+            return Err(invalid("Recording too large"));
+        }
         Ok(Recording {
+            context: None,
+            timeline: Vec::new(),
             state: state.into(),
             samples,
             levels: (boosted != u32::MAX).then_some([a, b, c, d]),
