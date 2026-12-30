@@ -723,6 +723,28 @@ fn layout_label(name: Option<&str>, id: u32) -> String {
     }
 }
 
+fn show_recording_interval(
+    row: &reprise_device::RecordingInterval,
+    previous: Option<&reprise_device::RecordingInterval>,
+) -> bool {
+    if row.slow_frames.unwrap_or(0) > 0 || row.underruns.unwrap_or(0) > 0 {
+        return true;
+    }
+
+    previous
+        .filter(|previous| previous.game == row.game)
+        .map_or_else(
+            || row.game.is_some() || row.game_section.is_some() || row.vm_function.is_some(),
+            |previous| {
+                (row.game_callback_us.is_some() && previous.game_callback_us.is_none())
+                    || (row.game_section.is_some() && row.game_section != previous.game_section)
+                    || (row.vm_function.is_some()
+                        && (row.vm_function, row.vm_offset, row.vm_native)
+                            != (previous.vm_function, previous.vm_offset, previous.vm_native))
+            },
+        )
+}
+
 pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
     if let Action::Mount | Action::Unmount | Action::Install { .. } = args.action {
         return run_volume(&args, json).map(|()| 0);
@@ -752,10 +774,7 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
             writeln!(out)?;
             for (index, t) in r.timeline.iter().enumerate() {
                 let previous = index.checked_sub(1).map(|i| &r.timeline[i]);
-                let entered_game = t.game.is_some()
-                    && previous.and_then(|row| row.game.as_ref()) != t.game.as_ref();
-                if !entered_game && t.slow_frames.unwrap_or(0) == 0 && t.underruns.unwrap_or(0) == 0
-                {
+                if !show_recording_interval(t, previous) {
                     continue;
                 }
                 write!(
@@ -1499,6 +1518,28 @@ mod tests {
 
     fn parse_line(s: &str) -> Result<Args, String> {
         parse(&s.split_whitespace().map(String::from).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn recording_summary_includes_new_game_markers_without_a_slow_frame() {
+        let row = || {
+            serde_json::json!({
+                "time_ms": 500, "game": "Cube", "layout_id": 1,
+                "layout_changes": 0, "wheel_motion": false, "buttons": [],
+            })
+        };
+        let start = serde_json::from_value(row()).unwrap();
+        let mut sample = row();
+        sample["game_section"] = serde_json::json!("cube.draw");
+        let section = serde_json::from_value(sample.clone()).unwrap();
+        assert!(show_recording_interval(&section, Some(&start)));
+        assert!(!show_recording_interval(&section, Some(&section)));
+
+        sample["vm_function"] = serde_json::json!(4);
+        sample["vm_offset"] = serde_json::json!(12);
+        let location = serde_json::from_value(sample).unwrap();
+        assert!(show_recording_interval(&location, Some(&section)));
+        assert!(!show_recording_interval(&location, Some(&location)));
     }
 
     #[test]

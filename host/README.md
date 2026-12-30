@@ -90,7 +90,9 @@ to search `symbols/osos-2.0.5.h` in RepriseOS/reversing. Runtime layouts can
 change between boots. With the optional SDK 2.74 lookup, Developer Tools
 0.2.6 also saves declared extension screens as `package/screen`.
 
-The CLI shows game entries even without a slow UI frame. In JSON, `game` is
+The text report shows game entry, the first available callback time, new section
+names and changes in VM location even when there's no slow UI frame. JSON
+includes every sampled row. The `game` field is
 the Games list title at sample time. With CPU metrics, `game_callback_us` is
 the latest game callback duration rounded up to 100 microseconds. It can
 repeat across samples and misses intervening callbacks. UI frame counts and
@@ -99,7 +101,7 @@ scene identifier.
 
 Developer Tools 0.2.7 can also report the latest named `game_section` and
 `game_units` supplied by an eApp. Arcade uses VM work units for completed
-profiler sections. `vm_function`, `vm_offset` and `vm_native` are the sampled
+profiler sections for carts launched after arming a CPU recording. `vm_function`, `vm_offset` and `vm_native` are the sampled
 function number, bytecode offset and native API slot (-1 outside a native
 call). Use the matching cart build. A short frame may have no VM yield.
 Section and location are interval observations, independent of the UI peak.
@@ -115,8 +117,9 @@ Reads occur at different times. A saved stack pointer belongs to a switched-out 
 Lock conflicts are cumulative. A single snapshot cannot establish a deadlock.
 
 `reprise debug stress --sequence Music,Artists --repeat 10` opens those submenus
-from the main menu and returns there each time. Use submenu labels only, since
-selecting a setting or an action can change the device. Growth is the change in
+from the main menu and returns there each time. The Hold switch must be off for
+the iPod to accept injected keys. Use submenu labels only, since selecting a
+setting or an action can change the device. Growth is the change in
 heap usage since the initial main menu, including caches. Use `--json` for one
 record per iteration with extension allocations, UI stack use and underrun changes.
 
