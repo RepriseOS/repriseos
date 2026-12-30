@@ -80,6 +80,17 @@ def generate(header):
     for source, name in NAMES.items():
         kind = "u32" if source.startswith("ADDR_") else "usize"
         lines.append(f"pub(super) const {name}: {kind} = {defines[source]};")
+    layouts = {
+        int(value, 16): name
+        for name, value in defines.items()
+        if name.startswith("RES_") and re.search(r"_(Screen|Layout)(_|$)", name)
+    }
+    lines.extend(
+        ["", "#[rustfmt::skip]", "pub(super) const LAYOUTS: &[(u32, &str)] = &["]
+    )
+    for layout, name in sorted(layouts.items()):
+        lines.append(f'    (0x{layout:08x}, "{name}"),')
+    lines.append("];")
     return "\n".join(lines) + "\n"
 
 

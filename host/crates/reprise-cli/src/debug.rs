@@ -713,6 +713,16 @@ fn run_volume(args: &Args, json: bool) -> CliResult<()> {
     Ok(())
 }
 
+fn layout_label(name: Option<&str>, id: u32) -> String {
+    match name {
+        Some(name) => format!(
+            "{} ({id:#010x})",
+            name.strip_prefix("RES_").unwrap_or(name).escape_default()
+        ),
+        None => format!("{id:#010x}"),
+    }
+}
+
 pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
     if let Action::Mount | Action::Unmount | Action::Install { .. } = args.action {
         return run_volume(&args, json).map(|()| 0);
@@ -744,10 +754,12 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                 if t.slow_frames.unwrap_or(0) == 0 && t.underruns.unwrap_or(0) == 0 {
                     continue;
                 }
-                write!(out, "{:>7} ms  {}", t.time_ms, t.screen.escape_default())?;
-                if t.screen == "Other" {
-                    write!(out, " ({:#x})", t.layout_id)?;
-                }
+                write!(
+                    out,
+                    "{:>7} ms  {}",
+                    t.time_ms,
+                    layout_label(t.screen.as_deref(), t.layout_id)
+                )?;
                 if let Some(previous) = index.checked_sub(1).map(|i| &r.timeline[i]) {
                     if !previous.buttons.is_empty()
                         || previous.wheel_motion
@@ -756,10 +768,9 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                     {
                         write!(
                             out,
-                            "  [previous {} ms  {} ({:#x})",
+                            "  [previous {} ms  {}",
                             previous.time_ms,
-                            previous.screen.escape_default(),
-                            previous.layout_id
+                            layout_label(previous.screen.as_deref(), previous.layout_id)
                         )?;
                         if previous.wheel_motion {
                             write!(out, "  wheel")?;
@@ -777,7 +788,10 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
                         t.slow_frames.unwrap_or(0),
                         f64::from(peak) / 1000.0,
                         t.peak_at_ms.unwrap_or(t.time_ms),
-                        t.peak_screen.as_ref().unwrap_or(&t.screen).escape_default(),
+                        layout_label(
+                            t.peak_screen.as_deref(),
+                            t.peak_layout_id.unwrap_or(t.layout_id)
+                        ),
                         t.fps.unwrap_or(0),
                         t.mhz.unwrap_or(0),
                         t.cpu_percent.unwrap_or(0)

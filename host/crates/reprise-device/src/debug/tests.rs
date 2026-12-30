@@ -929,3 +929,22 @@ fn usb_timeline_pages_match_disk_and_reject_mixed_recordings() {
         }
     }
 }
+
+#[test]
+fn recording_resolves_only_known_layouts_for_its_firmware() {
+    assert!(LAYOUTS.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    let name = "RES_CoverFlow_Screen_Default";
+    let id = LAYOUTS.iter().find(|(_, n)| *n == name).unwrap().0;
+    let firmware = &crate::firmware::current().inputs["osos.bin"].sha256[..8];
+    let mut source = serde_json::json!({"state":"complete","samples":1,"underruns":0,
+        "context":{"firmware_id":firmware},
+        "timeline":[{"time_ms":0,"layout_id":id,"layout_changes":0,"wheel_motion":false,
+          "buttons":[],"underruns":0,"peak_layout_id":0,"peak_screen":"Other"}]});
+    for expected in [Some(name), None] {
+        let r = Recording::from_file(&serde_json::to_vec(&source).unwrap()).unwrap();
+        assert_eq!(r.timeline[0].screen.as_deref(), expected);
+        assert!(r.timeline[0].peak_screen.is_none());
+        assert_eq!(r.timeline[0].layout_id, id);
+        source["context"]["firmware_id"] = "different".into();
+    }
+}

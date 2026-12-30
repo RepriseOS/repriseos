@@ -83,7 +83,13 @@ and can miss stalls. Unselected groups are omitted or null. The command highligh
 intervals with slow frames or underruns. Add `--json` for the full timeline from
 either source. Developer Tools 0.2.3 files still open with summary data only.
 
-For recordings from 0.2.4, compare the peak timestamp with the surrounding
+Starting with 0.2.5 the device stores only numeric layout IDs. The CLI adds
+`screen` and `peak_screen` for known resources from the matching firmware header,
+including when opening older files. Unknown IDs stay numeric. Use the hex ID
+to search `symbols/osos-2.0.5.h` in RepriseOS/reversing. Runtime layouts can
+change between boots.
+
+For recordings from 0.2.4 and later, compare the peak timestamp with the surrounding
 samples. A pass that updates the picture and takes over 33.3 ms counts as slow.
 An idle screen at zero FPS produces no slow frames. Input, layout, CPU, music
 and buffer state help explain a spike, but an interval can include several

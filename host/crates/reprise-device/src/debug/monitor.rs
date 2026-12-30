@@ -45,7 +45,8 @@ pub struct Recording {
 #[derive(Debug, Serialize, serde::Deserialize)]
 pub struct RecordingInterval {
     pub time_ms: u32,
-    pub screen: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub screen: Option<String>,
     pub layout_id: u32,
     pub layout_changes: u32,
     pub wheel_motion: bool,
@@ -79,11 +80,24 @@ pub struct RecordingInterval {
     pub buffer_percent: Option<u32>,
 }
 
+fn resolve_screen(name: &mut Option<String>, id: u32, matching_firmware: bool) {
+    if matching_firmware {
+        if let Ok(index) = LAYOUTS.binary_search_by_key(&id, |(key, _)| *key) {
+            *name = Some(LAYOUTS[index].1.to_owned());
+            return;
+        }
+    }
+    // Older reports called every unrecognised layout "Other".
+    if name.as_deref() == Some("Other") {
+        *name = None;
+    }
+}
+
 impl Recording {
     pub const MAX_BYTES: usize = 512 * 1024;
 
     pub fn from_file(bytes: &[u8]) -> Result<Self> {
-        let r: Self =
+        let mut r: Self =
             serde_json::from_slice(bytes).map_err(|_| invalid("Invalid recording JSON"))?;
         if r.state != "complete"
             || r.samples == 0
@@ -113,6 +127,20 @@ impl Recording {
             })
         {
             return Err(invalid("Invalid recording timeline"));
+        }
+        // A runtime layout ID can change between boots. Never infer a name
+        // from the preceding screen or from another firmware's resource table.
+        let firmware = &crate::firmware::current().inputs["osos.bin"].sha256[..8];
+        let matches = r
+            .context
+            .as_ref()
+            .and_then(|c| c["firmware_id"].as_str())
+            .is_some_and(|id| id.eq_ignore_ascii_case(firmware));
+        for row in &mut r.timeline {
+            resolve_screen(&mut row.screen, row.layout_id, matches);
+            if let Some(id) = row.peak_layout_id {
+                resolve_screen(&mut row.peak_screen, id, matches);
+            }
         }
         Ok(r)
     }
