@@ -204,4 +204,66 @@ void (rv_usb_close)(rv_extension_handle self);
  * than RV_USB_TRANSFER_BYTES. Any task. */
 int (rv_usb_submit)(rv_extension_handle self, struct rv_usb_transfer *transfer);
 
+/* What a computer's disk command does, from the command block of
+ * RV_SITE_USBMSC_ProcessCommandBlockWrapper_call. `first` and `count` are the
+ * blocks of a write, 0 otherwise. A block has 4096 bytes and block 0 is the
+ * start of the disk, not of the music partition. OTHER may change the disk in
+ * a way they do not describe, such as an erase. Any context. */
+enum rv_usb_disk_command { RV_USB_DISK_READS, RV_USB_DISK_WRITES, RV_USB_DISK_OTHER };
+
+static inline uint32_t rv_usb_big_endian(const uint8_t *p, uint32_t bytes)
+{
+    uint32_t value = 0;
+    while (bytes--)
+        value = value << 8 | *p++;
+    return value;
+}
+
+static inline enum rv_usb_disk_command rv_usb_disk_command(const uint8_t *cbw, uint32_t *first,
+                                                           uint32_t *count)
+{
+    const uint8_t *c = cbw + 15; /* the SCSI command */
+    *first = *count = 0;
+    switch (c[0]) {
+    case 0x0a: /* WRITE(6): a count of 0 is 256 blocks */
+        *first = rv_usb_big_endian(c + 1, 3) & 0x1fffff;
+        *count = c[4] ? c[4] : 256;
+        return RV_USB_DISK_WRITES;
+    case 0x2a: /* WRITE(10) */
+    case 0x2e: /* WRITE AND VERIFY(10) */
+        *first = rv_usb_big_endian(c + 2, 4);
+        *count = rv_usb_big_endian(c + 7, 2);
+        return RV_USB_DISK_WRITES;
+    case 0xaa: /* WRITE(12) */
+        *first = rv_usb_big_endian(c + 2, 4);
+        *count = rv_usb_big_endian(c + 6, 4);
+        return RV_USB_DISK_WRITES;
+    case 0x8a: /* WRITE(16) */
+        if (rv_usb_big_endian(c + 2, 4))
+            return RV_USB_DISK_OTHER;
+        *first = rv_usb_big_endian(c + 6, 4);
+        *count = rv_usb_big_endian(c + 10, 4);
+        return RV_USB_DISK_WRITES;
+    case 0x00: /* TEST UNIT READY */
+    case 0x03: /* REQUEST SENSE */
+    case 0x12: /* INQUIRY */
+    case 0x1a: /* MODE SENSE(6) */
+    case 0x1b: /* START STOP UNIT */
+    case 0x1e: /* PREVENT ALLOW MEDIUM REMOVAL */
+    case 0x23: /* READ FORMAT CAPACITIES */
+    case 0x25: /* READ CAPACITY(10) */
+    case 0x28: /* READ(10) */
+    case 0x2f: /* VERIFY(10) */
+    case 0x35: /* SYNCHRONIZE CACHE(10) */
+    case 0x5a: /* MODE SENSE(10) */
+    case 0x88: /* READ(16) */
+    case 0x9e: /* READ CAPACITY(16) */
+    case 0xa0: /* REPORT LUNS */
+    case 0xa8: /* READ(12) */
+        return RV_USB_DISK_READS;
+    default:
+        return RV_USB_DISK_OTHER;
+    }
+}
+
 #endif

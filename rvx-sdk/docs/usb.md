@@ -30,6 +30,26 @@ The callback may select at once, for a fixed preference, or open a dialog and se
 
 `rv_usb_hold_disk(self, 1)` keeps the disk on the iPod for every computer. Developer Tools uses it for its Disk Mode switch. Apple posts no disk request while a holder keeps the disk, so a picker gets no `RV_USB_COMPUTER`. A hold that starts during a question makes `rv_usb_select` return `RV_CONFLICT` for `RV_USB_DISK` and `RV_USB_FUNCTION`. `rv_usb_hold_disk` returns `RV_ALREADY_BOUND` while another extension holds the disk. While a computer has the disk, `rv_usb_watch` and `rv_usb_hold_disk(self, 1)` return `RV_CONFLICT`.
 
+## Seeing disk commands
+
+A filter on `RV_SITE_USBMSC_ProcessCommandBlockWrapper_call` gets every disk command of a computer before it runs. `rv_usb_disk_command` tells writes from reads and names the blocks of a write.
+
+```c
+static uint32_t on_command(void *msc, const uint8_t *cbw, const void *next)
+{
+    uint32_t first, count;
+    if (rv_usb_disk_command(cbw, &first, &count) != RV_USB_DISK_READS)
+        changed = 1;
+    return rv_hook_next(next, (uint32_t)msc, (uint32_t)cbw, 0, 0, 0, 0);
+}
+
+static const struct rv_hook hooks[] = {
+    RV_HOOK_FILTER(RV_SITE_USBMSC_ProcessCommandBlockWrapper_call, on_command),
+};
+```
+
+The computer waits for the handler. Do not use files in it: the computer has the disk.
+
 ## Hosting a function
 
 | Call | Does | Task |

@@ -5,6 +5,7 @@
 #undef NDEBUG
 #include "rv_media.h"
 #include "rv_system.h"
+#include "rv_usb.h"
 #include <assert.h>
 #include <string.h>
 
@@ -181,6 +182,27 @@ static void test_system(void)
     }
 }
 
+static void disk_command(const char *command, enum rv_usb_disk_command kind, uint32_t first,
+                         uint32_t count)
+{
+    uint8_t cbw[31] = "USBC";
+    uint32_t at, n;
+    memcpy(cbw + 15, command, 16);
+    assert(rv_usb_disk_command(cbw, &at, &n) == kind && at == first && n == count);
+}
+
+static void test_disk_commands(void)
+{
+    disk_command("\x2a\0\x00\x01\x02\x03\0\x01\x04\0\0\0\0\0\0", RV_USB_DISK_WRITES, 0x10203, 0x104);
+    disk_command("\xaa\0\x00\x01\x02\x03\0\0\x01\x04\0\0\0\0\0", RV_USB_DISK_WRITES, 0x10203, 0x104);
+    disk_command("\x8a\0\0\0\0\0\x00\x01\x02\x03\0\0\x01\x04\0", RV_USB_DISK_WRITES, 0x10203, 0x104);
+    disk_command("\x8a\0\0\0\0\1\x00\x01\x02\x03\0\0\x01\x04\0", RV_USB_DISK_OTHER, 0, 0);
+    disk_command("\x0a\xe1\x02\x03\0\0\0\0\0\0\0\0\0\0\0", RV_USB_DISK_WRITES, 0x10203, 256);
+    disk_command("\x28\0\x00\x01\x02\x03\0\x01\x04\0\0\0\0\0\0", RV_USB_DISK_READS, 0, 0);
+    disk_command("\x42\0\0\0\0\0\0\0\x18\0\0\0\0\0\0", RV_USB_DISK_OTHER, 0, 0);
+    disk_command("\xc6\0\0\0\0\0\0\0\0\0\0\0\0\0\0", RV_USB_DISK_OTHER, 0, 0);
+}
+
 int main(void)
 {
     RV_FIELD(item, 0, void *) = methods;
@@ -190,5 +212,6 @@ int main(void)
     test_texts();
     test_numbers();
     test_system();
+    test_disk_commands();
     return 0;
 }
