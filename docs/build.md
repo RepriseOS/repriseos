@@ -71,10 +71,10 @@ not in them. `--limits` fails when a total is above its limit in `tools/cost.py`
 
 `tools/build.py osos --trace` builds a firmware that records each heap block, module, core
 library and screen of RepriseOS and its extensions. `tools/trace_memory.py` prints the
-records from an image of the memory:
+records from an image of the memory. `pmemsave` of the emulator writes one: 64 MB from
+`OSOS_RUNTIME_BASE`.
 
 ```sh
-ipodvm hmp 'pmemsave 0x08000000 0x04000000 "ram.bin"'
 python3.11 tools/trace_memory.py ram.bin --packages ../extensions/build/Extensions
 ```
 
