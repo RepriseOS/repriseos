@@ -56,6 +56,28 @@ Apple firmware and the iPod's own NOR.
 Published releases carry a signed manifest. A local bundle is checked by hash and
 compatibility only.
 
+## Memory
+
+Each firmware build writes what it takes in memory to `.build/payload/cost.json`. An
+extension's build writes `<id>.cost.json` beside its package.
+
+```sh
+python3.11 tools/cost.py                              # the core
+python3.11 tools/cost.py --packages ../extensions/build --limits
+```
+
+The totals are sizes of code and static data. Heap blocks, texts, stacks and caches are
+not in them. `--limits` fails when a total is above its limit in `tools/cost.py`.
+
+`tools/build.py osos --trace` builds a firmware that records each heap block, module, core
+library and screen of RepriseOS and its extensions. `tools/trace_memory.py` prints the
+records from an image of the memory:
+
+```sh
+ipodvm hmp 'pmemsave 0x08000000 0x04000000 "ram.bin"'
+python3.11 tools/trace_memory.py ram.bin --packages ../extensions/build/Extensions
+```
+
 ## Tests
 
 ```sh
