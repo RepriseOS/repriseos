@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+mod stress;
+
 use super::{
     ensure_new_output, parse_selector, print_json, read_bounded, volume, write_new_output,
     CliResult,
@@ -45,6 +47,15 @@ enum Until {
 
 #[derive(Debug, PartialEq, Eq)]
 enum Action {
+    Monitor {
+        watch: bool,
+    },
+    Recording(Option<PathBuf>),
+    Diagnose,
+    Stress {
+        plan: stress::Plan,
+        repeat: u32,
+    },
     Info,
     Peek {
         at: Location,
@@ -148,6 +159,12 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
     let mut restart = true;
     let mut rest = rest.iter();
     while let Some(arg) = rest.next() {
+        if command == "metrics" && arg == "--watch" {
+            if options.insert("--watch", "1").is_some() {
+                return Err("Duplicate --watch".into());
+            }
+            continue;
+        }
         if !arg.starts_with("--") {
             positional.push(arg.as_str());
             continue;
@@ -165,6 +182,9 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
         }
     }
     let allowed: &[&str] = match command.as_str() {
+        "metrics" => &["--watch"],
+        "recording" => &["--file"],
+        "stress" => &["--repeat", "--sequence", "--script"],
         "peek" => &["--out", "--symbols"],
         "poke" => &["--symbols"],
         "heap" => &["--watch"],
@@ -195,6 +215,42 @@ pub(super) fn parse(args: &[String]) -> Result<Args, String> {
     };
     let action = match (command.as_str(), positional.as_slice()) {
         ("info", []) => Action::Info,
+        ("metrics", []) => Action::Monitor {
+            watch: options.contains_key("--watch"),
+        },
+        ("recording", []) => Action::Recording(options.get("--file").map(PathBuf::from)),
+        ("diagnose", []) => Action::Diagnose,
+        ("stress", []) if options.contains_key("--script") => {
+            if options.contains_key("--sequence") {
+                return Err("Choose --script or --sequence".into());
+            }
+            Action::Stress {
+                plan: stress::Plan::Script(options["--script"].into()),
+                repeat: positive("--repeat", 1)?,
+            }
+        }
+        ("stress", []) => {
+            let sequence = options
+                .get("--sequence")
+                .ok_or("stress needs --sequence or --script")?;
+            let mut labels: Vec<_> = sequence.split(',').map(str::trim).collect();
+            while labels.last() == Some(&"Menu") {
+                labels.pop();
+            }
+            if labels.is_empty()
+                || labels
+                    .iter()
+                    .any(|s| s.is_empty() || *s == "Menu" || s.contains('/'))
+            {
+                return Err(
+                    "Use comma-separated submenu labels followed by optional Menu steps".into(),
+                );
+            }
+            Action::Stress {
+                plan: stress::Plan::Path(labels.join("/")),
+                repeat: positive("--repeat", 1)?,
+            }
+        }
         ("peek", [at, length]) => Action::Peek {
             at: location(at),
             length: match number(length)? {
@@ -673,10 +729,155 @@ fn run_volume(args: &Args, json: bool) -> CliResult<()> {
     Ok(())
 }
 
+fn layout_label(name: Option<&str>, id: u32) -> String {
+    match name {
+        Some(name) => format!(
+            "{} ({id:#010x})",
+            name.strip_prefix("RES_").unwrap_or(name).escape_default()
+        ),
+        None => format!("{id:#010x}"),
+    }
+}
+
+fn show_recording_interval(
+    row: &reprise_device::RecordingInterval,
+    previous: Option<&reprise_device::RecordingInterval>,
+) -> bool {
+    if row.slow_frames.unwrap_or(0) > 0 || row.underruns.unwrap_or(0) > 0 {
+        return true;
+    }
+
+    previous
+        .filter(|previous| previous.game == row.game)
+        .map_or_else(
+            || row.game.is_some() || row.game_section.is_some() || row.vm_function.is_some(),
+            |previous| {
+                (row.game_callback_us.is_some() && previous.game_callback_us.is_none())
+                    || (row.game_section.is_some() && row.game_section != previous.game_section)
+                    || (row.vm_function.is_some()
+                        && (row.vm_function, row.vm_offset, row.vm_native)
+                            != (previous.vm_function, previous.vm_offset, previous.vm_native))
+            },
+        )
+}
+
 pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
     if let Action::Mount | Action::Unmount | Action::Install { .. } = args.action {
         return run_volume(&args, json).map(|()| 0);
     }
+    if let Action::Recording(input) = &args.action {
+        let r = match input {
+            Some(path) => reprise_device::Recording::from_file(&read_bounded(
+                path,
+                reprise_device::Recording::MAX_BYTES,
+            )?)?,
+            None => Debugger::open(args.selector)?.recording()?,
+        };
+        if json {
+            print_json(&r)?;
+        } else {
+            let mut out = io::stdout().lock();
+            write!(out, "{}  {} samples", r.state, r.samples)?;
+            if let (Some(levels), Some(boosted)) = (r.levels, r.boosted) {
+                write!(out, "  216/108/36/18 MHz {levels:?}  boosted {boosted}")?;
+            }
+            if let Some(drops) = r.underruns {
+                let minimum = r
+                    .minimum_percent
+                    .map_or_else(|| "n/a".to_string(), |v| format!("{v}%"));
+                write!(out, "  buffer minimum {minimum}  underruns {drops}")?;
+            }
+            writeln!(out)?;
+            for (index, t) in r.timeline.iter().enumerate() {
+                let previous = index.checked_sub(1).map(|i| &r.timeline[i]);
+                if !show_recording_interval(t, previous) {
+                    continue;
+                }
+                write!(
+                    out,
+                    "{:>7} ms  {}",
+                    t.time_ms,
+                    layout_label(t.screen.as_deref(), t.layout_id)
+                )?;
+                if let Some(game) = &t.game {
+                    write!(out, "  game {}", game.escape_debug())?;
+                }
+                if let Some(us) = t.game_callback_us {
+                    write!(out, "  last game callback {:.1} ms", f64::from(us) / 1000.0)?;
+                }
+                if let Some(section) = &t.game_section {
+                    write!(out, "  section {}", section.escape_debug())?;
+                    if let Some(units) = t.game_units {
+                        write!(out, " ({units} units)")?;
+                    }
+                }
+                if let (Some(function), Some(offset)) = (t.vm_function, t.vm_offset) {
+                    write!(out, "  VM function {function} +{offset}")?;
+                    if let Some(native) = t.vm_native.filter(|n| *n >= 0) {
+                        write!(out, "  native {native}")?;
+                    }
+                }
+                if let Some(previous) = previous {
+                    if !previous.buttons.is_empty()
+                        || previous.wheel_motion
+                        || previous.layout_id != t.layout_id
+                        || previous.layout_changes > 0
+                    {
+                        write!(
+                            out,
+                            "  [previous {} ms  {}",
+                            previous.time_ms,
+                            layout_label(previous.screen.as_deref(), previous.layout_id)
+                        )?;
+                        if previous.wheel_motion {
+                            write!(out, "  wheel")?;
+                        }
+                        if !previous.buttons.is_empty() {
+                            write!(out, "  {}", previous.buttons.join(",").escape_default())?;
+                        }
+                        write!(out, "]")?;
+                    }
+                }
+                if let Some(peak) = t.max_frame_us.filter(|_| t.slow_frames.unwrap_or(0) > 0) {
+                    write!(
+                        out,
+                        "  {} slow  peak {:.1} ms at {} ms on {}  {} FPS  {} MHz  CPU {}%",
+                        t.slow_frames.unwrap_or(0),
+                        f64::from(peak) / 1000.0,
+                        t.peak_at_ms.unwrap_or(t.time_ms),
+                        layout_label(
+                            t.peak_screen.as_deref(),
+                            t.peak_layout_id.unwrap_or(t.layout_id)
+                        ),
+                        t.fps.unwrap_or(0),
+                        t.mhz.unwrap_or(0),
+                        t.cpu_percent.unwrap_or(0)
+                    )?;
+                }
+                if t.wheel_motion {
+                    write!(out, "  wheel")?;
+                }
+                if !t.buttons.is_empty() {
+                    write!(out, "  buttons {}", t.buttons.join(",").escape_default())?;
+                }
+                if t.layout_changes > 0 {
+                    write!(out, "  {} layout changes", t.layout_changes)?;
+                }
+                if let Some(fill) = t.buffer_percent {
+                    write!(out, "  buffer {fill}%")?;
+                }
+                if let Some(drops) = t.underruns.filter(|v| *v > 0) {
+                    write!(out, "  +{drops} underruns")?;
+                }
+                writeln!(out)?;
+            }
+        }
+        return Ok(0);
+    }
+    let script = match &args.action {
+        Action::Stress { plan, .. } => Some(plan.load()?),
+        _ => None,
+    };
     let symbols = load_symbols(&args.symbols)?;
     if let Action::Screenshot { output }
     | Action::Peek {
@@ -691,6 +892,135 @@ pub(super) fn run(args: Args, json: bool) -> CliResult<u8> {
     let mut debugger = Debugger::open(args.selector)?;
     let mut out = io::stdout().lock();
     match args.action {
+        Action::Monitor { watch } => {
+            let mut minimum = None;
+            let mut last = None;
+            loop {
+                let m = debugger.metrics()?;
+                if last != Some(m.time_us) {
+                    last = Some(m.time_us);
+                    if let Some(fill) = m.audio_percent {
+                        minimum = Some(minimum.map_or(fill, |v: u32| v.min(fill)));
+                    }
+                    if json {
+                        serde_json::to_writer(
+                            &mut out,
+                            &serde_json::json!({"metrics":m,"minimum_percent":minimum}),
+                        )?;
+                        writeln!(out)?;
+                    } else {
+                        let percent = |v: Option<u32>| {
+                            v.map_or_else(|| "n/a".to_string(), |n| format!("{n}%"))
+                        };
+                        let buffered = m
+                            .buffered_ms
+                            .map_or_else(|| "n/a".to_string(), |v| format!("{v}ms"));
+                        writeln!(out,
+                            "FPS {}  MAX {:.1}ms  CPU {}%  {} MHz  FREE {}K  BLOCK {}K  EXT {}K  \
+                             BUF {} ({buffered} at {} Hz)  MIN {}  underruns {}  requests {:#x}  boost {}  governor {}",
+                            m.fps, m.max_us as f64/1000., m.cpu_percent, m.mhz,
+                            m.free/1024, m.largest_block/1024, m.extensions/1024,
+                            percent(m.audio_percent), m.sample_rate, percent(minimum), m.underruns,
+                            m.requests, m.boost, m.governor)?;
+                    }
+                    out.flush()?;
+                }
+                if !watch {
+                    break;
+                }
+                sleep(Duration::from_millis(500));
+            }
+        }
+        Action::Recording(_) => unreachable!(),
+        Action::Diagnose => {
+            let d = debugger.diagnose()?;
+            if json {
+                print_json(&d)?;
+            } else {
+                for t in d.tasks {
+                    writeln!(
+                        out,
+                        "{:2} {:24} priority {:3} {:#05x} {:18} stack {:#010x}+{} saved SP {}",
+                        t.id,
+                        t.name,
+                        t.priority,
+                        t.status,
+                        t.states.join("+"),
+                        t.stack,
+                        t.stack_bytes,
+                        t.saved_sp
+                            .map_or_else(|| "-".into(), |v| format!("{v:#010x}"))
+                    )?;
+                }
+                for r in d.resources {
+                    let task = |id: Option<usize>| id.map_or_else(|| "-".into(), |n| n.to_string());
+                    writeln!(
+                        out,
+                        "{} owner {} waiter {} conflicts {}/{}",
+                        r.name,
+                        task(r.owner),
+                        task(r.first_waiter),
+                        r.conflicts,
+                        r.locks
+                    )?;
+                }
+            }
+        }
+        Action::Stress { repeat, .. } => {
+            let script = script.expect("stress plan loaded before opening USB");
+            debugger.goto("")?;
+            let before = debugger.heap()?;
+            let initial = debugger.underruns()?;
+            let mut expected = None;
+            for iteration in 1..=repeat {
+                let (screen, checkpoints) = script
+                    .run(&mut debugger)
+                    .map_err(|e| format!("Iteration {iteration}: {e}"))?;
+                if expected.get_or_insert(screen.title.clone()) != &screen.title {
+                    return Err(format!(
+                        "Iteration {iteration} reached unexpected screen {}",
+                        screen.title
+                    )
+                    .into());
+                }
+                debugger
+                    .goto("")
+                    .map_err(|e| format!("Iteration {iteration} returning to main menu: {e}"))?;
+                let heap = debugger.heap()?;
+                let growth = i64::from(before.free) - i64::from(heap.free);
+                let drops = debugger.underruns()?.wrapping_sub(initial);
+                let stack = debugger.stack(false)?.used();
+                if json {
+                    serde_json::to_writer(
+                        &mut out,
+                        &serde_json::json!({"iteration":iteration,"checkpoints":checkpoints,"title":screen.title,"growth":growth,"heap":heap,"underruns":drops,"stack_used":stack}),
+                    )?;
+                    writeln!(out)?;
+                } else {
+                    writeln!(out,"{iteration}/{repeat} {}  free {}  growth {growth:+}  stack {stack}  underruns {drops}",screen.title,heap.free)?;
+                    for point in checkpoints {
+                        let m = point.metrics;
+                        writeln!(out,"  {}  {} FPS  MAX {:.1} ms  {} MHz  CPU {}%  free {} bytes  underruns {}",point.name,m.fps,f64::from(m.max_us)/1000.0,m.mhz,m.cpu_percent,m.free,m.underruns)?;
+                    }
+                    for e in heap.extensions {
+                        let old = before
+                            .extensions
+                            .iter()
+                            .find(|x| x.file == e.file)
+                            .map_or(0, |x| x.live);
+                        if old != e.live {
+                            writeln!(
+                                out,
+                                "  {} {:+} bytes",
+                                e.file,
+                                i64::from(e.live) - i64::from(old)
+                            )?;
+                        }
+                    }
+                }
+                out.flush()?;
+            }
+        }
         Action::Info => {
             let info = debugger.info();
             if json {
@@ -1207,7 +1537,64 @@ mod tests {
     }
 
     #[test]
+    fn recording_summary_includes_new_game_markers_without_a_slow_frame() {
+        let row = || {
+            serde_json::json!({
+                "time_ms": 500, "game": "Cube", "layout_id": 1,
+                "layout_changes": 0, "wheel_motion": false, "buttons": [],
+            })
+        };
+        let start = serde_json::from_value(row()).unwrap();
+        let mut sample = row();
+        sample["game_section"] = serde_json::json!("cube.draw");
+        let section = serde_json::from_value(sample.clone()).unwrap();
+        assert!(show_recording_interval(&section, Some(&start)));
+        assert!(!show_recording_interval(&section, Some(&section)));
+
+        sample["vm_function"] = serde_json::json!(4);
+        sample["vm_offset"] = serde_json::json!(12);
+        let location = serde_json::from_value(sample).unwrap();
+        assert!(show_recording_interval(&location, Some(&section)));
+        assert!(!show_recording_interval(&location, Some(&location)));
+    }
+
+    #[test]
     fn commands_parse_positionals_and_their_own_options() {
+        assert_eq!(
+            parse_line("metrics --watch").unwrap().action,
+            Action::Monitor { watch: true }
+        );
+        assert_eq!(
+            parse_line("metrics").unwrap().action,
+            Action::Monitor { watch: false }
+        );
+        assert_eq!(parse_line("diagnose").unwrap().action, Action::Diagnose);
+        assert_eq!(
+            parse_line("recording").unwrap().action,
+            Action::Recording(None)
+        );
+        assert_eq!(
+            parse_line("recording --file sample.json").unwrap().action,
+            Action::Recording(Some("sample.json".into()))
+        );
+        assert_eq!(
+            parse_line("stress --repeat 3 --sequence Music,Artists,Menu,Menu")
+                .unwrap()
+                .action,
+            Action::Stress {
+                plan: stress::Plan::Path("Music/Artists".into()),
+                repeat: 3
+            }
+        );
+        for line in [
+            "stress --script x --sequence Music",
+            "stress --sequence Menu",
+            "stress --sequence Music,,Artists",
+            "stress --sequence Music --repeat 0",
+            "metrics --watch --watch",
+        ] {
+            assert!(parse_line(line).is_err());
+        }
         let peek = parse_line("peek 0x08001000 64 --out dump.bin --device 1:2").unwrap(); // raw: synthetic address
         assert_eq!(
             peek.action,

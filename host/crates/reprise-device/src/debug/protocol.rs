@@ -30,6 +30,8 @@ pub(crate) const EVENTS: u8 = 0xe3;
 pub(crate) const EVENT_LOG: u8 = 0xe4;
 pub(crate) const HOLD: u8 = 0xe5;
 pub(crate) const DISK_MODE: u8 = 0xe8;
+pub(crate) const METRICS: u8 = 0xe9;
+pub(crate) const RECORDING: u8 = 0xea;
 /// DISK_MODE's value for one mount.
 pub(crate) const DISK_MODE_ONCE: u16 = 2;
 /// EVENT_LOG: {count, dropped}, then {time, kind, argument} per event.
@@ -78,6 +80,8 @@ pub(crate) fn request_name(request: u8) -> &'static str {
         EVENT_LOG => "USB Debug EVENT_LOG",
         HOLD => "USB Debug HOLD",
         DISK_MODE => "USB Debug DISK_MODE",
+        METRICS => "Developer Tools METRICS",
+        RECORDING => "Developer Tools RECORDING",
         _ => "USB Debug request",
     }
 }
@@ -125,6 +129,7 @@ pub struct Info {
     /// Whether a one-time mount is open, or a computer has the disk, or the
     /// iPod loads its library after. None from USB Debug before 0.3.0.
     pub disk_busy: Option<bool>,
+    pub recording_timeline: bool,
 }
 
 /// INFO stalls or answers garbage while the extension or Debugging is off.
@@ -167,6 +172,7 @@ impl Info {
             },
             clock_hz: u32_at(b, 48),
             disk_mode: u32_at(b, 56) & 1 != 0,
+            recording_timeline: u32_at(b, 56) & 16 != 0,
             disk_busy: (u32_at(b, 56) & 8 != 0).then(|| u32_at(b, 56) & 6 != 0),
         })
     }
@@ -204,7 +210,7 @@ pub(crate) fn parse_samples(b: &[u8]) -> Result<(Vec<Sample>, u32)> {
     Ok((samples, u32_at(b, 4)))
 }
 
-fn words<const N: usize>(b: &[u8], what: &str) -> Result<[u32; N]> {
+pub(super) fn words<const N: usize>(b: &[u8], what: &str) -> Result<[u32; N]> {
     if b.len() < N * 4 {
         return Err(invalid(format!("Short {what} reply")));
     }

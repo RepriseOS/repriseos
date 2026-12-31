@@ -6,6 +6,8 @@
 //! claimed, so the mass-storage driver can keep the iPod's interfaces.
 
 mod display;
+mod monitor;
+pub use monitor::{Diagnostics, Metrics, Recording, RecordingInterval, Resource, Task};
 mod protocol;
 mod screen;
 mod symbols;
@@ -258,22 +260,25 @@ impl Debugger {
         Ok(())
     }
 
-    /// Inject wheel movements: positive is clockwise (down a list).
-    /// Apple carries a remainder, so a movement is not necessarily one row.
-    pub fn scroll(&mut self, steps: i32) -> Result<()> {
-        if steps == 0 {
-            return Ok(());
-        }
+    fn require_firmware(&self) -> Result<()> {
         let firmware = u32::from_str_radix(
             &crate::firmware::current().inputs["osos.bin"].sha256[..8],
             16,
         )
         .expect("valid pinned firmware fingerprint");
         if self.info.firmware_id != firmware {
-            return Err(invalid(
-                "Wheel synchronization requires the pinned Apple firmware",
-            ));
+            return Err(invalid("This command requires the pinned Apple firmware"));
         }
+        Ok(())
+    }
+
+    /// Inject wheel movements: positive is clockwise (down a list).
+    /// Apple carries a remainder, so a movement is not necessarily one row.
+    pub fn scroll(&mut self, steps: i32) -> Result<()> {
+        if steps == 0 {
+            return Ok(());
+        }
+        self.require_firmware()?;
         let mut position: u16 = 0;
         self.out(INPUT, INPUT_TOUCH, position)?;
         let result = (|| {
@@ -706,6 +711,15 @@ impl Debugger {
             steps.push(format!("select '{label}' -> '{}'", screen.title));
         }
         Ok((steps, screen))
+    }
+
+    /// Highlight a named row on the current list without selecting it.
+    pub fn focus(&mut self, label: &str) -> Result<Screen> {
+        let screen = self.screen()?;
+        if screen.state != "list" || screen.selected.is_none() {
+            return Err(invalid("Focus requires a list with a visible selection"));
+        }
+        self.scroll_to(label, &mut Vec::new())
     }
 
     fn scroll_to(&mut self, label: &str, steps: &mut Vec<String>) -> Result<Screen> {

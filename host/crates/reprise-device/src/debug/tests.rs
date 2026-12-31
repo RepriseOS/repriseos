@@ -189,6 +189,7 @@ fn info_reply_is_parsed_and_checked() {
             clock_hz: 1_000_000,
             disk_mode: false,
             disk_busy: None,
+            recording_timeline: false,
         }
     );
     put32(&mut b, 56, 1);
@@ -265,6 +266,85 @@ fn writes_set_the_address_then_send_one_word_per_request() {
     assert!(debugger.write(0x0800_0002, &[0; 4]).is_err());
     assert!(debugger.write(0x0800_0000, &[0; 6]).is_err());
     assert!(fake.0.borrow().requests.is_empty());
+}
+
+#[test]
+fn metrics_and_recordings_use_the_device_units() {
+    let fake = Fake::new(encode::info(64));
+    fake.reply(
+        METRICS,
+        words(&[
+            1, 30, 12000, 35, 108, 7000, 5000, 300, 88200, 176400, 7, 2, 0, 1, 44100,
+        ]),
+    );
+    fake.reply(RECORDING, words(&[3, 120, 10, 20, 30, 60, 8, 2, 11]));
+    let mut debugger = fake.debugger();
+    let m = debugger.metrics().unwrap();
+    assert_eq!(
+        (m.fps, m.audio_percent, m.buffered_ms, m.underruns),
+        (30, Some(50), Some(500), 7)
+    );
+    let r = debugger.recording().unwrap();
+    assert_eq!(
+        (r.state.as_str(), r.levels, r.minimum_percent),
+        ("complete", Some([10, 20, 30, 60]), Some(8))
+    );
+    let bad = Fake::new(encode::info(64));
+    bad.reply(METRICS, vec![0; 56]);
+    bad.reply(RECORDING, words(&[9; 9]));
+    assert!(bad.debugger().metrics().is_err());
+    assert!(bad.debugger().recording().is_err());
+}
+
+#[test]
+fn diagnosis_reads_tasks_and_lock_owners_without_ui_requests() {
+    use super::symbols::*;
+    let fake = Fake::new(wheel_info());
+    fake.map(ADDR_KERNEL_TASK_COUNT, words(&[1]));
+    fake.map(ADDR_KERNEL_CURRENT_TASK, words(&[ADDR_KERNEL_TASKS]));
+    let mut tasks = vec![0; KERNEL_TASK_BYTES * 2];
+    let t = &mut tasks[KERNEL_TASK_BYTES..];
+    put32(t, KERNEL_TASK_STACK, 100);
+    put32(t, KERNEL_TASK_STACK_BYTES, 256);
+    put32(t, KERNEL_TASK_CONTEXT, 200);
+    put32(
+        t,
+        KERNEL_TASK_STATUS,
+        KERNEL_TASK_STATUS_WAIT_RESOURCE as u32,
+    );
+    fake.map(ADDR_KERNEL_TASKS, tasks);
+    for address in [
+        ADDR_FAT_LOCK_RESOURCE,
+        ADDR_AUDIO_DECODE_LOCK,
+        ADDR_AUDIO_DECODE_PENDING_LOCK,
+    ] {
+        fake.map(address, words(&[0]));
+    }
+    for id in [
+        KERNEL_RESOURCE_CPU_SPEED,
+        KERNEL_RESOURCE_I2C0,
+        KERNEL_RESOURCE_PMU,
+    ] {
+        let mut r = vec![0; KERNEL_RESOURCE_BYTES];
+        put32(&mut r, KERNEL_RESOURCE_OWNER, ADDR_KERNEL_TASKS);
+        put32(
+            &mut r,
+            KERNEL_RESOURCE_WAITERS,
+            ADDR_KERNEL_TASKS + KERNEL_TASK_BYTES as u32,
+        );
+        fake.map(
+            ADDR_KERNEL_RESOURCES + (id * KERNEL_RESOURCE_BYTES) as u32,
+            r,
+        );
+    }
+    let d = fake.debugger().diagnose().unwrap();
+    assert_eq!(d.tasks[0].states, ["resource"]);
+    assert_eq!(d.tasks[0].saved_sp, Some(200));
+    assert_eq!(
+        (d.resources[0].owner, d.resources[0].first_waiter),
+        (Some(0), Some(1))
+    );
+    assert!(fake.0.borrow().requests.iter().all(|r| r.1 == READ));
 }
 
 fn wheel_info() -> Vec<u8> {
@@ -796,4 +876,75 @@ fn disk_mode_waits_until_info_reports_it() {
     debugger.set_disk_mode(true).unwrap();
     assert_eq!(fake.requests(DISK_MODE)[0].2, 1);
     assert!(debugger.info().disk_mode);
+}
+
+#[test]
+fn saved_recordings_match_usb() {
+    for words_in in [
+        [3, 2, 1, 1, 0, 0, 101, u32::MAX, 1],
+        [3, 2, 0, 0, 0, 0, 42, 0, u32::MAX],
+        [3, 2, 1, 1, 0, 0, 42, 0, 1],
+    ] {
+        let fake = Fake::new(encode::info(64));
+        fake.reply(RECORDING, words(&words_in));
+        let r = fake.debugger().recording().unwrap();
+        let data = serde_json::to_vec(&r).unwrap();
+        let parsed = super::Recording::from_file(&data).unwrap();
+        assert_eq!(parsed.levels.is_some(), words_in[8] != u32::MAX);
+        assert_eq!(parsed.underruns.is_some(), words_in[7] != u32::MAX);
+        assert_eq!(serde_json::to_vec(&parsed).unwrap(), data);
+    }
+    assert!(super::Recording::from_file(
+        br#"{"state":"complete","samples":2,"levels":[1,2,0,0],"boosted":1}"#
+    )
+    .is_err());
+}
+
+#[test]
+fn usb_timeline_pages_match_disk_and_reject_mixed_recordings() {
+    let json=br#"{"state":"complete","samples":1,"levels":[1,0,0,0],"boosted":1,"minimum_percent":6,"underruns":5,"context":{"interval_ms":500},"timeline":[{"time_ms":500,"screen":"example/list","game":"Example","game_callback_us":1200,"game_section":"physics","game_units":19,"vm_function":2,"vm_offset":7,"vm_native":-1,"layout_id":1,"layout_changes":1,"wheel_motion":true,"buttons":["menu"],"fps":20,"frames":10,"slow_frames":1,"max_frame_us":42000,"peak_at_ms":450,"peak_screen":"Music","peak_layout_id":1,"cpu_percent":90,"mhz":216,"boost":true,"music_active":true,"sample_rate":44100,"underruns":5,"buffer_percent":6}]}"#;
+    for different in [false, true] {
+        let mut info = encode::info(4096);
+        info[56] |= 16;
+        let fake = Fake::new(info);
+        fake.reply(RECORDING, words(&[3, 1, 1, 0, 0, 0, 6, 5, 1]));
+        for (i, chunk) in [&json[..120], &json[120..]].into_iter().enumerate() {
+            let mut b = words(&[
+                if different { i as u32 } else { 0 },
+                chunk.len() as u32,
+                i as u32,
+            ]);
+            b.extend_from_slice(chunk);
+            b.extend_from_slice(&[0; 4]);
+            fake.reply(RECORDING, b);
+        }
+        let r = fake.debugger().recording();
+        if different {
+            assert!(r.is_err());
+        } else {
+            assert_eq!(
+                serde_json::to_value(r.unwrap()).unwrap(),
+                serde_json::from_slice::<serde_json::Value>(json).unwrap()
+            );
+        }
+    }
+}
+
+#[test]
+fn recording_resolves_only_known_layouts_for_its_firmware() {
+    assert!(LAYOUTS.windows(2).all(|pair| pair[0].0 < pair[1].0));
+    let name = "RES_CoverFlow_Screen_Default";
+    let id = LAYOUTS.iter().find(|(_, n)| *n == name).unwrap().0;
+    let firmware = &crate::firmware::current().inputs["osos.bin"].sha256[..8];
+    let mut source = serde_json::json!({"state":"complete","samples":1,"underruns":0,
+        "context":{"firmware_id":firmware},
+        "timeline":[{"time_ms":0,"layout_id":id,"layout_changes":0,"wheel_motion":false,
+          "buttons":[],"underruns":0,"peak_layout_id":0,"peak_screen":"Other"}]});
+    for expected in [Some(name), None] {
+        let r = Recording::from_file(&serde_json::to_vec(&source).unwrap()).unwrap();
+        assert_eq!(r.timeline[0].screen.as_deref(), expected);
+        assert!(r.timeline[0].peak_screen.is_none());
+        assert_eq!(r.timeline[0].layout_id, id);
+        source["context"]["firmware_id"] = "different".into();
+    }
 }

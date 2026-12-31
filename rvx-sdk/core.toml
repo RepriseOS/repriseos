@@ -135,6 +135,8 @@ exports = [
     { name = "rv_log_write", since = "2.25" },
     { name = "rv_log_start", since = "2.25" },
     { name = "rv_log_flush", since = "2.25" },
+    { name = "rv_debug_game_slot", since = "2.74" },
+    { name = "rv_debug_screen", since = "2.74" },
     { name = "rv_debug_info", since = "2.0" },
     { name = "rv_debug_set_enabled", since = "2.0" },
     { name = "rv_debug_site_argc", since = "2.0" },

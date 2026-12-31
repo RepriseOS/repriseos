@@ -73,6 +73,11 @@ Usage:
     goto PATH
     clock | boot
     heap-watch [--period MS] [--seconds N]
+    metrics [--watch]     Performance, memory and audio without the overlay
+    recording [--file PATH]  Read the latest USB summary or a saved JSON file
+    diagnose              Task states, saved stack pointers and resource contention
+    stress --sequence LABEL,LABEL [--repeat N]   Open submenus and return to main
+    stress --script FILE [--repeat N]            Run feature steps and check results
     stack [refill]
     fault undefined|abort|data
     reset

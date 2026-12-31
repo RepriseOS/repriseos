@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "native_ui.h"
+#include "rv_debug.h"
 #include "resident/string_equal.h"
 #include "resident/patch.h"
 
@@ -32,6 +33,21 @@ void rvx_screens_relabel(void)
     for (struct frame *f = rvx_top; f; f = f->parent)
         if (f->native)
             relabel(f->native, f->screen);
+}
+
+/* These records and their copied ids survive a module unload. The debugger
+ * may ask after a screen closed, including from the USB task. */
+const char *rv_debug_screen(u32 resource, const char **owner)
+{
+    if (!owner || (resource >> 24) != 0x71)
+        return NULL;
+    for (const struct core_screen *s = layouts; s; s = s->next) {
+        if (resource - s->id < s->ids && s->name[0]) {
+            *owner = s->owner ? s->owner->id : "reprise";
+            return s->name;
+        }
+    }
+    return NULL;
 }
 
 static void notify(u32 id)
