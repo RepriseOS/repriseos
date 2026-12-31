@@ -463,6 +463,7 @@ static int present(struct frame *f, void *parent)
     }
     f->ctx.controller = c;
     rvx_top = f;
+    rvx_cost(RVX_COST_SCREEN, f->ctx.self, (uintptr_t)f, rvx_page_of(f)->kind);
     /* Settings > Language makes every text view read its string again, also
      * while its screen is closed. A closed screen answers with nothing. Its
      * views then lay out at zero height and skip their draw. The views of a
@@ -847,6 +848,7 @@ static void free_stock(struct frame *f)
 
 static void retire(struct frame *f)
 {
+    rvx_cost(RVX_COST_SCREEN_GONE, f->ctx.self, (uintptr_t)f, rvx_page_of(f)->kind);
     free_stock(f);
     if (f->stock_methods)
         osos_import_free(f->stock_methods);

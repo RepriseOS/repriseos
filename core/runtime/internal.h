@@ -771,6 +771,27 @@ static inline void rvx_trace(u32 kind, u32 argument)
         probe(kind, argument);
 }
 
+/* The memory trace of a build with tools/build.py --trace (memory/trace.c). Any other
+ * build has none of it. tools/trace_memory.py reads it from an image of the iPod's memory. */
+enum rvx_cost_kind {
+    RVX_COST_ALLOC = 1,     /* a heap block with its header, `what` who asked for it */
+    RVX_COST_FREE,          /* the same block */
+    RVX_COST_LIBRARY,       /* a core library or overlay, `what` its name's hash */
+    RVX_COST_LIBRARY_GONE,
+    RVX_COST_MODULE,        /* a module's image, `what` its number, 0 `bytes` for a failure */
+    RVX_COST_MODULE_GONE,
+    RVX_COST_USE,           /* the first import of `p` from core library `bytes` */
+    RVX_COST_SCREEN,        /* a screen opened, `what` its frame, `bytes` its kind */
+    RVX_COST_SCREEN_GONE,
+    RVX_COST_WORK,          /* work for the file task, `bytes` 0 when it waits already */
+    RVX_COST_MARK,          /* the boot part went */
+};
+#ifdef RVX_COST_TRACE
+void rvx_cost(enum rvx_cost_kind kind, const Pkg *p, u32 what, u32 bytes);
+#else
+#define rvx_cost(kind, p, what, bytes) ((void)0)
+#endif
+
 void rvx_setting_updated(Pkg *, uint16_t);
 /* Asks the `available` of the menu rows of `p`, NULL for every extension, and shows or
  * hides the rows whose answer changed. ready.c asks every extension first; a call for

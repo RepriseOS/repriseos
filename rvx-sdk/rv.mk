@@ -138,7 +138,7 @@ ELVES := $(addprefix $(OUT)/,$(addsuffix .elf,$(MODULES)))
 $(OUT)/$(ID).rvx: manifest.toml $(SDK)/osos-2.0.5.h $(SDK)/manifest.py $(ELVES) $(ASSETS) $(CREDITS_FILES) $(TRANSLATIONS) $(OUT)/translations.list \
     $(CORE_MANIFEST) $(LIBRARY_MANIFESTS)
 	$(PYTHON) $(SDK)/rvx-pack $@ $< $(ELVES) --prefix $(CROSS_COMPILE) \
-	    --api $(RV_API) --firmware $(RV_FIRMWARE_ID) \
+	    --api $(RV_API) --firmware $(RV_FIRMWARE_ID) --cost $(OUT)/$(ID).cost.json \
 	    $(addprefix --library ,$(CORE_MANIFEST) $(LIBRARY_MANIFESTS))
 
 $(OUT):

@@ -38,6 +38,7 @@ void rvx_count_alloc(Pkg *p, u32 bytes)
             over = 1;
     }
     rvx_unlock(irq);
+    rvx_cost(RVX_COST_ALLOC, p, (uintptr_t)__builtin_return_address(0), heap_cost(bytes));
 }
 
 /* The log takes memory and a lock, so the count above leaves the warning to the UI
@@ -61,6 +62,7 @@ void rvx_count_free(Pkg *p, u32 bytes)
     u32 irq = rvx_lock();
     *(p ? &p->live : &core_bytes) -= heap_cost(bytes);
     rvx_unlock(irq);
+    rvx_cost(RVX_COST_FREE, p, (uintptr_t)__builtin_return_address(0), heap_cost(bytes));
 }
 
 extern const uint8_t __rvx_boot_start[];

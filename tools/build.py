@@ -27,6 +27,7 @@ class BuildConfig:
     work: Path
     prefix: str
     jobs: int
+    trace: bool = False
 
 
 def compiler_prefix(value, version):
@@ -88,6 +89,7 @@ def build_osos(config, out, inputs, recipe_only=False, info=None):
         config.jobs,
         info["revision"],
         info["version"],
+        config.trace,
     )
     files = recipe.save(out, "osos")
     if not recipe_only:
@@ -214,6 +216,11 @@ def main():
         "--cross-prefix", default=os.environ.get("CROSS_COMPILE", "arm-elf-eabi-")
     )
     parser.add_argument("--jobs", type=int, choices=range(1, 9), default=8)
+    parser.add_argument(
+        "--trace",
+        action="store_true",
+        help="Record each allocation, module and provider in memory (tools/trace_memory.py)",
+    )
     args = parser.parse_args()
     try:
         target = firmware.load()
@@ -227,7 +234,7 @@ def main():
         prefix = compiler_prefix(args.cross_prefix, target["toolchain"]["gcc"])
     except ValueError as error:
         parser.error(str(error))
-    config = BuildConfig(ROOT / ".build", prefix, args.jobs)
+    config = BuildConfig(ROOT / ".build", prefix, args.jobs, args.trace)
     if args.target in ("all", "osos", "osos-recipe"):
         build_osos(
             config,

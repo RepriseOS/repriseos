@@ -102,6 +102,7 @@ static void unload(void)
 {
     if (!image)
         return;
+    rvx_cost(RVX_COST_LIBRARY_GONE, NULL, loaded_name, image_bytes);
     rvx_count_free(NULL, image_bytes);
     osos_import_free(image);
     image = NULL;
@@ -127,6 +128,7 @@ static int load(u32 name)
         return 0;
     }
     loaded_name = name;
+    rvx_cost(RVX_COST_LIBRARY, NULL, name, image_bytes);
     return 1;
 }
 

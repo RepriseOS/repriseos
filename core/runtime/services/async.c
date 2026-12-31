@@ -188,6 +188,7 @@ static int add(Pkg *p, int when, int save, int (*work)(void *), void (*done)(voi
         osos_import_free(j);
     else
         rvx_count_alloc(p, sizeof *j);
+    rvx_cost(RVX_COST_WORK, p, (uintptr_t)work, !it);
     wake(post);
     return OK;
 }

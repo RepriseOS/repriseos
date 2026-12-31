@@ -39,6 +39,7 @@ static void free_image(Pkg *p, struct rvx_module *m)
 {
     if (!m->image)
         return;
+    rvx_cost(RVX_COST_MODULE_GONE, p, (u32)(m - p->modules), m->size);
     rvx_count_free(p, m->size + m->export_count * sizeof *m->exports);
     osos_import_free(m->image);
     m->image = NULL;
@@ -160,6 +161,7 @@ int rvx_load_module(Pkg *p, u32 i)
     else if (!ok)
         release(p, m);
     m->loading = 0;
+    rvx_cost(RVX_COST_MODULE, p, i, ok ? m->size : 0);
     rvx_trace(RV_TRACE_KIND_LOAD_END, p->owner);
     return ok ? OK : NOT_FOUND;
 }
@@ -425,6 +427,7 @@ void rvx_boot_end(void)
     rvx_safe_mode_menu();
     /* gate.c rounds the image up to 8 bytes, as Apple's heap already does. */
     osos_import_shrink((void *)&rvx_exports, rvx_kept_bytes());
+    rvx_cost(RVX_COST_MARK, NULL, 0, rvx_kept_bytes());
 }
 
 void rvx_release_screen(Pkg *p, u32 index)

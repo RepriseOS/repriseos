@@ -29,6 +29,7 @@ preloaded, and compressed when that makes them smaller.
 """
 
 import argparse
+import json
 import re
 import struct
 import subprocess
@@ -683,6 +684,43 @@ def imported_names(document, libraries):
     return imported
 
 
+def costs(document, entries, imports):
+    """What each module takes in memory once it is loaded and what it brings in, for
+    tools/cost.py. `entries` is the checked catalog, `imports` per module the
+    library of each function it calls."""
+    modules = {}
+    for module, entry, used in zip(document["module"], entries, imports):
+        modules[module["name"]] = {
+            "trigger": module.get("trigger", "always"),
+            "preload": module.get("preload", "auto"),
+            "image": entry["text"] + entry["data"] + entry["bss"],
+            "text": entry["text"],
+            "data": entry["data"],
+            "bss": entry["bss"],
+            "exports": EXPORT.size * entry["exports"],
+            "relocations": entry["relocations"],
+            "stored": entry["stored"],
+            "imports": {
+                library: sorted(n for n, owner in used.items() if owner == library)
+                for library in sorted(set(used.values()))
+            },
+            "events": module.get("events", []),
+        }
+    required, optional = manifest.libraries(document)
+    return {
+        "id": document["id"],
+        "library": manifest.is_library(document),
+        "libraries": {"required": required, "optional": optional},
+        "modules": modules,
+        "always_assets": sum(
+            e["bytes"]
+            for e in entries
+            if e["kind"] in (KIND_BITMAP, KIND_DATA)
+            and e["preload"] == PRELOAD.index("always")
+        ),
+    }
+
+
 def warnings(toml, document):
     if toml.resolve().parent.name not in ("", document.get("id")):
         yield f"directory is not named {document.get('id')}"
@@ -744,7 +782,7 @@ def text_assets(document, folder):
     ]
 
 
-def pack(prefix, out, toml, elves, api, firmware, libraries=()):
+def pack(prefix, out, toml, elves, api, firmware, libraries=(), cost=None):
     document = tomllib.loads(toml.read_text())
     compiled = manifest.compile_manifest(document)
     checked_assets = manifest.assets(document)
@@ -784,15 +822,15 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
     scratch = out.with_suffix(".bin")
     modules = []
     described = []
-    used = set()
+    calls = []
     for name, elf in zip(names, elves):
         check_text_count(prefix, elf, catalog)
         image, tables = read_module(prefix, elf, scratch, imported, exports, weak)
         modules.append((name, image))
         described.append(tables)
-        used |= module_imports(prefix, elf, imported)
+        calls.append({n: imported[n] for n in module_imports(prefix, elf, imported)})
     descriptor.check(document["id"], described, document["module"])
-    manifest_lists.check_capabilities(document, used)
+    manifest_lists.check_capabilities(document, set().union(*calls))
     folders = manifest.content_folders(document)
     for name, payload in modules:
         for text in stale_literals(payload, catalog, folders):
@@ -820,6 +858,9 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=()):
     checked_entries = unpack(packed)[1]
     classes = manifest_module_classes(compiled)
     out.write_bytes(packed)
+    if cost:
+        report = costs(document, checked_entries, calls)
+        cost.write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     for index, (entry, checked) in enumerate(zip(entries, checked_entries)):
         if checked["kind"] == KIND_MODULE:
             detail = (
@@ -867,6 +908,9 @@ def main():
         help="the core's core.toml or a listed library's manifest, whose "
         "exports the modules may import",
     )
+    parser.add_argument(
+        "--cost", type=Path, help="write what each module takes in memory to this file"
+    )
     args = parser.parse_args()
     try:
         pack(
@@ -877,6 +921,7 @@ def main():
             manifest.api_word(args.api),
             args.firmware,
             args.library,
+            args.cost,
         )
     except ValueError as error:
         sys.exit(f"rvx-pack: {error}")

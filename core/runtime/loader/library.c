@@ -37,6 +37,7 @@ const struct rvx_library *rvx_library_at(u32 index)
 
 RVX_BOOT static void unload(u32 index)
 {
+    rvx_cost(RVX_COST_LIBRARY_GONE, NULL, names[index], loaded[index].bytes);
     rvx_count_free(NULL, loaded[index].bytes);
     osos_import_free(loaded[index].image);
     loaded[index].image = NULL;
@@ -70,6 +71,7 @@ static const struct rvx_library *load(u32 index)
         /* Another task may ask for the library from here on (rvx_log_drain). */
         loaded[index].bytes = bytes;
         loaded[index].image = image;
+        rvx_cost(RVX_COST_LIBRARY, NULL, names[index], bytes);
     }
     return rvx_library_at(index);
 }

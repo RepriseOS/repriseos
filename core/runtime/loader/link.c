@@ -105,6 +105,8 @@ static int resolve(Pkg *p, const struct symbol_import *imp, u32 *value)
             *value = rvx_library_export(index, imp->symbol);
             if (!*value)
                 return refuse(p, "a core library did not load");
+            if (!(p->core_libraries >> index & 1))
+                rvx_cost(RVX_COST_USE, p, 0, index);
             p->core_libraries |= 1u << index;
         }
         if (!*value && !weak) {

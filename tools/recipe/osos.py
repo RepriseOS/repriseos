@@ -6,7 +6,7 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import core_assets, declarations, rvx_runtime, rvx_texts
+from . import core_assets, cost, declarations, rvx_runtime, rvx_texts
 from .declarations import Kind
 from .segments import Input, Recipe
 from .symbols import require
@@ -76,6 +76,7 @@ def build_recipe(
     jobs,
     revision,
     version="0.0.0-dev",
+    trace=False,
 ):
     check_sources(source)
     code, symbols = compile_payload(
@@ -104,11 +105,17 @@ def build_recipe(
         f'-DREPRISE_VERSION_TEXT="{display}"',
         f'-DREPRISE_REVISION="{revision}"',
         f"-DREPRISE_BUILD_ID=0x{revision[:8]}u",
+        *(("-DRVX_COST_TRACE",) if trace else ()),
     )
     texts = rvx_texts.catalog(source)
     rvx_texts.write(directory, texts)
     trailer, spec, overlays = rvx_runtime.build_trailer(
         source, directory, symbols, prefix, jobs, defines
+    )
+    libraries = {p.name for p in rvx_runtime.module_folders(source, "libraries")}
+    cost.write(
+        directory / "cost.json",
+        cost.report(directory, used, capacity, trailer, overlays, libraries, prefix),
     )
     # The runtime's bitmaps and text pools follow the image and its
     # relocations, word-aligned.
