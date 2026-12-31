@@ -99,7 +99,7 @@ int rv_ui_smooth_motion_active(void)
 {
     if (*(const volatile uint8_t *)ADDR_Backlight_state == BacklightState_Off)
         return 0;
-    if (rvx_layers_run())
+    if (rvx_layers.runs)
         return 1; /* a move is short: it needs no switch */
     const struct frame *f = tick_target();
     return f && f->tick_ms < STOCK_PASS_MS &&

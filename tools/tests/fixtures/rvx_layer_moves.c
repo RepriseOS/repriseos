@@ -157,12 +157,21 @@ static void to_layer(void *m, void *view, u32 layer, int in, int zero)
     (&RV_FIELD(w, Window_surfaces, uint8_t *))[0] = surfaces;
 }
 
-
 #undef ADDR_UI_MoveViewToLayer
 #define ADDR_UI_MoveViewToLayer to_layer
-static void add_moves(void *scheduler, void *moves) {}
-static void set_end(void *scheduler, u32 id, u32 function) {}
-static void append_id(void *ids, const u32 *id) {}
+
+static void add_moves(void *scheduler, void *moves)
+{
+}
+
+static void set_end(void *scheduler, u32 id, u32 function)
+{
+}
+
+static void append_id(void *ids, const u32 *id)
+{
+}
+
 #undef ADDR_AnimationScheduler_Add
 #define ADDR_AnimationScheduler_Add add_moves
 #undef ADDR_AnimationScheduler_SetEndFunction
@@ -209,14 +218,68 @@ static void invalidate_rect(const int32_t *rect)
 
 #define osos_ui_invalidate() (void)all_redrawn++
 #define osos_ui_invalidate_rect invalidate_rect
-#include "../../../core/runtime/ui/layer_moves.c"
+#include "../../../core/runtime/ui/layers.c"
+#define section(name) unused /* Mach-O names sections another way */
+const struct rvx_library_export rvx_library_exports[1];
+#include "../../../core/runtime/libraries/moves/moves.c"
+
+static int no_library;
+
+const struct rvx_moves_calls *rvx_moves_library(void)
+{
+    return no_library ? NULL : &calls;
+}
+
+/* A screen loads the library for a move Apple's slide does not have, and slides
+ * without it. */
+static void choices(void)
+{
+    static const struct rv_move plain = {0}, slow = {.ms = 500};
+    struct screen s = {.kind = RV_SCREEN_KIND_CANVAS};
+    assert(!rvx_layers_wanted(&s));
+    s.move = &plain;
+    assert(!rvx_layers_wanted(&s));
+    s.move = &slow;
+    assert(rvx_layers_wanted(&s));
+    s.move = NULL;
+    s.transition = RV_TRANSITION_REVEAL;
+    assert(!rvx_layers_wanted(&s));
+    s.transition = RV_TRANSITION_COVER;
+    assert(rvx_layers_wanted(&s));
+    for (no_library = 0; no_library < 2; no_library++) {
+        struct frame f = {.screen = &s, .move = slow};
+        rvx_layers_choose(&f, RV_TRANSITION_COVER);
+        assert(f.transition ==
+               (no_library ? RV_TRANSITION_SLIDE : RV_TRANSITION_COVER));
+        assert(f.move.ms == (no_library ? 0 : 500));
+        rvx_layers_choose(&f, RV_TRANSITION_INSTANT);
+        assert(f.transition == RV_TRANSITION_INSTANT);
+        rvx_layers_choose(&f, RV_TRANSITION_DRAWN); /* without `draw` */
+        assert(f.transition == RV_TRANSITION_SLIDE);
+        rvx_layers_choose(&f, RV_TRANSITION_REVEAL); /* not declared */
+        assert(f.transition == RV_TRANSITION_SLIDE);
+    }
+    no_library = 0;
+}
+
+/* As ui/moves.c calls the library. */
+static void rvx_layers_pass(const void *layers, int starts, int top, int bottom)
+{
+    if (rvx_layers.runs)
+        calls.pass(layers, starts, top, bottom);
+}
+
+static int rvx_layers_paint(u32 to)
+{
+    return rvx_layers.runs && calls.paints(to);
+}
 
 enum { ABOVE = 11, BELOW = 22 };
 
 static void draw(const struct rv_move_frame *f)
 {
     last = *f;
-    assert(rvx_layers_painting());
+    assert(rvx_layers.painting);
     assert(*f->below == BELOW && *f->above == ABOVE);
     last_out[painted++ & 1] = (u32)f->out;
     assert(rvx_layers_paint((u32)f->out)); /* the fake canvas starts at row 0 */
@@ -224,13 +287,13 @@ static void draw(const struct rv_move_frame *f)
     f->out[0] = 99;
 }
 
-static void begin(uint8_t transition, struct rv_move move, int entering)
+static void open_move(uint8_t transition, struct rv_move move, int entering)
 {
     struct frame f = {.transition = transition, .move = move, .drawer = &owner};
     f.ctx.self = &owner;
     now_us += 1000000;
     painted = entered = 0;
-    rvx_layers_begin(&f, entering, ABOVE, BELOW, ROWS);
+    calls.begin(&f, entering, ABOVE, BELOW, ROWS);
 }
 
 /* Where the canvas of `template` is. */
@@ -243,7 +306,7 @@ static int is_at(int template, int x, int y)
     return 0;
 }
 
-static void pass(int starts)
+static void one_pass(int starts)
 {
     rvx_layers_pass(display, starts, TOP, 0);
 }
@@ -254,25 +317,26 @@ static void whole_move(uint8_t transition, struct rv_move move, int ax, int ay, 
 {
 #define FAR(v) ((v) * MOST / WHOLE)
     for (int entering = 1; entering >= 0; entering--) {
-        begin(transition, move, entering);
+        open_move(transition, move, entering);
         assert(windows[0].template == front);
         for (int starts = 2; starts--;) {
             if (starts)
-                pass(1);
+                one_pass(1);
             assert(entering ? is_at(ABOVE, FAR(ax), FAR(ay)) && is_at(BELOW, 0, 0)
                             : is_at(ABOVE, 0, 0) && is_at(BELOW, FAR(bx), FAR(by)));
         }
-        pass(0);
+        one_pass(0);
         now_us += 5000000;
-        pass(0);
+        one_pass(0);
         assert(!entering ? is_at(ABOVE, FAR(ax), FAR(ay)) && is_at(BELOW, 0, 0)
                          : is_at(ABOVE, 0, 0) && is_at(BELOW, FAR(bx), FAR(by)));
-        rvx_layers_end();
+        calls.end();
     }
 }
 
 int main(void)
 {
+    choices();
     memset(surfaces, 1, sizeof surfaces);
     timer_list[0] = timer.bytes;
     (&RV_FIELD(manager, LayoutManager_pending_timers, uint8_t **))[0] = timer_list;
@@ -300,16 +364,16 @@ int main(void)
         160, -ROWS, 0, 55, BELOW);
 
     /* The duration, and half of it with each curve. */
-    begin(RV_TRANSITION_COVER, (struct rv_move){.ms = 9999}, 1);
+    open_move(RV_TRANSITION_COVER, (struct rv_move){.ms = 9999}, 1);
     assert(RV_FIELD(timer.bytes, AnimationTimer_duration_ms, u32) == LONGEST_MS);
-    begin(RV_TRANSITION_COVER, plain, 1);
+    open_move(RV_TRANSITION_COVER, plain, 1);
     assert(RV_FIELD(timer.bytes, AnimationTimer_duration_ms, u32) == APPLE_MS);
     static const int halfway[] = {80, 160, 240, 160};
     for (uint8_t curve = RV_CURVE_EASE_OUT; curve <= RV_CURVE_LINEAR; curve++) {
-        begin(RV_TRANSITION_COVER, (struct rv_move){.curve = curve, .ms = 1000}, 1);
-        pass(0);
+        open_move(RV_TRANSITION_COVER, (struct rv_move){.curve = curve, .ms = 1000}, 1);
+        one_pass(0);
         now_us += (500 - PASS_MS) * 1000;
-        pass(0);
+        one_pass(0);
         assert(is_at(ABOVE, halfway[curve], 0));
     }
 
@@ -339,60 +403,60 @@ int main(void)
 
     /* A drawn move: outside until the first picture, then one bitmap after the other. */
     const struct rv_move drawn = {.draw = draw, .ms = 1000};
-    begin(RV_TRANSITION_DRAWN, drawn, 1);
-    pass(1);
+    open_move(RV_TRANSITION_DRAWN, drawn, 1);
+    one_pass(1);
     assert(is_at(ABOVE, 321 * MOST / WHOLE, 0) && is_at(BELOW, 0, 0) && !painted);
-    pass(0);
+    one_pass(0);
     assert(painted == 1 && entered == 1 && is_at(ABOVE, 0, 0) && held == 1);
     assert(last.width == 320 && last.height == ROWS && last.stride == STRIDE &&
            !last.top);
     assert(last.progress < 64 && last.move->ms == 1000);
     assert(RV_FIELD(&windows[0], Window_redraw_held, uint8_t) &&
            RV_FIELD(&windows[1], Window_redraw_held, uint8_t));
-    assert(rvx_layers_run() && !rvx_layers_painting());
+    assert(rvx_layers.runs && !rvx_layers.painting);
     now_us += 5000000;
-    pass(0);
+    one_pass(0);
     assert(painted == 2 && last.progress == WHOLE && last_out[0] != last_out[1]);
     /* It ends with the canvas itself, not with the picture `draw` left. */
-    rvx_layers_end();
+    calls.end();
     assert(!held && *RV_FIELD(rvx_shown_bitmap(windows[0].bytes), Bitmap_pixels,
                               u32 *) == ABOVE);
-    pass(0);
+    one_pass(0);
     assert(painted == 2 && !rvx_layers_paint(last_out[1]));
 
     /* On the way back the canvas above is there until the first picture. */
-    begin(RV_TRANSITION_DRAWN, drawn, 0);
-    pass(1);
+    open_move(RV_TRANSITION_DRAWN, drawn, 0);
+    one_pass(1);
     assert(is_at(ABOVE, 0, 0) && !painted);
-    pass(0);
+    one_pass(0);
     assert(painted == 1 && last.progress > WHOLE - 64);
     /* The window went with another move. */
     windows[0].there = 0;
-    pass(0);
+    one_pass(0);
     assert(painted == 1 && !held);
 
     /* Rows that stay still at the bottom are not in the picture. */
-    begin(RV_TRANSITION_DRAWN, drawn, 1);
+    open_move(RV_TRANSITION_DRAWN, drawn, 1);
     rvx_layers_pass(display, 0, TOP, 24);
     assert(last.height == ROWS - 24);
-    rvx_layers_end();
+    calls.end();
 
     /* Without memory for the copy, or for a layer, the canvas it goes to shows. */
     for (int fails = 1; fails <= 2; fails++) {
         no_copy = fails; /* the copy, then the second bitmap */
-        begin(RV_TRANSITION_DRAWN, drawn, 1);
-        pass(0);
-        assert(!painted && is_at(ABOVE, 0, 0) && !held && !rvx_layers_run());
+        open_move(RV_TRANSITION_DRAWN, drawn, 1);
+        one_pass(0);
+        assert(!painted && is_at(ABOVE, 0, 0) && !held && !rvx_layers.runs);
         assert(!RV_FIELD(&windows[0], Window_redraw_held, uint8_t));
     }
     no_copy = 1;
-    begin(RV_TRANSITION_DRAWN, drawn, 0);
-    pass(0);
+    open_move(RV_TRANSITION_DRAWN, drawn, 0);
+    one_pass(0);
     assert(!painted && is_at(ABOVE, 321 * MOST / WHOLE, 0) && is_at(BELOW, 0, 0));
     no_layer = 2;
-    begin(RV_TRANSITION_SLIDE, bottom, 1);
-    pass(0);
+    open_move(RV_TRANSITION_SLIDE, bottom, 1);
+    one_pass(0);
     assert(is_at(ABOVE, 0, 0));
-    assert(!held);
+    assert(!held && idle());
     return 0;
 }

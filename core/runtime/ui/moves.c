@@ -5,6 +5,7 @@
  * so the two move past each other, also two copies of one declaration. A third
  * template draws the rows that stay still over both (canvas.c). */
 
+#include "pages.h"
 #include "screens.h"
 #include "runtime/hooks/core_sites.h"
 #include "rv_sites.h"
@@ -55,7 +56,7 @@ static struct {
 
 static u32 copy_frame(u32 to, u32 from, u32 bytes, const void *next)
 {
-    if (rvx_layers_paint(to))
+    if (rvx_layers.runs && rvx_moves_library()->paints(to))
         return to; /* the next picture replaces every pixel */
     uint8_t *window = starts ? rvx_layer_window(0) : NULL;
     uint8_t *drawn = window ? RV_FIELD(window, Window_draw_bitmap, uint8_t *) : NULL;
@@ -97,8 +98,9 @@ static u32 commit(u32 layers, const void *next)
         rvx_layers_complete_text(canvas_window(), own ? move_now.fixed_top : 0,
                                  own ? move_now.fixed_bottom : 0);
     }
-    rvx_layers_pass((const void *)layers, starts, move_now.fixed_top,
-                    move_now.fixed_bottom);
+    if (rvx_layers.runs)
+        rvx_moves_library()->pass((const void *)layers, starts, move_now.fixed_top,
+                                  move_now.fixed_bottom);
     u32 result = rvx_next(next, layers, 0, 0, 0, 0, 0);
     if (!late_copy.bytes)
         return result;
@@ -182,7 +184,9 @@ static void keep_picture(void)
 
 static PATCH_ARM void move_ends(u32 id)
 {
-    rvx_layers_end();
+    const struct rvx_moves_calls *moves = rvx_moves_library();
+    if (moves)
+        moves->end();
     keep_picture();
     NATIVE_CALL(UI_RunAnimationEndAction)(id);
 }
@@ -287,10 +291,10 @@ PATCH_ARM void rvx_canvas_show_layout(void *controller, u32 layout, int entering
         return;
     }
     if (layers)
-        rvx_layers_begin(opened, entering, entering ? new_view : old_view,
-                         entering ? old_view : new_view,
-                         RVX_SCREEN_HEIGHT - rvx_canvases.fixed_top -
-                             rvx_canvases.fixed_bottom);
+        rvx_moves_library()->begin(opened, entering, entering ? new_view : old_view,
+                                   entering ? old_view : new_view,
+                                   RVX_SCREEN_HEIGHT - rvx_canvases.fixed_top -
+                                       rvx_canvases.fixed_bottom);
     starts = first_text = move_now.runs = 1;
     move_now.fixed_top = rvx_canvases.fixed_top;
     move_now.fixed_bottom = rvx_canvases.fixed_bottom;

@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* The moves between two canvases that Apple's slide does not have (struct rv_move). Each
+/* The core library moves: the moves between two canvases that Apple's slide does not have
+ * (struct rv_move). It loads with the first module that declares one (rvx_moves_need).
+ * Without it the canvases slide, and that slide is in ui/moves.c. Each
  * canvas is in a layer of its own, and a pass of the UI loop places both layers before it
  * commits them.
  *
@@ -8,14 +10,14 @@
  * Its picture is copied, and each pass has `draw` paint the next one into the bitmap of
  * that layer that is not on display. */
 
-#include "pages.h"
-#include "screens.h"
+#include "runtime/ui/pages.h"
+#include "runtime/ui/screens.h"
 
 enum {
     APPLE_MS = 270,
     LONGEST_MS = 2000,
     PASS_MS = 16, /* a picture shows up to a pass after its place is worked out */
-    COMMIT_MS = 50,
+    RELEASE_MS = 50,
     BITMAP_MORE =
         4096, /* the records of a bitmap and its surface, with room to spare */
     WHOLE = 1024,
@@ -35,31 +37,8 @@ static struct {
     uint8_t *painted; /* the front bitmap the last picture went into */
     u32 start, bytes;
     struct offset in, out; /* where the one above starts, and the one below ends */
-    uint8_t runs, started, drawn, entering, below_in_front, painting;
+    uint8_t started, drawn, entering, below_in_front;
 } now;
-
-uint8_t *rvx_layer_window(u32 layer)
-{
-    uint8_t *root = NATIVE_CALL(UI_GetRootView)();
-    return NATIVE_CALL(UI_GetCompositorLayer)(
-        RV_FIELD(root, RootView_compositor, void *), layer);
-}
-
-uint8_t *rvx_shown_bitmap(uint8_t *window)
-{
-    uint8_t *first = RV_FIELD(window, Window_bitmap, uint8_t *),
-            *second = RV_FIELD(window, Window_back_bitmap, uint8_t *);
-    return second && RV_FIELD(window, Window_draw_bitmap, uint8_t *) == first ? second
-                                                                              : first;
-}
-
-void rvx_display_wait(const void *layers)
-{
-    const volatile uint8_t *committed =
-        (const volatile uint8_t *)layers + GraniteLayerManager_committed;
-    for (u32 ms = 0; ms < COMMIT_MS && *committed; ms++)
-        NATIVE_CALL(Scheduler_YieldOrDelay)(1);
-}
 
 /* `part` of the way from its place on the screen to `away`. */
 static void place(uint8_t *window, struct offset away, int part)
@@ -83,7 +62,7 @@ static void place_both(int above, int below)
 static void give_up(void)
 {
     static const struct offset right = {RVX_SCREEN_WIDTH + 1, 0};
-    now.runs = 0;
+    rvx_layers.runs = 0;
     if (now.entering || !now.front || !now.back) {
         place(now.front, right, 0);
         place(now.back, right, 0);
@@ -97,27 +76,17 @@ static u32 *pixels(const uint8_t *bitmap)
     return RV_FIELD(bitmap, Bitmap_pixels, u32 *);
 }
 
-int rvx_layers_run(void)
+static int paints(u32 to)
 {
-    return now.runs;
-}
-
-int rvx_layers_painting(void)
-{
-    return now.painting;
-}
-
-int rvx_layers_paint(u32 to)
-{
-    if (!now.runs || !now.above)
+    if (!now.above)
         return 0;
     const uint8_t *bitmap = RV_FIELD(now.front, Window_draw_bitmap, uint8_t *);
     return bitmap && to == (u32)pixels(bitmap);
 }
 
-void rvx_layers_end(void)
+static void end(void)
 {
-    now.runs = 0;
+    rvx_layers.runs = 0;
     if (!now.above)
         return;
     /* The last picture is the canvas as it is, also when a key ends the move early. */
@@ -130,29 +99,6 @@ void rvx_layers_end(void)
     }
     NATIVE_CALL(Runtime_OperatorDelete)(now.above);
     now.above = NULL;
-}
-
-void rvx_layers_complete_text(uint8_t *window, int top, int bottom)
-{
-    if (!rvx_build_wanted_glyphs())
-        return;
-    uint8_t *bitmap = window && window != rvx_layer_window(0)
-                          ? RV_FIELD(window, Window_draw_bitmap, uint8_t *)
-                          : NULL;
-    if (!bitmap) {
-        osos_ui_invalidate();
-        return;
-    }
-    const int32_t *bounds = &RV_FIELD(bitmap, Bitmap_bounds, const int32_t);
-    NATIVE_CALL(Window_Redraw)(window, bounds);
-    NATIVE_CALL(DataCache_CleanRange)(pixels(bitmap),
-                                      (u32)(bounds[2] - bounds[0]) *
-                                          RV_FIELD(bitmap, Bitmap_stride, u32));
-    if (top)
-        osos_ui_invalidate_rect((const int32_t[]){0, 0, top, RVX_SCREEN_WIDTH});
-    if (bottom)
-        osos_ui_invalidate_rect((const int32_t[]){RVX_SCREEN_HEIGHT - bottom, 0,
-                                                  RVX_SCREEN_HEIGHT, RVX_SCREEN_WIDTH});
 }
 
 static u32 duration(const struct rv_move *move)
@@ -203,7 +149,7 @@ static void swap(void)
     RV_FIELD(now.front, Window_draw_bitmap, uint8_t *) = now.painted;
     RV_FIELD(now.front, Window_surface, uint8_t *) = surface;
     const volatile uint8_t *released = surface + DisplaySurface_released;
-    for (u32 ms = 0; ms < COMMIT_MS && !*released; ms++)
+    for (u32 ms = 0; ms < RELEASE_MS && !*released; ms++)
         NATIVE_CALL(Scheduler_YieldOrDelay)(1);
 }
 
@@ -273,22 +219,22 @@ static void paint(const void *layers, int fixed_top, int fixed_bottom)
         .progress = progress(),
         .move = &now.move,
     };
-    now.painting = 1;
+    rvx_layers.painting = 1;
     u32 outer = rvx_enter(now.owner);
     now.move.draw(&frame);
     rvx_leave(outer);
-    now.painting = 0;
+    rvx_layers.painting = 0;
     NATIVE_CALL(DataCache_CleanRange)(out, now.bytes);
     place(now.front, home, 0);
 }
 
-void rvx_layers_pass(const void *layers, int starts, int fixed_top, int fixed_bottom)
+static void pass(const void *layers, int starts, int fixed_top, int fixed_bottom)
 {
-    if (!now.runs || now.painting)
+    if (rvx_layers.painting)
         return;
     if (now.front != rvx_layer_window(RVX_FRONT_LAYER) ||
         now.back != rvx_layer_window(RVX_FRONT_LAYER + 1)) {
-        rvx_layers_end();
+        end();
     } else if (starts) {
         /* The first picture is still to come: a layer that comes in stays outside. */
         static const struct offset right = {RVX_SCREEN_WIDTH + 1, 0};
@@ -341,13 +287,6 @@ static void stretch_timers(u32 ms)
         RV_FIELD(*timer, AnimationTimer_duration_ms, u32) = ms;
 }
 
-int rvx_layers_move(uint8_t transition, const struct rv_move *move)
-{
-    return transition > RV_TRANSITION_INSTANT ||
-           (transition == RV_TRANSITION_SLIDE &&
-            (move->from || move->curve || move->ms));
-}
-
 /* `percent` of the way across the canvas, whose rows between the fixed ones are `rows`. */
 static struct offset offset(int x, int y, int rows)
 {
@@ -364,12 +303,12 @@ static struct offset toward(uint8_t from, int percent, int rows)
                                                          : offset(percent, 0, rows);
 }
 
-void rvx_layers_begin(const struct frame *opened, int entering, u32 above, u32 below,
-                      int rows)
+static void begin(const struct frame *opened, int entering, u32 above, u32 below,
+                  int rows)
 {
     const struct rv_move *move = &opened->move;
     uint8_t kind = opened->transition;
-    rvx_layers_end();
+    end();
     now.move = *move;
     now.owner = rvx_drawer(opened);
     now.entering = (uint8_t)entering;
@@ -396,10 +335,20 @@ void rvx_layers_begin(const struct frame *opened, int entering, u32 above, u32 b
         back = now.below_in_front ? above : below;
     now.back = enter_layer(back, RVX_FRONT_LAYER + 1, (back == above) == entering, ms);
     now.front = enter_layer(front, RVX_FRONT_LAYER, (front == above) == entering, ms);
-    now.runs = 1;
+    rvx_layers.runs = 1;
     if (!now.front || !now.back)
         give_up();
     else if (!now.drawn)
         place_both(entering ? WHOLE : 0, entering ? 0 : WHOLE);
     stretch_timers(ms);
 }
+
+static int idle(void)
+{
+    return !rvx_layers.runs;
+}
+
+static const struct rvx_moves_calls calls = {begin, pass, paints, end};
+
+const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
+    RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, idle, &calls};

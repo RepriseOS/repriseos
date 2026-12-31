@@ -97,8 +97,8 @@ static int slide_in(struct frame *f, u32 screen, u32 *layout,
             core_clone_set_style(screen + 1, t,
                                  transition == RV_TRANSITION_FROM_PANE && slot < 0 &&
                                          from == LayoutKind_SplitList
-                                     ? core_templates_enter_style(RES_Stopwatch_Template,
-                                                                  LayoutKind_SplitList)
+                                     ? core_templates_enter_style(
+                                           RES_Stopwatch_Template, LayoutKind_SplitList)
                                      : -1,
                                  -1);
     }
@@ -176,7 +176,8 @@ static void push_ended(struct frame *f, void *controller, void *e)
     void *notification = RV_FIELD(e, Event_notification, void *);
     if (notification &&
         RV_FIELD(notification, Notification_code, u32) == Notification_LayoutChanged &&
-        shows(f, RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32)))
+        shows(f,
+              RV_FIELD(NATIVE_CALL(UI_GetLayoutManager)(), LayoutManager_layout, u32)))
         rvx_advance_push(f, controller, PUSH_LAYOUT_CHANGED);
 }
 
@@ -314,12 +315,7 @@ static void choose_move(struct frame *f, void *parent)
         chosen = f->screen->transition_over(&f->ctx, own ? below->screen->id : NULL,
                                             &f->move);
     }
-    /* Only a screen that declares RV_TRANSITION_REVEAL has the layout for it. */
-    if (chosen < 0 || chosen > RV_TRANSITION_DRAWN ||
-        (chosen == RV_TRANSITION_REVEAL && f->screen->transition != chosen) ||
-        (chosen == RV_TRANSITION_DRAWN && !f->move.draw))
-        chosen = RV_TRANSITION_SLIDE;
-    f->transition = (uint8_t)chosen;
+    rvx_layers_choose(f, chosen);
 }
 
 /* Apple's lists, questions, sliders and texts are read by the pages library and show only
@@ -400,7 +396,8 @@ static int present(struct frame *f, void *parent)
             u32 opens_on = layout;
             f->transition = f->screen->transition;
             if (f->screen->kind == RV_SCREEN_KIND_SLIDER)
-                transition = slide_in(f, screen, &opens_on, CORE_TEMPLATE_SLIDER, from, 0);
+                transition =
+                    slide_in(f, screen, &opens_on, CORE_TEMPLATE_SLIDER, from, 0);
             c = osos_create_screen_controller(osos_controller_registry(), screen,
                                               opens_on, transition);
             if (c && f->screen->kind == RV_SCREEN_KIND_SLIDER) {
@@ -627,7 +624,7 @@ int rvx_open(Pkg *p, const char *id, void *arg, void *controller)
 
 int rvx_push(Pkg *p, const char *id, void *arg)
 {
-    if (rvx_drawing || rvx_layers_painting())
+    if (rvx_drawing || rvx_layers.painting)
         return RV_BAD_CONTEXT;
     if (!rvx_top_controller() || rvx_locked())
         return RV_NOT_READY;
@@ -685,7 +682,7 @@ void rvx_pop_frame(struct frame *f)
     if (!f || f->leaving || f->root)
         return;
     if (f->ctx.controller == rvx_top_controller() && f == rvx_shown() &&
-        !rvx_stand_in.opening && !rvx_layers_painting()) {
+        !rvx_stand_in.opening && !rvx_layers.painting) {
         ((int (*)(void *, u32))ADDR_ScreenController_PopSelf)(f->ctx.controller, 0);
         return;
     }
@@ -880,7 +877,7 @@ int rvx_retire_frames(void)
     if (media && media->tick())
         waiting = 1;
     /* The canvas that closed and its module stay until its move is over. */
-    int moves = rvx_layers_run();
+    int moves = rvx_layers.runs;
     for (struct frame *f = rvx_closing; f; f = f->parent)
         if (f->retiring && (moves || --f->retiring))
             waiting = 1;

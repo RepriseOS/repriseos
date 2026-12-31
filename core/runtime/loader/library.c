@@ -5,7 +5,8 @@
  * module's own file. A sleeping disk starts for it when the module comes from
  * the cache (cache.c). Nothing later
  * reads it again, except for medialist: a screen in place of a media list
- * needs it too. A library may bind hooks and start timers and tasks: an
+ * needs it too. The moves library loads with a module that declares such a move. A
+ * library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
  * imports from. The indicators, controls, events, log, trial and pager libraries need no
  * importer: see rvx_indicators_bind, rvx_controls_bind, rvx_events_add, rvx_log_library, rvx_trial_library and
@@ -14,6 +15,7 @@
 
 #include "runtime/internal.h"
 #include "runtime/ui/pages.h"
+#include "runtime/ui/screens.h"
 #include "runtime/services/dark.h"
 #include "runtime/services/ui_timer.h"
 #include "osos.h"
@@ -230,6 +232,23 @@ int rvx_media_list_need(Pkg *p)
         return 0;
     p->core_libraries |= 1u << RVX_LIBRARY_MEDIALIST;
     return 1;
+}
+
+const struct rvx_moves_calls *rvx_moves_library(void)
+{
+    const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_MOVES);
+    return l ? l->calls : NULL;
+}
+
+/* With the module, while the disk runs for it. A push never reads for a move. */
+void rvx_moves_need(Pkg *p, const struct screen *screens, u32 count)
+{
+    for (const struct screen *s = screens; count--; s++)
+        if (rvx_layers_wanted(s)) {
+            if (load(RVX_LIBRARY_MOVES))
+                p->core_libraries |= 1u << RVX_LIBRARY_MOVES;
+            return;
+        }
 }
 
 const struct rvx_pages_calls *rvx_pages_library(void)

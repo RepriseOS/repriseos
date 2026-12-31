@@ -298,6 +298,7 @@ int rvx_link_module(Pkg *p, u32 index, const struct module_header *h, File **sou
     if (!descriptor_valid(p, index, m, d))
         return 0;
     m->desc = d;
+    rvx_moves_need(p, d->screens, d->screen_count);
     for (u32 i = 0; i < d->count; i++)
         if (rvx_bind_reason(p, d->hooks + i) != OK)
             return refuse_at(p, "could not bind hook", i);

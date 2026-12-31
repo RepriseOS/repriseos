@@ -11,7 +11,8 @@ tools/cost.py --limits                   fail when a total is above its limit
 The linked total is the fixed reservation, the runtime that stays, the main module
 of every package and each core library one of them imports from, once each. Heap
 blocks, texts, stacks, caches and what loads later are not in it: these are sizes of
-code and static data, not measured memory."""
+code and static data, not measured memory. Nor is the library moves, which loads for a
+module whose screens declare a move of their own: no manifest names those."""
 
 import argparse
 import json

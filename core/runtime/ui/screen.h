@@ -289,6 +289,9 @@ struct rvx_media_list_calls {
 const struct rvx_media_list_calls *rvx_media_list_library(void);
 /* Loads it for `p`, whose modules need not import from it. */
 int rvx_media_list_need(Pkg *p);
+/* Loads the library moves for `p` when one of `screens` can open with a move that
+ * Apple's slide does not have. Without it the screen slides. */
+void rvx_moves_need(Pkg *p, const struct screen *screens, u32 count);
 /* One grace tick for the closing frames: frees those whose ticks ran out and
  * releases a screen module that no open or closing frame shows. Returns
  * whether any is left. */

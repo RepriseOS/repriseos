@@ -106,6 +106,11 @@ int rvx_bind_reason(Pkg *p, const struct rvx_hook *h)
     return OK;
 }
 
+void rvx_moves_need(Pkg *p, const struct screen *screens, u32 count)
+{
+    (void)p, (void)screens, (void)count;
+}
+
 int reprise_restart(void)
 {
     return 0;

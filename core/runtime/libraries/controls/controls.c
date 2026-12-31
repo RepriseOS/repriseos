@@ -722,7 +722,7 @@ int rv_control_open(rv_extension_handle self, uint32_t control)
         return RV_BAD_ARGUMENT;
     if (!c || !available(p, c))
         return RV_NOT_FOUND;
-    if (rvx_drawing || rvx_layers_painting())
+    if (rvx_drawing || rvx_layers.painting)
         return RV_BAD_CONTEXT;
     if (!rvx_top_controller() || rvx_locked())
         return RV_NOT_READY;
