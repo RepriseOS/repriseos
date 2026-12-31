@@ -206,9 +206,10 @@ int (rv_usb_submit)(rv_extension_handle self, struct rv_usb_transfer *transfer);
 
 /* What a computer's disk command does, from the command block of
  * RV_SITE_USBMSC_ProcessCommandBlockWrapper_call. `first` and `count` are the
- * blocks of a write, 0 otherwise. A block has 4096 bytes and block 0 is the
- * start of the disk, not of the music partition. OTHER may change the disk in
- * a way they do not describe, such as an erase. Any context. */
+ * blocks of a write, 0 otherwise. A block has 4096 bytes. The computer sees
+ * the disk from the end of the firmware partition, so block 0 is usually the
+ * boot sector of the music volume. OTHER may change the disk in a way they do
+ * not describe, such as an erase. Any context. */
 enum rv_usb_disk_command { RV_USB_DISK_READS, RV_USB_DISK_WRITES, RV_USB_DISK_OTHER };
 
 static inline uint32_t rv_usb_big_endian(const uint8_t *p, uint32_t bytes)
