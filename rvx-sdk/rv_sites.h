@@ -145,6 +145,9 @@
 #define RV_SITE_USB_HandleVendorDeviceRead_call 0x18ea1c99
 #define RV_SITE_USB_DispatchControlRead_call 0x14d40436 /* API 2.36 */
 #define RV_SITE_USB_DispatchNoDataRequest_call 0xe33b3715
+/* Every disk command of a computer, before Apple runs it: (msc, cbw). The
+ * storage task waits for the handler. Do not use files in it. API 2.75. */
+#define RV_SITE_USBMSC_ProcessCommandBlockWrapper_call 0x72be594a /* API 2.75 */
 #define RV_SITE_DiskClient_Yield_slot 0x0321740a
 #define RV_SITE_DiskModeExit_PopToMainScreen_call 0x5b4b8520
 #define RV_SITE_NavigatorAction_PopToScreen_call 0xc8e9acee

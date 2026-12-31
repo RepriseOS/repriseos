@@ -395,7 +395,7 @@ static const struct rvx_hook hooks[] = {
      RV_HOOK_MODE_FILTER, 0},
     {RV_SITE_USB_HandleVendorDeviceRead_call, (u32)on_vendor_read, 0, RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_SCSI_RequestMedium_call, (u32)on_disk_request, 0, RV_HOOK_MODE_FILTER, 0},
-    {RV_CORE_SITE_USBMSC_ProcessCommandBlockWrapper_call, (u32)on_disk_command, 0,
+    {RV_SITE_USBMSC_ProcessCommandBlockWrapper_call, (u32)on_disk_command, 0,
      RV_HOOK_MODE_FILTER, 0},
 };
 
