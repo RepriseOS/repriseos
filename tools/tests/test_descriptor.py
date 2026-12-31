@@ -98,7 +98,10 @@ class DescriptorTests(unittest.TestCase):
             for field, offset in fields.items()
         ]
         self.build(
-            HEAD + "#include <stddef.h>\n" + "\n".join(asserts) + "RV_EXTENSION();"
+            HEAD
+            + '#include "rv_interface.h"\n#include <stddef.h>\n'
+            + "\n".join(asserts)
+            + "RV_EXTENSION();"
         )
 
     def test_kinds_are_those_of_the_header(self):
@@ -200,6 +203,35 @@ class DescriptorTests(unittest.TestCase):
             "RV_EXTENSION(RV_SETTINGS(settings));",
             listed={"main": {"events": ["song"]}},
         )
+
+    def test_bindings(self):
+        head = SCREENS.replace(
+            "5, words)}", '5, words), RV_SCREEN_CANVAS("drawn", 5, draw, NULL)}'
+        )
+        for message, fields in (
+            (None, 'RV_BIND(RV_PLACE_HOME, "drawn"), RV_BIND(RV_PLACE_RADIO, "drawn")'),
+            (None, 'RV_BIND(RV_PLACE_HOME, "drawn", .setting = 1)'),
+            ("which main lacks", 'RV_BIND(RV_PLACE_HOME, "drawn", .setting = 99)'),
+            ("which is no canvas", 'RV_BIND(RV_PLACE_ALBUMS, "page")'),
+            ("which is not declared", 'RV_BIND(RV_PLACE_ALBUMS, "gone")'),
+            ("other than RV_PLACE_GAMES", 'RV_BIND(RV_PLACE_GAMES, "drawn")'),
+            ("other than RV_PLACE_GAMES", 'RV_BIND(RV_PLACE_COUNT, "drawn")'),
+            (
+                "has a canvas already",
+                'RV_BIND(RV_PLACE_MUSIC, "drawn"), RV_BIND(RV_PLACE_MUSIC, "drawn")',
+            ),
+        ):
+            source = (
+                '#include "rv_interface.h"\n'
+                + head
+                + f"static const struct rv_binding looks[] = {{{fields}}};"
+                "RV_EXTENSION(RV_SETTINGS(settings), RV_SCREENS(screens), RV_BINDINGS(looks));"
+            )
+            with self.subTest(fields=fields):
+                if message:
+                    self.refuses(message, source)
+                else:
+                    self.check(source)
 
     def test_controls(self):
         head = (

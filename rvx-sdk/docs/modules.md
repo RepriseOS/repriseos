@@ -40,7 +40,7 @@ const struct rv_descriptor *rv_module_entry(rv_extension_handle handle)
 
 ## The start
 
-The core loads your extension while the iPod reads its preferences. Hooks, settings, files, assets, texts, timers and `rv_stock_screen_replace` work from the start. Apple creates the player, the music library, its settings and the alarms after that. Until then:
+The core loads your extension while the iPod reads its preferences. Hooks, settings, files, assets, texts, timers and `rv_interface_set` work from the start. Apple creates the player, the music library, its settings and the alarms after that. Until then:
 
 - Their calls return `RV_NOT_READY`. `rv_stock_date_time_get` works.
 - `rv_alarm_count`, `rv_alarm_tone_count` and `rv_sleep_timer_count` return 0, `rv_sleep_timer_minutes` returns -1 and `rv_alarm_tone_name` gives "".

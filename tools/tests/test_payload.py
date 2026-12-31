@@ -71,6 +71,7 @@ class PayloadTests(unittest.TestCase):
                 "media_lists",
                 "rvx_calendar",
                 "rvx_search",
+                "rvx_view",
                 "rvx_clocks",
                 "rvx_alarms",
                 "rvx_canvas_tick",

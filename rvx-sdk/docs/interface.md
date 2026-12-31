@@ -101,9 +101,9 @@ rv_interface_set(self, "page", RV_PAGES_ALL | RV_PAGES_STOCK);
 
 These stay Apple's screens:
 
-- lists of songs, albums, podcasts, videos and other media. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces most of them. Rentals stays Apple's
+- lists of songs, albums, podcasts, videos and other media. [`RV_BIND`](#the-ipods-screens) draws them
 - the cities of Clocks and the menu of a held Select
-- Cover Flow, Search, the month of a calendar and the radio. [`rv_stock_screen_replace`](#replacing-apples-screens) replaces them
+- Cover Flow, Search, the month of a calendar and the radio. [`RV_BIND`](#the-ipods-screens) draws them
 - a Voice Memos recording. [`rv_interface_recording_set`](#a-recording) draws it
 - the language list of the first start
 - the lock screens and the combination of the volume limit. [`rv_interface_lock_set`](#the-lock-screens) draws them
@@ -304,25 +304,6 @@ rv_stock_screen_open(self, RV_SETTINGS_SHUFFLE); /* steps the setting */
 - Cover Flow, Artists, Albums, Songs, Genres, Composers, Compilations, Audiobooks, Podcasts, Movies, TV Shows, Rentals, Music Videos, Video Playlists and iTunes U return `RV_NOT_FOUND` when the library has none.
 - Apple's rows in a list (`RV_ROW_STOCK`) come with Apple's title and value. Select does this for them.
 
-## Apple's menus on a canvas
-
-`rv_menu_row` lists the rows of the Main menu, Music, Extras, Settings, Videos or Photos. The rows of Apple, RepriseOS and extensions come in the order of Apple's menu. Hidden rows are left out.
-
-```c
-struct rv_menu_row row = {.size = sizeof row};
-for (uint32_t i = 0; rv_menu_row(self, RV_MENU_EXTRAS, i, &row) == RV_OK; i++)
-    draw_row(i, row.label, row.value, row.opens);
-```
-
-`rv_menu_row_select(self, row.item)` does what Select does on the row. Keep `item` of the selected row, not its index. The index changes when a row appears.
-
-- The canvas redraws when a row appears, goes or shows another value. Call `rv_ui_invalidate` yourself after `rv_player_order_set` or `rv_stock_setting_set`, for the values of Apple's rows.
-- `row.extension` is `""` for Apple's rows and `"reprise"` for those of RepriseOS.
-- Open your own canvas for `RV_MAIN_EXTRAS` when you draw Extras yourself, and for `RV_MAIN_SETTINGS` when you draw Settings.
-- Photos lists its Settings row and the rows of extensions. `RV_MAIN_PHOTOS` opens Apple's menu with the albums. [`rv_photo_album_get`](photos.md) reads the albums.
-- Texts are valid until the next of these calls.
-- `rv_menu_row_select` takes the rows that are shown. `rv_stock_screen_open` also opens Apple's hidden ones.
-
 ## Indicators
 
 `rv_indicator_get` gives what extensions show beside the shuffle icon of Now Playing. Draw `icon` with `rv_gfx_mask` in the colour of your text.
@@ -356,56 +337,95 @@ rv_control_set(self, control, 1); /* the `control` of the one to change */
 - The canvas redraws when an extension refreshes its controls, and after `rv_control_set`.
 - `rv_stock_control_shown(self, which)` answers 0 for Genius, the rating or shuffle when an extension hid it. Leave that control out too.
 
-## Replacing Apple's screens
+## The iPod's screens
 
-`rv_stock_screen_replace(self, which, screen)` opens your screen wherever one of Apple's would open: from a menu, after a song starts and from another extension.
+`RV_BIND` puts a canvas in place of one of the iPod's screens. The canvas opens wherever that screen would open: from a menu, after a song starts and from another extension. One canvas can draw many of them.
 
 ```c
-rv_stock_screen_replace(self, RV_STOCK_SCREEN_MAIN_MENU, "home");
-rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, "player");
-rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's again */
+static void draw_list(const struct rv_context *ctx, int width, int height)
+{
+    const struct rv_view *view = rv_context_view(ctx);
+    struct rv_item item;
+    draw_title(rv_view_text(view, RV_VIEW_TITLE));
+    for (uint32_t i = first(view); i < view->count && fits(i); i++)
+        if (rv_view_item(view, i, &item) == RV_OK)
+            draw_row(i, item.label, item.subtitle, i == view->focus);
+}
+
+static const struct rv_binding looks[] = {
+    RV_BIND(RV_PLACE_HOME, "list"),
+    RV_BIND(RV_PLACE_ALBUMS, "list"),
+    RV_BIND(RV_PLACE_SEARCH, "list", .setting = MY_SEARCH), /* while the switch is on */
+};
+static const struct rv_screen screens[] = {
+    RV_SCREEN_CANVAS("list", RV_TEXT(list), draw_list, NULL, .canvas.full_screen = 1),
+};
+RV_EXTENSION(RV_BINDINGS(looks), RV_SCREENS(screens));
 ```
+
+This needs no `input`. The buttons do what they do on the iPod's own screen:
+
+| Button | In a list |
+|---|---|
+| Wheel | moves the focus |
+| Select | opens the item, plays it or steps its setting |
+| Held Select | opens the item's menu in a list of the library. In Search the item goes to On-The-Go |
+| Menu | closes the menu, then the screen |
+
+With an `input` you get every button first. Answer 1 for those you use and 0 for the others.
+
+### The view
+
+- `view->place` tells which screen the canvas draws. `view->focus` is the highlighted item.
+- `view->flags` has `RV_VIEW_MENU` while the menu of a held Select is open. The items are the rows of that menu then.
+- `item.key` is what you act on. `rv_view_act(ctx, item.key)` does what Select does, `rv_view_menu` what a held Select does, and `rv_view_select` moves the focus.
+- A key is for the list you read it from. `RV_STALE` means another item has its place now. Draw again.
+- The menus, the lists of the library and Search have items. For another screen `view->shape` is `RV_SHAPE_NONE`. Read it with the calls of its area, such as `rv_player_get`, and handle its buttons in `input`. Menu still goes back.
+- `rv_view_of(ctx, RV_PLACE_EXTRAS, &view)` reads another menu, for a Main menu that shows two.
+- The canvas redraws when an item comes, goes or changes. Call `rv_ui_invalidate` yourself after `rv_player_order_set` or `rv_stock_setting_set`.
+- Photos lists its Settings row and the rows of extensions. [`rv_photo_album_get`](photos.md) reads the albums.
+
+### The screens
 
 | Screen | |
 |---|---|
-| `RV_STOCK_SCREEN_MAIN_MENU` | the Main menu. It takes a canvas of the main module |
-| `RV_STOCK_SCREEN_MUSIC` | the Music menu |
-| `RV_STOCK_SCREEN_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
-| `RV_STOCK_SCREEN_PLAYLISTS` | the list of playlists |
-| `RV_STOCK_SCREEN_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it |
-| `RV_STOCK_SCREEN_GENIUS` | the songs Start Genius found |
-| `RV_STOCK_SCREEN_GENIUS_MIXES` | the Genius Mixes, up to 12. `rv_media_row_select` plays one |
-| `RV_STOCK_SCREEN_ARTISTS` | all artists, or those of a genre |
-| `RV_STOCK_SCREEN_GENRES`, `RV_STOCK_SCREEN_COMPOSERS` | the list of that name |
-| `RV_STOCK_SCREEN_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
-| `RV_STOCK_SCREEN_SONGS` | all songs, or those of an album or an artist |
-| `RV_STOCK_SCREEN_PODCASTS`, `RV_STOCK_SCREEN_PODCAST_EPISODES` | the podcasts, the episodes of one |
-| `RV_STOCK_SCREEN_ITUNES_U`, `RV_STOCK_SCREEN_ITUNES_U_EPISODES` | the collections of iTunes U, the episodes of one |
-| `RV_STOCK_SCREEN_AUDIOBOOKS` | the audiobooks |
-| `RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS` | the chapters of an audiobook that has two or more. Any other plays when it is chosen |
-| `RV_STOCK_SCREEN_MOVIES` | the movies |
-| `RV_STOCK_SCREEN_RENTALS` | the rented movies. The second line of a row is the time left. `rv_media_row_select` opens Apple's page about one |
-| `RV_STOCK_SCREEN_PHOTOS` | the albums of [Photos](photos.md). An iPod without photos shows the page `"empty"` |
-| `RV_STOCK_SCREEN_RADIO` | the [radio](radio.md#a-radio-screen) |
-| `RV_STOCK_SCREEN_COVER_FLOW` | Cover Flow with its list of songs. A library without albums does not open it |
-| `RV_STOCK_SCREEN_SEARCH` | [Search](#a-search-screen), with or without songs in the library |
-| `RV_STOCK_SCREEN_CALENDAR` | the [month](calendar.md#a-month-screen) of one calendar or of all |
-| `RV_STOCK_SCREEN_CLOCKS`, `RV_STOCK_SCREEN_STOPWATCH`, `RV_STOCK_SCREEN_STOPWATCH_SESSION` | the clocks, the stopwatch and a session of its log. See [Clocks and stopwatch](clocks.md#screens-in-place-of-apples) |
-| `RV_STOCK_SCREEN_DATE`, `RV_STOCK_SCREEN_TIME`, `RV_STOCK_SCREEN_TIME_ZONE` | [the pickers](#date-and-time-pickers) of Settings > Date & Time |
-| `RV_STOCK_SCREEN_ALARM_DATE`, `RV_STOCK_SCREEN_ALARM_TIME` | [the pickers](#date-and-time-pickers) of an alarm |
-| `RV_STOCK_SCREEN_TV_SHOWS`, `RV_STOCK_SCREEN_TV_EPISODES` | the TV shows, the episodes of a show or a season |
-| `RV_STOCK_SCREEN_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
-| `RV_STOCK_SCREEN_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of `rv_media_list_info` tells them apart |
-| `RV_STOCK_SCREEN_VIDEO_PLAYLISTS` | the video playlists |
-| `RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS` | one video playlist, or a folder of them |
-| `RV_STOCK_SCREEN_CHARGING` | Charging or Charged. It takes a canvas of the main module |
-| `RV_STOCK_SCREEN_IDLE_CLOCK` | the clock while music plays and the backlight is off. It takes a canvas of the main module |
+| `RV_PLACE_HOME` | the Main menu. It takes a canvas of the main module |
+| `RV_PLACE_MUSIC`, `RV_PLACE_EXTRAS`, `RV_PLACE_SETTINGS`, `RV_PLACE_VIDEOS` | the menu of that name |
+| `RV_PLACE_NOW_PLAYING` | Now Playing. A video plays on Apple's screen |
+| `RV_PLACE_PLAYLISTS` | the list of playlists |
+| `RV_PLACE_PLAYLIST_CONTENTS` | one playlist, or a folder of playlists. An empty On-The-Go opens Apple's page about it |
+| `RV_PLACE_GENIUS` | the songs Start Genius found |
+| `RV_PLACE_GENIUS_MIXES` | the Genius Mixes, up to 12. Select plays one |
+| `RV_PLACE_ARTISTS` | all artists, or those of a genre |
+| `RV_PLACE_GENRES`, `RV_PLACE_COMPOSERS` | the list of that name |
+| `RV_PLACE_ALBUMS` | all albums, those of an artist or a composer, and Compilations |
+| `RV_PLACE_SONGS` | all songs, or those of an album or an artist |
+| `RV_PLACE_PODCASTS`, `RV_PLACE_PODCAST_EPISODES` | the podcasts, the episodes of one |
+| `RV_PLACE_ITUNES_U`, `RV_PLACE_ITUNES_U_EPISODES` | the collections of iTunes U, the episodes of one |
+| `RV_PLACE_AUDIOBOOKS` | the audiobooks |
+| `RV_PLACE_AUDIOBOOK_CHAPTERS` | the chapters of an audiobook that has two or more. Any other plays when it is chosen |
+| `RV_PLACE_MOVIES` | the movies |
+| `RV_PLACE_RENTALS` | the rented movies. The second line of a row is the time left. Select opens Apple's page about one |
+| `RV_PLACE_PHOTOS` | the albums of [Photos](photos.md). An iPod without photos shows the page `"empty"` |
+| `RV_PLACE_RADIO` | the [radio](radio.md#a-radio-screen) |
+| `RV_PLACE_COVER_FLOW` | Cover Flow with its list of songs. A library without albums does not open it |
+| `RV_PLACE_SEARCH` | [Search](#a-search-screen), with or without songs in the library |
+| `RV_PLACE_CALENDAR` | the [month](calendar.md#a-month-screen) of one calendar or of all |
+| `RV_PLACE_CLOCKS`, `RV_PLACE_STOPWATCH`, `RV_PLACE_STOPWATCH_SESSION` | the clocks, the stopwatch and a session of its log. See [Clocks and stopwatch](clocks.md#screens-in-place-of-apples) |
+| `RV_PLACE_DATE`, `RV_PLACE_TIME`, `RV_PLACE_TIME_ZONE` | [the pickers](#date-and-time-pickers) of Settings > Date & Time |
+| `RV_PLACE_ALARM_DATE`, `RV_PLACE_ALARM_TIME` | [the pickers](#date-and-time-pickers) of an alarm |
+| `RV_PLACE_TV_SHOWS`, `RV_PLACE_TV_EPISODES` | the TV shows, the episodes of a show or a season |
+| `RV_PLACE_TV_SEASONS` | the seasons of a show that has two or more. Any other opens its episodes |
+| `RV_PLACE_MUSIC_VIDEOS` | the artists of Music Videos, and the videos of an artist. `list` of [`rv_media_list_info`](media.md) tells them apart |
+| `RV_PLACE_VIDEO_PLAYLISTS` | the video playlists |
+| `RV_PLACE_VIDEO_PLAYLIST_CONTENTS` | one video playlist, or a folder of them |
+| `RV_PLACE_CHARGING` | Charging or Charged. It takes a canvas of the main module |
+| `RV_PLACE_IDLE_CLOCK` | the clock while music plays and the backlight is off. It takes a canvas of the main module |
 
-- Call it from `setting_changed`. The core calls that after the load, so your Main menu shows from the start.
+- A binding with `.setting` counts while that switch is on. The Main menu changes at once, the others at their next opening.
 - Your Main menu stays open. Menu, `rv_ui_pop` and `rv_ui_close` do not close it, and a held Menu returns to it.
-- `ctx->selection` of a screen in place of a list is the rows of that list. [`rv_media_list_get` and `rv_media_row`](media.md#rows-of-a-media-list-on-a-canvas) give their texts, and `rv_media_row_select` does what Select does.
+- `ctx->selection` of a screen in place of a list is the rows of that list, for the calls that take a selection.
 - `count` and `get` of that selection answer for songs, episodes, audiobooks, movies, videos and the items of a playlist. Their index leaves out Refresh, Save Playlist and Clear Playlist. For the chapters they give the audiobook, as `selection->item` does. Other lists return `RV_UNSUPPORTED`.
-- One canvas can stand in for several lists. `info.list` says which one it shows.
 - Apple's screen opens when yours cannot: without memory, while the music library loads, for a list without a library and over a lock screen.
 - Browse Album, Browse Artist, Browse Compilation and Start Genius open their screen over your last canvas. Menu returns to that canvas. It leaves out the Music menu and the lists you replace.
 - Refresh in Genius puts the new playlist in place of the one on screen.
@@ -413,33 +433,19 @@ rv_stock_screen_replace(self, RV_STOCK_SCREEN_NOW_PLAYING, NULL); /* Apple's aga
 - The first draw can come before `opened`. Allocate what it needs in [`prepare`](ui.md#preparing-a-screen). When `prepare` refuses, Apple's screen opens. The core asks for a Main menu again every 2 s.
 - `ctx->selection` is still set in `released`.
 - An event reaches the extension whatever is on screen. `rv_ui_screen_is_top(self, "player")` tells whether that screen of yours is in front.
-- One extension at a time replaces a screen. A second one gets `RV_ALREADY_BOUND`.
+- One extension at a time draws the iPod's screens. The bindings of a second one do nothing, and its log says so.
 
 ### A search screen
 
-```c
-rv_stock_screen_replace(self, RV_STOCK_SCREEN_SEARCH, "search");
+`rv_view_search(ctx, "blue")` sets the words. Call it after each new letter. The results are the items of the view.
 
-rv_search_set(self, "blue"); /* after each new letter */
-
-struct rv_search found = {.size = sizeof found};
-struct rv_search_row row = {.size = sizeof row};
-if (rv_search_get(&found) == RV_OK) /* in draw */
-    for (uint32_t i = first; i < found.count && i < first + 8; i++)
-        if (rv_search_row(i, &row) == RV_OK)
-            rv_gfx_text(8, 24 * (int)(i - first), RV_FONT_TEXT, color, row.title);
-
-rv_search_select(self, chosen); /* on Select */
-```
-
-- The canvas redraws as results come. `searching` is 1 until all rows have their place.
+- The canvas redraws as results come. `view->flags` has `RV_VIEW_LOADING` until all have their place.
 - A row is an artist, an album or a song. It has every word of the text.
 - Names that start with the text come first. Names with a later word that starts with it follow.
 - Capital letters and accents in a name make no difference.
 - A letter above U+00FF finds nothing, as on Apple's screen. Examples are Cyrillic, Hebrew and Japanese.
-- `rv_search_select` opens the list of the artist or the album, or plays the song. Menu returns to your canvas with its rows.
+- Select opens the list of the artist or the album, or plays the song. Menu returns to your canvas with its rows.
 - Set the text again after a computer changed the library. The rows are gone then.
-- A canvas that slides out gets the last ten rows it read. Read the rows in `draw`, as above.
 
 ### Date and time pickers
 
@@ -447,9 +453,9 @@ A canvas in place of a picker reads the value and sets it. Apple's list below sh
 
 | Screen | Read | Set |
 |---|---|---|
-| `RV_STOCK_SCREEN_DATE`, `_TIME` | `rv_stock_date_time_get` | `rv_stock_date_time_set` |
-| `RV_STOCK_SCREEN_TIME_ZONE` | `rv_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE, &row)`, `rv_stock_time_zone` | `rv_stock_setting_set` |
-| `RV_STOCK_SCREEN_ALARM_DATE`, `_TIME` | `rv_alarm_chosen`, `rv_alarm_get` | `rv_alarm_set` |
+| `RV_PLACE_DATE`, `_TIME` | `rv_stock_date_time_get` | `rv_stock_date_time_set` |
+| `RV_PLACE_TIME_ZONE` | `rv_stock_setting_get(RV_STOCK_SETTING_TIME_ZONE, &row)`, `rv_stock_time_zone` | `rv_stock_setting_set` |
+| `RV_PLACE_ALARM_DATE`, `_TIME` | `rv_alarm_chosen`, `rv_alarm_get` | `rv_alarm_set` |
 
 - The calls are on [Settings](settings.md) and [Alarms](alarms.md).
 - `rv_stock_setting_get` returns `RV_NOT_FOUND` until the user or a computer chose a time zone.
@@ -504,13 +510,13 @@ If the iPod starts again before that, the interface does not run. Apple's menus 
 
 The question also comes after a start with Previous held and after a crash in Apple's code while the interface shows.
 
-`rv_stock_screen_replace` for the Main menu and `rv_interface_set` return `RV_DISK_ERROR` when the trial cannot be saved.
+When the trial cannot be saved, Apple's Main menu stays and `rv_interface_set` returns `RV_DISK_ERROR`.
 
 While you write an interface, each build that hangs costs one restart: reset the iPod with Menu and Select and copy the next build.
 
 ## Turning it off
 
-Give the user a row that turns the interface off, on a page the interface draws. `rv_interface_set(self, NULL, 0)` works in every callback. The open pages close, and the stock menu below them shows. It returns `RV_CONFLICT` while a dialog, progress or status page is open, because that page may wait for an answer. Try again when it has closed.
+Give the user a row that turns the interface off, on a page the interface draws. `rv_interface_disable(ctx)` gives every screen back until the restart, from every callback but `draw`. What is open closes, and the stock menu below shows. It returns `RV_CONFLICT` while a dialog, progress or status page is open, because that page may wait for an answer. Try again when it has closed.
 
 ## Colours
 

@@ -105,7 +105,7 @@ A canvas that draws one of Apple's lists gets the texts of its rows and can give
 | `rv_media_menu_prepare`, `rv_media_menu_row`, `rv_media_menu_row_select` | the same context menu [in your own look](#a-context-menu-in-your-own-look) |
 | `rv_media_row_select(self, selection, index)` | does what Select does: a song or an episode plays and Now Playing opens, any other row opens its list. Save Playlist and Clear Playlist return to Playlists. After Start Genius the list stays open, without its Save Playlist row. Refresh finds other songs for a Genius playlist |
 
-`selection` is the `ctx->selection` of a screen [in place of one of Apple's lists](interface.md#replacing-apples-screens). `index` counts every row Apple shows from 0, with All Songs, Genius and Save Playlist.
+`selection` is the `ctx->selection` of a screen [in place of one of Apple's lists](interface.md#the-ipods-screens). `index` counts every row Apple shows from 0, with All Songs, Genius and Save Playlist.
 
 ```c
 static struct { char title[64], subtitle[64]; } kept[ROWS];

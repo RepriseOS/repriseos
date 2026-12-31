@@ -78,10 +78,10 @@ static void draw_event(const struct rv_calendar_event *event, int y, rv_color co
 
 ## A month screen
 
-`RV_STOCK_SCREEN_CALENDAR` puts your canvas in place of Apple's month. See [Replacing Apple's screens](interface.md#replacing-apples-screens).
+`RV_PLACE_CALENDAR` puts your canvas in place of Apple's month. See [The iPod's screens](interface.md#the-ipods-screens).
 
 ```c
-rv_stock_screen_replace(self, RV_STOCK_SCREEN_CALENDAR, "month");
+static const struct rv_binding looks[] = {RV_BIND(RV_PLACE_CALENDAR, "month")};
 ```
 
 - `rv_calendar_chosen` tells which calendar to show. It gives `RV_CALENDAR_ALL` for All. Leave out the events of the others.

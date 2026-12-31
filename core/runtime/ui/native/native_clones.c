@@ -542,7 +542,7 @@ int core_clone_progress(struct core_screen *s)
  * clone, as the controller's handlers are bound by layout id. */
 int core_clone_stock(struct core_screen *s)
 {
-    /* From RV_STOCK_SCREEN_GAMES on. */
+    /* From RV_PLACE_GAMES on. */
     static const struct {
         uint32_t screen, layout, title_view;
     } stocks[] = {
@@ -550,7 +550,7 @@ int core_clone_stock(struct core_screen *s)
                                    RES_StatusBarWhite_Text},
     };
 
-    uint32_t which = s->declaration->stock.screen - RV_STOCK_SCREEN_GAMES, next = s->id + 3, event_bytes,
+    uint32_t which = s->declaration->stock.screen - RV_PLACE_GAMES, next = s->id + 3, event_bytes,
              cevt_bytes;
     if (which >= sizeof stocks / sizeof stocks[0])
         return 0;

@@ -86,7 +86,9 @@ static u32 followed;
 void page_note_follow(struct frame *f, u32 chosen) { (void)f, followed = chosen + 1; }
 int page_notes_idle(void) { return 1; }
 int page_bind_hooks(void) { return 1; }
-void page_replace_forget(const Pkg *p) { (void)p; }
+int page_replace_forget(const Pkg *p) { (void)p; return 0; }
+void page_bind_places(Pkg *p) { (void)p; }
+int page_view_input(struct frame *f, const struct input *in) { (void)f, (void)in; return 0; }
 void page_stand_in_closed(const struct frame *f) { (void)f; }
 int page_replace_idle(void) { return 1; }
 void rows_changed(void) {}

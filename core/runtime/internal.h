@@ -51,8 +51,9 @@ struct rvx_setting {
 struct rvx_descriptor {
     u32 size;
     /* Of a setting, row, screen, entry, context row, indicator, pane, pane
-     * extra, background, bitmap and control, as the module was built, and one unused. */
-    uint16_t sizes[12];
+     * extra, background, bitmap and control, as the module was built. */
+    uint16_t sizes[11];
+    uint16_t binding_count;
     const struct rvx_hook *hooks;
     u32 count;
     const struct rvx_setting *settings;
@@ -70,6 +71,7 @@ struct rvx_descriptor {
     void (*ready)(void);
     const void *controls; /* struct rv_control */
     u32 control_count;
+    const void *bindings; /* struct rv_binding */
 };
 
 struct rvx_site {
@@ -621,7 +623,7 @@ int rvx_ready(void);
 void rvx_ready_bind(void);
 void rvx_drop_posts(Pkg *, const struct rvx_module *);
 
-_Static_assert(sizeof(struct rvx_descriptor) == 96 &&
+_Static_assert(sizeof(struct rvx_descriptor) == 100 &&
                    sizeof(struct rvx_file_manifest) == 56 && sizeof(struct entry) == 20,
                "RVX ABI");
 int rvx_load_module(Pkg *, u32);
@@ -656,6 +658,9 @@ struct rvx_controls_calls {
 };
 /* Once, after the boot starts the extensions. */
 void rvx_controls_bind(void);
+/* Puts the canvases extensions declare in place of Apple's screens (RV_BINDINGS), with
+ * the library pages. Once, after the boot starts the extensions. */
+void rvx_places_bind(void);
 void rvx_controls_page_left(struct frame *f, int back);
 void rvx_controls_ready(void);
 void rvx_controls_refresh(Pkg *p);

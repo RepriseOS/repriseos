@@ -330,7 +330,43 @@ int page_choose_stock(u32 item)
     return RV_OK;
 }
 
+static int trials, trial_result;
+
+static int take_trial(const Pkg *p)
+{
+    trials++;
+    return trial_result;
+}
+
 const struct rvx_trial_calls *rvx_trial_library(int load)
+{
+    static const struct rvx_trial_calls trial = {.take = take_trial};
+    return &trial;
+}
+
+static uint32_t switches; /* the settings that are on, a bit each */
+
+int rv_setting_int_get(rv_extension_handle self, uint16_t key)
+{
+    return switches >> key & 1;
+}
+
+static int warnings;
+
+uint32_t rv_log_write(rv_extension_handle self, uint32_t level, const char *format, ...)
+{
+    warnings++;
+    return 0;
+}
+
+struct frame *rvx_drawing;
+
+const Pkg *page_interface(void)
+{
+    return NULL;
+}
+
+int rv_interface_set(rv_extension_handle self, const char *screen, uint32_t kinds)
 {
     abort();
 }
@@ -380,7 +416,7 @@ void rvx_ui_timer_arm(struct rvx_ui_timer *timer, uint32_t ms)
 
 void rvx_ui_timer_start(struct rvx_ui_timer *timer, uint32_t ms)
 {
-    abort();
+    waits++;
 }
 
 #define rvx_hook host_hook
@@ -388,65 +424,65 @@ void rvx_ui_timer_start(struct rvx_ui_timer *timer, uint32_t ms)
 #define rvx_unbind_core host_unbind
 #define rvx_next host_next
 #define u32 uintptr_t
-#define page_on_stack page_is_open /* page.h has it with the narrow `u32` */
+/* page.h has these with the narrow `u32`. */
+#define page_on_stack page_is_open
+#define page_place_of place_of_frame
 #include "../../../core/runtime/libraries/pages/replace.c"
 #undef u32
 
 static const struct {
     uint32_t screen, which, list;
 } table[] = {
-    {RES_MainMenus_Main_Screen, RV_STOCK_SCREEN_MAIN_MENU, 0},
-    {RES_MainMenus_Music_Screen, RV_STOCK_SCREEN_MUSIC, 0},
-    {RES_NowPlaying_Screen, RV_STOCK_SCREEN_NOW_PLAYING, 0},
-    {RES_MediaLists_Playlists_Screen, RV_STOCK_SCREEN_PLAYLISTS,
-     RV_MEDIA_LIST_PLAYLISTS},
-    {RES_MediaLists_Artists_Screen, RV_STOCK_SCREEN_ARTISTS, RV_MEDIA_LIST_ARTISTS},
-    {RES_MediaLists_Albums_Screen, RV_STOCK_SCREEN_ALBUMS, RV_MEDIA_LIST_ALBUMS},
-    {RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_SONGS, RV_MEDIA_LIST_SONGS},
-    {RES_MediaLists_Genres_Screen, RV_STOCK_SCREEN_GENRES, RV_MEDIA_LIST_GENRES},
-    {RES_MediaLists_Composers_Screen, RV_STOCK_SCREEN_COMPOSERS,
-     RV_MEDIA_LIST_COMPOSERS},
-    {RES_MediaLists_NestedPlaylists_Screen, RV_STOCK_SCREEN_PLAYLIST_CONTENTS,
+    {RES_MainMenus_Main_Screen, RV_PLACE_HOME, 0},
+    {RES_MainMenus_Music_Screen, RV_PLACE_MUSIC, 0},
+    {RES_NowPlaying_Screen, RV_PLACE_NOW_PLAYING, 0},
+    {RES_MediaLists_Playlists_Screen, RV_PLACE_PLAYLISTS, RV_MEDIA_LIST_PLAYLISTS},
+    {RES_MediaLists_Artists_Screen, RV_PLACE_ARTISTS, RV_MEDIA_LIST_ARTISTS},
+    {RES_MediaLists_Albums_Screen, RV_PLACE_ALBUMS, RV_MEDIA_LIST_ALBUMS},
+    {RES_MediaLists_Songs_Screen, RV_PLACE_SONGS, RV_MEDIA_LIST_SONGS},
+    {RES_MediaLists_Genres_Screen, RV_PLACE_GENRES, RV_MEDIA_LIST_GENRES},
+    {RES_MediaLists_Composers_Screen, RV_PLACE_COMPOSERS, RV_MEDIA_LIST_COMPOSERS},
+    {RES_MediaLists_NestedPlaylists_Screen, RV_PLACE_PLAYLIST_CONTENTS,
      RV_MEDIA_LIST_PLAYLIST_CONTENTS},
-    {RES_MediaLists_Podcasts_Screen, RV_STOCK_SCREEN_PODCASTS, RV_MEDIA_LIST_PODCASTS},
-    {RES_MediaLists_PodcastEpisodes_Screen, RV_STOCK_SCREEN_PODCAST_EPISODES,
+    {RES_MediaLists_Podcasts_Screen, RV_PLACE_PODCASTS, RV_MEDIA_LIST_PODCASTS},
+    {RES_MediaLists_PodcastEpisodes_Screen, RV_PLACE_PODCAST_EPISODES,
      RV_MEDIA_LIST_PODCAST_EPISODES},
-    {RES_MediaLists_iTunesU_Screen, RV_STOCK_SCREEN_ITUNES_U, RV_MEDIA_LIST_ITUNES_U},
-    {RES_MediaLists_iTunesUEpisodes_Screen, RV_STOCK_SCREEN_ITUNES_U_EPISODES,
+    {RES_MediaLists_iTunesU_Screen, RV_PLACE_ITUNES_U, RV_MEDIA_LIST_ITUNES_U},
+    {RES_MediaLists_iTunesUEpisodes_Screen, RV_PLACE_ITUNES_U_EPISODES,
      RV_MEDIA_LIST_ITUNES_U_EPISODES},
-    {RES_MediaLists_Audiobooks_Screen, RV_STOCK_SCREEN_AUDIOBOOKS,
-     RV_MEDIA_LIST_AUDIOBOOKS},
-    {RES_MediaLists_AudiobookChapters_Screen, RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS,
+    {RES_MediaLists_Audiobooks_Screen, RV_PLACE_AUDIOBOOKS, RV_MEDIA_LIST_AUDIOBOOKS},
+    {RES_MediaLists_AudiobookChapters_Screen, RV_PLACE_AUDIOBOOK_CHAPTERS,
      RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
-    {RES_MediaLists_Movies_Screen, RV_STOCK_SCREEN_MOVIES, RV_MEDIA_LIST_MOVIES},
-    {RES_MediaLists_TVShows_Screen, RV_STOCK_SCREEN_TV_SHOWS, RV_MEDIA_LIST_TV_SHOWS},
-    {RES_MediaLists_TVSeasons_Screen, RV_STOCK_SCREEN_TV_SEASONS,
-     RV_MEDIA_LIST_TV_SEASONS},
-    {RES_MediaLists_TVEpisodes_Screen, RV_STOCK_SCREEN_TV_EPISODES,
-     RV_MEDIA_LIST_TV_EPISODES},
-    {RES_MediaLists_VideoPlaylists_Screen, RV_STOCK_SCREEN_VIDEO_PLAYLISTS,
+    {RES_MediaLists_Movies_Screen, RV_PLACE_MOVIES, RV_MEDIA_LIST_MOVIES},
+    {RES_MediaLists_TVShows_Screen, RV_PLACE_TV_SHOWS, RV_MEDIA_LIST_TV_SHOWS},
+    {RES_MediaLists_TVSeasons_Screen, RV_PLACE_TV_SEASONS, RV_MEDIA_LIST_TV_SEASONS},
+    {RES_MediaLists_TVEpisodes_Screen, RV_PLACE_TV_EPISODES, RV_MEDIA_LIST_TV_EPISODES},
+    {RES_MediaLists_VideoPlaylists_Screen, RV_PLACE_VIDEO_PLAYLISTS,
      RV_MEDIA_LIST_VIDEO_PLAYLISTS},
-    {RES_MediaLists_MixedVideoTracks_Screen, RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS,
+    {RES_MediaLists_MixedVideoTracks_Screen, RV_PLACE_VIDEO_PLAYLIST_CONTENTS,
      RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
-    {RES_MediaLists_Genius_Screen, RV_STOCK_SCREEN_GENIUS, RV_MEDIA_LIST_GENIUS},
-    {RES_MediaLists_GeniusMixes_Screen, RV_STOCK_SCREEN_GENIUS_MIXES,
+    {RES_MediaLists_Genius_Screen, RV_PLACE_GENIUS, RV_MEDIA_LIST_GENIUS},
+    {RES_MediaLists_GeniusMixes_Screen, RV_PLACE_GENIUS_MIXES,
      RV_MEDIA_LIST_GENIUS_MIXES},
-    {RES_MediaLists_Rentals_Screen, RV_STOCK_SCREEN_RENTALS, RV_MEDIA_LIST_RENTALS},
-    {RES_ChargingMode_Screen, RV_STOCK_SCREEN_CHARGING, 0},
-    {RES_NowPlaying_Idle_Screen, RV_STOCK_SCREEN_IDLE_CLOCK, 0},
-    {RES_PhotosMenu_Screen, RV_STOCK_SCREEN_PHOTOS, 0},
-    {RES_Radio_Screen, RV_STOCK_SCREEN_RADIO, 0},
-    {RES_CoverFlow_Screen, RV_STOCK_SCREEN_COVER_FLOW, 0},
-    {RES_Search_Main_Screen, RV_STOCK_SCREEN_SEARCH, 0},
-    {RES_Calendar_Monthly_Screen, RV_STOCK_SCREEN_CALENDAR, 0},
-    {RES_Clock_Screen, RV_STOCK_SCREEN_CLOCKS, 0},
-    {RES_Stopwatch_Screen, RV_STOCK_SCREEN_STOPWATCH, 0},
-    {RES_Stopwatch_SessionSummary_Screen, RV_STOCK_SCREEN_STOPWATCH_SESSION, 0},
-    {RES_Settings_DateTime_SetDate_Screen, RV_STOCK_SCREEN_DATE, 0},
-    {RES_Settings_DateTime_SetTime_Screen, RV_STOCK_SCREEN_TIME, 0},
-    {RES_Settings_DateTime_SetTimeZone_Screen, RV_STOCK_SCREEN_TIME_ZONE, 0},
-    {RES_Alarms_Set_Alarm_Date_Screen, RV_STOCK_SCREEN_ALARM_DATE, 0},
-    {RES_Alarms_Set_Alarm_Time_Screen, RV_STOCK_SCREEN_ALARM_TIME, 0},
+    {RES_MediaLists_Rentals_Screen, RV_PLACE_RENTALS, RV_MEDIA_LIST_RENTALS},
+    {RES_ChargingMode_Screen, RV_PLACE_CHARGING, 0},
+    {RES_NowPlaying_Idle_Screen, RV_PLACE_IDLE_CLOCK, 0},
+    {RES_PhotosMenu_Screen, RV_PLACE_PHOTOS, 0},
+    {RES_ExtrasMenu_Screen, RV_PLACE_EXTRAS, 0},
+    {RES_SettingsMenu_Main_Screen, RV_PLACE_SETTINGS, 0},
+    {RES_VideosMenu_Screen, RV_PLACE_VIDEOS, 0},
+    {RES_Radio_Screen, RV_PLACE_RADIO, 0},
+    {RES_CoverFlow_Screen, RV_PLACE_COVER_FLOW, 0},
+    {RES_Search_Main_Screen, RV_PLACE_SEARCH, 0},
+    {RES_Calendar_Monthly_Screen, RV_PLACE_CALENDAR, 0},
+    {RES_Clock_Screen, RV_PLACE_CLOCKS, 0},
+    {RES_Stopwatch_Screen, RV_PLACE_STOPWATCH, 0},
+    {RES_Stopwatch_SessionSummary_Screen, RV_PLACE_STOPWATCH_SESSION, 0},
+    {RES_Settings_DateTime_SetDate_Screen, RV_PLACE_DATE, 0},
+    {RES_Settings_DateTime_SetTime_Screen, RV_PLACE_TIME, 0},
+    {RES_Settings_DateTime_SetTimeZone_Screen, RV_PLACE_TIME_ZONE, 0},
+    {RES_Alarms_Set_Alarm_Date_Screen, RV_PLACE_ALARM_DATE, 0},
+    {RES_Alarms_Set_Alarm_Time_Screen, RV_PLACE_ALARM_TIME, 0},
 };
 
 static struct apple controller_of(uint32_t screen)
@@ -476,31 +512,30 @@ static void test_screens(void)
 {
     /* Music Videos shares the screens of Artists and Songs and has no row. Games cannot
      * be replaced. */
-    assert(sizeof table / sizeof *table == RV_STOCK_SCREEN_COUNT - 3);
+    assert(sizeof table / sizeof *table == RV_PLACE_COUNT - 3);
     library_of(MediaKind_Music);
     for (unsigned i = 0; i < sizeof table / sizeof *table; i++)
         is(table[i].screen, table[i].which, table[i].list);
-    is(0, RV_STOCK_SCREEN_NONE, 0);
-    is(RES_RentalInfo_Screen, RV_STOCK_SCREEN_NONE, 0);
-    is(RES_MediaLists_GeniusPlaylist_Screen, RV_STOCK_SCREEN_PLAYLIST_CONTENTS,
+    is(0, RV_PLACE_NONE, 0);
+    is(RES_RentalInfo_Screen, RV_PLACE_NONE, 0);
+    is(RES_MediaLists_GeniusPlaylist_Screen, RV_PLACE_PLAYLIST_CONTENTS,
        RV_MEDIA_LIST_PLAYLIST_CONTENTS); /* a saved one */
     library_of(MediaKind_Music | MediaKind_MusicVideo);
-    is(RES_MediaLists_Artists_Screen, RV_STOCK_SCREEN_ARTISTS, RV_MEDIA_LIST_ARTISTS);
-    is(RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_SONGS, RV_MEDIA_LIST_SONGS);
+    is(RES_MediaLists_Artists_Screen, RV_PLACE_ARTISTS, RV_MEDIA_LIST_ARTISTS);
+    is(RES_MediaLists_Songs_Screen, RV_PLACE_SONGS, RV_MEDIA_LIST_SONGS);
 
     library_of(MediaKind_MusicVideo);
-    is(RES_MediaLists_Artists_Screen, RV_STOCK_SCREEN_MUSIC_VIDEOS,
+    is(RES_MediaLists_Artists_Screen, RV_PLACE_MUSIC_VIDEOS,
        RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS);
-    is(RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_MUSIC_VIDEOS,
-       RV_MEDIA_LIST_MUSIC_VIDEOS);
-    is(RES_MediaLists_Albums_Screen, RV_STOCK_SCREEN_ALBUMS, RV_MEDIA_LIST_ALBUMS);
+    is(RES_MediaLists_Songs_Screen, RV_PLACE_MUSIC_VIDEOS, RV_MEDIA_LIST_MUSIC_VIDEOS);
+    is(RES_MediaLists_Albums_Screen, RV_PLACE_ALBUMS, RV_MEDIA_LIST_ALBUMS);
 
     /* A list without a library is one of music. */
     memset(model, 0, sizeof model);
-    is(RES_MediaLists_Songs_Screen, RV_STOCK_SCREEN_SONGS, RV_MEDIA_LIST_SONGS);
+    is(RES_MediaLists_Songs_Screen, RV_PLACE_SONGS, RV_MEDIA_LIST_SONGS);
     struct apple bare = {.screen = RES_MediaLists_Artists_Screen};
     uintptr_t list;
-    assert(shown_by(&bare, &list) == RV_STOCK_SCREEN_ARTISTS);
+    assert(shown_by(&bare, &list) == RV_PLACE_ARTISTS);
     assert(list == RV_MEDIA_LIST_ARTISTS);
     library_of(MediaKind_Music);
 }
@@ -529,7 +564,14 @@ static struct rvx_package extension = {.modules = &module, .manifest = &manifest
 
 static int replace(struct rvx_package *p, uint32_t which, const char *id)
 {
-    return rv_stock_screen_replace((rv_extension_handle)p, which, id);
+    const struct rv_binding b = {.place = (uint8_t)which, .screen = id};
+    const char *own;
+    int result = id ? may_bind(p, &b, &own) : RV_OK;
+    if (result == RV_OK) {
+        replaced[which].owner = id ? p : NULL;
+        replaced[which].id = id ? own : NULL;
+    }
+    return result;
 }
 
 /* Without a radio the screen in place of Apple's closes, also after one above it did. */
@@ -556,23 +598,19 @@ static void test_radio(void)
 
 static void test_replace(void)
 {
-    assert(replace(&extension, RV_STOCK_SCREEN_NONE, "own") == RV_BAD_ARGUMENT);
-    assert(replace(&extension, RV_STOCK_SCREEN_COUNT, "own") == RV_BAD_ARGUMENT);
-    assert(replace(&extension, RV_STOCK_SCREEN_GAMES, "own") == RV_BAD_ARGUMENT);
-    assert(replace(&extension, RV_STOCK_SCREEN_PODCASTS, "none") == RV_NOT_FOUND);
-    assert(replace(&extension, RV_STOCK_SCREEN_PODCASTS, NULL) == RV_NOT_FOUND);
+    assert(replace(&extension, RV_PLACE_NONE, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_PLACE_COUNT, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_PLACE_GAMES, "own") == RV_BAD_ARGUMENT);
+    assert(replace(&extension, RV_PLACE_PODCASTS, "none") == RV_NOT_FOUND);
     /* The power controller's screens take a canvas, the others any kind. */
     own_screen.kind = RV_SCREEN_KIND_LIST;
-    for (uint32_t i = RV_STOCK_SCREEN_MUSIC; i < RV_STOCK_SCREEN_GAMES; i++)
+    for (uint32_t i = RV_PLACE_MUSIC; i < RV_PLACE_GAMES; i++)
         assert(replace(&extension, i, "own") ==
-               (i == RV_STOCK_SCREEN_CHARGING || i == RV_STOCK_SCREEN_IDLE_CLOCK
-                    ? RV_BAD_ARGUMENT
-                    : RV_OK));
+               (i == RV_PLACE_CHARGING || i == RV_PLACE_IDLE_CLOCK ? RV_BAD_ARGUMENT
+                                                                   : RV_OK));
     own_screen.kind = RV_SCREEN_KIND_CANVAS;
-    for (uint32_t i = RV_STOCK_SCREEN_MUSIC; i < RV_STOCK_SCREEN_GAMES; i++)
+    for (uint32_t i = RV_PLACE_MUSIC; i < RV_PLACE_GAMES; i++)
         assert(replace(&extension, i, "own") == RV_OK);
-    assert(replace(&another, RV_STOCK_SCREEN_PODCASTS, "own") == RV_ALREADY_BOUND);
-    assert(replace(&another, RV_STOCK_SCREEN_PODCASTS, NULL) == RV_NOT_FOUND);
 
     struct apple below = {.screen = RES_RentalInfo_Screen};
     for (unsigned i = 1; i < sizeof table / sizeof *table; i++) {
@@ -597,12 +635,12 @@ static void test_replace(void)
 
     /* Music Videos goes to its own screen, also with Songs given back. */
     c = controller_of(RES_MediaLists_Songs_Screen);
-    assert(replace(&extension, RV_STOCK_SCREEN_SONGS, NULL) == RV_OK);
+    assert(replace(&extension, RV_PLACE_SONGS, NULL) == RV_OK);
     assert(!own_shows(&c, &below));
     library_of(MediaKind_MusicVideo);
     assert(own_shows(&c, &below) && listed == RV_MEDIA_LIST_MUSIC_VIDEOS);
     library_of(MediaKind_Music);
-    assert(replace(&extension, RV_STOCK_SCREEN_SONGS, "own") == RV_OK);
+    assert(replace(&extension, RV_PLACE_SONGS, "own") == RV_OK);
 
     /* Apple's list opens after a failure, and its rows are given up. */
     uint32_t closed = lists_closed;
@@ -617,7 +655,7 @@ static void test_refused(void)
     struct apple below = {.screen = RES_MainMenus_Music_Screen};
     struct apple c = controller_of(RES_MediaLists_Artists_Screen);
     uint16_t *transition = rvx_saved_transition();
-    assert(replace(&extension, RV_STOCK_SCREEN_GENIUS, "own") == RV_OK);
+    assert(replace(&extension, RV_PLACE_GENIUS, "own") == RV_OK);
     assert(own_shows(&c, &below));
     navigator[Navigator_popping] = 1;
     assert(!own_shows(&c, &below) && !listed);
@@ -700,8 +738,8 @@ static void test_closed(void)
     top = NULL;
     for (unsigned i = 1; i < sizeof table / sizeof *table; i++) {
         struct apple c = controller_of(table[i].screen);
-        int opened_by_power = table[i].which == RV_STOCK_SCREEN_CHARGING ||
-                              table[i].which == RV_STOCK_SCREEN_IDLE_CLOCK;
+        int opened_by_power = table[i].which == RV_PLACE_CHARGING ||
+                              table[i].which == RV_PLACE_IDLE_CLOCK;
         uint32_t closed = lists_closed;
         close_own(&c, &c);
         assert(held_screen() == (opened_by_power ? NULL : &c));
@@ -788,8 +826,9 @@ static void test_locked_pop(void)
         .root = 1, .ctx.controller = &own, .stock_screen = RES_MainMenus_Main_Screen};
     framed = &own;
     frame_of_framed = &f;
-    replaced[RV_STOCK_SCREEN_MAIN_MENU].owner = &extension;
-    replaced[RV_STOCK_SCREEN_MAIN_MENU].id = "own";
+    home = 1;
+    replaced[RV_PLACE_HOME].owner = &extension;
+    replaced[RV_PLACE_HOME].id = "own";
     request = NULL;
 
     top = &above;
@@ -854,7 +893,8 @@ static void test_request(void)
     memcpy(menu.bytes + ScreenController_below, &below, sizeof below);
     framed = &own;
     frame_of_framed = &f;
-    replaced[RV_STOCK_SCREEN_MAIN_MENU].owner = NULL;
+    home = 0;
+    replaced[RV_PLACE_HOME].owner = NULL;
 
     request = "SelectAlbum";
     top = &menu;
@@ -897,6 +937,74 @@ static void test_request(void)
     framed = frame_of_framed = NULL;
 }
 
+/* The descriptor's bindings: one extension at a time, a switch, and the way back. */
+static void test_bindings(void)
+{
+    static const struct rv_binding looks[] = {
+        RV_BIND(RV_PLACE_HOME, "own", .setting = 3),
+        RV_BIND(RV_PLACE_ALBUMS, "own"),
+        RV_BIND(RV_PLACE_RADIO, "gone"),
+        RV_BIND(RV_PLACE_SONGS, "own", .setting = 4),
+    };
+    struct apple stock = {.screen = RES_MainMenus_Main_Screen};
+    struct apple below = {.screen = RES_MainMenus_Music_Screen};
+    struct apple songs = controller_of(RES_MediaLists_Songs_Screen);
+    struct apple extras = controller_of(RES_ExtrasMenu_Screen);
+    memset(replaced, 0, sizeof replaced);
+    *rvx_saved_transition() = Transition_Standard; /* a request left it hidden */
+    descriptor.bindings = looks;
+    descriptor.binding_count = 4;
+    warnings = waits = trials = 0;
+    page_bind_places(&extension);
+    assert(warnings == 1 && !replaced[RV_PLACE_RADIO].owner); /* no such canvas */
+    assert(replaced[RV_PLACE_ALBUMS].owner == &extension);
+    page_bind_places(&another);
+    assert(warnings == 2 && replaced[RV_PLACE_ALBUMS].owner == &extension);
+
+    /* A switch counts from the next opening, for the Main menu at once. */
+    assert(!own_shows(&songs, &below) && !home && !trials);
+    switches = 1 << 4;
+    assert(own_shows(&songs, &below));
+    switches |= 1 << 3;
+    top = &stock;
+    page_home_pass();
+    page_home_pass();
+    assert(home && waits == 1 && trials == 1);
+    struct frame f = {
+        .root = 1, .ctx.controller = &below, .stock_screen = RES_MainMenus_Main_Screen};
+    rvx_top = &f;
+    popped = NULL;
+    switches = 0;
+    page_home_pass();
+    assert(!home && popped == &f && !f.root);
+
+    /* An unbound menu can still be a page of the interface. */
+    draws_lists = 1;
+    pages_opened = 0;
+    assert(own_shows(&extras, &below) && pages_opened == 1);
+    draws_lists = 0;
+
+    /* The way back closes what is open. A trial that cannot be saved keeps Apple's. */
+    struct frame albums = {.ctx.self = &extension,
+                           .ctx.controller = &below,
+                           .stock_screen = RES_MediaLists_Albums_Screen};
+    const struct rv_context ctx = {.self = (rv_extension_handle)&extension};
+    rvx_top = &albums;
+    popped = NULL;
+    trial_result = RV_DISK_ERROR;
+    switches = 1 << 3;
+    page_home_pass();
+    assert(!home);
+    trial_result = RV_OK;
+    rvx_drawing = &albums;
+    assert(rv_interface_disable(&ctx) == RV_BAD_CONTEXT);
+    rvx_drawing = NULL;
+    assert(rv_interface_disable(&ctx) == RV_OK && popped == &albums);
+    assert(!replaced[RV_PLACE_ALBUMS].owner);
+    assert(rv_interface_disable(&ctx) == RV_NOT_FOUND);
+    rvx_top = NULL;
+}
+
 int main(void)
 {
     app[App_disk_mode_state] = DiskModeState_Idle;
@@ -910,5 +1018,6 @@ int main(void)
     test_locked_pop();
     test_pages();
     test_request();
+    test_bindings();
     return 0;
 }

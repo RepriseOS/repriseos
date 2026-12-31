@@ -94,4 +94,4 @@ if (input->kind == RV_INPUT_KIND_RELEASE && input->button == RV_BUTTON_PLAY)
 | `RV_BAD_CONTEXT` | in a draw, `covered` or `uncovered` callback, or your canvas is not on top |
 | `RV_NO_MEMORY` | Apple's screen did not open |
 
-The call is part of the core library `pages`. [`RV_STOCK_SCREEN_PHOTOS`](interface.md#replacing-apples-screens) puts your list of albums in place of Apple's.
+The call is part of the core library `pages`. [`RV_PLACE_PHOTOS`](interface.md#the-ipods-screens) puts your list of albums in place of Apple's.

@@ -55,6 +55,7 @@ FAKE(void, SearchService_CopyRowTitle, struct NativeString *, void *,
 FAKE(void, SearchService_CopyRowDetail, struct NativeString *, void *,
      const struct SearchRow *);
 FAKE(int, SearchController_SelectRow, void *, int, int);
+FAKE(int, SearchController_AddRowToOnTheGo, void *, int);
 FAKE(void, NavigatorProperties_Commit, void *);
 FAKE(void *, UI_GetLayoutManager, void);
 FAKE(void, UI_SetScreenState, void *, u32, u32, u32, u32, u32);
@@ -64,7 +65,7 @@ FAKE(void, UI_SetScreenState, void *, u32, u32, u32, u32, u32);
 static _Alignas(8) uint8_t bytes[4096];
 static struct frame canvas, other;
 static struct frame *front;
-static int package, stranger, controller, ready = 1;
+static int package, controller, ready = 1;
 static char query[64];
 static int total, busy, sorted = 1, shows = -1;
 static int entries; /* of the cache */
@@ -255,6 +256,15 @@ FAKE(int, SearchController_SelectRow, void *c, int row, int changed)
     return 1;
 }
 
+static int added;
+
+FAKE(int, SearchController_AddRowToOnTheGo, void *c, int row)
+{
+    assert(!busy); /* it frees what the helper thread reads */
+    added = row;
+    return 1;
+}
+
 FAKE(void, NavigatorProperties_Commit, void *p)
 {
     commits++;
@@ -271,8 +281,6 @@ FAKE(void, UI_SetScreenState, void *m, u32 screen, u32 a, u32 b, u32 c, u32 d)
     assert(!a);
     states++;
 }
-
-static const rv_extension_handle me = (rv_extension_handle)&package;
 
 static void open_canvas(void)
 {
@@ -296,51 +304,50 @@ static int tick(void)
     return 1;
 }
 
-static struct rv_search get(void)
+struct found {
+    u32 count;
+    int searching;
+};
+
+static int read_found(struct found *s)
 {
-    struct rv_search s = {.size = sizeof s};
-    assert(rv_search_get(&s) == RV_OK);
+    return search_get(&s->count, &s->searching);
+}
+
+static struct found get(void)
+{
+    struct found s = {0};
+    assert(read_found(&s) == RV_OK);
     return s;
 }
 
 static void contexts(void)
 {
-    struct rv_search s = {.size = sizeof s};
-    struct rv_search_row row = {.size = sizeof row};
-    assert(rv_search_get(&s) == RV_BAD_CONTEXT); /* no canvas */
+    struct found s = {0};
+    struct search_row row;
+    assert(read_found(&s) == RV_BAD_CONTEXT); /* no canvas */
     open_canvas();
     canvas.stock_screen = RES_Search_Main_Screen + 1;
-    assert(rv_search_set(me, "a") == RV_BAD_CONTEXT);
+    assert(search_set("a") == RV_BAD_CONTEXT);
     open_canvas();
-    assert(rv_search_set((rv_extension_handle)&stranger, "a") == RV_BAD_CONTEXT);
-    assert(rv_search_set(NULL, "a") == RV_BAD_ARGUMENT);
-    assert(rv_search_set(me, NULL) == RV_BAD_ARGUMENT);
-    assert(rv_search_select(NULL, 0) == RV_BAD_ARGUMENT);
-    assert(rv_search_get(NULL) == RV_BAD_ARGUMENT);
-    assert(rv_search_row(0, NULL) == RV_BAD_ARGUMENT);
-    s.size--;
-    assert(rv_search_get(&s) == RV_BAD_ARGUMENT);
-    s.size++;
     ready = 0;
-    assert(rv_search_get(&s) == RV_NOT_READY);
+    assert(read_found(&s) == RV_NOT_READY);
     ready = 1;
     instance = NULL;
-    assert(rv_search_get(&s) == RV_NOT_READY);
+    assert(read_found(&s) == RV_NOT_READY);
     instance = bytes;
     canvas.covered = 1;
-    assert(rv_search_get(&s) == RV_CONFLICT);
+    assert(read_found(&s) == RV_CONFLICT);
     canvas.covered = 0;
     canvas.leaving = 1;
-    assert(rv_search_get(&s) == RV_CONFLICT);
+    assert(read_found(&s) == RV_CONFLICT);
     canvas.leaving = 0;
     assert(shows == -1);
     s = get();
     assert(shows == 1 && !s.count && !s.searching);
-    assert(rv_search_row(0, &row) == RV_NOT_FOUND);
-    rvx_drawing = &canvas; /* reading is for the draw, changing is not */
-    assert(rv_search_get(&s) == RV_OK);
-    assert(rv_search_set(me, "a") == RV_BAD_CONTEXT);
-    assert(rv_search_select(me, 0) == RV_BAD_CONTEXT);
+    assert(search_row(0, &row) == RV_NOT_FOUND);
+    rvx_drawing = &canvas; /* reading is for the draw too */
+    assert(read_found(&s) == RV_OK);
     rvx_drawing = NULL;
 }
 
@@ -351,11 +358,11 @@ static void finish(void)
     }
 }
 
-static void texts(void)
+static void queries_change(void)
 {
     strcpy(query, "al"); /* left by Apple's Search: its results are not used */
     clears = stops = 0;
-    assert(rv_search_set(me, "alb") == RV_OK && clears == 1 && stops == 1);
+    assert(search_set("alb") == RV_OK && clears == 1 && stops == 1);
     assert(get().searching);
     total = 5;
     tick();
@@ -369,29 +376,29 @@ static void texts(void)
     assert(get().searching && timer.armed); /* the last results may be on their way */
     tick();
     assert(!get().searching && !timer.armed);
-    assert(rv_search_set(me, "ALBUM") == RV_OK && clears == 1); /* goes on */
+    assert(search_set("ALBUM") == RV_OK && clears == 1); /* goes on */
     finish();
-    assert(rv_search_set(me, "albu") == RV_OK && clears == 2); /* shorter */
+    assert(search_set("albu") == RV_OK && clears == 2); /* shorter */
     finish();
-    assert(rv_search_set(me, "zzz") == RV_OK && clears == 3); /* another */
+    assert(search_set("zzz") == RV_OK && clears == 3); /* another */
     finish();
     cancels = 0;
-    assert(rv_search_set(me, "") == RV_OK && cancels == 1);
+    assert(search_set("") == RV_OK && cancels == 1);
     finish();
     assert(!get().count && !get().searching);
-    assert(rv_search_set(me, "a") == RV_OK && clears == 5);
+    assert(search_set("a") == RV_OK && clears == 5);
     total = 4;
     finish();
-    struct rv_search_row row = {.size = sizeof row};
-    assert(rv_search_row(2, &row) == RV_OK && row.kind == 2);
+    struct search_row row;
+    assert(search_row(2, &row) == RV_OK && row.song);
     assert(!strcmp(row.title, "title") && !strcmp(row.subtitle, "sub"));
-    assert(rv_search_row(4, &row) == RV_NOT_FOUND);
+    assert(search_row(4, &row) == RV_NOT_FOUND);
 }
 
 static void covered(void)
 {
     /* A question over the canvas during a query: the rows go on after it. */
-    assert(rv_search_set(me, "ac") == RV_OK);
+    assert(search_set("ac") == RV_OK);
     front = &other;
     canvas.covered = 1;
     tick();
@@ -402,44 +409,39 @@ static void covered(void)
     finish();
     assert(!get().searching && !timer.armed);
     /* A text without a word has no hits to narrow. */
-    assert(rv_search_set(me, " ") == RV_OK);
+    assert(search_set(" ") == RV_OK);
     clears = 0;
-    assert(rv_search_set(me, " a") == RV_OK && clears == 1);
+    assert(search_set(" a") == RV_OK && clears == 1);
     total = 4;
     finish();
 }
 
-/* The draw of a canvas that slides out gets the rows it read. */
-static void slides_out(void)
+/* A held Select adds the row, and a query it cut short runs again. */
+static void held_row(void)
 {
-    struct rv_search s = {.size = sizeof s};
-    struct rv_search_row row = {.size = sizeof row};
-    assert(get().count == 4 && rv_search_row(1, &row) == RV_OK);
-    row = (struct rv_search_row){.size = sizeof row};
-    canvas.leaving = 1;
-    assert(rv_search_get(&s) == RV_CONFLICT);
-    rvx_drawing = &canvas;
-    assert(rv_search_get(&s) == RV_OK && s.count == 4 && !s.searching);
-    assert(rv_search_row(1, &row) == RV_OK && row.kind == 1 &&
-           !strcmp(row.title, "title"));
-    assert(rv_search_row(9, &row) == RV_NOT_FOUND);
-    rvx_drawing = NULL;
-    canvas.leaving = 0;
+    assert(search_hold(4) == RV_NOT_FOUND);
+    queries = 0;
+    assert(search_hold(1) == RV_OK && added == 1 && !queries);
+    assert(search_set("ad") == RV_OK && busy);
+    assert(search_hold(2) == RV_OK && added == 2 && queries == 1);
+    assert(get().searching);
+    finish();
+    assert(get().count == 4 && !get().searching);
 }
 
 static void chosen(void)
 {
-    struct rv_search s = {.size = sizeof s};
-    assert(rv_search_select(me, 4) == RV_NOT_FOUND);
+    struct found s = {0};
+    assert(search_select(4) == RV_NOT_FOUND);
     resets = queries = states = commits = 0;
     selected = -1;
-    assert(rv_search_select(me, 3) == RV_OK && selected == 3 && commits == 1);
-    assert(rv_search_get(&s) == RV_CONFLICT); /* the browser holds the choice */
-    assert(rv_search_select(me, 1) == RV_CONFLICT);
+    assert(search_select(3) == RV_OK && selected == 3 && commits == 1);
+    assert(read_found(&s) == RV_CONFLICT); /* the browser holds the choice */
+    assert(search_select(1) == RV_CONFLICT);
     front = &other;
     canvas.covered = 1;
     tick();
-    assert(!timer.armed && rv_search_get(&s) == RV_BAD_CONTEXT && !resets);
+    assert(!timer.armed && read_found(&s) == RV_BAD_CONTEXT && !resets);
     front = &canvas;
     canvas.covered = 0;
     assert(get().count == 4 && resets == 1 && !queries && !s.searching);
@@ -447,9 +449,9 @@ static void chosen(void)
     assert(resets == 1);
 
     /* During a query: it ends for the choice and runs again on the return. */
-    assert(rv_search_set(me, "ab") == RV_OK && busy);
+    assert(search_set("ab") == RV_OK && busy);
     states = 0;
-    assert(rv_search_select(me, 0) == RV_OK && !busy);
+    assert(search_select(0) == RV_OK && !busy);
     front = &other;
     canvas.covered = 1;
     tick();
@@ -462,8 +464,8 @@ static void chosen(void)
     /* Nothing opened: the canvas gets its rows back. */
     fails = 1;
     states = 0;
-    assert(rv_search_select(me, 0) == RV_NO_MEMORY);
-    assert(rv_search_get(&s) == RV_CONFLICT);
+    assert(search_select(0) == RV_NO_MEMORY);
+    assert(read_found(&s) == RV_CONFLICT);
     redraws = 0;
     int steps = 0;
     while (tick())
@@ -479,7 +481,7 @@ static void closes(void)
     published = 0;
     page_search_closed(&library);
     assert(shows == 1);
-    assert(rv_search_set(me, "abc") == RV_OK && timer.armed);
+    assert(search_set("abc") == RV_OK && timer.armed);
     page_search_closed(&canvas);
     assert(!shows && !timer.armed && !published);
     /* A canvas that made no call: the controller still needs rows to count. */
@@ -490,16 +492,16 @@ static void closes(void)
     /* The next canvas starts over, even with the same controller address. */
     clears = 0;
     assert(!get().searching && !get().count && shows == 1); /* not the rows before */
-    assert(rv_search_set(me, "abcd") == RV_OK && clears == 1);
+    assert(search_set("abcd") == RV_OK && clears == 1);
     page_search_closed(&canvas);
 }
 
 int main(void)
 {
     contexts();
-    texts();
+    queries_change();
     covered();
-    slides_out();
+    held_row();
     chosen();
     closes();
     puts("search ok");

@@ -108,6 +108,8 @@ static int host_index(void *model) { return (int)picked; }
 struct drawn_group page_recording_group;
 void page_list_pass(void) {}
 void page_radio_pass(void) {}
+void page_home_pass(void) {}
+void page_view_idle(void) {}
 static uint8_t backlight = BacklightState_On;
 #undef ADDR_Backlight_state
 #define ADDR_Backlight_state (&backlight)

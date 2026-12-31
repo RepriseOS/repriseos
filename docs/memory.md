@@ -130,8 +130,9 @@ sleeps starts for it when that module comes from the module cache. Two libraries
 below, and `medialist`, when an extension puts its screen in place of a
 media list. An extension sees no difference.
 
-`pages` stays until the restart once an extension called `rv_menu_row`, because
-it then watches Apple's rows. A canvas keeps the icons `rv_indicator_get` loaded
+`pages` also loads when an extension binds a canvas to one of Apple's screens
+(`RV_BINDINGS`). It then stays until the restart. While such a canvas draws a list of
+the library or Search, it keeps the last rows it read in a block of about 5 KB. A canvas keeps the icons `rv_indicator_get` loaded
 until it closes, each at most 448 bytes and a header.
 
 An open page of a note keeps a copy of its text, title and links until it closes. The iPod
@@ -163,9 +164,10 @@ interface ran.
 | `events` | `rv_event_*`, and the events a manifest lists | 5,680 |
 | `indicators` | none: the indicators an extension declares | 2,452 |
 | `log` | none: the extension log | 2,728 |
-| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 10,060 |
+| `medialist` | `rv_media_selection_model`, `rv_media_list_get`, `rv_media_row`, `rv_media_menu_*`, `rv_media_row_select` | 10,132 |
+| `moves` | none: `RV_TRANSITION_COVER` to `RV_TRANSITION_DRAWN` and `transition_over` | 2,036 |
 | `pager` | none: the library pager | 7,508 |
-| `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_recording_*`, `rv_page_*`, `rv_disk_usage_get`, `rv_menu_row`, `rv_menu_row_select`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_stock_screen_replace`, `rv_search_*`, `rv_calendar_day_open`, `rv_photo_slideshow_open` | 40,428 |
+| `pages` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_recording_*`, `rv_page_*`, `rv_disk_usage_get`, `rv_context_view`, `rv_view_*`, `rv_interface_disable`, `rv_indicator_get`, `rv_stock_screen_open`, `rv_calendar_day_open`, `rv_photo_slideshow_open` | 42,152 |
 | `pcm` | `rv_pcm_*` | 1,712 |
 | `player` | `rv_player_*`, `rv_queue_*`, `rv_media_records_get`, `rv_media_record_item`, `rv_media_selection_records` | 7,856 |
 | `radio` | `rv_radio_*` | 1,884 |

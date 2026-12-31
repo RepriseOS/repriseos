@@ -61,13 +61,13 @@ The order of the sessions that ended can change with a restart. Sort them by `st
 
 ## Screens in place of Apple's
 
-`rv_stock_screen_replace` puts your canvas in place of these screens. See [Replacing Apple's screens](interface.md#replacing-apples-screens).
+`RV_BIND` puts your canvas in place of these screens. See [The iPod's screens](interface.md#the-ipods-screens).
 
 | Screen | |
 |---|---|
-| `RV_STOCK_SCREEN_CLOCKS` | the clocks |
-| `RV_STOCK_SCREEN_STOPWATCH` | the stopwatch. It opens from Extras, and with Resume and New Timer |
-| `RV_STOCK_SCREEN_STOPWATCH_SESSION` | a session of the log. `rv_stopwatch_chosen(&index)` tells which |
+| `RV_PLACE_CLOCKS` | the clocks |
+| `RV_PLACE_STOPWATCH` | the stopwatch. It opens from Extras, and with Resume and New Timer |
+| `RV_PLACE_STOPWATCH_SESSION` | a session of the log. `rv_stopwatch_chosen(&index)` tells which |
 
 - Resume opens your stopwatch paused. Start it in `opened` when it should run at once, as Apple's does.
 - New Timer ends the session before your canvas opens. The state is then `RV_STOPWATCH_STATE_NONE`.

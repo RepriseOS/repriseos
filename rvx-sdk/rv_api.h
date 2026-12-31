@@ -99,6 +99,8 @@ enum rv_result {
                          timer or the next draw */
     RV_BAD_CONTEXT,   /* the call does not work from this callback, such as a push from a
                          draw */
+    RV_STALE,         /* another item took the place of the one the key is of. Read the
+                         items again */
 };
 
 enum rv_hook_mode {
@@ -290,60 +292,63 @@ enum rv_screen_kind {
     RV_SCREEN_KIND_STATUS,       /* icon, message and detail or value bar */
 };
 
-/* Apple's screens. RV_SCREEN_STOCK shows RV_STOCK_SCREEN_GAMES under a title of the
- * extension. rv_stock_screen_replace (rv_interface.h) replaces any of the others. */
-enum rv_stock_screen {
-    RV_STOCK_SCREEN_NONE,
-    RV_STOCK_SCREEN_MAIN_MENU,
-    RV_STOCK_SCREEN_MUSIC,       /* the Music menu */
-    RV_STOCK_SCREEN_NOW_PLAYING, /* not for a video, which plays on Apple's screen */
-    RV_STOCK_SCREEN_PLAYLISTS,   /* the list of playlists */
-    RV_STOCK_SCREEN_ARTISTS,     /* all artists, or those of a genre */
-    RV_STOCK_SCREEN_ALBUMS,      /* all albums, those of an artist or a composer, and Compilations */
-    RV_STOCK_SCREEN_SONGS,       /* all songs, or those of an album or an artist */
-    RV_STOCK_SCREEN_GENRES,
-    RV_STOCK_SCREEN_COMPOSERS,
-    RV_STOCK_SCREEN_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists. A saved Genius
+/* Apple's screens. RV_SCREEN_STOCK shows RV_PLACE_GAMES under a title of the
+ * extension. RV_BIND (rv_interface.h) draws any of the others. */
+enum rv_place {
+    RV_PLACE_NONE,
+    RV_PLACE_HOME,
+    RV_PLACE_MUSIC,       /* the Music menu */
+    RV_PLACE_NOW_PLAYING, /* not for a video, which plays on Apple's screen */
+    RV_PLACE_PLAYLISTS,   /* the list of playlists */
+    RV_PLACE_ARTISTS,     /* all artists, or those of a genre */
+    RV_PLACE_ALBUMS,      /* all albums, those of an artist or a composer, and Compilations */
+    RV_PLACE_SONGS,       /* all songs, or those of an album or an artist */
+    RV_PLACE_GENRES,
+    RV_PLACE_COMPOSERS,
+    RV_PLACE_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists. A saved Genius
                                         * playlist keeps Apple's */
-    RV_STOCK_SCREEN_PODCASTS,
-    RV_STOCK_SCREEN_PODCAST_EPISODES,
-    RV_STOCK_SCREEN_ITUNES_U, /* the collections of iTunes U */
-    RV_STOCK_SCREEN_ITUNES_U_EPISODES,
-    RV_STOCK_SCREEN_AUDIOBOOKS,
-    RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS, /* of an audiobook that has two or more. Any other plays
+    RV_PLACE_PODCASTS,
+    RV_PLACE_PODCAST_EPISODES,
+    RV_PLACE_ITUNES_U, /* the collections of iTunes U */
+    RV_PLACE_ITUNES_U_EPISODES,
+    RV_PLACE_AUDIOBOOKS,
+    RV_PLACE_AUDIOBOOK_CHAPTERS, /* of an audiobook that has two or more. Any other plays
                                          * when it is chosen */
-    RV_STOCK_SCREEN_MOVIES,
-    RV_STOCK_SCREEN_TV_SHOWS,
-    RV_STOCK_SCREEN_TV_SEASONS, /* of a show that has two or more. Any other opens its episodes */
-    RV_STOCK_SCREEN_TV_EPISODES,
-    RV_STOCK_SCREEN_MUSIC_VIDEOS, /* its artists, and the videos of an artist. `list` of
+    RV_PLACE_MOVIES,
+    RV_PLACE_TV_SHOWS,
+    RV_PLACE_TV_SEASONS, /* of a show that has two or more. Any other opens its episodes */
+    RV_PLACE_TV_EPISODES,
+    RV_PLACE_MUSIC_VIDEOS, /* its artists, and the videos of an artist. `list` of
                                    * rv_media_list_info tells them apart */
-    RV_STOCK_SCREEN_VIDEO_PLAYLISTS,
-    RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists */
-    RV_STOCK_SCREEN_CHARGING,   /* Charging or Charged, in place of sleep on external power. The
+    RV_PLACE_VIDEO_PLAYLISTS,
+    RV_PLACE_VIDEO_PLAYLIST_CONTENTS, /* one playlist, or a folder of playlists */
+    RV_PLACE_CHARGING,   /* Charging or Charged, in place of sleep on external power. The
                                  * button that closes it does not reach the screen */
-    RV_STOCK_SCREEN_IDLE_CLOCK, /* the clock a minute after the backlight went off, while music
+    RV_PLACE_IDLE_CLOCK, /* the clock a minute after the backlight went off, while music
                                  * plays on battery. The button that closes it reaches the
                                  * screen first */
-    RV_STOCK_SCREEN_PHOTOS, /* the albums of Photos */
-    RV_STOCK_SCREEN_RADIO,  /* the radio. It closes when the radio is unplugged */
-    RV_STOCK_SCREEN_COVER_FLOW, /* with its list of songs */
-    RV_STOCK_SCREEN_SEARCH,
-    RV_STOCK_SCREEN_CALENDAR, /* the month of the calendar rv_calendar_chosen tells */
-    RV_STOCK_SCREEN_CLOCKS,
-    RV_STOCK_SCREEN_STOPWATCH,
-    RV_STOCK_SCREEN_STOPWATCH_SESSION, /* the one rv_stopwatch_chosen tells */
-    RV_STOCK_SCREEN_DATE,              /* the date, the time and the time zone of the iPod */
-    RV_STOCK_SCREEN_TIME,
-    RV_STOCK_SCREEN_TIME_ZONE,
-    RV_STOCK_SCREEN_ALARM_DATE, /* of the alarm rv_alarm_chosen tells */
-    RV_STOCK_SCREEN_ALARM_TIME,
-    RV_STOCK_SCREEN_GENIUS, /* the songs of the last Start Genius. A saved Genius playlist is
+    RV_PLACE_PHOTOS, /* the albums of Photos */
+    RV_PLACE_RADIO,  /* the radio. It closes when the radio is unplugged */
+    RV_PLACE_COVER_FLOW, /* with its list of songs */
+    RV_PLACE_SEARCH,
+    RV_PLACE_CALENDAR, /* the month of the calendar rv_calendar_chosen tells */
+    RV_PLACE_CLOCKS,
+    RV_PLACE_STOPWATCH,
+    RV_PLACE_STOPWATCH_SESSION, /* the one rv_stopwatch_chosen tells */
+    RV_PLACE_DATE,              /* the date, the time and the time zone of the iPod */
+    RV_PLACE_TIME,
+    RV_PLACE_TIME_ZONE,
+    RV_PLACE_ALARM_DATE, /* of the alarm rv_alarm_chosen tells */
+    RV_PLACE_ALARM_TIME,
+    RV_PLACE_GENIUS, /* the songs of the last Start Genius. A saved Genius playlist is
                              * a playlist */
-    RV_STOCK_SCREEN_GENIUS_MIXES,
-    RV_STOCK_SCREEN_RENTALS,
-    RV_STOCK_SCREEN_GAMES, /* the Games list, over the games service's list */
-    RV_STOCK_SCREEN_COUNT, /* their number, not a screen */
+    RV_PLACE_GENIUS_MIXES,
+    RV_PLACE_RENTALS,
+    RV_PLACE_EXTRAS,
+    RV_PLACE_SETTINGS, /* the main list of Settings */
+    RV_PLACE_VIDEOS,
+    RV_PLACE_GAMES, /* the Games list, over the games service's list */
+    RV_PLACE_COUNT, /* their number, not a screen */
 };
 
 /* How a list screen (list, choice, multi-choice, dynamic list) is laid out.
@@ -1090,7 +1095,7 @@ struct rv_descriptor {
      * can tell from them how to read this module's tables. */
     uint16_t setting_size, row_size, screen_size, entry_size, context_row_size;
     uint16_t indicator_size, pane_size, pane_extra_size, background_size, bitmap_size;
-    uint16_t control_size, unused;
+    uint16_t control_size, binding_count;
     const struct rv_hook *hooks;
     uint32_t hook_count;
     const struct rv_setting *settings;
@@ -1123,6 +1128,7 @@ struct rv_descriptor {
     void (*ready)(void);
     const struct rv_control *controls;
     uint32_t control_count;
+    const struct rv_binding *bindings; /* RV_BINDINGS (rv_interface.h), of main only */
 };
 
 /* The section rvx-pack reads the descriptor from. A host build has none. */
@@ -1292,7 +1298,7 @@ int (rv_alarm_get)(int index, struct rv_alarm *alarm);
 int (rv_alarm_set)(rv_extension_handle self, int index, const struct rv_alarm *alarm);
 int (rv_alarm_add)(rv_extension_handle self, const struct rv_alarm *alarm, int *index);
 int (rv_alarm_remove)(rv_extension_handle self, int index);
-/* The alarm a canvas in place of RV_STOCK_SCREEN_ALARM_DATE or _TIME is for. rv_alarm_set
+/* The alarm a canvas in place of RV_PLACE_ALARM_DATE or _TIME is for. rv_alarm_set
  * changes that one although Apple's screen below edits it. RV_NOT_FOUND without one. */
 int (rv_alarm_chosen)(int *index);
 /* Apple's alarm sounds: how many, and the name of one into `out`, cut at a
@@ -1760,7 +1766,7 @@ int (rv_media_selection_model)(rv_extension_handle self, enum rv_media_list list
                                const void *model, struct rv_media_selection *out);
 
 /* What such a list shows, for a canvas that draws it. `selection` is the ctx->selection
- * of a screen in place of one of Apple's lists (rv_stock_screen_replace), or from
+ * of a screen in place of one of Apple's lists (RV_BIND), or from
  * rv_media_selection_model. */
 struct rv_media_list_info {
     uint32_t size;
@@ -1829,13 +1835,10 @@ int (rv_media_menu_open)(rv_extension_handle self, const struct rv_media_selecti
 int (rv_media_row_select)(rv_extension_handle self, const struct rv_media_selection *selection,
                           uint32_t index);
 
-/* A row of one of Apple's menus (rv_menu_row in rv_interface.h) or of the context menu that
- * rv_media_menu_prepare built. */
+/* A row of the context menu that rv_media_menu_prepare built. */
 struct rv_menu_row {
     uint32_t size;
-    uint32_t item;         /* for rv_menu_row_select: Apple's row in rv_menus.h, or a
-                              number the core gave the extension's row at the start. It
-                              stays the same until the iPod restarts. 0 in a context menu */
+    uint32_t item;         /* 0 */
     const char *label;
     const char *value;     /* "" for none */
     const char *extension; /* the id of the extension that added the row, "reprise" for
@@ -1854,7 +1857,7 @@ struct rv_menu_row {
  * left out of both.
  *
  * rv_media_menu_row gives row `index`, RV_NOT_FOUND past the last and without a menu.
- * Set `size` before the call. Its texts stay valid as those of rv_menu_row do. It
+ * Set `size` before the call. Its texts stay valid until the next call or until the callback returns. It
  * works in a draw callback.
  *
  * rv_media_menu_row_select does what choosing the row does and ends the menu. Browse

@@ -9,7 +9,7 @@
  * library may bind hooks and start timers and tasks: an
  * extension stays loaded until the restart, and so does the library it
  * imports from. The indicators, controls, events, log, trial and pager libraries need no
- * importer: see rvx_indicators_bind, rvx_controls_bind, rvx_events_add, rvx_log_library, rvx_trial_library and
+ * importer: see rvx_indicators_bind, rvx_controls_bind, rvx_places_bind, rvx_events_add, rvx_log_library, rvx_trial_library and
  * rvx_pager_library. The log library is the one a Logging switch reads after the
  * boot. */
 
@@ -167,6 +167,16 @@ void rvx_controls_page_left(struct frame *f, int back)
     const struct rvx_library *l = rvx_library_at(RVX_LIBRARY_CONTROLS);
     if (l && l->calls)
         ((const struct rvx_controls_calls *)l->calls)->page_left(f, back);
+}
+
+RVX_BOOT void rvx_places_bind(void)
+{
+    for (Pkg *p = rvx_packages; p; p = p->next) {
+        const struct rvx_descriptor *d =
+            p->state == 2 && !p->modules[0].loading ? p->modules[0].desc : NULL;
+        if (d && d->bindings && d->binding_count && load(RVX_LIBRARY_PAGES))
+            rvx_pages_library()->bind_places(p);
+    }
 }
 
 _Static_assert((int)RVX_EVENT_COUNT == (int)RV_EVENT_COUNT,

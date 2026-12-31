@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* An interface: draws the Main menu and the screens of the other extensions and of
- * RepriseOS as dark cards. Settings > Interface turns each on and off. */
+/* An interface: draws the Main menu, Albums and the screens of the other extensions and
+ * of RepriseOS as dark cards. Settings > Interface turns each on and off. */
 #include "rv_canvas.h"
 #include "rv_libc.h"
 #include "rv_menus.h"
@@ -295,78 +295,44 @@ static void draw(const struct rv_context *ctx, int width, int height)
 
 static rv_extension_handle me;
 
-/* The Main menu, with the rows of Apple, RepriseOS and the extensions. It stays open,
- * so its state needs no memory of its own. */
-static struct {
-    uint32_t item; /* of the selected row: its index changes when a row appears */
-    int chosen, first;
-} menu;
-
-/* The number of rows. Finds the selected one again. */
-static int menu_count(void)
+/* The Main menu and Albums. The wheel, Select, a held Select and Menu do what they do on
+ * the iPod's own screens, so there is no input callback. */
+static void draw_view(const struct rv_context *ctx, int width, int height)
 {
-    struct rv_menu_row row = {.size = sizeof row};
-    int count = 0;
-    while (rv_menu_row(me, RV_MENU_MAIN, (uint32_t)count, &row) == RV_OK) {
-        if (row.item == menu.item)
-            menu.chosen = count;
-        count++;
+    const struct rv_view *view = rv_context_view(ctx);
+    uint32_t shown = (uint32_t)((height - BAR) / TALL_ROW), first = 0;
+    if (view->count > shown && view->focus > shown / 2) {
+        uint32_t last = view->count - shown;
+        first = view->focus - shown / 2 < last ? view->focus - shown / 2 : last;
     }
-    return count;
-}
-
-static void draw_menu(const struct rv_context *ctx, int width, int height)
-{
-    (void)ctx;
-    int shown = (height - BAR) / ROW, count = menu_count();
-    /* The selected row can go while the menu is open. */
-    menu.chosen = rv_clamp(menu.chosen, 0, count ? count - 1 : 0);
-    menu.first = rv_clamp(menu.first, menu.chosen - shown + 1, menu.chosen);
     rv_gfx_fill(&(struct rv_rect){0, 0, (int16_t)width, (int16_t)height}, back);
-    for (int i = 0; i < shown; i++) {
-        struct rv_menu_row row = {.size = sizeof row};
-        int at = menu.first + i, y = BAR + i * ROW;
-        if (rv_menu_row(me, RV_MENU_MAIN, (uint32_t)at, &row) != RV_OK)
-            break;
-        if (at == menu.chosen) {
-            menu.item = row.item;
-            rv_gfx_fill(&(struct rv_rect){0, (int16_t)y, WIDTH, ROW}, lit);
-        }
-        rv_gfx_text_in(&(struct rv_rect){EDGE, (int16_t)y, WIDTH - 3 * EDGE, ROW},
-                       RV_FONT_TEXT, ink, row.label, RV_ALIGN_LEFT);
-        if (row.opens)
-            draw_mark(y + ROW / 2, 1);
+    for (uint32_t i = first; i < view->count && i < first + shown; i++) {
+        struct rv_item item;
+        int y = BAR + (int)(i - first) * TALL_ROW;
+        if (rv_view_item(view, i, &item) != RV_OK)
+            continue;
+        if (i == view->focus)
+            rv_gfx_fill(&(struct rv_rect){0, (int16_t)y, WIDTH, TALL_ROW}, lit);
+        int label = *item.subtitle ? TALL_ROW / 2 : TALL_ROW;
+        rv_gfx_text_in(
+            &(struct rv_rect){EDGE, (int16_t)y, WIDTH - 3 * EDGE, (int16_t)label},
+            RV_FONT_TEXT, ink, item.label, RV_ALIGN_LEFT);
+        rv_gfx_text_in(&(struct rv_rect){EDGE, (int16_t)(y + label), WIDTH - 3 * EDGE,
+                                         TALL_ROW / 2},
+                       RV_FONT_TEXT, dim, item.subtitle, RV_ALIGN_LEFT);
+        if (item.opens)
+            draw_mark(y + TALL_ROW / 2, 1);
     }
-    title_bar("iPod");
+    title_bar(rv_view_text(view, RV_VIEW_TITLE));
 }
 
-static int menu_input(const struct rv_context *ctx, const struct rv_input *input)
-{
-    (void)ctx;
-    if (input->kind == RV_INPUT_KIND_WHEEL) {
-        struct rv_menu_row row = {.size = sizeof row};
-        int last = menu_count() - 1;
-        menu.chosen = rv_canvas_step(menu.chosen, input->delta, last);
-        if (rv_menu_row(me, RV_MENU_MAIN, (uint32_t)menu.chosen, &row) == RV_OK)
-            menu.item = row.item;
-        rv_ui_invalidate(me, NULL);
-        return 1;
-    }
-    if (input->button != RV_BUTTON_CENTER)
-        return 0;
-    if (input->kind == RV_INPUT_KIND_RELEASE)
-        rv_menu_row_select(me, menu.item);
-    return 1;
-}
+static rv_extension_handle me;
 
 static void changed(uint16_t key)
 {
     if (key == DRAWN || key == RV_SETTING_KEY_ALL)
         rv_interface_set(me, rv_setting_int_get(me, DRAWN) ? "page" : NULL,
                          RV_PAGES_ALL);
-    if (key == MAIN || key == RV_SETTING_KEY_ALL)
-        rv_stock_screen_replace(me, RV_STOCK_SCREEN_MAIN_MENU,
-                                rv_setting_int_get(me, MAIN) ? "main" : NULL);
 }
 
 static const struct rv_setting settings[] = {RV_SETTING_BOOL(DRAWN, RV_TEXT(draw), 0),
@@ -376,15 +342,19 @@ static const struct rv_row rows[] = {RV_ROW_SETTING(RV_TEXT(draw), DRAWN),
 static const struct rv_screen screens[] = {
     RV_SCREEN_CANVAS("page", RV_TEXT(interface), draw, NULL, .canvas.full_screen = 1,
                      .opened = opened, .released = released),
-    RV_SCREEN_CANVAS("main", RV_TEXT(interface), draw_menu, menu_input,
+    RV_SCREEN_CANVAS("view", RV_TEXT(interface), draw_view, NULL,
                      .canvas.full_screen = 1),
     RV_SCREEN_LIST("home", RV_TEXT(interface), rows),
 };
 static const struct rv_menu_entry entries[] = {
     RV_MENU_ENTRY(RV_MENU_SETTINGS, 0, RV_ROW_PUSH(RV_TEXT(interface), "home")),
 };
+static const struct rv_binding looks[] = {
+    RV_BIND(RV_PLACE_HOME, "view", .setting = MAIN),
+    RV_BIND(RV_PLACE_ALBUMS, "view", .setting = MAIN),
+};
 RV_DESCRIPTOR(extension, RV_SETTINGS(settings), RV_SCREENS(screens),
-              RV_ENTRIES(entries), .setting_changed = changed);
+              RV_ENTRIES(entries), RV_BINDINGS(looks), .setting_changed = changed);
 
 const struct rv_descriptor *rv_module_entry(rv_extension_handle self)
 {

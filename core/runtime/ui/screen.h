@@ -206,7 +206,11 @@ struct frame {
     u32 media_item[6];
     struct core_screen *native;
     char (*context_actions)[11];
-    int32_t range[3];
+    union {
+        int32_t range[3]; /* of a slider */
+        u32 focus_key;    /* of a canvas in place of one of Apple's: its row, 0 for not
+                             known */
+    };
     void *view; /* the canvas's view below the title bar */
     struct cached_bitmap *bitmaps;
     uintptr_t *stock_methods;
@@ -285,6 +289,18 @@ struct rvx_media_list_calls {
     int (*holds)(const void *controller);
     /* The screen in place of the list `controller` closed or never opened. */
     void (*closed)(const void *controller);
+    /* rv_media_list_get, rv_media_row and rv_media_row_select, for the pages library. */
+    int (*info)(const struct rv_media_selection *, struct rv_media_list_info *);
+    int (*row)(const struct rv_media_selection *, u32 index, struct rv_media_row *);
+    int (*select)(rv_extension_handle, const struct rv_media_selection *, u32 index);
+    /* rv_media_menu_prepare, _row and _row_select. `menu_rows` counts the rows of the menu
+     * that is ready for canvas `f`, 0 for none. `menu_close` forgets it. */
+    int (*menu_prepare)(rv_extension_handle, const struct rv_media_selection *,
+                        u32 index);
+    int (*menu_row)(rv_extension_handle, u32 index, struct rv_menu_row *);
+    int (*menu_select)(rv_extension_handle, u32 index);
+    u32 (*menu_rows)(const struct frame *f);
+    void (*menu_close)(void);
 };
 const struct rvx_media_list_calls *rvx_media_list_library(void);
 /* Loads it for `p`, whose modules need not import from it. */

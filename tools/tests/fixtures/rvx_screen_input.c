@@ -46,6 +46,18 @@ void rvx_controls_page_left(struct frame *f, int back)
     left++;
     went_back = back;
 }
+static int viewed, view_answer;
+static int view_input(struct frame *f, const struct input *in)
+{
+    (void)f, (void)in;
+    viewed++;
+    return view_answer;
+}
+const struct rvx_pages_calls *rvx_pages_library(void)
+{
+    static const struct rvx_pages_calls pages = {.view_input = view_input};
+    return &pages;
+}
 int rvx_set_int(Pkg *p, uint16_t k, int32_t v) { (void)p; (void)k; (void)v; return 0; }
 
 static int input(const struct context *ctx, const struct input *in)
@@ -188,5 +200,20 @@ int main(void)
             went_back = 0;
         }
     frame.control = 0;
+
+    /* In place of one of Apple's screens the view takes what the canvas leaves. */
+    pressed_frame = NULL;
+    frame.control = 0;
+    frame.ctx.controller = &frame;
+    open_frame = &frame;
+    answer = 0, viewed = 0, view_answer = 1;
+    assert(!send(InputEvent_ButtonDown, UIKey_Center, 0, 0, NULL) && !viewed);
+    pressed_frame = NULL;
+    frame.stock_screen = 1;
+    assert(send(InputEvent_ButtonDown, UIKey_Center, 0, 0, NULL) == 1 && viewed == 1);
+    assert(send(InputEvent_ButtonUp, UIKey_Center, 0, 0, NULL) == 1 && viewed == 2);
+    answer = 1;
+    assert(send(InputEvent_ButtonDown, UIKey_Center, 0, 0, NULL) == 1 && viewed == 2);
+    frame.stock_screen = 0;
     return 0;
 }

@@ -830,7 +830,9 @@ def pack(prefix, out, toml, elves, api, firmware, libraries=(), cost=None):
         described.append(tables)
         calls.append({n: imported[n] for n in module_imports(prefix, elf, imported)})
     descriptor.check(document["id"], described, document["module"])
-    manifest_lists.check_capabilities(document, set().union(*calls))
+    manifest_lists.check_capabilities(
+        document, set().union(*calls), descriptor.binds(described[0])
+    )
     folders = manifest.content_folders(document)
     for name, payload in modules:
         for text in stale_literals(payload, catalog, folders):

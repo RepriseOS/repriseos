@@ -52,7 +52,7 @@ int (rv_stopwatch_end)(rv_extension_handle self);
 int (rv_stopwatch_session_count)(uint32_t *count);
 int (rv_stopwatch_session_get)(uint32_t index, struct rv_stopwatch_session *session);
 /* The session chosen in Apple's list, for a canvas in place of
- * RV_STOCK_SCREEN_STOPWATCH_SESSION. RV_NOT_FOUND without one. */
+ * RV_PLACE_STOPWATCH_SESSION. RV_NOT_FOUND without one. */
 int (rv_stopwatch_chosen)(uint32_t *index);
 /* The length of a lap that ended, the first one at 0. */
 int (rv_stopwatch_lap_get)(uint32_t index, uint32_t lap, uint32_t *milliseconds);

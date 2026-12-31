@@ -37,6 +37,8 @@ const char *apple_text(u32 sorc, u32 destination, int32_t inner);
 
 struct frame *apple_frame(const struct context *ctx);
 const char *apple_title(const struct context *ctx);
+/* The title of the screen of `controller`, NULL for none. */
+const char *apple_title_of(void *controller);
 /* `opened` of both pages: opens the controller and highlights the row or button it
  * marks. */
 void apple_opened(const struct context *ctx);

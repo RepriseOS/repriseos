@@ -146,8 +146,7 @@ static int back_to_playlists(void)
     for (void *c = rvx_top_controller(); c;
          c = RV_FIELD(c, ScreenController_below, void *)) {
         const struct frame *f = rvx_frame_of(c);
-        if ((f ? f->stock_screen : rvx_screen_id(c)) !=
-                RES_MediaLists_Playlists_Screen)
+        if ((f ? f->stock_screen : rvx_screen_id(c)) != RES_MediaLists_Playlists_Screen)
             continue;
         if (RV_FIELD(c, ScreenController_pass_through, uint8_t)) {
             hidden = f ? hidden : c;
@@ -395,8 +394,7 @@ static int create(rv_extension_handle self, const struct rv_media_selection *sel
     void *c = l ? osos_create_screen_controller(osos_controller_registry(),
                                                 own ? rvx_screen_id((void *)own)
                                                     : list_kinds[kind].screen,
-                                                layout,
-                                                Transition_ForegroundPush)
+                                                layout, Transition_ForegroundPush)
                 : NULL;
     if (!c) {
         if (l)
@@ -759,17 +757,13 @@ int rv_media_row_select(rv_extension_handle self,
         return RV_OK;
     }
     /* What a group opens starts at its first row, not at the row that list saved. */
-    static const u32 next[] = {RES_MediaLists_Songs_Screen,
-                               RES_MediaLists_Albums_Screen,
-                               RES_MediaLists_Artists_Screen,
-                               RES_MediaLists_NestedPlaylists_Screen,
-                               RES_MediaLists_GeniusPlaylist_Screen,
-                               RES_MediaLists_PodcastEpisodes_Screen,
-                               RES_MediaLists_iTunesUEpisodes_Screen,
-                               RES_MediaLists_AudiobookChapters_Screen,
-                               RES_MediaLists_TVSeasons_Screen,
-                               RES_MediaLists_TVEpisodes_Screen,
-                               RES_MediaLists_MixedVideoTracks_Screen};
+    static const u32 next[] = {
+        RES_MediaLists_Songs_Screen,           RES_MediaLists_Albums_Screen,
+        RES_MediaLists_Artists_Screen,         RES_MediaLists_NestedPlaylists_Screen,
+        RES_MediaLists_GeniusPlaylist_Screen,  RES_MediaLists_PodcastEpisodes_Screen,
+        RES_MediaLists_iTunesUEpisodes_Screen, RES_MediaLists_AudiobookChapters_Screen,
+        RES_MediaLists_TVSeasons_Screen,       RES_MediaLists_TVEpisodes_Screen,
+        RES_MediaLists_MixedVideoTracks_Screen};
     u32 kind = list_kind(selection);
     if (!(list_kinds[kind].flags & LIST_ITEMS) || kind == RV_MEDIA_LIST_AUDIOBOOKS)
         for (unsigned i = 0; i < sizeof next / sizeof *next; i++)
@@ -803,8 +797,33 @@ static int holds(const void *controller)
     return l != NULL;
 }
 
-static const struct rvx_media_list_calls calls = {chosen, tick, replaced, holds,
-                                                  rows_closed};
+static u32 menu_rows(const struct frame *f)
+{
+    return prepared.frame == f && prepared.controller == f->ctx.controller
+               ? prepared.count
+               : 0;
+}
+
+static void menu_close(void)
+{
+    prepared.frame = NULL;
+}
+
+static const struct rvx_media_list_calls calls = {
+    chosen,
+    tick,
+    replaced,
+    holds,
+    rows_closed,
+    rv_media_list_get,
+    rv_media_row,
+    rv_media_row_select,
+    rv_media_menu_prepare,
+    rv_media_menu_row,
+    rv_media_menu_row_select,
+    menu_rows,
+    menu_close,
+};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
     RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, NULL, &calls};

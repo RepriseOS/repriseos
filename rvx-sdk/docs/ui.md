@@ -43,7 +43,7 @@ static const struct rv_row rows[] = {
 | `RV_SCREEN_TEXT(id, title, paragraphs)` | a text page with every paragraph of `paragraphs` |
 | `RV_SCREEN_DYNAMIC_LIST(id, title, count, row)` | rows from callbacks, with an inline or stacked detail; `.dynamic.select` when choosing a row does something |
 | `RV_SCREEN_CANVAS(id, title, draw, input)` | the extension draws and reads wheel and key input |
-| `RV_SCREEN_STOCK(id, title, screen)` | one of Apple's screens with its controller and bindings, under the extension's title. `RV_STOCK_SCREEN_GAMES` is Apple's Games list, the list Extras > Games shows |
+| `RV_SCREEN_STOCK(id, title, screen)` | one of Apple's screens with its controller and bindings, under the extension's title. `RV_PLACE_GAMES` is Apple's Games list, the list Extras > Games shows |
 | `RV_SCREEN_DIALOG(id, title, message, detail, buttons, chosen)` | a question with one to three buttons, as the stock EU Volume Limit question, see [Dialogs](#dialogs) |
 | `RV_SCREEN_STATUS(id, title, message, detail)` | [Status screen](#status-screens) with an icon, two lines and an optional value bar |
 | `RV_SCREEN_PROGRESS(id, title, message, detail, bar)` | work in progress: a message and a detail line or a bar, as the stock disk-mode screen, see [Progress screens](#progress-screens) |

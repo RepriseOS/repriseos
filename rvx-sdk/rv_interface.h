@@ -2,7 +2,8 @@
 
 /* An interface: one extension draws the screens the others declare, and those
  * of RepriseOS. It gives the core a canvas screen of its main module
- * (rv_interface_set). Each list, choice, slider, text page, dialog, progress
+ * (rv_interface_set) for these, and binds canvases to the iPod's own screens
+ * (RV_BIND). Each list, choice, slider, text page, dialog, progress
  * and status screen that opens from then on is a page: that canvas, drawn once
  * per open page. */
 
@@ -152,7 +153,7 @@ int (rv_disk_usage_get)(struct rv_disk_usage *usage);
  * returns to the screen below.
  *
  * RV_NOT_FOUND for any other item, such as the number of an extension's row
- * (rv_menu_row_select opens that), for RV_MAIN_NOW_PLAYING while nothing plays, for
+ * (rv_view_act opens that), for RV_MAIN_NOW_PLAYING while nothing plays, for
  * the radio while none is connected, for RV_MAIN_VOICE_MEMOS without a microphone and
  * without memos, and for Cover Flow, Artists, Albums, Songs, Genres, Composers,
  * Compilations, Audiobooks, Podcasts, Movies, TV Shows, Rentals and Music Videos
@@ -161,30 +162,6 @@ int (rv_disk_usage_get)(struct rv_disk_usage *usage);
  * opens. RV_NOT_READY while the music library loads, while the iPod is locked, over a
  * lock screen and before the first screen is open. */
 int (rv_stock_screen_open)(rv_extension_handle self, uint32_t item);
-
-/* The rows of one of Apple's menus, in the order of Apple's list: those shown now of
- * Apple, of RepriseOS and of extensions. `menu` is RV_MENU_MAIN, _MUSIC, _EXTRAS,
- * _SETTINGS, _VIDEOS or _PHOTOS. Set `size` before the call. Read from 0 up to
- * RV_NOT_FOUND. The texts stay valid until the next of these calls or until the
- * callback returns.
- *
- * All Photos and the albums of Photos are left out: RV_MAIN_PHOTOS opens that menu. A
- * row placed on a screen of another extension is a row of that screen.
- *
- * Works in a draw callback. From then on the caller's open canvases redraw when a row
- * appears, goes or shows another value. They do not for a value of Apple's rows that
- * rv_player_order_set or rv_stock_setting_set changed. RV_BAD_ARGUMENT for any other
- * menu. UI task. */
-int (rv_menu_row)(rv_extension_handle self, enum rv_menu menu, uint32_t index,
-                  struct rv_menu_row *row);
-/* Does what Select does on a row that is shown: opens its screen over the one on top,
- * runs its action or steps its setting. `item` is that of the row (rv_menu_row), of
- * Apple or of an extension. An action gets Apple's Main menu in ctx->controller.
- *
- * RV_NOT_FOUND for a row that is not shown now: rv_stock_screen_open opens Apple's
- * hidden ones. For Apple's rows also RV_NOT_FOUND in the cases of rv_stock_screen_open.
- * RV_BAD_CONTEXT and RV_NOT_READY as there. UI task. */
-int (rv_menu_row_select)(rv_extension_handle self, uint32_t item);
 
 /* What an extension shows beside the shuffle icon of Now Playing. */
 struct rv_indicator_info {
@@ -228,71 +205,139 @@ int (rv_control_set)(rv_extension_handle self, uint32_t control, uint32_t value)
  * the page is not available now, else as rv_ui_push. UI task. */
 int (rv_control_open)(rv_extension_handle self, uint32_t control);
 
-/* Replaces one of Apple's screens, any of enum rv_stock_screen (rv_api.h) but
- * RV_STOCK_SCREEN_GAMES, which returns RV_BAD_ARGUMENT.
+/* The iPod's screens.
  *
- * Opens the extension's `screen` wherever Apple's would open: from a menu,
- * after a song starts and from another extension. NULL gives the screen back. The
- * screen gets no `arg`. In place of a list its ctx->selection stands for the rows, for
- * rv_media_list_get, rv_media_row, rv_media_row_select and rv_media_menu_open. Its
- * `count` and `get` answer for songs, episodes, audiobooks, movies, videos and the items
- * of a playlist, without the rows Save Playlist and Clear Playlist. For the chapters they
- * give the audiobook. For the other lists they return RV_UNSUPPORTED.
- *
- * Apple's screen opens when the extension's cannot: without memory, when its
- * module does not load, while the music library loads, for a list without a library
- * and over a lock screen.
- * Browse Album, Browse Artist, Browse Compilation and Start Genius open Apple's Music
- * menu and list below what they show. A screen that is open stays as it is.
- *
- * The Main menu takes a canvas of the main module. It opens at the start, and at
- * the next return to the Main menu when it is set later. Menu, rv_ui_pop and
- * rv_ui_close do not close it. NULL closes it. An extension that replaces it is
- * the interface and starts on trial (docs/interface.md, Trial start).
- *
- * Charging and the idle clock take a canvas of the main module. They open and close
- * without a slide. The iPod closes them (docs/interface.md).
- *
- * Call it from `setting_changed` or a later callback. RV_NOT_FOUND for a screen
- * the extension does not have, and for NULL when it does not replace this one.
- * RV_ALREADY_BOUND when another extension replaces it. RV_BAD_ARGUMENT for the Main
- * menu, charging or the idle clock when `screen` is no canvas of the main module.
- * RV_NO_MEMORY and RV_CONFLICT when the core cannot watch Apple's screens.
- * RV_DISK_ERROR for the Main menu when the core cannot save that the interface is on
- * trial. Apple's screen then stays. UI task. */
-int (rv_stock_screen_replace)(rv_extension_handle self, enum rv_stock_screen which,
-                              const char *screen);
+ * RV_BIND puts a canvas in place of one of the iPod's screens. The canvas reads what the
+ * screen shows from its view and draws it. What its `input` answers 0 to, or all of it
+ * without an `input`, does what it does on the iPod's own screen. */
 
-/* Apple's search, for a canvas in place of RV_STOCK_SCREEN_SEARCH. The iPod searches beside
- * the screen. The canvas redraws as results come. Set `size` before a call that fills a
- * struct. RV_BAD_CONTEXT outside of such a canvas, RV_CONFLICT while another screen covers
- * it, RV_NOT_READY before the extension's `ready`. UI task. */
-struct rv_search {
+/* One screen an extension draws. */
+struct rv_binding {
+    uint8_t place;      /* enum rv_place */
+    uint8_t reserved;
+    uint16_t setting;   /* the key of a switch of the extension: the binding counts while
+                           it is on. 0 for always */
+    const char *screen; /* the id of the canvas, in any module */
+};
+/* RV_BIND(RV_PLACE_ALBUMS, "list") or RV_BIND(RV_PLACE_HOME, "list", .setting = KEY).
+ *
+ * The canvas opens wherever the iPod's own screen would: from a menu, after a song starts
+ * and from another extension. The iPod's screen opens when the canvas cannot: without
+ * memory, when its module does not load, while the music library loads, for a list without
+ * a library and over a lock screen. A switch that changes counts from the next opening,
+ * for RV_PLACE_HOME at once.
+ *
+ * RV_PLACE_HOME, RV_PLACE_CHARGING and RV_PLACE_IDLE_CLOCK take a canvas of the main
+ * module. Home stays open: Menu, rv_ui_pop and rv_ui_close do not close it. An extension
+ * that draws it starts on trial (docs/interface.md, Trial start). Charging and the idle
+ * clock open and close without a slide, and the iPod closes them.
+ *
+ * One extension at a time draws the iPod's screens. The bindings of a second one do
+ * nothing, and its log says so. */
+#define RV_BIND(place_, screen_, ...)                                                         \
+    {.place = (place_), .screen = (screen_) __VA_OPT__(, ) __VA_ARGS__}
+/* In the descriptor of the main module: RV_EXTENSION(RV_BINDINGS(looks), ...). */
+#define RV_BINDINGS(array) .bindings = (array), .binding_count = RV_COUNT(array)
+
+/* Gives every screen back to the iPod until the restart, with the pages, the lock screens
+ * and the screens of a recording. Open ones close. RV_NOT_FOUND when the extension draws
+ * none, RV_CONFLICT while a dialog, a progress or a status page is open, RV_BAD_CONTEXT in
+ * a draw. UI task. */
+int (rv_interface_disable)(const struct rv_context *ctx);
+
+enum rv_shape {
+    RV_SHAPE_NONE, /* the view has no items: read the screen with the calls of its area,
+                      such as rv_player_get */
+    RV_SHAPE_LIST, /* the menus, the lists of the library and Search */
+};
+
+enum {
+    RV_VIEW_LOADING = 1 << 0, /* more items come: a search runs */
+    RV_VIEW_MENU = 1 << 1,    /* the menu of a held Select is open: the items are its
+                                 rows, and Menu closes it */
+};
+
+/* What a screen shows now. The core writes it. */
+struct rv_view {
     uint32_t size;
-    uint32_t count;    /* the rows found so far */
-    uint8_t searching; /* 1 until all are found and in their order */
+    uint8_t place;      /* enum rv_place */
+    uint8_t shape;      /* enum rv_shape */
+    uint8_t flags;      /* RV_VIEW_ */
+    uint8_t reserved;
+    uint32_t count;     /* its items */
+    uint32_t focus;     /* the highlighted one */
+    uint32_t focus_key; /* its key, 0 for none */
 };
-enum rv_search_kind {
-    RV_SEARCH_KIND_ARTIST,
-    RV_SEARCH_KIND_ALBUM,
-    RV_SEARCH_KIND_SONG,
+
+enum rv_item_kind {
+    RV_ITEM_KIND_ROW,      /* of a menu */
+    RV_ITEM_KIND_MEDIA,    /* a song, an episode, a video or an audiobook */
+    RV_ITEM_KIND_GROUP,    /* an album, an artist, a genre, a show */
+    RV_ITEM_KIND_PLAYLIST,
+    RV_ITEM_KIND_FOLDER,   /* of playlists */
+    RV_ITEM_KIND_ALL,      /* the row All above a list */
+    RV_ITEM_KIND_ACTION,   /* a row that does something, such as Save Playlist */
+    RV_ITEM_KIND_CHAPTER,
 };
-/* The texts stay until the next rv_search_row. Each ends after 159 bytes. */
-struct rv_search_row {
-    uint32_t size;
-    const char *title;
-    const char *subtitle; /* the artist of a song, else a count such as "8 Songs" */
-    uint8_t kind;         /* rv_search_kind */
+
+/* An item of a view. A text the item lacks is "". A longer one ends before a character. */
+struct rv_item {
+    uint32_t key;      /* for rv_view_act. It is for this list: do not store it */
+    uint8_t kind;      /* enum rv_item_kind */
+    uint8_t opens;     /* 1 when it leads to another screen */
+    uint8_t unplayed;  /* 1 for an episode or a podcast with the dot */
+    uint8_t video;
+    uint32_t count;    /* the songs, episodes or videos in it, 0 when not known */
+    uint32_t artwork;  /* for rv_cover_get, 0 for none */
+    const char *owner; /* the id of the extension that added the row, "reprise" for
+                          RepriseOS, "system" for the iPod's */
+    const char *id;    /* the id of that extension's row, NULL for none */
+    char label[128];
+    char subtitle[128];
+    char value[64];
 };
-/* Starts a search for UTF-8 `text`. A row has every word of it. "" clears the rows.
- * RV_BAD_CONTEXT in a draw callback. */
-int (rv_search_set)(rv_extension_handle self, const char *text);
-int (rv_search_get)(struct rv_search *out);
-/* A row can have another place in the next draw while `searching` is 1. */
-int (rv_search_row)(uint32_t index, struct rv_search_row *out);
-/* Opens the artist's or the album's list, or plays the song. Menu there returns to the
- * canvas, which keeps its rows. RV_BAD_CONTEXT in a draw callback. */
-int (rv_search_select)(rv_extension_handle self, uint32_t index);
+
+/* What the canvas of `ctx` shows, in any of its callbacks. Valid until the callback returns
+ * or calls this again. NULL for a canvas that is in no place. The canvas redraws when an
+ * item comes, goes or changes. UI task. */
+const struct rv_view *(rv_context_view)(const struct rv_context *ctx);
+/* Item `index`. RV_NOT_FOUND past the last one, RV_NOT_READY for one that cannot be read
+ * while another screen covers the canvas and was not read before. */
+int (rv_view_item)(const struct rv_view *view, uint32_t index, struct rv_item *item,
+                   uint32_t bytes);
+#define rv_view_item(view, index, item) (rv_view_item)(view, index, item, sizeof *(item))
+
+enum rv_view_text {
+    RV_VIEW_TITLE,
+};
+/* A text of the view, "" for none. Valid as the view is. */
+const char *(rv_view_text)(const struct rv_view *view, enum rv_view_text part);
+/* The rows of another menu, for a Home that shows two: RV_PLACE_HOME, _MUSIC, _EXTRAS,
+ * _SETTINGS, _VIDEOS or _PHOTOS. rv_view_act takes their keys. RV_UNSUPPORTED for any
+ * other place. The view is valid as that of rv_context_view, beside it. */
+int (rv_view_of)(const struct rv_context *ctx, enum rv_place place,
+                 const struct rv_view **view);
+
+/* The calls below act on the screen on top, from a callback of its canvas other than
+ * `draw`: RV_BAD_CONTEXT in a draw, RV_NOT_READY while another screen covers it.
+ * RV_STALE for the key of an item whose place another one took, RV_NOT_FOUND for the key
+ * of one that is gone. */
+
+/* What Select does on the item: opens its list or screen, plays it, steps its setting or
+ * does what the row of the open menu says. */
+int (rv_view_act)(const struct rv_context *ctx, uint32_t key);
+/* What a held Select does on the item. In a list of the library its menu opens in the view
+ * (RV_VIEW_MENU). In Search the item goes to On-The-Go. RV_NOT_FOUND for an item without
+ * either, such as the row of a menu. 0 closes the open menu. On RV_PLACE_NOW_PLAYING the
+ * menu is that of the song, for any key but 0. */
+int (rv_view_menu)(const struct rv_context *ctx, uint32_t key);
+/* Moves the focus to the item. */
+int (rv_view_select)(const struct rv_context *ctx, uint32_t key);
+/* Searches for UTF-8 `text` on RV_PLACE_SEARCH. An item has every word of it. "" clears the
+ * items. The iPod searches beside the screen, and the canvas redraws as items come. An item
+ * can have another place in the next draw while RV_VIEW_LOADING is set. RV_NOT_FOUND on
+ * another place. */
+int (rv_view_search)(const struct rv_context *ctx, const char *text);
 
 /* Apple's lock screens (rv_interface_lock_set). */
 enum rv_lock_kind {

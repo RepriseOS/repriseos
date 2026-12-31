@@ -261,15 +261,19 @@ static void apple(int t, u32 id, int visible)
     tables[t].rows[i].row[MenuRow_visible] = (uint8_t)visible;
 }
 
-static void order(rv_extension_handle self, enum rv_menu menu, const u32 *want)
+static void order(const Pkg *self, enum rv_menu menu, const u32 *want)
 {
     struct rv_menu_row r = {.size = sizeof r};
     u32 n = 0;
-    for (; rv_menu_row(self, menu, n, &r) == RV_OK; n++)
+    for (; rows_read(self, menu, n, &r) == RV_OK; n++)
         assert(r.item == want[n]);
     assert(!want[n]);
+    for (u32 i = 0; i < n; i++) {
+        u32 at = n;
+        assert(rows_count(self, menu, want[i], &at) == n && at == i);
+    }
     while (n--) {
-        assert(rv_menu_row(self, menu, n, &r) == RV_OK);
+        assert(rows_read(self, menu, n, &r) == RV_OK);
         assert(r.item == want[n]);
     }
 }
@@ -286,11 +290,16 @@ static const char *none(const struct rv_context *c)
     return "";
 }
 
+const char *apple_title_of(void *controller)
+{
+    return controller == &main_menu ? "iPod" : NULL;
+}
+
 int main(void)
 {
     struct rvx_module module = {0};
     Pkg p = {.id = "one", .state = 2, .modules = &module};
-    rv_extension_handle self = (rv_extension_handle)&p;
+    const Pkg *self = &p;
     struct screen s = {.kind = RV_SCREEN_KIND_CANVAS};
     struct frame f = {.ctx = {.self = &p, .controller = &canvas}, .screen = &s};
     rvx_top = &f;
@@ -326,26 +335,23 @@ int main(void)
     i[2].off = 1;
     order(self, RV_MENU_MAIN,
           (u32[]){RES_MainMenu_Music_Item, 103, RES_MainMenu_Sleep_Item, 100, 0});
-    assert(rv_menu_row_select(self, 106) == RV_NOT_FOUND);
+    assert(rows_select(106) == RV_NOT_FOUND);
     i[2].off = 0;
     order(self, RV_MENU_EXTRAS, (u32[]){RES_ExtrasMenu_Clocks_Item, 100, 0});
     order(self, RV_MENU_MUSIC, (u32[]){0});
 
+    assert(!strcmp(rows_title(RV_MENU_MAIN), "iPod") && !rows_title(RV_MENU_NONE));
+
     struct rv_menu_row r = {.size = sizeof r};
-    assert(rv_menu_row(self, RV_MENU_MAIN, 1, &r) == RV_OK);
+    assert(rows_read(self, RV_MENU_MAIN, 1, &r) == RV_OK);
     assert(!strcmp(r.label, "hidden anchor") && !strcmp(r.value, "Off") &&
            !strcmp(r.id, "b") && !strcmp(r.extension, "one"));
-    assert(rv_menu_row(self, RV_MENU_MAIN, 4, &r) == RV_OK &&
+    assert(rows_read(self, RV_MENU_MAIN, 4, &r) == RV_OK &&
            !strcmp(r.extension, "reprise") && r.opens);
-    assert(rv_menu_row(self, RV_MENU_MAIN, 0, &r) == RV_OK && !r.id && !*r.value &&
+    assert(rows_read(self, RV_MENU_MAIN, 0, &r) == RV_OK && !r.id && !*r.value &&
            !*r.extension);
     /* An interface without a selected row passes -1. */
-    assert(rv_menu_row(self, RV_MENU_MAIN, (u32)-1, &r) == RV_NOT_FOUND && !r.item);
-    assert(rv_menu_row(self, RV_MENU_SONG_CONTEXT, 0, &r) == RV_BAD_ARGUMENT);
-    assert(rv_menu_row(self, RV_MENU_NONE, 0, &r) == RV_BAD_ARGUMENT);
-    r.size = 4;
-    assert(rv_menu_row(self, RV_MENU_MAIN, 0, &r) == RV_BAD_ARGUMENT);
-    r.size = sizeof r;
+    assert(rows_read(self, RV_MENU_MAIN, (u32)-1, &r) == RV_NOT_FOUND && !r.item);
 
     assert(f.reads_rows && hook.site == RV_SITE_MenuItem_SetVisible_branch);
     u32 (*set)(u32, u32, const void *) = (u32 (*)(u32, u32, const void *))hook.handler;
@@ -362,37 +368,36 @@ int main(void)
     rvx_drawing = &f;
     rows_changed();
     assert(redraws == 1);
-    assert(rv_menu_row_select(self, 100) == RV_BAD_CONTEXT);
     rvx_drawing = NULL;
     busy = 1;
-    assert(rv_menu_row_select(self, 100) == RV_NOT_READY);
+    assert(rows_select(100) == RV_NOT_READY);
     busy = 0;
     lock_screen = 1;
-    assert(rv_menu_row_select(self, 100) == RV_NOT_READY);
+    assert(rows_select(100) == RV_NOT_READY);
     lock_screen = 0;
 
-    assert(rv_menu_row_select(self, 100) == RV_OK && acted_on == &main_menu &&
+    assert(rows_select(100) == RV_OK && acted_on == &main_menu &&
            origin == &canvas);
-    assert(rv_menu_row_select(self, 106) == RV_OK && acted_on == &canvas &&
+    assert(rows_select(106) == RV_OK && acted_on == &canvas &&
            !rvx_origin);
     settings[1] = 0;
-    assert(rv_menu_row_select(self, 106) == RV_NOT_FOUND);
-    assert(rv_menu_row_select(self, 109) == RV_NOT_FOUND);
-    assert(rv_menu_row_select(self, 1) == RV_NOT_FOUND);
-    assert(rv_menu_row_select(self, RES_MainMenu_Music_Item) == RV_NOT_FOUND &&
+    assert(rows_select(106) == RV_NOT_FOUND);
+    assert(rows_select(109) == RV_NOT_FOUND);
+    assert(rows_select(1) == RV_NOT_FOUND);
+    assert(rows_select(RES_MainMenu_Music_Item) == RV_NOT_FOUND &&
            !chosen);
-    assert(rv_menu_row_select(self, RES_ExtrasMenu_Clocks_Item) == RV_OK &&
+    assert(rows_select(RES_ExtrasMenu_Clocks_Item) == RV_OK &&
            chosen == RES_ExtrasMenu_Clocks_Item);
     assert(redraws == 1 && emptied == 1);
 
     /* A draw that starts at a later row after one went. */
     set(RES_MainMenu_Music_Item, 1, NULL);
-    assert(rv_menu_row(self, RV_MENU_MAIN, 1, &r) == RV_OK && r.item == 103);
+    assert(rows_read(self, RV_MENU_MAIN, 1, &r) == RV_OK && r.item == 103);
     rvx_top = NULL; /* Apple's screen is on top */
     set(RES_MainMenu_Music_Item, 0, NULL);
     rvx_top = &f;
     assert(redraws == 2);
-    assert(rv_menu_row(self, RV_MENU_MAIN, 1, &r) == RV_OK &&
+    assert(rows_read(self, RV_MENU_MAIN, 1, &r) == RV_OK &&
            r.item == RES_MainMenu_Sleep_Item);
 
     /* Apple changes a row on another task. */
@@ -402,7 +407,7 @@ int main(void)
     other_task = 0;
     posted();
     assert(redraws == 3);
-    assert(rv_menu_row(self, RV_MENU_MAIN, 1, &r) == RV_OK && r.item == 103);
+    assert(rows_read(self, RV_MENU_MAIN, 1, &r) == RV_OK && r.item == 103);
 
     const struct rv_indicator d[] = {{.text = none}, {.text = ready}, {.text = ready}};
     struct rvx_descriptor desc = {d, 3};
@@ -410,42 +415,42 @@ int main(void)
     rvx_packages = &p;
     struct rv_indicator_info v = {.size = sizeof v};
     for (int again = 0; again < 2; again++) {
-        assert(rv_indicator_get(self, 0, &v) == RV_OK && !strcmp(v.text, "1:30") &&
+        assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_OK && !strcmp(v.text, "1:30") &&
                !v.icon);
-        assert(rv_indicator_get(self, 1, &v) == RV_OK);
-        assert(rv_indicator_get(self, 2, &v) == RV_NOT_FOUND && !*v.text &&
+        assert(rv_indicator_get((rv_extension_handle)self, 1, &v) == RV_OK);
+        assert(rv_indicator_get((rv_extension_handle)self, 2, &v) == RV_NOT_FOUND && !*v.text &&
                v.size == sizeof v);
     }
-    assert(rv_indicator_get(self, 1, &v) == RV_OK);
-    assert(rv_indicator_get(self, (u32)-1, &v) == RV_NOT_FOUND);
+    assert(rv_indicator_get((rv_extension_handle)self, 1, &v) == RV_OK);
+    assert(rv_indicator_get((rv_extension_handle)self, (u32)-1, &v) == RV_NOT_FOUND);
 
     /* One for podcasts shows with a podcast. */
     const struct rv_indicator kinds[] = {{.text = ready, .kinds = MediaKind_Podcast}};
     desc = (struct rvx_descriptor){kinds, 1};
-    assert(rv_indicator_get(self, 0, &v) == RV_NOT_FOUND);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_NOT_FOUND);
     plays = MediaKind_Podcast;
-    assert(rv_indicator_get(self, 0, &v) == RV_OK);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_OK);
 
     /* The icon stays with the canvas and has the size Now Playing takes. */
     const struct rv_bitmap icon = {.asset = "icon"};
     const struct rv_indicator with = {.icon = &icon};
     desc = (struct rvx_descriptor){&with, 1};
     mask(32, 14);
-    assert(rv_indicator_get(self, 0, &v) == RV_OK && v.icon == picture && !*v.text);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_OK && v.icon == picture && !*v.text);
     assert(kept_in == &f.bitmaps);
     struct frame above = {.ctx = {.self = &p}, .screen = &s, .parent = &f};
     rvx_top = &above;
     rvx_drawing = &f;
-    assert(rv_indicator_get(self, 0, &v) == RV_OK && kept_in == &f.bitmaps);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_OK && kept_in == &f.bitmaps);
     rvx_drawing = NULL;
-    assert(rv_indicator_get(self, 0, &v) == RV_OK && kept_in == &above.bitmaps);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_OK && kept_in == &above.bitmaps);
     mask(33, 14);
-    assert(rv_indicator_get(self, 0, &v) == RV_NOT_FOUND);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_NOT_FOUND);
     mask(32, 15);
-    assert(rv_indicator_get(self, 0, &v) == RV_NOT_FOUND);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_NOT_FOUND);
     mask(32, 14);
     rvx_top = NULL;
-    assert(rv_indicator_get(self, 0, &v) == RV_NOT_FOUND);
+    assert(rv_indicator_get((rv_extension_handle)self, 0, &v) == RV_NOT_FOUND);
     puts("ok");
     return 0;
 }

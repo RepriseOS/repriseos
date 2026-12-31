@@ -137,3 +137,7 @@ enum rvx_core_post { RVX_CORE_POST_ROWS };
 void rvx_post_core(enum rvx_core_post place, void (*call)(void));
 void rows_changed(void);
 int rows_idle(void);
+u32 rows_count(const Pkg *, enum rv_menu, u32 item, u32 *index);
+int rows_read(const Pkg *, enum rv_menu, u32 index, struct rv_menu_row *);
+int rows_select(u32 item);
+const char *rows_title(enum rv_menu), *apple_title_of(void *);

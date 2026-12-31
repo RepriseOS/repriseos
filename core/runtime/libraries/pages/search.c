@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* Apple's Search for a canvas in its place (rv_search_*).
+/* Apple's Search for a canvas in its place (view.c).
  *
  * The service of Search runs the query on a helper thread. A timer here does what the
  * Search screen does meanwhile: it takes the hits into the rows and sorts them. The
@@ -18,7 +18,9 @@
 #pragma GCC optimize("no-optimize-sibling-calls")
 #endif
 
-enum { STEP_MS = 50, SORT_MS = 20, OPEN_STEPS = 40, TEXT_BYTES = 128, KEPT = 10 };
+enum { ARTIST_ROW, ALBUM_ROW, SONG_ROW }; /* SearchRow_kind */
+
+enum { STEP_MS = 50, SORT_MS = 20, OPEN_STEPS = 40, TEXT_BYTES = 128 };
 
 /* What a chosen row did to the browser of the service. The canvas draws once more before
  * the list it opens covers it. */
@@ -26,21 +28,13 @@ enum { CHOICE_NONE, CHOICE_OPENS, CHOICE_OPENED };
 
 static void step(struct rvx_ui_timer *timer);
 static struct rvx_ui_timer timer = {.fired = step};
-static void *shown;          /* Apple's controller behind the canvas that searches */
-static uint8_t quiet;        /* how many steps found nothing to do */
+static void *shown;   /* Apple's controller behind the canvas that searches */
+static uint8_t quiet; /* how many steps found nothing to do */
 static uint8_t choice, waited;
-static uint8_t cut_short;    /* a choice ended the query */
-static uint8_t fresh;        /* no query yet: the rows are those of another screen */
+static uint8_t cut_short; /* a choice ended the query */
+static uint8_t fresh;     /* no query yet: the rows are those of another screen */
 
-/* The rows read last, by index. The canvas draws while it slides out, and the service
- * has let go of the names by then. */
-static struct {
-    u32 index;
-    uint8_t read, kind;
-    char title[TEXT_BYTES], subtitle[TEXT_BYTES];
-} kept[KEPT];
-static u32 kept_count;
-static const struct frame *kept_frame;
+static char texts[2][TEXT_BYTES]; /* of the row read last */
 
 static uint8_t *service(void)
 {
@@ -92,11 +86,11 @@ static void look(void)
     rvx_ui_timer_start(&timer, 1);
 }
 
-/* The service for a call of `self`, from its canvas in place of Search. */
-static int begin(rv_extension_handle self, uint8_t **out)
+/* The service, from the canvas in place of Search. */
+static int begin(uint8_t **out)
 {
     struct frame *f = search_canvas();
-    if (!f || (self && rvx_drawer(f) != (Pkg *)self))
+    if (!f)
         return RV_BAD_CONTEXT;
     uint8_t *s = service();
     if (!s || !rvx_ready())
@@ -109,10 +103,6 @@ static int begin(rv_extension_handle self, uint8_t **out)
         cut_short = 0;
         fresh = 1;
         quiet = 2;
-        kept_frame = f;
-        kept_count = 0;
-        for (unsigned i = 0; i < KEPT; i++)
-            kept[i].read = 0;
         rvx_search_shows(1);
     } else if (choice == CHOICE_OPENS) {
         return RV_CONFLICT;
@@ -171,14 +161,10 @@ static void step(struct rvx_ui_timer *t)
     rvx_canvas_redraw(f);
 }
 
-int rv_search_set(rv_extension_handle self, const char *text)
+int search_set(const char *text)
 {
     uint8_t *s;
-    if (!self || !text)
-        return RV_BAD_ARGUMENT;
-    if (rvx_drawing)
-        return RV_BAD_CONTEXT;
-    int result = begin(self, &s);
+    int result = begin(&s);
     if (result != RV_OK)
         return result;
     /* SearchService_HelperThread narrows the results on show when it knows an earlier
@@ -199,31 +185,18 @@ int rv_search_set(rv_extension_handle self, const char *text)
     return RV_OK;
 }
 
-/* Whether a draw of the canvas gets the rows it read last. */
-static int draws_kept(int result)
-{
-    return result != RV_OK && rvx_drawing && rvx_drawing == kept_frame;
-}
-
-int rv_search_get(struct rv_search *out)
+int search_get(u32 *count, int *searching)
 {
     uint8_t *s;
-    if (!out || out->size != sizeof *out)
-        return RV_BAD_ARGUMENT;
-    int result = begin(NULL, &s);
-    if (result == RV_OK) {
-        out->count = kept_count = rows(s);
-        out->searching = quiet < 2;
-    } else if (draws_kept(result)) {
-        out->count = kept_count;
-        out->searching = 0;
-        result = RV_OK;
-    }
-    return result;
+    int result = begin(&s);
+    if (result != RV_OK)
+        return result;
+    *count = rows(s);
+    *searching = quiet < 2;
+    return RV_OK;
 }
 
-static void read(void (*copy)(struct NativeString *, void *,
-                              const struct SearchRow *),
+static void read(void (*copy)(struct NativeString *, void *, const struct SearchRow *),
                  uint8_t *s, const struct SearchRow *row, char *out)
 {
     u32 text[NativeString_bytes / 4];
@@ -233,29 +206,19 @@ static void read(void (*copy)(struct NativeString *, void *,
     NATIVE_CALL(NativeString_Destroy)(string);
 }
 
-int rv_search_row(uint32_t index, struct rv_search_row *out)
+int search_row(u32 index, struct search_row *out)
 {
     uint8_t *s;
-    if (!out || out->size != sizeof *out)
-        return RV_BAD_ARGUMENT;
-    int result = begin(NULL, &s), slot = (int)(index % KEPT);
-    if (result == RV_OK) {
-        if (index >= rows(s))
-            return RV_NOT_FOUND;
-        const struct SearchRow *row = NATIVE_CALL(SearchService_GetRow)(s, (int)index);
-        read(NATIVE_CALL(SearchService_CopyRowTitle), s, row, kept[slot].title);
-        read(NATIVE_CALL(SearchService_CopyRowDetail), s, row, kept[slot].subtitle);
-        kept[slot].kind = RV_FIELD(row, SearchRow_kind, uint8_t);
-        kept[slot].index = index;
-        kept[slot].read = 1;
-    } else if (!draws_kept(result)) {
+    int result = begin(&s);
+    if (result != RV_OK)
         return result;
-    } else if (!kept[slot].read || kept[slot].index != index) {
+    if (index >= rows(s))
         return RV_NOT_FOUND;
-    }
-    out->title = kept[slot].title;
-    out->subtitle = kept[slot].subtitle;
-    out->kind = kept[slot].kind;
+    const struct SearchRow *row = NATIVE_CALL(SearchService_GetRow)(s, (int)index);
+    read(NATIVE_CALL(SearchService_CopyRowTitle), s, row, texts[0]);
+    read(NATIVE_CALL(SearchService_CopyRowDetail), s, row, texts[1]);
+    *out = (struct search_row){texts[0], texts[1],
+                               RV_FIELD(row, SearchRow_kind, uint8_t) == SONG_ROW};
     return RV_OK;
 }
 
@@ -268,14 +231,10 @@ static int select_row(void *controller, const void *index)
     return handled;
 }
 
-int rv_search_select(rv_extension_handle self, uint32_t index)
+int search_select(u32 index)
 {
     uint8_t *s;
-    if (!self)
-        return RV_BAD_ARGUMENT;
-    if (rvx_drawing)
-        return RV_BAD_CONTEXT;
-    int result = begin(self, &s);
+    int result = begin(&s);
     if (result != RV_OK)
         return result;
     if (index >= rows(s))
@@ -305,11 +264,37 @@ int rv_search_select(rv_extension_handle self, uint32_t index)
     return result;
 }
 
+static int hold_row(void *controller, const void *index)
+{
+    return NATIVE_CALL(SearchController_AddRowToOnTheGo)(controller,
+                                                         *(const int *)index);
+}
+
+int search_hold(u32 index)
+{
+    uint8_t *s;
+    int result = begin(&s);
+    if (result != RV_OK)
+        return result;
+    if (index >= rows(s))
+        return RV_NOT_FOUND;
+    /* It frees lists the helper thread reads. */
+    int cut = NATIVE_CALL(SearchService_IsBusy)(s);
+    if (cut)
+        stop(s);
+    int row = (int)index;
+    result = page_run_as(search_canvas()->stock_controller, 0, hold_row, &row);
+    if (cut) {
+        NATIVE_CALL(SearchService_RequestQuery)(s);
+        look();
+    }
+    return result;
+}
+
 /* The canvas closed. Apple's controller goes next. */
 void page_search_closed(const struct frame *f)
 {
-    if (f->stock_screen != RES_Search_Main_Screen || !f->stock_controller ||
-        !service())
+    if (f->stock_screen != RES_Search_Main_Screen || !f->stock_controller || !service())
         return;
     /* The destructor of the controller counts the rows on show. They come with the
      * first SearchController_Activate, which this controller never ran. */

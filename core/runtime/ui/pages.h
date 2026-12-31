@@ -49,6 +49,11 @@ struct rvx_pages_calls {
     const Pkg *(*drawn_drawer)(void);
     /* The slideshow that `f` opened is over: `f` shows again, or it leaves. */
     void (*slideshow_ended)(struct frame *f, int leaves);
+    /* The canvases of `p` for Apple's screens (RV_BINDINGS), at the start. */
+    void (*bind_places)(Pkg *p);
+    /* What the canvas `f` in place of one of Apple's screens left of its input. 1 when it
+     * did something. */
+    int (*view_input)(struct frame *f, const struct input *in);
 };
 /* The calls of the library, NULL while it is not loaded (library.c). A frame
  * with a `page` keeps the library loaded. */

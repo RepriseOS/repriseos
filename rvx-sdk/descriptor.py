@@ -26,20 +26,25 @@ CORE_KEYS = {0xFFFD, 0xFFFE}
 MENU_PHOTOS = 1 << 6
 BACKGROUND_ROLE, BACKGROUND_BITMAP, BACKGROUND_ABOUT = 1, 2, 3
 RESERVED_KEYS = {0, 0xFFFF}
+# enum rv_place: its number of places, the one only RV_SCREEN_STOCK shows, and those
+# whose canvas cannot wait for the disk (Home, charging and the idle clock).
+PLACES, PLACE_GAMES, PLACES_OF_MAIN = 46, 45, {1, 24, 25}
 
 # The structs of rv_api.h on the iPod, with the offsets of the fields the
 # checks read. tools/tests/test_descriptor.py compares them with the header.
 SIZES = {
-    "rv_descriptor": 96,
+    "rv_descriptor": 100,
     "rv_setting": 44,
     "rv_row": 28,
     "rv_context_row": 32,
     "rv_screen": 96,
     "rv_menu_entry": 68,
     "rv_control": 36,
+    "rv_binding": 8,
 }
 OFFSETS = {
     "rv_descriptor": {
+        "binding_count": 26,
         "settings": 36,
         "setting_count": 40,
         "setting_changed": 48,
@@ -52,7 +57,9 @@ OFFSETS = {
         "ready": 84,
         "controls": 88,
         "control_count": 92,
+        "bindings": 96,
     },
+    "rv_binding": {"place": 0, "setting": 2, "screen": 4},
     "rv_control": {"screen": 4, "values": 8, "value_count": 12},
     "rv_setting": {"key": 0},
     "rv_row": {"kind": 2, "key": 4, "screen": 8, "action": 12},
@@ -86,8 +93,15 @@ OFFSETS = {
         "host_after": 64,
     },
 }
-HALFWORDS = {"key", "choice.key", "shown_by", "dialog.message"}
-BYTES = {"kind", "dialog.count", "dialog.initial"}
+HALFWORDS = {
+    "key",
+    "binding_count",
+    "setting",
+    "choice.key",
+    "shown_by",
+    "dialog.message",
+}
+BYTES = {"kind", "place", "dialog.count", "dialog.initial"}
 
 # `pointers` holds the offsets of the words the loader fills in or moves. The
 # first function of a module is at 0, and an imported one is 0 until then.
@@ -227,6 +241,7 @@ class Checker:
                 ("entry_count", "a menu entry"),
                 ("indicator_count", "an indicator"),
                 ("control_count", "a control"),
+                ("binding_count", "a binding"),
                 ("ready", "ready"),
             ):
                 if has(module, module.descriptor, "rv_descriptor", name):
@@ -250,6 +265,43 @@ class Checker:
                 )
             ):
                 self.control(module, control, f"{module.name}: control {number}")
+
+            bindings = table(
+                module, base, "rv_descriptor", "bindings", "binding_count", "rv_binding"
+            )
+            places = [field(module, b, "rv_binding", "place") for b in bindings]
+            for number, (binding, place) in enumerate(zip(bindings, places)):
+                where = f"{module.name}: binding {number}"
+                if places.index(place) != number:
+                    raise ValueError(f"{where} binds a place that has a canvas already")
+                self.binding(module, binding, where, place)
+
+    def binding(self, module, binding, where, place):
+        """A place the iPod can give up, and a canvas for it."""
+        if not 0 < place < PLACES or place == PLACE_GAMES:
+            raise ValueError(f"{where} needs an RV_PLACE_ other than RV_PLACE_GAMES")
+        key = field(module, binding, "rv_binding", "setting")
+        if key:
+            self.key(key, where)
+        name = text(module, field(module, binding, "rv_binding", "screen"))
+        if not has(module, binding, "rv_binding", "screen"):
+            raise ValueError(f"{where} names no canvas")
+        if name is None or self.screens is None:
+            return
+        if name not in self.screens:
+            raise ValueError(
+                f"{where} opens the screen {name!r}, which is not declared"
+            )
+        kinds = {
+            text(m, field(m, s, "rv_screen", "id")): field(m, s, "rv_screen", "kind")
+            for m in self.modules
+            for s in tables(m)[1]
+            if m is module or place not in PLACES_OF_MAIN
+        }
+        if name not in kinds:
+            raise ValueError(f"{where}: this place needs a canvas of main")
+        if kinds[name] != CANVAS:
+            raise ValueError(f"{where} opens the screen {name!r}, which is no canvas")
 
     def control(self, module, control, where):
         """A page names a screen, a strip has two or three values."""
@@ -392,6 +444,14 @@ class Checker:
             self.key(shown_by, where)
         row = entry + OFFSETS["rv_menu_entry"]["row"]
         self.row(module, row, where, False)
+
+
+def binds(module):
+    """Whether the descriptor puts canvases in place of the iPod's screens."""
+    base = module.descriptor
+    return (
+        base is not None and field(module, base, "rv_descriptor", "binding_count") > 0
+    )
 
 
 def check(identifier, modules, manifests):

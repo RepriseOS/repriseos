@@ -24,7 +24,7 @@ uint32_t (rv_calendar_name)(uint32_t calendar, char *out, uint32_t capacity);
 /* All calendars together. */
 #define RV_CALENDAR_ALL UINT32_MAX
 /* The calendar chosen last in Extras > Calendars, for a screen in place of Apple's month
- * (RV_STOCK_SCREEN_CALENDAR). RV_CALENDAR_ALL for All and before a choice. */
+ * (RV_PLACE_CALENDAR). RV_CALENDAR_ALL for All and before a choice. */
 int (rv_calendar_chosen)(uint32_t *calendar);
 
 /* Opens Apple's list of the events of a day over the screen on top. `day` is any time of

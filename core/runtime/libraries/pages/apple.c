@@ -191,7 +191,11 @@ struct frame *apple_frame(const struct context *ctx)
 
 const char *apple_title(const struct context *ctx)
 {
-    void *c = apple_frame(ctx)->stock_controller;
+    return apple_title_of(apple_frame(ctx)->stock_controller);
+}
+
+const char *apple_title_of(void *c)
+{
     u32 sorc = c ? apple_in_layout(apple_layout(c), title_in, NULL) : 0;
     return sorc ? apple_text(sorc, SourceDestination_Title, -1) : NULL;
 }

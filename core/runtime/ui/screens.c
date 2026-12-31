@@ -335,7 +335,7 @@ static int refusal(const struct frame *f)
     if ((s->kind == RV_SCREEN_KIND_STATUS || s->kind == RV_SCREEN_KIND_PROGRESS) &&
         !s->progress.message && !s->progress.message_text)
         return BAD_ARGUMENT;
-    if (s->kind == RV_SCREEN_KIND_STOCK && s->stock.screen != RV_STOCK_SCREEN_GAMES)
+    if (s->kind == RV_SCREEN_KIND_STOCK && s->stock.screen != RV_PLACE_GAMES)
         return NOT_FOUND;
     return OK;
 }

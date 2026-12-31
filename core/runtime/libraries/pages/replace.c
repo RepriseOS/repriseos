@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* An extension's screen in place of one of Apple's (rv_stock_screen_replace).
+/* An extension's screen in place of one of Apple's (RV_BIND).
  *
  * Every screen Apple opens passes Navigator_Push. The hook there opens the
  * extension's screen instead. Its frame keeps Apple's controller, which never
@@ -21,64 +21,61 @@ enum { WAIT_MS = 250, RETRY_MS = 2000 };
 
 static const struct {
     u32 screen, list; /* enum rv_media_list */
-} screens[RV_STOCK_SCREEN_COUNT] = {
-    [RV_STOCK_SCREEN_MAIN_MENU] = {RES_MainMenus_Main_Screen, 0},
-    [RV_STOCK_SCREEN_MUSIC] = {RES_MainMenus_Music_Screen, 0},
-    [RV_STOCK_SCREEN_NOW_PLAYING] = {RES_NowPlaying_Screen, 0},
-    [RV_STOCK_SCREEN_PLAYLISTS] = {RES_MediaLists_Playlists_Screen,
-                                   RV_MEDIA_LIST_PLAYLISTS},
-    [RV_STOCK_SCREEN_ARTISTS] = {RES_MediaLists_Artists_Screen, RV_MEDIA_LIST_ARTISTS},
-    [RV_STOCK_SCREEN_ALBUMS] = {RES_MediaLists_Albums_Screen, RV_MEDIA_LIST_ALBUMS},
-    [RV_STOCK_SCREEN_SONGS] = {RES_MediaLists_Songs_Screen, RV_MEDIA_LIST_SONGS},
-    [RV_STOCK_SCREEN_GENRES] = {RES_MediaLists_Genres_Screen, RV_MEDIA_LIST_GENRES},
-    [RV_STOCK_SCREEN_COMPOSERS] = {RES_MediaLists_Composers_Screen,
-                                   RV_MEDIA_LIST_COMPOSERS},
-    [RV_STOCK_SCREEN_PLAYLIST_CONTENTS] = {RES_MediaLists_NestedPlaylists_Screen,
-                                           RV_MEDIA_LIST_PLAYLIST_CONTENTS},
-    [RV_STOCK_SCREEN_PODCASTS] = {RES_MediaLists_Podcasts_Screen,
-                                  RV_MEDIA_LIST_PODCASTS},
-    [RV_STOCK_SCREEN_PODCAST_EPISODES] = {RES_MediaLists_PodcastEpisodes_Screen,
-                                          RV_MEDIA_LIST_PODCAST_EPISODES},
-    [RV_STOCK_SCREEN_ITUNES_U] = {RES_MediaLists_iTunesU_Screen,
-                                  RV_MEDIA_LIST_ITUNES_U},
-    [RV_STOCK_SCREEN_ITUNES_U_EPISODES] = {RES_MediaLists_iTunesUEpisodes_Screen,
-                                           RV_MEDIA_LIST_ITUNES_U_EPISODES},
-    [RV_STOCK_SCREEN_AUDIOBOOKS] = {RES_MediaLists_Audiobooks_Screen,
-                                    RV_MEDIA_LIST_AUDIOBOOKS},
-    [RV_STOCK_SCREEN_AUDIOBOOK_CHAPTERS] = {RES_MediaLists_AudiobookChapters_Screen,
-                                            RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
-    [RV_STOCK_SCREEN_MOVIES] = {RES_MediaLists_Movies_Screen, RV_MEDIA_LIST_MOVIES},
-    [RV_STOCK_SCREEN_TV_SHOWS] = {RES_MediaLists_TVShows_Screen,
-                                  RV_MEDIA_LIST_TV_SHOWS},
-    [RV_STOCK_SCREEN_TV_SEASONS] = {RES_MediaLists_TVSeasons_Screen,
-                                    RV_MEDIA_LIST_TV_SEASONS},
-    [RV_STOCK_SCREEN_TV_EPISODES] = {RES_MediaLists_TVEpisodes_Screen,
-                                     RV_MEDIA_LIST_TV_EPISODES},
+} screens[RV_PLACE_COUNT] = {
+    [RV_PLACE_HOME] = {RES_MainMenus_Main_Screen, 0},
+    [RV_PLACE_MUSIC] = {RES_MainMenus_Music_Screen, 0},
+    [RV_PLACE_NOW_PLAYING] = {RES_NowPlaying_Screen, 0},
+    [RV_PLACE_PLAYLISTS] = {RES_MediaLists_Playlists_Screen, RV_MEDIA_LIST_PLAYLISTS},
+    [RV_PLACE_ARTISTS] = {RES_MediaLists_Artists_Screen, RV_MEDIA_LIST_ARTISTS},
+    [RV_PLACE_ALBUMS] = {RES_MediaLists_Albums_Screen, RV_MEDIA_LIST_ALBUMS},
+    [RV_PLACE_SONGS] = {RES_MediaLists_Songs_Screen, RV_MEDIA_LIST_SONGS},
+    [RV_PLACE_GENRES] = {RES_MediaLists_Genres_Screen, RV_MEDIA_LIST_GENRES},
+    [RV_PLACE_COMPOSERS] = {RES_MediaLists_Composers_Screen, RV_MEDIA_LIST_COMPOSERS},
+    [RV_PLACE_PLAYLIST_CONTENTS] = {RES_MediaLists_NestedPlaylists_Screen,
+                                    RV_MEDIA_LIST_PLAYLIST_CONTENTS},
+    [RV_PLACE_PODCASTS] = {RES_MediaLists_Podcasts_Screen, RV_MEDIA_LIST_PODCASTS},
+    [RV_PLACE_PODCAST_EPISODES] = {RES_MediaLists_PodcastEpisodes_Screen,
+                                   RV_MEDIA_LIST_PODCAST_EPISODES},
+    [RV_PLACE_ITUNES_U] = {RES_MediaLists_iTunesU_Screen, RV_MEDIA_LIST_ITUNES_U},
+    [RV_PLACE_ITUNES_U_EPISODES] = {RES_MediaLists_iTunesUEpisodes_Screen,
+                                    RV_MEDIA_LIST_ITUNES_U_EPISODES},
+    [RV_PLACE_AUDIOBOOKS] = {RES_MediaLists_Audiobooks_Screen,
+                             RV_MEDIA_LIST_AUDIOBOOKS},
+    [RV_PLACE_AUDIOBOOK_CHAPTERS] = {RES_MediaLists_AudiobookChapters_Screen,
+                                     RV_MEDIA_LIST_AUDIOBOOK_CHAPTERS},
+    [RV_PLACE_MOVIES] = {RES_MediaLists_Movies_Screen, RV_MEDIA_LIST_MOVIES},
+    [RV_PLACE_TV_SHOWS] = {RES_MediaLists_TVShows_Screen, RV_MEDIA_LIST_TV_SHOWS},
+    [RV_PLACE_TV_SEASONS] = {RES_MediaLists_TVSeasons_Screen, RV_MEDIA_LIST_TV_SEASONS},
+    [RV_PLACE_TV_EPISODES] = {RES_MediaLists_TVEpisodes_Screen,
+                              RV_MEDIA_LIST_TV_EPISODES},
     /* On the screens of Artists and Songs (shown_by). */
-    [RV_STOCK_SCREEN_MUSIC_VIDEOS] = {0, RV_MEDIA_LIST_MUSIC_VIDEOS},
-    [RV_STOCK_SCREEN_VIDEO_PLAYLISTS] = {RES_MediaLists_VideoPlaylists_Screen,
-                                         RV_MEDIA_LIST_VIDEO_PLAYLISTS},
-    [RV_STOCK_SCREEN_VIDEO_PLAYLIST_CONTENTS] = {RES_MediaLists_MixedVideoTracks_Screen,
-                                                 RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
-    [RV_STOCK_SCREEN_GENIUS] = {RES_MediaLists_Genius_Screen, RV_MEDIA_LIST_GENIUS},
-    [RV_STOCK_SCREEN_GENIUS_MIXES] = {RES_MediaLists_GeniusMixes_Screen,
-                                      RV_MEDIA_LIST_GENIUS_MIXES},
-    [RV_STOCK_SCREEN_RENTALS] = {RES_MediaLists_Rentals_Screen, RV_MEDIA_LIST_RENTALS},
-    [RV_STOCK_SCREEN_CHARGING] = {RES_ChargingMode_Screen, 0},
-    [RV_STOCK_SCREEN_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
-    [RV_STOCK_SCREEN_PHOTOS] = {RES_PhotosMenu_Screen, 0},
-    [RV_STOCK_SCREEN_RADIO] = {RES_Radio_Screen, 0},
-    [RV_STOCK_SCREEN_COVER_FLOW] = {RES_CoverFlow_Screen, 0},
-    [RV_STOCK_SCREEN_SEARCH] = {RES_Search_Main_Screen, 0},
-    [RV_STOCK_SCREEN_CALENDAR] = {RES_Calendar_Monthly_Screen, 0},
-    [RV_STOCK_SCREEN_CLOCKS] = {RES_Clock_Screen, 0},
-    [RV_STOCK_SCREEN_STOPWATCH] = {RES_Stopwatch_Screen, 0},
-    [RV_STOCK_SCREEN_STOPWATCH_SESSION] = {RES_Stopwatch_SessionSummary_Screen, 0},
-    [RV_STOCK_SCREEN_DATE] = {RES_Settings_DateTime_SetDate_Screen, 0},
-    [RV_STOCK_SCREEN_TIME] = {RES_Settings_DateTime_SetTime_Screen, 0},
-    [RV_STOCK_SCREEN_TIME_ZONE] = {RES_Settings_DateTime_SetTimeZone_Screen, 0},
-    [RV_STOCK_SCREEN_ALARM_DATE] = {RES_Alarms_Set_Alarm_Date_Screen, 0},
-    [RV_STOCK_SCREEN_ALARM_TIME] = {RES_Alarms_Set_Alarm_Time_Screen, 0},
+    [RV_PLACE_MUSIC_VIDEOS] = {0, RV_MEDIA_LIST_MUSIC_VIDEOS},
+    [RV_PLACE_VIDEO_PLAYLISTS] = {RES_MediaLists_VideoPlaylists_Screen,
+                                  RV_MEDIA_LIST_VIDEO_PLAYLISTS},
+    [RV_PLACE_VIDEO_PLAYLIST_CONTENTS] = {RES_MediaLists_MixedVideoTracks_Screen,
+                                          RV_MEDIA_LIST_VIDEO_PLAYLIST_CONTENTS},
+    [RV_PLACE_GENIUS] = {RES_MediaLists_Genius_Screen, RV_MEDIA_LIST_GENIUS},
+    [RV_PLACE_GENIUS_MIXES] = {RES_MediaLists_GeniusMixes_Screen,
+                               RV_MEDIA_LIST_GENIUS_MIXES},
+    [RV_PLACE_RENTALS] = {RES_MediaLists_Rentals_Screen, RV_MEDIA_LIST_RENTALS},
+    [RV_PLACE_CHARGING] = {RES_ChargingMode_Screen, 0},
+    [RV_PLACE_IDLE_CLOCK] = {RES_NowPlaying_Idle_Screen, 0},
+    [RV_PLACE_PHOTOS] = {RES_PhotosMenu_Screen, 0},
+    [RV_PLACE_EXTRAS] = {RES_ExtrasMenu_Screen, 0},
+    [RV_PLACE_SETTINGS] = {RES_SettingsMenu_Main_Screen, 0},
+    [RV_PLACE_VIDEOS] = {RES_VideosMenu_Screen, 0},
+    [RV_PLACE_RADIO] = {RES_Radio_Screen, 0},
+    [RV_PLACE_COVER_FLOW] = {RES_CoverFlow_Screen, 0},
+    [RV_PLACE_SEARCH] = {RES_Search_Main_Screen, 0},
+    [RV_PLACE_CALENDAR] = {RES_Calendar_Monthly_Screen, 0},
+    [RV_PLACE_CLOCKS] = {RES_Clock_Screen, 0},
+    [RV_PLACE_STOPWATCH] = {RES_Stopwatch_Screen, 0},
+    [RV_PLACE_STOPWATCH_SESSION] = {RES_Stopwatch_SessionSummary_Screen, 0},
+    [RV_PLACE_DATE] = {RES_Settings_DateTime_SetDate_Screen, 0},
+    [RV_PLACE_TIME] = {RES_Settings_DateTime_SetTime_Screen, 0},
+    [RV_PLACE_TIME_ZONE] = {RES_Settings_DateTime_SetTimeZone_Screen, 0},
+    [RV_PLACE_ALARM_DATE] = {RES_Alarms_Set_Alarm_Date_Screen, 0},
+    [RV_PLACE_ALARM_TIME] = {RES_Alarms_Set_Alarm_Time_Screen, 0},
 };
 
 /* The extension of each screen and the id of its own, which belongs to the
@@ -86,21 +83,33 @@ static const struct {
 static struct {
     Pkg *owner;
     const char *id;
-} replaced[RV_STOCK_SCREEN_COUNT];
+    uint16_t setting; /* the switch that turns it on, 0 for none */
+} replaced[RV_PLACE_COUNT];
+
+static uint8_t home; /* a canvas draws the Main menu, and a boot after a fault asks */
+static uint8_t home_wanted;
+
+/* Whether the extension's canvas opens for the screen now. */
+static int active(u32 which)
+{
+    const Pkg *p = replaced[which].owner;
+    return p && (!replaced[which].setting ||
+                 rv_setting_int_get((rv_extension_handle)p, replaced[which].setting));
+}
 
 static uint8_t bound;
 static int bind(void);
 
-/* The enum rv_stock_screen of one of Apple's screens, RV_STOCK_SCREEN_NONE for any
+/* The enum rv_place of one of Apple's screens, RV_PLACE_NONE for any
  * other and for a controller without a screen. */
 static u32 replaceable(u32 screen)
 {
     if (screen == RES_MediaLists_GeniusPlaylist_Screen) /* a saved one */
         screen = RES_MediaLists_NestedPlaylists_Screen;
-    for (u32 i = RV_STOCK_SCREEN_NONE + 1; i < RV_STOCK_SCREEN_COUNT; i++)
+    for (u32 i = RV_PLACE_NONE + 1; i < RV_PLACE_COUNT; i++)
         if (screen && screens[i].screen == screen)
             return i;
-    return RV_STOCK_SCREEN_NONE;
+    return RV_PLACE_NONE;
 }
 
 /* Music Videos opens the screens of Artists and Songs on a browser of its own. */
@@ -113,17 +122,25 @@ static int lists_music_videos(void *controller)
            RV_FIELD(browser, MediaBrowser_include_kinds, u32) == MediaKind_MusicVideo;
 }
 
-/* The enum rv_stock_screen of a screen Apple opens, and its enum rv_media_list. */
+/* The enum rv_place of a screen Apple opens, and its enum rv_media_list. */
 static u32 shown_by(void *controller, u32 *list)
 {
     u32 which = replaceable(rvx_screen_id(controller));
     *list = screens[which].list;
-    if ((which != RV_STOCK_SCREEN_ARTISTS && which != RV_STOCK_SCREEN_SONGS) ||
+    if ((which != RV_PLACE_ARTISTS && which != RV_PLACE_SONGS) ||
         !lists_music_videos(controller))
         return which;
-    *list = which == RV_STOCK_SCREEN_ARTISTS ? RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS
-                                             : RV_MEDIA_LIST_MUSIC_VIDEOS;
-    return RV_STOCK_SCREEN_MUSIC_VIDEOS;
+    *list = which == RV_PLACE_ARTISTS ? RV_MEDIA_LIST_MUSIC_VIDEO_ARTISTS
+                                      : RV_MEDIA_LIST_MUSIC_VIDEOS;
+    return RV_PLACE_MUSIC_VIDEOS;
+}
+
+u32 page_place_of(const struct frame *f)
+{
+    u32 list;
+    return f->page               ? RV_PLACE_NONE
+           : f->stock_controller ? shown_by(f->stock_controller, &list)
+                                 : replaceable(f->stock_screen);
 }
 
 static struct frame *main_frame(void)
@@ -164,7 +181,7 @@ static int open_own(u32 which, void *below, void *controller,
     rvx_stand_in = (struct rvx_stand_in){
         controller, controller ? rvx_screen_id(controller) : screens[which].screen, 1};
     /* Else Apple's jump to the playing song opens a second one over it. */
-    if (which == RV_STOCK_SCREEN_NOW_PLAYING)
+    if (which == RV_PLACE_NOW_PLAYING)
         NATIVE_CALL(NowPlayingModel_BlockIdleJump)(NATIVE_CALL(NowPlayingModel_Get)());
     u32 running = rvx_enter(p);
     int result = rvx_open(p, replaced[which].id, NULL, below);
@@ -244,7 +261,7 @@ static struct rvx_ui_timer main_timer = {.fired = wait_main};
  * lost under another screen. */
 static void open_main(void)
 {
-    if (!replaced[RV_STOCK_SCREEN_MAIN_MENU].owner || main_frame())
+    if (!home || main_frame())
         return;
     void *top = rvx_top_controller();
     if (!top || rvx_screen_id(top) != RES_MainMenus_Main_Screen || pages_busy() ||
@@ -257,7 +274,7 @@ static void open_main(void)
     int instant = *saved == Transition_Standard;
     if (instant)
         *saved = Transition_Instant;
-    int result = open_own(RV_STOCK_SCREEN_MAIN_MENU, top, NULL, NULL);
+    int result = open_own(RV_PLACE_HOME, top, NULL, NULL);
     if (instant && *saved == Transition_Instant)
         *saved = Transition_Standard;
     if (result != RV_OK)
@@ -287,13 +304,13 @@ static void wait_main(struct rvx_ui_timer *timer)
 /* The screens at the end of a request. They take what it is for from the opener. */
 static int ends_request(u32 which)
 {
-    return which == RV_STOCK_SCREEN_NOW_PLAYING || which == RV_STOCK_SCREEN_SONGS ||
-           which == RV_STOCK_SCREEN_GENIUS;
+    return which == RV_PLACE_NOW_PLAYING || which == RV_PLACE_SONGS ||
+           which == RV_PLACE_GENIUS;
 }
 
 static int replaces(u32 which, void *navigator, void *controller)
 {
-    if (!replaced[which].owner || pages_busy() || rvx_locked())
+    if (!active(which) || pages_busy() || rvx_locked())
         return 0;
     /* During a pop the navigator keeps the push and makes it afterwards. */
     if (RV_FIELD(navigator, Navigator_popping, uint8_t))
@@ -305,7 +322,7 @@ static int replaces(u32 which, void *navigator, void *controller)
     /* Music passes the request on. The list it is for takes it and opens the rest. */
     if (!ends_request(which) && requested())
         return 0;
-    return which != RV_STOCK_SCREEN_NOW_PLAYING || !plays_video();
+    return which != RV_PLACE_NOW_PLAYING || !plays_video();
 }
 
 /* A request goes on from a canvas other than the Main menu. */
@@ -317,7 +334,7 @@ static int passes(u32 which)
 {
     if (over_canvas && *rvx_saved_transition() == Transition_Hidden && requested())
         return 1;
-    return replaced[which].owner && which != RV_STOCK_SCREEN_NOW_PLAYING &&
+    return active(which) && which != RV_PLACE_NOW_PLAYING &&
            (*rvx_saved_transition() == Transition_Hidden ||
             (!ends_request(which) && requested()));
 }
@@ -408,14 +425,17 @@ static int open_list(void *navigator, void *controller)
 static u32 push(void *navigator, void *controller, u32 flags, const void *next)
 {
     u32 list, which = shown_by(controller, &list);
-    if (which == RV_STOCK_SCREEN_NONE && open_list(navigator, controller))
+    /* The interface can draw these as pages too (rv_interface_set). */
+    if (which >= RV_PLACE_EXTRAS && which <= RV_PLACE_VIDEOS && !active(which))
+        which = RV_PLACE_NONE;
+    if (which == RV_PLACE_NONE && open_list(navigator, controller))
         return 0;
-    if (which == RV_STOCK_SCREEN_NONE) {
+    if (which == RV_PLACE_NONE) {
         if (passes(which))
             hidden_top = controller;
         return rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
     }
-    if (which == RV_STOCK_SCREEN_MAIN_MENU) {
+    if (which == RV_PLACE_HOME) {
         u32 result = rvx_next(next, (u32)navigator, (u32)controller, flags, 0, 0, 0);
         open_main();
         return result;
@@ -563,70 +583,104 @@ static const char *own_id(const Pkg *p, const char *id, const struct screen **fo
     return NULL;
 }
 
-static void give_back(u32 which)
+/* The Main menu's canvas follows its switch. */
+void page_home_pass(void)
 {
-    replaced[which].owner = NULL;
-    replaced[which].id = NULL;
-    struct frame *f = which == RV_STOCK_SCREEN_MAIN_MENU ? main_frame() : NULL;
-    if (f) {
+    int wanted = active(RV_PLACE_HOME);
+    if (wanted == home_wanted)
+        return;
+    home_wanted = (uint8_t)wanted;
+    home = wanted && page_take_interface(replaced[RV_PLACE_HOME].owner) == RV_OK;
+    struct frame *f = main_frame();
+    if (home && !f) {
+        /* A callback of a screen may run: the Main menu opens after it. */
+        rvx_ui_timer_start(&main_timer, 1);
+    } else if (!home && f) {
         f->root = 0;
         f->stock_screen = 0;
         rvx_pop_later(f);
     }
 }
 
-int rv_stock_screen_replace(rv_extension_handle self, enum rv_stock_screen which,
-                            const char *screen)
+/* The packer checked the table. A file of another packer gets the same rules. */
+static int may_bind(Pkg *p, const struct rv_binding *b, const char **id)
 {
-    Pkg *p = (Pkg *)self;
-    if (!p || (u32)which <= RV_STOCK_SCREEN_NONE ||
-        (u32)which >= RV_STOCK_SCREEN_COUNT || which == RV_STOCK_SCREEN_GAMES)
-        return RV_BAD_ARGUMENT;
-    if (!screen) {
-        if (replaced[which].owner != p)
-            return RV_NOT_FOUND;
-        give_back(which);
-        return RV_OK;
-    }
-    if (replaced[which].owner && replaced[which].owner != p)
-        return RV_ALREADY_BOUND;
     const struct screen *found;
-    const char *id = own_id(p, screen, &found);
-    if (!id)
+    if (b->place <= RV_PLACE_NONE || b->place >= RV_PLACE_COUNT ||
+        b->place == RV_PLACE_GAMES || !b->screen)
+        return RV_BAD_ARGUMENT;
+    *id = own_id(p, b->screen, &found);
+    if (!*id)
         return RV_NOT_FOUND;
     /* A module would load from the disk as the iPod goes to sleep. */
-    if ((which == RV_STOCK_SCREEN_MAIN_MENU ||
-         rvx_power_screen(screens[which].screen)) &&
+    if ((b->place == RV_PLACE_HOME || rvx_power_screen(screens[b->place].screen)) &&
         (!found || found->kind != RV_SCREEN_KIND_CANVAS))
         return RV_BAD_ARGUMENT;
-    if (screens[which].list && !rvx_media_list_need(p))
+    if (screens[b->place].list && !rvx_media_list_need(p))
         return RV_NO_MEMORY;
-    int result = which == RV_STOCK_SCREEN_MAIN_MENU ? page_take_interface(p) : RV_OK;
-    if (result == RV_OK)
-        result = bind();
-    if (result != RV_OK)
-        return result;
-    if (which == RV_STOCK_SCREEN_MAIN_MENU && replaced[which].owner &&
-        !reprise_string_equal(replaced[which].id, id))
-        give_back(which);
-    replaced[which].owner = p;
-    replaced[which].id = id;
-    /* A callback of a screen may run: the Main menu opens after it. */
-    if (which == RV_STOCK_SCREEN_MAIN_MENU && !main_frame())
-        rvx_ui_timer_start(&main_timer, 1);
-    return RV_OK;
+    return bind();
 }
 
-void page_replace_forget(const Pkg *p)
+void page_bind_places(Pkg *p)
 {
-    for (u32 i = 0; i < RV_STOCK_SCREEN_COUNT; i++)
-        if (replaced[i].owner == p)
-            give_back(i);
+    const struct rvx_descriptor *d = p->modules[0].desc;
+    const struct rv_binding *b = d->bindings;
+    for (u32 i = 0; i < RV_PLACE_COUNT; i++)
+        if (replaced[i].owner) {
+            rv_log_warn((rv_extension_handle)p, "%s draws the iPod's screens already",
+                        replaced[i].owner->id);
+            return;
+        }
+    for (u32 i = 0; i < d->binding_count; i++, b++) {
+        const char *id;
+        int result = may_bind(p, b, &id);
+        if (result != RV_OK) {
+            rv_log_warn((rv_extension_handle)p, "place %d keeps its screen: error %d",
+                        b->place, result);
+            continue;
+        }
+        replaced[b->place].owner = p;
+        replaced[b->place].id = id;
+        replaced[b->place].setting = b->setting;
+    }
+    page_home_pass();
+}
+
+int page_replace_forget(const Pkg *p)
+{
+    int any = 0;
+    for (u32 i = 0; i < RV_PLACE_COUNT; i++)
+        if (replaced[i].owner == p) {
+            replaced[i].owner = NULL;
+            any = 1;
+        }
+    page_home_pass();
+    return any;
+}
+
+int rv_interface_disable(const struct rv_context *ctx)
+{
+    const Pkg *p = ctx ? (const Pkg *)ctx->self : NULL;
+    if (!p)
+        return RV_BAD_ARGUMENT;
+    if (rvx_drawing)
+        return RV_BAD_CONTEXT;
+    int draws = page_interface() == p;
+    int result = draws ? rv_interface_set(ctx->self, NULL, 0) : RV_OK;
+    if (result != RV_OK)
+        return result;
+    if (!page_replace_forget(p) && !draws)
+        return RV_NOT_FOUND;
+    for (struct frame *f = rvx_top; f; f = f->parent)
+        if (f->ctx.self == p && !f->page && f->stock_screen && !f->leaving &&
+            !f->ctx.leaving)
+            rvx_pop_later(f);
+    return RV_OK;
 }
 
 int page_main_role(const Pkg *p)
 {
-    if (replaced[RV_STOCK_SCREEN_MAIN_MENU].owner != p)
+    if (!home || replaced[RV_PLACE_HOME].owner != p)
         return RVX_INTERFACE_NONE;
     const struct frame *f = main_frame();
     return f && f->settled ? RVX_INTERFACE_RUNS : RVX_INTERFACE_WAITS;

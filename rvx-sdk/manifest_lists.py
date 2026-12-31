@@ -124,9 +124,7 @@ USES = {
     "rv_interface_lock_set": "interface",
     "rv_interface_recording_set": "interface",
     "rv_recording_": "interface",
-    "rv_stock_screen_replace": "interface",
-    "rv_menu_row": "interface",
-    "rv_menu_row_select": "interface",
+    "rv_interface_disable": "interface",
     "rv_player_": "player",
     "rv_queue_": "player",
     "rv_radio_": "player",
@@ -244,15 +242,17 @@ def raw_bits(site):
     return stack | (RAW_CONDITIONAL if is_conditional(site) else 0)
 
 
-def used(document, imports):
-    """The capabilities a package uses, from the names its modules import and its
-    manifest."""
+def used(document, imports, binds=False):
+    """The capabilities a package uses, from the names its modules import, its
+    manifest and whether its descriptor binds the iPod's screens."""
     found = {
         capability
         for name in imports
         for prefix, capability in USES.items()
         if (name.startswith(prefix) if prefix[-1] == "_" else name == prefix)
     }
+    if binds:
+        found.add("interface")
     if document.get("site"):
         found.add("raw-sites")
     if document.get("writes"):
@@ -260,10 +260,10 @@ def used(document, imports):
     return found
 
 
-def check_capabilities(document, imports):
+def check_capabilities(document, imports, binds=False):
     """Raises when the manifest's capabilities differ from what the package uses."""
     listed = set(document.get("capabilities", [])) - DECLARED
-    found = used(document, imports)
+    found = used(document, imports, binds)
     if listed == found:
         return
     right = [name for name in CAPABILITIES if name in found]

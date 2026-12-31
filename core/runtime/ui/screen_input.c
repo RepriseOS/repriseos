@@ -183,6 +183,11 @@ int rvx_screen_input(struct frame *f, u32 kind, void *e)
                    s->status.input && s->status.input(&f->ctx, &in) :
                    s->kind == RV_SCREEN_KIND_CANVAS && s->canvas.input &&
                    s->canvas.input(&f->ctx, &in);
+    if (!consumed && f->stock_screen && !f->page &&
+        (!controller || rvx_frame_of(controller) == f)) {
+        const struct rvx_pages_calls *pages = rvx_pages_library();
+        consumed = pages && pages->view_input(f, &in);
+    }
     /* The callback closed the screen. A drawn screen of Apple's has no controller. */
     if (controller && rvx_frame_of(controller) != f)
         return 1;

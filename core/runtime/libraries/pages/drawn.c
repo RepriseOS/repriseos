@@ -157,6 +157,8 @@ void page_drawn_pass(void)
 {
     page_list_pass();
     page_radio_pass();
+    page_home_pass();
+    page_view_idle();
     void *top = any_drawn() ? rvx_top_controller() : NULL;
     if (!top) {
         drawer = NULL;

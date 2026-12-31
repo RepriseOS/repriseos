@@ -223,7 +223,7 @@ static const struct rv_screen screens[] = {
     RV_SCREEN_CANVAS("canvas", RV_TEXT(drawing_canvas), draw, input),
     RV_SCREEN_CANVAS("full_screen", RV_TEXT(full_screen_canvas), draw, input,
                      .canvas.full_screen = 1),
-    RV_SCREEN_STOCK("games", RV_TEXT(games), RV_STOCK_SCREEN_GAMES),
+    RV_SCREEN_STOCK("games", RV_TEXT(games), RV_PLACE_GAMES),
     RV_SCREEN_DIALOG("dialog", RV_TEXT(dialog, label), RV_TEXT(dialog, question),
                      RV_TEXT(dialog, detail), buttons, NULL),
     RV_SCREEN_PROGRESS("progress", RV_TEXT(progress, label), RV_TEXT(progress, message),

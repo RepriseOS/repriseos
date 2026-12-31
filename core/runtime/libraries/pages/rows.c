@@ -1,14 +1,13 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
 /* The rows of Apple's menus and the indicators of Now Playing for an interface
- * that draws them itself (rv_menu_row, rv_menu_row_select and
- * rv_indicator_get).
+ * that draws them itself (view.c, rv_indicator_get).
  *
  * The order is that of Apple's list: the rows of its table, each followed by the
  * rows of extensions placed after it. Nothing is copied. A read walks on from
  * the row before, and the frames that read redraw when a row changes. */
 
-#include "page.h"
+#include "apple.h"
 #include "runtime/hooks/core_sites.h"
 #include "rv_sites.h"
 
@@ -187,18 +186,58 @@ static void reads(const Pkg *p)
             f->reads_rows = 1;
 }
 
-int rv_menu_row(rv_extension_handle self, enum rv_menu menu, uint32_t index,
-                struct rv_menu_row *out)
+static void watch(const Pkg *p)
 {
-    if (!self || !out || out->size < sizeof *out || (u32)menu >= 32 ||
-        !((1u << menu) & MENU_TABLES))
-        return RV_BAD_ARGUMENT;
-    unsigned slot = MENU_SLOT(menu);
-    u32 size = out->size;
-    *out = (struct rv_menu_row){.size = size};
-    reads((Pkg *)self);
+    reads(p);
     if (!watching)
         watching = rvx_bind_core(&visible_hook) == OK;
+}
+
+u32 rows_count(const Pkg *p, enum rv_menu menu, u32 item, u32 *index)
+{
+    unsigned slot = MENU_SLOT(menu);
+    const void *items = table_of(slot);
+    u32 count = 0;
+    watch(p);
+    while (items && find(items, slot, menu, count)) {
+        struct core_block row;
+        u32 here = place.guest ? place.guest->item
+                   : core_block_at(items, place.apple, &row)
+                       ? core_word_at(row.data, MenuRow_id)
+                       : 0;
+        if (item && here == item)
+            *index = count;
+        count++;
+    }
+    return count;
+}
+
+const char *rows_title(enum rv_menu menu)
+{
+    static const struct {
+        enum rv_menu menu;
+        u32 item;
+    } openers[] = {{RV_MENU_MUSIC, RES_MainMenu_Music_Item},
+                   {RV_MENU_EXTRAS, RES_MainMenu_Extras_Item},
+                   {RV_MENU_SETTINGS, RES_MainMenu_Settings_Item},
+                   {RV_MENU_VIDEOS, RES_MainMenu_Videos_Item},
+                   {RV_MENU_PHOTOS, RES_MainMenu_Photos_Item}};
+
+    if (menu == RV_MENU_MAIN)
+        return apple_title_of(page_main_menu());
+    for (unsigned i = 0; i < sizeof openers / sizeof *openers; i++)
+        if (openers[i].menu == menu) {
+            const uint8_t *row = apple_row(openers[i].item);
+            return row ? page_row_text(row, SourceDestination_Title) : NULL;
+        }
+    return NULL;
+}
+
+int rows_read(const Pkg *p, enum rv_menu menu, u32 index, struct rv_menu_row *out)
+{
+    unsigned slot = MENU_SLOT(menu);
+    *out = (struct rv_menu_row){.size = sizeof *out};
+    watch(p);
     const void *items = table_of(slot);
     struct core_block row;
     int found = items && find(items, slot, menu, index);
@@ -244,12 +283,8 @@ static int act(const struct installed *i)
     return result;
 }
 
-int rv_menu_row_select(rv_extension_handle self, uint32_t item)
+int rows_select(u32 item)
 {
-    if (!self)
-        return RV_BAD_ARGUMENT;
-    if (rvx_drawing)
-        return RV_BAD_CONTEXT;
     if (pages_busy() || rvx_locked())
         return RV_NOT_READY;
     for (const struct installed *i = rvx_installed; i; i = i->next)

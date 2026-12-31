@@ -8,7 +8,7 @@
  * work in a draw callback. The other calls return RV_BAD_CONTEXT there.
  *
  * rv_player_volume_set sets the volume, RV_STOCK_SETTING_RADIO_REGION the region. An
- * interface puts its own screen in place of Apple's with RV_STOCK_SCREEN_RADIO. */
+ * interface puts its own screen in place of Apple's with RV_PLACE_RADIO. */
 
 #ifndef RV_RADIO_H
 #define RV_RADIO_H

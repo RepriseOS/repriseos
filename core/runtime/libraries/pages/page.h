@@ -53,9 +53,15 @@ static inline const struct page_row *highlighted(const struct frame *f)
 }
 
 /* replace.c */
-void page_replace_forget(const Pkg *p);
+/* The screens `p` draws are Apple's again. 0 when it drew none. */
+int page_replace_forget(const Pkg *p);
 void page_stand_in_closed(const struct frame *f);
 int page_replace_idle(void);
+/* The place canvas `f` stands for (enum rv_place), RV_PLACE_NONE for none. */
+u32 page_place_of(const struct frame *f);
+/* Puts the canvases of `p` in their places (RV_BINDINGS). */
+void page_bind_places(Pkg *p);
+void page_home_pass(void);
 /* What `p` is by the Main menu it replaces (enum rvx_interface_role). */
 int page_main_role(const Pkg *p);
 
@@ -157,6 +163,27 @@ int page_apple_runs(void);
 
 /* search.c */
 void page_search_closed(const struct frame *f);
+/* Apple's search for the canvas in its place that shows. The iPod searches beside the
+ * screen, and the canvas redraws as results come. RV_CONFLICT while another screen covers
+ * it. */
+struct search_row {
+    const char *title, *subtitle; /* until the next search_row */
+    uint8_t song;                 /* else an artist or an album */
+};
+int search_set(const char *text);
+/* `searching` until all are found and in their order. */
+int search_get(u32 *count, int *searching);
+int search_row(u32 index, struct search_row *out);
+/* Opens the list of the artist or the album, or plays the song. */
+int search_select(u32 index);
+/* What a held Select does on the row in Apple's Search. */
+int search_hold(u32 index);
+
+/* view.c */
+/* What the canvas `f` in place of a screen left of its input. 1 when it did something. */
+int page_view_input(struct frame *f, const struct input *in);
+/* Frees the rows kept for canvases that are gone. */
+void page_view_idle(void);
 
 /* slider.c */
 u32 page_slider_count(const struct frame *f);
@@ -215,6 +242,14 @@ int page_bind_hooks(void);
 /* A row of a menu or an indicator changed: the canvas that shows them redraws. */
 void rows_changed(void);
 int rows_idle(void);
+/* The rows of `menu` that show now. `index` gets the place of row `item`, 0 for none. The
+ * canvases of `p` redraw from then on when a row comes, goes or shows another value. */
+u32 rows_count(const Pkg *p, enum rv_menu menu, u32 item, u32 *index);
+int rows_read(const Pkg *p, enum rv_menu menu, u32 index, struct rv_menu_row *out);
+/* What Select does on the row. */
+int rows_select(u32 item);
+/* The title of the menu, NULL for none. */
+const char *rows_title(enum rv_menu menu);
 
 /* drawn.c */
 struct frame *page_drawn_frame(void);

@@ -37,7 +37,7 @@ Copy `name` and `text` before a call that changes the radio. The name of a stati
 An interface puts its own screen in place of Apple's:
 
 ```c
-rv_stock_screen_replace(self, RV_STOCK_SCREEN_RADIO, "radio");
+static const struct rv_binding looks[] = {RV_BIND(RV_PLACE_RADIO, "radio")};
 ```
 
 - Your canvas gets the buttons. Decide what each of them does.

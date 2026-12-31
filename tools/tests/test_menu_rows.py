@@ -20,6 +20,7 @@ class MenuRowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
             (work / "page.h").write_text((MODEL / "page.h").read_text())
+            (work / "apple.h").write_text('#include "page.h"\n')
             (work / "runtime/hooks").mkdir(parents=True)
             (work / "runtime/hooks/core_sites.h").write_text("")
             # A 64-bit host cannot cast an address to 32 bits in an initializer.

@@ -57,7 +57,7 @@ kind = "icon"
 
 | Capability | An extension needs it for |
 |---|---|
-| `interface` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_stock_screen_replace`, `rv_menu_row` and `rv_menu_row_select` |
+| `interface` | `rv_interface_set`, `rv_interface_lock_set`, `rv_interface_recording_set`, `rv_interface_disable` and `RV_BINDINGS` in the descriptor |
 | `player` | `rv_player_`, `rv_queue_` and `rv_radio_`. The inline helpers of `rv_media.h` need none |
 | `stock-settings` | `rv_stock_setting_`, `rv_stock_menu_item_` and `rv_stock_date_time_set` |
 | `alarms` | `rv_alarm_` and `rv_sleep_timer_` |

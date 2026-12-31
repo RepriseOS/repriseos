@@ -460,10 +460,10 @@ class ListsTest(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(record, [["result", "unreadable"]])
 
-    def test_menu_rows_need_the_interface(self):
-        for name in ("rv_menu_row", "rv_menu_row_select"):
-            with self.subTest(call=name):
-                self.assertEqual(lists.used({}, [name]), {"interface"})
+    def test_bindings_need_the_interface(self):
+        self.assertEqual(lists.used({}, [], binds=True), {"interface"})
+        self.assertEqual(lists.used({}, ["rv_interface_disable"]), {"interface"})
+        self.assertEqual(lists.used({}, ["rv_context_view", "rv_view_act"]), set())
         self.assertEqual(
             lists.used({}, ["rv_indicator_get", "rv_media_menu_row"]), set()
         )
