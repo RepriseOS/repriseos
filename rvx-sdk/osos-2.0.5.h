@@ -2430,6 +2430,7 @@ int MediaItem_GetChapterIndexAt(struct MediaItem *item, uint32_t position_ms);
 uint32_t MediaItem_GetChapterStartMs(struct MediaItem *item, uint32_t index);
 int MediaItem_GetChapterTitleAt(struct MediaItem *item, int position_ms, struct NativeString *out);
 void MediaItem_GetComment(struct MediaItem *item, struct NativeString *out);
+void MediaItem_GetComposer(struct MediaItem *item, struct NativeString *out);
 void MediaItem_GetDateAdded(struct DateTime *out, struct MediaItem *item);
 void MediaItem_GetDateModified(struct DateTime *out, struct MediaItem *item);
 uint64_t MediaItem_GetDbid(struct MediaItem *item);
@@ -2439,15 +2440,23 @@ uint32_t MediaItem_GetDurationMs(struct MediaItem *item);
 uint16_t MediaItem_GetEQSettingsId(struct MediaItem *item);
 uint32_t MediaItem_GetFileSizeBytes(struct MediaItem *item);
 void MediaItem_GetFileType(struct MediaItem *item, struct NativeString *out);
+uint64_t MediaItem_GetGaplessData(struct MediaItem *item);
 uint64_t MediaItem_GetGeniusId(struct MediaItem *item);
+void MediaItem_GetGenre(struct MediaItem *item, struct NativeString *out);
+void MediaItem_GetGrouping(struct MediaItem *item, struct NativeString *out);
 void MediaItem_GetLastPlayed(struct DateTime *out, struct MediaItem *item);
 void MediaItem_GetLastSkipped(struct DateTime *out, struct MediaItem *item);
 void MediaItem_GetPath(struct NativeString *out, struct MediaItem *item);
 uint32_t MediaItem_GetPlayCount(struct MediaItem *item);
+uint32_t MediaItem_GetPostgap(struct MediaItem *item);
+uint32_t MediaItem_GetPregap(struct MediaItem *item);
 int32_t MediaItem_GetRating(struct MediaItem *item);
 int MediaItem_GetReleaseDate(struct MediaItem *item, struct DateTime *out);
+uint64_t MediaItem_GetSampleCount(struct MediaItem *item);
 void MediaItem_GetShowName(struct MediaItem *item, struct NativeString *out);
 uint32_t MediaItem_GetSkipCount(struct MediaItem *item);
+uint32_t MediaItem_GetStartMs(struct MediaItem *item);
+uint32_t MediaItem_GetStopMs(struct MediaItem *item);
 void MediaItem_GetTitle(struct MediaItem *item, struct NativeString *out);
 uint16_t MediaItem_GetTrackNumber(struct MediaItem *item);
 uint16_t MediaItem_GetYear(struct MediaItem *item);
@@ -3594,12 +3603,31 @@ int SongRecord_EnsurePrivateExtension(void *record);
 struct MediaEntry *SongRecord_FindEntryInList(void *record, struct MediaList *list);
 int SongRecord_GetAlbumView(void *record, void **data, uint32_t *units);
 int SongRecord_GetArtistView(void *record, void **data, uint32_t *units);
+int SongRecord_GetCategoryView(void *record, void **data, uint32_t *units);
+int SongRecord_GetCommentView(void *record, void **data, uint32_t *units);
+int SongRecord_GetComposerView(void *record, void **data, uint32_t *units);
 int SongRecord_GetDisplayArtistView(void *record, void **data, uint32_t *units);
+int SongRecord_GetEQView(void *record, void **data, uint32_t *units);
+int SongRecord_GetEpisodeNumberView(void *record, void **data, uint32_t *units);
 int SongRecord_GetFullPath(const char *stored_path, uint16_t *out_counted);
 int SongRecord_GetGenreView(void *record, void **data, uint32_t *units);
+int SongRecord_GetGroupingView(void *record, void **data, uint32_t *units);
+int SongRecord_GetKindView(void *record, void **data, uint32_t *units);
+int SongRecord_GetSeriesNameView(void *record, void **data, uint32_t *units);
 int SongRecord_GetTitleView(void *record, void **data, uint32_t *units);
 int SongRecord_IsInList(void *record, struct MediaList *list);
+int SongRecord_IsValid(const void *record);
 void SongRecord_PostChanged(void *record, uint32_t unused, uint32_t mask_low, uint32_t mask_high);
+int SongRecord_ReadAlbumUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadArtistUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadCategoryUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadCommentUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadComposerUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadEQUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadGenreUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadGroupingUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadKindUtf16(void *record, uint16_t *counted_out);
+int SongRecord_ReadTitleUtf16(void *record, uint16_t *counted_out);
 void SongRecord_ReleaseStrings(void *record);
 int SongRecord_SetTitle(void *record, const uint16_t *name);
 int SongRecord_StorePath(void *record, const char *path, int32_t bytes);
@@ -3899,6 +3927,7 @@ void TopPlugTask_Run(void);
 void TrackData_AcquireStringCaches(void *track_data);
 int TrackData_BuildRecordIndex(void *track_data);
 void TrackData_ClearImportIds(void *track_data);
+void TrackData_ClearTrackIds(void *track_data);
 int TrackData_Create(void *database, uint32_t kind, void **out_track_data);
 void *TrackData_CreateFileRecord(void *track_data, void *path, uint32_t flags);
 void TrackData_DestroyStorage(void *track_data);
@@ -4707,6 +4736,7 @@ extern const uint8_t GameSettings_Table[];
 extern const uint8_t GameSettings_TimeFormatTable[];
 extern void *const GamesMenuController_vtable[];
 extern void *const GamesMenuScreenController_vtable[];
+extern void *const GeniusMixesScreenController_vtable[];
 extern void *const GeniusSliderView_vtable[];
 extern void *Genius_Instance;
 extern void *const GenresController_vtable[];
@@ -7691,6 +7721,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaItem_GetChapterStartMs 0x08299b50
 #define ADDR_MediaItem_GetChapterTitleAt 0x08299820
 #define ADDR_MediaItem_GetComment 0x0829ab98
+#define ADDR_MediaItem_GetComposer 0x0829ac1c
 #define ADDR_MediaItem_GetDateAdded 0x0829aa60
 #define ADDR_MediaItem_GetDateModified 0x0829adf8
 #define ADDR_MediaItem_GetDbid 0x0829a09c
@@ -7700,15 +7731,23 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_MediaItem_GetEQSettingsId 0x0829911c
 #define ADDR_MediaItem_GetFileSizeBytes 0x0829a27c
 #define ADDR_MediaItem_GetFileType 0x0829a0d0
+#define ADDR_MediaItem_GetGaplessData 0x082999f4
 #define ADDR_MediaItem_GetGeniusId 0x0829acd8
+#define ADDR_MediaItem_GetGenre 0x0829a358
+#define ADDR_MediaItem_GetGrouping 0x0829ad0c
 #define ADDR_MediaItem_GetLastPlayed 0x082991a4
 #define ADDR_MediaItem_GetLastSkipped 0x08299504
 #define ADDR_MediaItem_GetPath 0x0829a1d8
 #define ADDR_MediaItem_GetPlayCount 0x0829afe8
+#define ADDR_MediaItem_GetPostgap 0x08299fec
+#define ADDR_MediaItem_GetPregap 0x08299fc0
 #define ADDR_MediaItem_GetRating 0x0829aa08
 #define ADDR_MediaItem_GetReleaseDate 0x0829957c
+#define ADDR_MediaItem_GetSampleCount 0x08299b1c
 #define ADDR_MediaItem_GetShowName 0x082992c4
 #define ADDR_MediaItem_GetSkipCount 0x0829b014
+#define ADDR_MediaItem_GetStartMs 0x082997f4
+#define ADDR_MediaItem_GetStopMs 0x08299794
 #define ADDR_MediaItem_GetTitle 0x0829a154
 #define ADDR_MediaItem_GetTrackNumber 0x082995ec
 #define ADDR_MediaItem_GetYear 0x0829a2a8
@@ -8959,12 +8998,31 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_SongRecord_FindEntryInList 0x08045d64
 #define ADDR_SongRecord_GetAlbumView 0x0804a828
 #define ADDR_SongRecord_GetArtistView 0x0804a874
+#define ADDR_SongRecord_GetCategoryView 0x0804a8c0
+#define ADDR_SongRecord_GetCommentView 0x0804a90c
+#define ADDR_SongRecord_GetComposerView 0x0804a958
 #define ADDR_SongRecord_GetDisplayArtistView 0x0804aa10
+#define ADDR_SongRecord_GetEQView 0x0804aa7c
+#define ADDR_SongRecord_GetEpisodeNumberView 0x0804aab4
 #define ADDR_SongRecord_GetFullPath 0x0806066c
 #define ADDR_SongRecord_GetGenreView 0x0804ab08
+#define ADDR_SongRecord_GetGroupingView 0x0804ab54
+#define ADDR_SongRecord_GetKindView 0x0804aba0
+#define ADDR_SongRecord_GetSeriesNameView 0x0804ac60
 #define ADDR_SongRecord_GetTitleView 0x0804abec
 #define ADDR_SongRecord_IsInList 0x0804ed9c
+#define ADDR_SongRecord_IsValid 0x080605dc
 #define ADDR_SongRecord_PostChanged 0x080524e8
+#define ADDR_SongRecord_ReadAlbumUtf16 0x0804a814
+#define ADDR_SongRecord_ReadArtistUtf16 0x0804a860
+#define ADDR_SongRecord_ReadCategoryUtf16 0x0804a8ac
+#define ADDR_SongRecord_ReadCommentUtf16 0x0804a8f8
+#define ADDR_SongRecord_ReadComposerUtf16 0x0804a944
+#define ADDR_SongRecord_ReadEQUtf16 0x0804aa68
+#define ADDR_SongRecord_ReadGenreUtf16 0x0804aaf4
+#define ADDR_SongRecord_ReadGroupingUtf16 0x0804ab40
+#define ADDR_SongRecord_ReadKindUtf16 0x0804ab8c
+#define ADDR_SongRecord_ReadTitleUtf16 0x0804abd8
 #define ADDR_SongRecord_ReleaseStrings 0x080bfb00
 #define ADDR_SongRecord_SetTitle 0x0805cdac
 #define ADDR_SongRecord_StorePath 0x080dc4c8
@@ -9285,6 +9343,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_TrackData_AcquireStringCaches 0x08051370
 #define ADDR_TrackData_BuildRecordIndex 0x08092b54
 #define ADDR_TrackData_ClearImportIds 0x08061370
+#define ADDR_TrackData_ClearTrackIds 0x080613c4
 #define ADDR_TrackData_Create 0x0803cd24
 #define ADDR_TrackData_CreateFileRecord 0x0805f798
 #define ADDR_TrackData_Destroy 0x0803e58c
@@ -10148,6 +10207,7 @@ extern const uint8_t tt_driver_class[];
 #define ADDR_GameSettings_TimeFormatTable 0x089d297c
 #define ADDR_GamesMenuController_vtable 0x08988dbc
 #define ADDR_GamesMenuScreenController_vtable 0x0899c798
+#define ADDR_GeniusMixesScreenController_vtable 0x089a5dec
 #define ADDR_GeniusSliderView_vtable 0x08992d20
 #define ADDR_Genius_Instance 0x089d47c4
 #define ADDR_GenresController_vtable 0x089a7858
@@ -10758,6 +10818,7 @@ extern const uint8_t tt_driver_class[];
 #define SITE_ITunesDB_ImportPlaylistDataset_RenumberShuffleRanks_call 0x0808a3ec
 #define SITE_ITunesDB_ImportPlaylistDataset_call 0x08058f58
 #define SITE_ITunesDB_ImportPlaylistOrderIndex_call 0x0808a36c
+#define SITE_ITunesDB_ImportTrackDataset_ImportCachedString_call 0x0808b17c
 #define SITE_ITunesDB_ImportTrackDataset_call 0x08058f1c
 #define SITE_ITunesDB_JumpIndexBytesLimit_word 0x0808a30c
 #define SITE_ITunesDB_OrderIndexBytesLimit_word 0x0808a354
@@ -12887,6 +12948,8 @@ extern const uint8_t tt_driver_class[];
 #define GeniusMix_playing_view 0x58
 #define GeniusMix_building_view 0x6c
 #define GeniusMix_library_reference 0x1fc
+#define GeniusMixesScreenController_screen_definition 0xd4
+#define GeniusMixesScreenController_layout 0x104
 #define GeniusScreenController_screen_definition 0xd8
 #define GeniusScreenController_layout 0x108
 #define GeniusSliderView_well_left_cache 0xa8
@@ -14016,12 +14079,14 @@ extern const uint8_t tt_driver_class[];
 #define MediaRecord_eq_settings_id 0x54
 #define MediaRecord_date_added 0x58
 #define MediaRecord_length_ms 0x5c
+#define MediaRecord_start_ms 0x60
 #define MediaRecord_stop_ms 0x64
 #define MediaRecord_bookmark_ms 0x68
 #define MediaRecord_date_modified 0x6c
 #define MediaRecord_file_size 0x70
 #define MediaRecord_sample_rate 0x74
 #define MediaRecord_year 0x7a
+#define MediaRecord_bitrate 0x78
 #define MediaRecord_volume 0x7c
 #define MediaRecord_rating 0x7e
 #define MediaRecord_sound_check 0x82

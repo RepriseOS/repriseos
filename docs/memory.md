@@ -33,7 +33,7 @@ to 32 bits, so libraries over 65,535 tracks import. The word starts at
 With artwork for every track, Apple's firmware stops playing at about 35,000
 tracks. The import and the 14 MiB cache leave no heap for the screens. With these
 rules a library of 50,000 such tracks plays on flash storage with 14.0 MB of heap
-free. Larger libraries use the [library pager](#library-pager):
+free. A library that leaves less room uses the [library pager](#library-pager):
 
 | Tracks | Free heap on the main menu | Lowest free heap |
 | --- | --- | --- |
@@ -48,17 +48,34 @@ leave 2.8 MB at the lowest point.
 
 ## Library pager
 
-A library of more than 65,524 tracks on flash storage keeps part of its data in
-`/Reprise/Cache/Core/library.swap`: the title strings, the large sorted orders and
-the ArtworkDB's thumbnail records. Their addresses lie in a 32 MiB window that
-Apple's memory map leaves empty. 32 pages of 4 KiB are in memory at a time,
-more during a sort. An access to another page loads it from the file
-(`core/runtime/libraries/pager/`). A smaller library and a hard disk load as
-before, and the pager's code stays on the disk.
+The library pager keeps parts of a library in
+`/Reprise/Cache/Core/library.swap` when the import leaves less than 14 MiB of
+heap free. That is the smallest block cache and 8 MiB for playback and the
+screens. Tracks, playlists, artwork, descriptions and extensions all count. The
+parts move one after another until the heap has that room:
+
+| Order | Part | Limit in the file |
+| --- | --- | --- |
+| 1 | Podcast descriptions | 24 MiB |
+| 2 | The ArtworkDB's thumbnail records | 8 MiB |
+| 3 | The library's large sorted orders | 12 MiB |
+| 4 | The titles | 12 MiB |
+
+The descriptions also move when the heap has no free block for their next
+growth. The entries of playlists, 48 bytes per song, stay in memory.
+
+The addresses of the moved parts lie in a 56 MiB window that Apple's memory map
+leaves empty. 32 pages of 4 KiB are in memory at a time, more during a sort. An
+access to another page loads it from the file (`core/runtime/libraries/pager/`).
+A library that fits stays in memory, and the pager's code stays on the disk.
+
+A hard disk never pages. There, and when the file cannot be made, descriptions
+take only the heap that the tracks leave. Every further description is empty.
+The rest of the library loads. The same happens to descriptions beyond 24 MiB.
 
 Apple's importer skips the sorted orders iTunes wrote for a list of more than
-65,524 tracks. A paging library reads them, so its lists open without a sort
-of the titles.
+65,524 tracks. On flash storage the runtime reads them, so the lists open
+without a sort of the titles.
 
 A page takes about 20 ms to load on an iPod. The titles therefore lie in the
 file in the order of the Songs list: the rows of one screen share a page. The
@@ -76,7 +93,7 @@ from Songs with 5.5 MB of heap free. 7.5 MB of its data are in the file.
 
 | Flash writes | When |
 | --- | --- |
-| 32 MiB of zeros | Once, when the file is made. It keeps its size |
+| 56 MiB of zeros | Once, when the file is made. It keeps its size |
 | The moved data, once | Each library import: a start, or the end of disk mode |
 | The titles in list order | An import after a change to the titles. The same titles write nothing |
 | A changed page | When it leaves memory. Browsing and playback change none |
@@ -136,8 +153,8 @@ extension declares Now Playing indicators.
 `rv_log_flush`. It loads when the Logging switch of an extension is on: at
 boot, or when the switch turns on, which reads the disk.
 
-`pager` holds the library pager. It loads when a library that pages starts to
-import. Its pages and tables take 230 KB of heap more.
+`pager` holds the library pager. It loads when an import runs low on heap or
+has more than 65,524 tracks. Its pages and tables take 290 KB of heap more.
 
 | Library | Functions | Bytes in memory when loaded |
 | --- | --- | --- |
@@ -146,7 +163,7 @@ import. Its pages and tables take 230 KB of heap more.
 | `indicators` | none: the indicators an extension declares | 2,448 |
 | `log` | none: the extension log | 2,724 |
 | `medialist` | `rv_media_list_menu`, `rv_media_list_select` | 1,508 |
-| `pager` | none: the library pager | 7,500 |
+| `pager` | none: the library pager | 7,828 |
 | `pcm` | `rv_pcm_*` | 1,700 |
 | `settings` | `rv_stock_*` | 2,816 |
 | `usb` | `rv_usb_capabilities`, `rv_usb_open`, `rv_usb_close`, `rv_usb_submit` | 6,780 |

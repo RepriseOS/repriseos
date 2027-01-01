@@ -70,8 +70,9 @@ const struct area pager_areas[AREAS] = {
     [AREA_FIRST] = {0, 3072},
     [AREA_SECOND] = {3072, 3072},
     [AREA_THUMBS] = {6144, 2048},
+    [AREA_DESCRIPTIONS] = {8192, 6144},
 };
-_Static_assert(6144 + 2048 == PAGES, "the areas fill the window");
+_Static_assert(8192 + 6144 == PAGES && PAGES <= INT16_MAX, "the areas fill the window");
 
 struct pager *pager;
 static uint32_t mutex[Mutex_bytes / 4];
@@ -429,8 +430,7 @@ static void evict(struct pager *g, uint32_t f, int keep)
  * `bytes`. */
 static int banks_fit(uint32_t count, uint32_t bytes)
 {
-    return RV_FIELD(*(void **)ADDR_MainHeap, MainHeap_free_bytes, uint32_t) >=
-           count * BANK_BYTES + bytes + RVX_GROW_HEAP_MARGIN;
+    return pager_heap_free() >= count * BANK_BYTES + bytes + RVX_GROW_HEAP_MARGIN;
 }
 
 int pager_sort_fits(uint32_t pages, uint32_t bytes)

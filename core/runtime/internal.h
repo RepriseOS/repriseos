@@ -449,11 +449,16 @@ void rvx_libraries_forget(Pkg *, const struct rvx_module *);
 void rvx_libraries_settle(void);
 /* The library pager's functions for the runtime (libraries/pager). */
 struct rvx_pager_calls {
-    /* A library starts to import; `on` when it pages. `artwork` is the music
-     * ArtworkDB or NULL. 1 when the pager runs. */
-    int (*begin)(int on, uint8_t *artwork);
-    /* The import built every list of `owner`, a MediaBrowser. */
-    void (*imported)(uint8_t *owner);
+    /* A library starts to import. `orders`: read the sorted orders Apple's
+     * importer skips (RVX_STORED_ORDER_TRACKS). */
+    void (*begin)(int orders);
+    /* The heap is low during the import. Moves parts of `track_data` and the
+     * records of `artwork`, the music ArtworkDB or NULL, until it has room.
+     * With `descriptions` the descriptions move in any case. */
+    void (*make_room)(uint8_t *track_data, uint8_t *artwork, int descriptions);
+    /* The heap is low after the import built every list of `owner`, a
+     * MediaBrowser, or the import moved titles. */
+    void (*imported)(uint8_t *owner, uint8_t *artwork);
     /* The music ArtworkDB is gone. */
     void (*artwork_gone)(void);
 };

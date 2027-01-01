@@ -61,10 +61,13 @@ int main(void)
     rvx_showcase_clamp(fits, 12);
     assert(fits[0] == 2 && fits[1] == 1 && fits[2] == 0 && fits[3] == 1);
 
-    /* More than RVX_PAGER_TRACKS tracks on flash storage page. */
-    assert(!rvx_page_library(RVX_PAGER_TRACKS, 1));
-    assert(rvx_page_library(RVX_PAGER_TRACKS + 1, 1));
-    assert(!rvx_page_library(RVX_PAGER_TRACKS + 1, 0));
+    /* Descriptions stay in the heap while the tracks and the reserve fit. */
+    assert(rvx_library_reserve(1) == 14 * RVX_MIB);
+    assert(rvx_library_reserve(0) == 22 * RVX_MIB);
+    assert(rvx_description_budget(50 * RVX_MIB, 0, 1) == 36 * RVX_MIB);
+    assert(rvx_description_budget(50 * RVX_MIB, 2048, 0) == 27 * RVX_MIB);
+    assert(!rvx_description_budget(14 * RVX_MIB, 0, 1));
+    assert(!rvx_description_budget(50 * RVX_MIB, 0xffffffffu, 1));
 
     assert(rvx_page_span_fits(0, 4, 16, 64));
     assert(!rvx_page_span_fits(1, 4, 16, 64));
