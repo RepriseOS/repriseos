@@ -49,7 +49,8 @@
 #define STR_(x) #x
 #define STR(x) STR_(x)
 
-/* Fewer bytes of descriptions stay in the heap. */
+/* Fewer bytes of descriptions stay in the heap, unless the heap has no room
+ * for more. */
 #define DESCRIPTION_MIN_BYTES 0x10000u
 
 /* A string cache's HeapBuffer whose data is in the window, or NULL. The first
@@ -135,10 +136,11 @@ static void move_titles(uint8_t *track_data)
             area_free(AREA_FIRST) ? AREA_FIRST : AREA_SECOND);
 }
 
-static void move_descriptions(uint8_t *track_data)
+static void move_descriptions(uint8_t *track_data, int must)
 {
     uint8_t *buffer = strings_of(track_data, TrackData_description_cache);
-    if (buffer && RV_FIELD(buffer, HeapBuffer_length, uint32_t) >= DESCRIPTION_MIN_BYTES)
+    if (buffer &&
+        (must || RV_FIELD(buffer, HeapBuffer_length, uint32_t) >= DESCRIPTION_MIN_BYTES))
         migrate(&descriptions, buffer, AREA_DESCRIPTIONS);
 }
 
@@ -597,7 +599,7 @@ static void move_thumbs(uint8_t *db)
 static void make_room(uint8_t *track_data, uint8_t *db, int must)
 {
     if (must || heap_low())
-        move_descriptions(track_data);
+        move_descriptions(track_data, must);
     move_thumbs(db);
     if (heap_low())
         move_titles(track_data);
@@ -646,7 +648,7 @@ static void imported(uint8_t *owner, uint8_t *db)
                    ? AlbumArtist_order_mode
                    : MediaOrderMode_Album;
     if (heap_low())
-        move_descriptions(track_data);
+        move_descriptions(track_data, 0);
     move_thumbs(db);
     if (pager_heap_free() + order_bytes(library, keep) < rvx_library_reserve(1))
         move_titles(track_data);
