@@ -285,6 +285,8 @@
      0xeb0000d0, CALL, 1, 2, 0x0},
     {RV_SITE_USB_DispatchNoDataRequest_call, SITE_USB_DispatchNoDataRequest_call,
      0xeb0000c8, CALL, 1, 1, 0x0},
+    {RV_SITE_USBMSC_ProcessCommandBlockWrapper_call,
+     SITE_USBMSC_ProcessCommandBlockWrapper_call, 0xebfffecb, CALL, 1, 2, 0x0},
     {RV_SITE_DiskClient_Yield_slot, SITE_DiskClient_Yield_slot,
      ADDR_DiskClient_Yield, VTABLE, 0, 1, 0x0},
     {RV_SITE_DiskModeExit_PopToMainScreen_call, SITE_DiskModeExit_PopToMainScreen_call,
