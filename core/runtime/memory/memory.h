@@ -98,21 +98,38 @@ static inline void rvx_showcase_clamp(uint32_t budgets[RVX_SHOWCASES], uint32_t 
     }
 }
 
-/* The library pager (paging.c): a library of more tracks than this pages on
- * flash storage. Up to this count a library plays from memory. Above it
- * Apple's importer skips the sorted orders iTunes wrote, and the pager reads
- * them (libraries/pager/moves.c). */
-#define RVX_PAGER_TRACKS 65524u
+/* Heap that playback and the screens take beside the block cache: 6.5 MB at
+ * the most with a large library, and a reserve. */
+#define RVX_SCREEN_HEAP (8u * RVX_MIB)
+/* What a track takes from the heap during the import, besides its description
+ * and its artwork's records, which load first. */
+#define RVX_TRACK_HEAP 512u
+/* Apple's importer skips the sorted orders iTunes wrote for a list of more
+ * tracks than this. The pager library reads them (libraries/pager/moves.c). */
+#define RVX_STORED_ORDER_TRACKS 65524u
 /* The pager's window: RVX_PAGER_SECTIONS sections of 1 MiB from section
  * RVX_PAGER_WINDOW_SECTION on. Apple's section map leaves them empty. */
 #define RVX_PAGER_WINDOW_SECTION 0x400
-#define RVX_PAGER_SECTIONS 32
+#define RVX_PAGER_SECTIONS 56
 #define RVX_PAGER_WINDOW ((uint32_t)RVX_PAGER_WINDOW_SECTION << 20)
 #define RVX_PAGER_WINDOW_BYTES ((uint32_t)RVX_PAGER_SECTIONS << 20)
 
-static inline int rvx_page_library(uint32_t tracks, int flash)
+/* The free heap an import has to leave: the smallest block cache, playback and
+ * the screens. Below it a library on flash storage pages (paging.c). */
+static inline uint32_t rvx_library_reserve(int flash)
 {
-    return flash && tracks > RVX_PAGER_TRACKS;
+    return (flash ? RVX_FLASH_FLOOR : RVX_NATIVE_FLOOR) + RVX_SCREEN_HEAP;
+}
+
+/* The most bytes of podcast descriptions that stay in the heap, for an import of
+ * `tracks` tracks that starts with `heap_free` bytes. */
+static inline uint32_t rvx_description_budget(uint32_t heap_free, uint32_t tracks,
+                                              int flash)
+{
+    uint32_t reserve = rvx_library_reserve(flash);
+    if (heap_free <= reserve || tracks >= (heap_free - reserve) / RVX_TRACK_HEAP)
+        return 0;
+    return heap_free - reserve - tracks * RVX_TRACK_HEAP;
 }
 
 /* Whether `count` records of `slot` bytes fit behind `used` bytes of

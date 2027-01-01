@@ -105,6 +105,8 @@
      SITE_ITunesDB_OrderIndexBytesLimit_word, 0xe3510701, WORD, 0, 0, 0x0},
     {RV_CORE_SITE_MediaList_SortOrderIndex_entry,
      ADDR_MediaList_SortOrderIndex, 0xe92d40f0, ENTRY, 0, 3, 0x0},
+    {RV_CORE_SITE_ITunesDB_ImportTrackDataset_ImportCachedString_call,
+     SITE_ITunesDB_ImportTrackDataset_ImportCachedString_call, 0xeb010b57, CALL, 0, 52, 0x0},
     {RV_CORE_SITE_LoadProgress_Report_entry,
      SITE_LoadProgress_Report_entry, 0xe5d03000, ENTRY, 0, 3, 0x0},
     {RV_CORE_SITE_UI_CreateTemplateFromResource_entry,

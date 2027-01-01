@@ -6,6 +6,7 @@
 
 #include "runtime/internal.h"
 #include "runtime/memory/memory.h"
+#include "rv_api.h"
 #include "osos-2.0.5.h"
 
 #define PAGE 4096u
@@ -21,7 +22,7 @@
 /* The ranges of the window's pages. The import writes the titles to one of the
  * first two. Their copy in list order goes to the other. The orders go to the
  * one without the titles. */
-enum { AREA_FIRST, AREA_SECOND, AREA_THUMBS, AREAS };
+enum { AREA_FIRST, AREA_SECOND, AREA_THUMBS, AREA_DESCRIPTIONS, AREAS };
 
 struct area {
     uint16_t first, pages;
@@ -86,6 +87,11 @@ void pager_drop(uint32_t first, uint32_t end);
 static inline uint8_t *pager_address(uint32_t page)
 {
     return (uint8_t *)(RVX_PAGER_WINDOW + page * PAGE);
+}
+
+static inline uint32_t pager_heap_free(void)
+{
+    return RV_FIELD(*(void **)ADDR_MainHeap, MainHeap_free_bytes, uint32_t);
 }
 
 static inline int pager_holds(const void *address)

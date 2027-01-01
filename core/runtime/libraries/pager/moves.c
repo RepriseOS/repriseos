@@ -1,18 +1,22 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 
-/* What the library pager keeps in its window (window.c), for a library of
- * more than RVX_PAGER_TRACKS tracks on flash storage:
+/* What the library pager keeps in its window (window.c). The heap tells how
+ * much of a library moves (runtime/memory/paging.c). The parts, in the order
+ * they move:
  *
- * - The title cache's strings, from the cache's first growth in the import.
- *   HeapBuffer_Resize changes their size in place. After the import they move
- *   to the order of the title list (sort_titles). The rows of a list then
- *   share pages: a page read takes about 20 ms on an iPod. The cache's
- *   entries, 8 bytes for each title, stay in the heap for the same reason.
+ * - The podcast descriptions. Only the details of an episode show one.
+ * - The ArtworkDB's thumbnail records.
  * - The library's large sorted orders, after the import. Among them are the
  *   orders iTunes wrote, which Apple's importer skips for a list of more
- *   than 65,524 tracks (stored_order). Without a stored title order the
- *   import's end sorts the titles, and a sort reads them in random order.
- * - The ArtworkDB's thumbnail records, when the track list starts.
+ *   than 65,524 tracks (stored_order).
+ * - The titles. They go last: a list that scrolls reads them, and a page read
+ *   takes about 20 ms on an iPod. After the import they move to the order of
+ *   the title list (sort_titles). The rows of a list then share pages.
+ *   Without a stored title order the import's end sorts the titles, and a
+ *   sort reads them in random order.
+ *
+ * HeapBuffer_Resize changes the size of strings in the window in place. The
+ * entries of a string cache, 8 bytes for each string, stay in the heap.
  *
  * Each move writes the heap block to the file, points Apple's field at the
  * window and frees the block. A failed write leaves the block where it is.
@@ -23,8 +27,9 @@
  * window. Code that holds it reads heap memory only: a fault on the window
  * takes the same lock.
  *
- * A core library: the runtime loads it when such a library starts to import
- * (runtime/memory/paging.c), and it stays until the restart. */
+ * A core library: the runtime loads it when an import leaves too little heap
+ * or has stored orders to read (runtime/memory/paging.c), and it stays until
+ * the restart. */
 
 #include "pager.h"
 #include "osos.h"
@@ -32,7 +37,8 @@
 #include "rv_api.h"
 #include "runtime/hooks/core_sites.h"
 
-#define TITLE_CACHE "TrackData::NameCache"
+/* HeapBuffer_Resize's answer when there is no room. */
+#define NO_ROOM (-108)
 /* Thumbnail records go to the file this many bytes at a time. */
 #define THUMB_STAGE 0x10000u
 /* The sorted titles go to the file this many bytes at a time. */
@@ -43,12 +49,16 @@
 #define STR_(x) #x
 #define STR(x) STR_(x)
 
-/* The HeapBuffer of the title strings, the first page of its data and the
- * pages its capacity takes. */
-static struct {
+/* Fewer bytes of descriptions stay in the heap. */
+#define DESCRIPTION_MIN_BYTES 0x10000u
+
+/* A string cache's HeapBuffer whose data is in the window, or NULL. The first
+ * page of the data and the pages its capacity takes. */
+struct strings {
     uint8_t *buffer;
     uint32_t first, pages;
-} titles;
+};
+static struct strings titles, descriptions;
 
 /* An entry of a StringCache: a string's place in the data and its length. A
  * token is the index of its entry plus 1. */
@@ -72,7 +82,7 @@ static uint32_t pages_for(uint32_t bytes)
 /* Frees the window once nothing points into it. With the lock held. */
 static void retire(void)
 {
-    if (!pager || artwork || titles.buffer)
+    if (!pager || artwork || titles.buffer || descriptions.buffer)
         return;
     for (uint32_t i = 0; i < MAX_ORDERS; i++)
         if (orders[i].pages)
@@ -92,69 +102,84 @@ static int area_free(uint32_t a)
     return 1;
 }
 
-/* Moves the title strings to a free area. */
-static void migrate(uint8_t *buffer)
+/* Moves the strings of `buffer` to area `a`. */
+static void migrate(struct strings *s, uint8_t *buffer, uint32_t a)
 {
-    uint8_t *data = RV_FIELD(buffer, HeapBuffer_data, uint8_t *);
-    uint32_t capacity = RV_FIELD(buffer, HeapBuffer_capacity, uint32_t);
-    if (RV_FIELD(buffer, HeapBuffer_magic, uint32_t) != HeapBuffer_Magic || !data ||
+    uint8_t *data = buffer ? RV_FIELD(buffer, HeapBuffer_data, uint8_t *) : NULL;
+    if (!data || RV_FIELD(buffer, HeapBuffer_magic, uint32_t) != HeapBuffer_Magic ||
         pager_holds(data))
         return;
+    uint32_t capacity = RV_FIELD(buffer, HeapBuffer_capacity, uint32_t);
     pager_lock();
-    uint32_t a = area_free(AREA_FIRST) ? AREA_FIRST : AREA_SECOND;
-    int ok = !titles.buffer && area_free(a) && capacity <= pager_areas[a].pages * PAGE &&
+    int ok = !s->buffer && area_free(a) && capacity <= pager_areas[a].pages * PAGE &&
              pager_start() && pager_store(pager_areas[a].first, data, capacity);
     if (ok) {
-        titles.first = pager_areas[a].first;
-        titles.pages = pages_for(capacity);
-        titles.buffer = buffer;
-        RV_FIELD(buffer, HeapBuffer_data, uint8_t *) = pager_address(titles.first);
+        s->first = pager_areas[a].first;
+        s->pages = pages_for(capacity);
+        s->buffer = buffer;
+        RV_FIELD(buffer, HeapBuffer_data, uint8_t *) = pager_address(s->first);
     }
     pager_unlock();
     if (ok)
         NATIVE_CALL(Heap_Free)(data);
 }
 
-static int is_title_cache(void **field)
+static uint8_t *strings_of(uint8_t *track_data, uint32_t cache)
 {
-    const char *name = (const char *)field - StringCache_data + StringCache_name;
-    const char *want = TITLE_CACHE;
-    for (uint32_t i = 0; i < sizeof TITLE_CACHE; i++)
-        if (name[i] != want[i])
-            return 0;
-    return 1;
+    return track_data ? RV_FIELD(track_data, cache + StringCache_data, uint8_t *) : NULL;
 }
 
-/* HeapBuffer_Grow(field, delta). The title strings move before the growth
- * when the buffer exists, else after the growth made it. */
-static int grow(void **field, int32_t delta, const void *next)
+static void move_titles(uint8_t *track_data)
 {
-    int wanted = field && !titles.buffer && is_title_cache(field);
-    if (wanted && *field)
-        migrate(*field);
-    int status = (int)rvx_next(next, (u32)field, (u32)delta, 0, 0, 0, 0);
-    if (wanted && !status && *field)
-        migrate(*field);
-    return status;
+    migrate(&titles, strings_of(track_data, TrackData_title_cache),
+            area_free(AREA_FIRST) ? AREA_FIRST : AREA_SECOND);
+}
+
+static void move_descriptions(uint8_t *track_data)
+{
+    uint8_t *buffer = strings_of(track_data, TrackData_description_cache);
+    if (buffer && RV_FIELD(buffer, HeapBuffer_length, uint32_t) >= DESCRIPTION_MIN_BYTES)
+        migrate(&descriptions, buffer, AREA_DESCRIPTIONS);
 }
 
 /* HeapBuffer_Resize(buffer, bytes). A buffer in the window changes its size
- * in place: pages behind the new end read as zeros again. A size over the
- * area goes to Apple's function. It allocates a heap block, copies the bytes
- * out of the window and frees the window address, which release() takes. */
+ * in place: pages behind the new end read as zeros again. Titles over the
+ * size of their area go to Apple's function. It allocates a heap block,
+ * copies the bytes out of the window and frees the window address, which
+ * release() takes. Descriptions over theirs stay as they are, and the import
+ * leaves the new one empty. */
 static int resize(uint8_t *buffer, uint32_t bytes, const void *next)
 {
-    if (!buffer || buffer != titles.buffer || bytes > pager_areas[AREA_FIRST].pages * PAGE)
+    struct strings *s = !buffer                          ? NULL
+                        : buffer == titles.buffer       ? &titles
+                        : buffer == descriptions.buffer ? &descriptions
+                                                        : NULL;
+    uint32_t a = s == &descriptions ? AREA_DESCRIPTIONS : AREA_FIRST;
+    if (s && bytes > pager_areas[a].pages * PAGE) {
+        if (s == &descriptions)
+            return NO_ROOM;
+        s = NULL;
+    }
+    if (!s)
         return (int)rvx_next(next, (u32)buffer, bytes, 0, 0, 0, 0);
     uint32_t pages = pages_for(bytes);
     pager_lock();
-    if (pages < titles.pages)
-        pager_drop(titles.first + pages, titles.first + titles.pages);
-    titles.pages = pages;
+    if (pages < s->pages)
+        pager_drop(s->first + pages, s->first + s->pages);
+    s->pages = pages;
     pager_unlock();
     RV_FIELD(buffer, HeapBuffer_capacity, uint32_t) = bytes;
     RV_FIELD(buffer, HeapBuffer_length, uint32_t) = bytes;
     return 0;
+}
+
+static void release_strings(struct strings *s, uint32_t page)
+{
+    if (!s->buffer || page != s->first)
+        return;
+    pager_drop(page, page + s->pages);
+    s->buffer = NULL;
+    s->pages = 0;
 }
 
 /* Heap_FreeWithTag for an address in the window: a buffer's data or an
@@ -165,11 +190,8 @@ PATCH_ARM __attribute__((used)) static void release(uint8_t *block)
         return;
     uint32_t page = (uint32_t)(block - pager_address(0)) / PAGE;
     pager_lock();
-    if (titles.buffer && page == titles.first) {
-        pager_drop(page, page + titles.pages);
-        titles.buffer = NULL;
-        titles.pages = 0;
-    }
+    release_strings(&titles, page);
+    release_strings(&descriptions, page);
     for (uint32_t i = 0; i < MAX_ORDERS; i++)
         if (orders[i].pages && orders[i].first == page) {
             pager_drop(page, page + orders[i].pages);
@@ -217,27 +239,47 @@ static int place_order(uint32_t pages, uint32_t *out)
     }
 }
 
-/* Moves the library's large orders. `keep` stays in the heap. */
+/* The order of `mode` when it can move, or NULL. `keep` stays in the heap. */
+static uint8_t *movable_order(struct MediaList *library, uint32_t mode, uint32_t keep)
+{
+    uint8_t *order = RV_FIELD(library, MediaList_order_index + mode * 4, uint8_t *);
+    if (mode == keep || !order || pager_holds(order) ||
+        RV_FIELD(order, MediaOrder_bytes, uint32_t) < ORDER_MIN_BYTES)
+        return NULL;
+    return order;
+}
+
+/* The heap that page_orders frees at the most. */
+static uint32_t order_bytes(struct MediaList *library, uint32_t keep)
+{
+    uint32_t bytes = 0;
+    for (uint32_t mode = 1; mode <= MediaOrderMode_LastCached; mode++) {
+        const uint8_t *order = movable_order(library, mode, keep);
+        if (order)
+            bytes += RV_FIELD(order, MediaOrder_bytes, uint32_t);
+    }
+    return bytes;
+}
+
+/* Moves the library's large orders. */
 static void page_orders(struct MediaList *library, uint32_t keep)
 {
     for (uint32_t mode = 1; mode <= MediaOrderMode_LastCached; mode++) {
-        uint8_t **slot = &RV_FIELD(library, MediaList_order_index + mode * 4, uint8_t *);
-        uint8_t *order = *slot;
-        if (mode == keep || !order || pager_holds(order))
-            continue;
-        uint32_t bytes = RV_FIELD(order, MediaOrder_bytes, uint32_t);
+        uint8_t *order = movable_order(library, mode, keep);
         uint32_t first = 0, index = 0;
         while (index < MAX_ORDERS && orders[index].pages)
             index++;
-        if (bytes < ORDER_MIN_BYTES || index == MAX_ORDERS)
+        if (!order || index == MAX_ORDERS)
             continue;
+        uint32_t bytes = RV_FIELD(order, MediaOrder_bytes, uint32_t);
         pager_lock();
         int ok = pager_start() && place_order(pages_for(bytes), &first) &&
                  pager_store(first, order, bytes);
         if (ok) {
             orders[index].first = (uint16_t)first;
             orders[index].pages = (uint16_t)pages_for(bytes);
-            *slot = pager_address(first);
+            RV_FIELD(library, MediaList_order_index + mode * 4, uint8_t *) =
+                pager_address(first);
         }
         pager_unlock();
         if (ok)
@@ -361,49 +403,6 @@ static void sort_titles(uint8_t *cache, const uint8_t *order)
     NATIVE_CALL(Heap_Free)(c.stage);
 }
 
-/* The import built every list: the titles move to list order, and the orders
- * move. The titles move to the window here when the import left them in a heap
- * block. */
-static void imported(uint8_t *owner)
-{
-    if (!owner)
-        return;
-    uint8_t *track_data = RV_FIELD(owner, MediaBrowser_track_data, uint8_t *);
-    uint8_t *cache = track_data ? track_data + TrackData_title_cache : NULL;
-    uint8_t *data = cache ? RV_FIELD(cache, StringCache_data, uint8_t *) : NULL;
-    struct MediaList **slot = RV_FIELD(owner, MediaBrowser_library, struct MediaList **);
-    struct MediaList *library = slot ? *slot : NULL;
-    if (data)
-        migrate(data);
-    if (!library)
-        return;
-    /* A library without a stored title order sorts its titles here when all
-     * their pages fit in the heap. Beside a play queue of the whole library
-     * they seldom fit. */
-    uint32_t count = cache ? RV_FIELD(cache, StringCache_entry_count, uint32_t) : 0;
-    if (titles.buffer && titles.buffer == data &&
-        pager_sort_fits(titles.pages, SORT_BYTES(count))) {
-        pager_sort_begin();
-        if (!NATIVE_CALL(MediaList_BuildOrderIndex)(library, MediaOrderMode_Title)) {
-            const uint8_t *order = RV_FIELD(
-                library, MediaList_order_index + MediaOrderMode_Title * 4, uint8_t *);
-            if (order)
-                sort_titles(cache, order);
-        }
-        pager_sort_end();
-    }
-    /* Album Artists sorts its groups with lookups all over one order: the
-     * Album Artist order, or the Album order when the library has none. In
-     * the window those lookups would load a page each. */
-    uint32_t keep = 0;
-    if (rvx_extension_service("album-artists"))
-        keep = RV_FIELD(library, MediaList_order_index + AlbumArtist_order_mode * 4,
-                        uint8_t *)
-                   ? AlbumArtist_order_mode
-                   : MediaOrderMode_Album;
-    page_orders(library, keep);
-}
-
 /* MediaList_SortOrderIndex(list, order, mode): sorts an order of any list that
  * has no stored copy. */
 static int sort_order(struct MediaList *list, void *order, uint32_t mode,
@@ -487,7 +486,7 @@ static void page_thumbs(uint8_t *db)
     uint32_t room = pager_areas[AREA_THUMBS].pages * PAGE;
     uint32_t first_page = pager_areas[AREA_THUMBS].first;
     uint8_t *base = pager_address(first_page);
-    if (artwork || slot < ArtworkThumb_next + 4 || slot > PAGE ||
+    if (artwork || !pager_start() || slot < ArtworkThumb_next + 4 || slot > PAGE ||
         !rvx_page_span_fits(0, RV_FIELD(db, ArtworkDatabase_thumb_count, uint32_t), slot,
                             room))
         return;
@@ -579,20 +578,110 @@ static void page_thumbs(uint8_t *db)
         NATIVE_CALL(FixedPool_FreeChunk)(RV_FIELD(pool, FixedPool_chunks, uint8_t *));
 }
 
-/* A library starts to import. With `on` it pages: the window is mapped and
- * the thumbnails of `db` move. Without, a window that a smaller library left
- * goes. 1 when the window is mapped. */
-static int begin(int on, uint8_t *db)
+static int heap_low(void)
 {
+    return pager_heap_free() < rvx_library_reserve(1);
+}
+
+static void move_thumbs(uint8_t *db)
+{
+    if (!db || artwork || !heap_low())
+        return;
+    pager_lock();
+    page_thumbs(db);
+    retire();
+    pager_unlock();
+}
+
+/* The parts that can move during the import, until the heap has room. */
+static void make_room(uint8_t *track_data, uint8_t *db, int must)
+{
+    if (must || heap_low())
+        move_descriptions(track_data);
+    move_thumbs(db);
+    if (heap_low())
+        move_titles(track_data);
+}
+
+/* Titles in the window move to list order. A library without a stored title
+ * order sorts its titles here when all their pages fit in the heap. Beside a
+ * play queue of the whole library they seldom fit. */
+static void arrange_titles(uint8_t *track_data, struct MediaList *library)
+{
+    uint8_t *cache = track_data + TrackData_title_cache;
+    uint32_t count = RV_FIELD(cache, StringCache_entry_count, uint32_t);
+    if (!titles.buffer ||
+        titles.buffer != strings_of(track_data, TrackData_title_cache) ||
+        !pager_sort_fits(titles.pages, SORT_BYTES(count)))
+        return;
+    pager_sort_begin();
+    if (!NATIVE_CALL(MediaList_BuildOrderIndex)(library, MediaOrderMode_Title)) {
+        const uint8_t *order = RV_FIELD(
+            library, MediaList_order_index + MediaOrderMode_Title * 4, uint8_t *);
+        if (order)
+            sort_titles(cache, order);
+    }
+    pager_sort_end();
+}
+
+/* The import built every list. The titles stay in the heap when the orders
+ * alone make the room. Their copy in list order takes the area the orders go
+ * to, so it comes before the orders move. */
+static void imported(uint8_t *owner, uint8_t *db)
+{
+    uint8_t *track_data =
+        owner ? RV_FIELD(owner, MediaBrowser_track_data, uint8_t *) : NULL;
+    struct MediaList **slot =
+        owner ? RV_FIELD(owner, MediaBrowser_library, struct MediaList **) : NULL;
+    struct MediaList *library = slot ? *slot : NULL;
+    if (!track_data || !library)
+        return;
+    /* Album Artists sorts its groups with lookups all over one order: the
+     * Album Artist order, or the Album order when the library has none. In
+     * the window those lookups would load a page each. */
+    uint32_t keep = 0;
+    if (rvx_extension_service("album-artists"))
+        keep = RV_FIELD(library, MediaList_order_index + AlbumArtist_order_mode * 4,
+                        uint8_t *)
+                   ? AlbumArtist_order_mode
+                   : MediaOrderMode_Album;
+    if (heap_low())
+        move_descriptions(track_data);
+    move_thumbs(db);
+    if (pager_heap_free() + order_bytes(library, keep) < rvx_library_reserve(1))
+        move_titles(track_data);
+    arrange_titles(track_data, library);
+    if (heap_low())
+        page_orders(library, keep);
+}
+
+static const struct rvx_hook order_hooks[] = {
+    /* The limit rises with the call that reads into its own block. */
+    {RV_CORE_SITE_ITunesDB_ImportPlaylistOrderIndex_call, (u32)stored_order, 0,
+     RV_HOOK_MODE_FILTER, 0},
+    {RV_CORE_SITE_ITunesDB_OrderIndexBytesLimit_word, ORDER_BODY_LIMIT_WORD, 0,
+     RV_HOOK_MODE_REPLACE, 0},
+};
+
+/* A library starts to import. A window that the last one left goes. */
+static void begin(int stored)
+{
+    static int reading;
     pager_retry();
     pager_lock();
-    int started = on && pager_start();
-    if (started && db)
-        page_thumbs(db);
-    if (!on)
-        retire();
+    retire();
     pager_unlock();
-    return started;
+    if (stored && !reading) {
+        reading = rvx_bind_core(&order_hooks[0]) == OK;
+        if (reading && rvx_bind_core(&order_hooks[1]) != OK) {
+            rvx_unbind_core(&order_hooks[0]);
+            reading = 0;
+        }
+    } else if (!stored && reading) {
+        rvx_unbind_core(&order_hooks[1]);
+        rvx_unbind_core(&order_hooks[0]);
+        reading = 0;
+    }
 }
 
 static void artwork_gone(void)
@@ -610,18 +699,12 @@ static void artwork_gone(void)
 }
 
 static const struct rvx_hook hooks[] = {
-    {RV_CORE_SITE_HeapBuffer_Grow_entry, (u32)grow, 0, RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_HeapBuffer_Resize_entry, (u32)resize, 0, RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_Heap_FreeWithTag_entry, (u32)free_entry, 0, RV_HOOK_MODE_REPLACE, 0},
     {RV_CORE_SITE_FileVolume_DrainAndFlush_entry, (u32)pager_drain, 0,
      RV_HOOK_MODE_FILTER, 0},
     {RV_CORE_SITE_MediaList_SortOrderIndex_entry, (u32)sort_order, 0,
      RV_HOOK_MODE_FILTER, 0},
-    /* The limit rises with the call that reads into its own block. */
-    {RV_CORE_SITE_ITunesDB_ImportPlaylistOrderIndex_call, (u32)stored_order, 0,
-     RV_HOOK_MODE_FILTER, 0},
-    {RV_CORE_SITE_ITunesDB_OrderIndexBytesLimit_word, ORDER_BODY_LIMIT_WORD, 0,
-     RV_HOOK_MODE_REPLACE, 0},
 };
 #define HOOKS (sizeof hooks / sizeof hooks[0])
 
@@ -647,7 +730,7 @@ static int idle(void)
     return 0;
 }
 
-static const struct rvx_pager_calls calls = {begin, imported, artwork_gone};
+static const struct rvx_pager_calls calls = {begin, make_room, imported, artwork_gone};
 
 const struct rvx_library rvx_library __attribute__((used, section(".rvx.overlay"))) = {
     RVX_LIBRARY_MAGIC, rvx_library_exports, NULL, idle, &calls};
